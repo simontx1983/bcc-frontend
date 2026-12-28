@@ -6,9 +6,13 @@
  */
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+
+/** The query while there is no window, as on the server. */
+let query: string | null = null;
 
 const h = vi.hoisted(() => ({
   signup: vi.fn(),
@@ -48,7 +52,7 @@ vi.mock("@/components/auth/WalletOwnershipPrompt", () => ({
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
   useRouter: () => ({ replace: h.replace, push: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(window.location.search),
+  useSearchParams: () => new URLSearchParams(query ?? window.location.search),
 }));
 
 const { BccApiError } = await import("@/lib/api/types");
@@ -147,6 +151,23 @@ describe("between sign-in and sign-up", () => {
     expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", `/signup${FROM_HALL}`);
     await openSignup(FROM_HALL);
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `/login${FROM_HALL}`);
+  });
+
+  it("also after a cancelled sign-in, which comes back with a full address; the server draws the same first page", async () => {
+    const full = `?callbackUrl=${encodeURIComponent(window.location.origin + HALL)}`;
+    arriveAt(`/login${full}`);
+    vi.stubGlobal("window", undefined);
+    query = full;
+    let html: string;
+    try { html = renderToString(<LoginPageClient />); } finally { vi.unstubAllGlobals(); }
+    const root = document.body.appendChild(document.createElement("div"));
+    root.innerHTML = html;
+    const complaints: unknown[] = [];
+    render(<LoginPageClient />, { container: root, hydrate: true, onRecoverableError: (e) => { complaints.push(e); } });
+    expect(complaints).toEqual([]);
+    await waitFor(() =>
+      expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", `/signup${FROM_HALL}`));
+    query = null;
   });
 
   it.each(["", "?callbackUrl=https%3A%2F%2Fevil.example%2Fx", "?callbackUrl=%2F%2Fevil.example"])(

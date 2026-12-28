@@ -108,10 +108,13 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   const callbackUrl = searchParams.get("callbackUrl");
   // Only ever follow a same-origin internal path — blocks open-redirect phishing.
   // After a failed Google, X or GitHub sign-in NextAuth writes it as a full
-  // address on our origin. (Not known on the server, where nothing uses it.)
+  // address on our origin, which the server doesn't know: only the link to
+  // sign-up is drawn there, and gets that page once the page runs.
   const safeCallback = typeof window === "undefined"
     ? safeCallbackPath(callbackUrl)
     : safeCallbackPathOn(window.location.origin, callbackUrl);
+  const [signUpTarget, setSignUpTarget] = useState(() => safeCallbackPath(callbackUrl));
+  useEffect(() => setSignUpTarget(safeCallback), [safeCallback]);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -302,7 +305,7 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
         footer={
           <>
             New to BCC?{" "}
-            <Link href={signUpHref(safeCallback)}>Create an account</Link>
+            <Link href={signUpHref(signUpTarget)}>Create an account</Link>
           </>
         }
       >
