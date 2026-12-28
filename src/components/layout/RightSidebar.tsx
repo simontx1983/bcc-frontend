@@ -385,13 +385,13 @@ function SuggestedWidget() {
 
 /**
  * "Watched by 3 you watch", with up to three of them pictured. The pictures
- * link to their members. The words link only when they are about the one
- * member pictured: one picture alone doesn't say so, because the server
- * leaves out a member who can't be shown but still counts them.
+ * link to their members, and so do the words when their number is 1. One
+ * picture alone doesn't say that: the server leaves out a member who can't be
+ * shown but still counts them.
  */
 function SuggestionReasonLine({ reason }: { reason: SuggestionReason }) {
   const faces = reason.avatars ?? [];
-  const only = faces.length === 1 && /\b1\b/.test(reason.label) ? faces[0] : undefined;
+  const only = /\b1\b/.test(reason.label) ? faces[0] : undefined;
   return (
     <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
       {faces.length > 0 && <MemberFaces members={faces} />}

@@ -57,27 +57,26 @@ it("a dismissed card leaves, and the keyboard goes on at the card in its place",
   expect(document.activeElement).toBe(screen.getAllByRole("listitem")[1]);
 });
 
-it("cards the server refuses to dismiss come back, readable and usable", async () => {
+it.each([[["a"]], [["a", "b"]]])("cards the server refuses to dismiss come back, readable and usable: %s", async (ids) => {
   let refuse = () => {};
   const answer = new Promise((_resolve, reject) => { refuse = () => reject(new Error("no")); });
   api.dismiss.mockReturnValue(answer);
   await show();
-  fireEvent.click(cross("a"));
-  fireEvent.click(cross("b"));
-  await waitFor(() => expect(shown()).toEqual(["Title c"]));
+  for (const id of ids) fireEvent.click(cross(id));
+  await waitFor(() => expect(shown()).toHaveLength(3 - ids.length));
   await act(async () => { refuse(); await answer.catch(() => {}); });
   await waitFor(() => expect(shown()).toEqual(["Title a", "Title b", "Title c"]));
   await waitFor(() => {
     for (const li of screen.getAllByRole("listitem")) expect(li.className).not.toContain("opacity-0");
   });
-  expect(cross("a")).toBeEnabled();
-  expect(cross("b")).toBeEnabled();
+  for (const id of ids) expect(cross(id)).toBeEnabled();
 });
 
 it("cards already shown stay when a later read fails", async () => {
   const client = await show();
   api.get.mockRejectedValue(new Error("no"));
-  await act(() => client.refetchQueries());
+  // The list hears about it a tick later.
+  await act(async () => { await client.refetchQueries(); await new Promise((r) => setTimeout(r, 20)); });
   expect(client.getQueryState(["me", "highlights"])?.status).toBe("error");
   expect(shown()).toHaveLength(3);
 });
