@@ -59,6 +59,11 @@ describe("the record", () => {
     }
   });
 
+  // The address no longer belongs to the project's site (28 December 2026).
+  it("does not link to the old address of the IBC Frens project", () => {
+    expect(JSON.stringify(NFT_INTRODUCTIONS)).not.toMatch(/ibcnfts\.com/iu);
+  });
+
   it("names no price, and calls nothing safe, best or official", () => {
     const words = JSON.stringify(NFT_INTRODUCTIONS.map(({ title, description, paragraphs, questions }) => [title, description, paragraphs, questions]));
     expect(words).not.toMatch(/\b(floor|price|worth|invest\w*|market cap|best|safest|trusted|recommend\w*|guarantee\w*|official(ly)?)\b/iu);

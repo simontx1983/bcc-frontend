@@ -56,10 +56,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 115 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(115);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(115);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(115);
+  it("has 173 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(173);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(173);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(173);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -75,6 +75,7 @@ describe("the record", () => {
         ...Array<string>(9).fill(on("25 December 2026")),
         ...Array<string>(29).fill(on("27 December 2026")),
         ...Array<string | undefined>(7).fill(status === "active" ? on("27 December 2026") : undefined),
+        ...Array<string>(58).fill(on("28 December 2026")),
       ]);
     }
   });
@@ -206,7 +207,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on thirty-one pages only, and never in the replacement text", () => {
+  it("says something about the record on fifty-six pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -239,6 +240,31 @@ describe("what depends on a figure", () => {
       "OtterSync",
       "NodeStake",
       "Crypto Lab Tech",
+      "GATA HUB",
+      "Icy Road",
+      "Forbole",
+      "Anseta",
+      "Provalidator",
+      "NosNode",
+      "Anonstake",
+      "EZ Staking",
+      "Citadel.one",
+      "Bitwise Onchain",
+      "HighStakes.ch",
+      "iqlusion",
+      "TaxiStake",
+      "Citizen Web3",
+      "HashKey Cloud",
+      "Ubik Capital",
+      "Umbrella",
+      "S16 Research Ventures",
+      "Ztake.org",
+      "Onbloc Node",
+      "w3coins",
+      "EthicalNode (new)",
+      "Old EthicalNode",
+      "The Chicken Coop",
+      "TTT VN",
       "GATA HUB",
     ]);
     for (const e of ENTRIES) {

@@ -12,7 +12,12 @@ import {
   isAdminToolUnavailable,
   isCommittedValidatorResult,
 } from "@/lib/api/admin-errors";
-import { isCode, isServiceUnavailable } from "@/lib/api/errors";
+import {
+  ACCOUNT_SUSPENDED_COPY,
+  isAccountSuspended,
+  isCode,
+  isServiceUnavailable,
+} from "@/lib/api/errors";
 import { BccApiError, type ValidatorTeamRole } from "@/lib/api/types";
 
 /** 409 `bcc_conflict` copy, keyed on `data.reason`. */
@@ -57,6 +62,8 @@ export function teamWriteErrorCopy(err: unknown): string {
     const reason = conflictReason(err);
     return (reason !== null ? TEAM_CONFLICT_COPY[reason] : undefined) ?? TEAM_ERROR_COPY.conflict;
   }
+  // Before the denial below: it is the account, not the team.
+  if (isAccountSuspended(err)) return ACCOUNT_SUSPENDED_COPY;
   if (isAdminDenial(err)) return TEAM_ERROR_COPY.forbidden;
   if (isCode(err, "bcc_not_found")) return TEAM_ERROR_COPY.notFound;
   if (isRateLimited(err)) return TEAM_ERROR_COPY.rateLimited;

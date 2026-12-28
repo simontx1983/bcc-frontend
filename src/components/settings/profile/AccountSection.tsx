@@ -49,7 +49,7 @@ import {
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "Check the values and try again.",
-  bcc_unauthorized:       "Sign in required.",
+  bcc_unauthorized:       "Sign in first.",
   bcc_forbidden:          "Not allowed.",
   bcc_conflict:           "Already in use.",
   bcc_internal_error:     "Server error. Try again.",
@@ -63,10 +63,7 @@ const ERROR_COPY: Record<string, string> = {
 function humanizeError(err: BccApiError | Error): string {
   // §γ — keyed on err.code; unmapped codes fall back to generic copy,
   // never the server's raw err.message.
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  }
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 /**
@@ -500,7 +497,7 @@ const VERIFY_ERROR_COPY: Record<VerifyAccountEmailChangeErrorCode, string> = {
   bcc_conflict:        "That email is already in use by another account.",
   bcc_rate_limited:    "Too many code attempts. Try again later.",
   bcc_internal_error:  "Server error. Try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
 };
 
 /**

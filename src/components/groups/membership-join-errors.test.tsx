@@ -88,7 +88,7 @@ afterEach(cleanup);
 const RAW = "server wording that must never be shown";
 const refused = (code: string, status: number) => new BccApiError(code, RAW, status, null);
 
-const SUSPENDED = "Your account is suspended, so you can't join communities right now.";
+const SUSPENDED = "Your account is suspended, so you can't do this.";
 const HALL_REFUSED = "You can't join this Hall right now.";
 const CONFLICT = "This changed a moment ago. Showing the latest.";
 const OLD_HALL_LINE = /doesn't accept open membership/;

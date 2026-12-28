@@ -1,14 +1,16 @@
 /**
- * Introductions for 115 validator pages, written by Blue Collar Crypto
+ * Introductions for 173 validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
  * Akash taken out 2026-12-27, when it shut down); the second twenty are in
  * `introductions-2.ts`, twenty for Solana in `introductions-3.ts`, eleven for
  * NEAR with nine more for Cosmos Hub in `introductions-4.ts` (facts read
- * 2026-12-25), twenty for five other chains in `introductions-5.ts` and
+ * 2026-12-25), twenty for five other chains in `introductions-5.ts`,
  * sixteen for Polkadot, Jackal, Dungeon Chain and Juno in
- * `introductions-6.ts` (facts read 2026-12-27).
+ * `introductions-6.ts` (facts read 2026-12-27), eighteen for Akash,
+ * Cronos POS, Osmosis and Injective in `introductions-7.ts` and forty for
+ * Cosmos Hub in `introductions-8.ts` (facts read 2026-12-28).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -35,6 +37,8 @@ import { VALIDATOR_INTRODUCTIONS_3 } from "@/lib/validators/introductions-3";
 import { VALIDATOR_INTRODUCTIONS_4 } from "@/lib/validators/introductions-4";
 import { VALIDATOR_INTRODUCTIONS_5 } from "@/lib/validators/introductions-5";
 import { VALIDATOR_INTRODUCTIONS_6 } from "@/lib/validators/introductions-6";
+import { VALIDATOR_INTRODUCTIONS_7 } from "@/lib/validators/introductions-7";
+import { VALIDATOR_INTRODUCTIONS_8 } from "@/lib/validators/introductions-8";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -607,6 +611,8 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_4,
   ...VALIDATOR_INTRODUCTIONS_5,
   ...VALIDATOR_INTRODUCTIONS_6,
+  ...VALIDATOR_INTRODUCTIONS_7,
+  ...VALIDATOR_INTRODUCTIONS_8,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));

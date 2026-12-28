@@ -123,8 +123,8 @@ export function formatJoinDate(iso: string | null | undefined): string {
  * (AuthSupport::sanitizePublicDisplayName, owner-directed 2026-08-06).
  * Returns "" for values that must never render publicly — email-shaped
  * ('@') or internal-login-shaped ('u_' §B3 prefix) — so callers fall
- * back (OAuth sends "" → server uses the handle; forms show a local
- * validation error before the server's 422). The SERVER gate is the
+ * back (the profile form shows a local validation error before the
+ * server's 422). The SERVER gate is the
  * authority; this only saves a round-trip.
  */
 export function publicDisplayNameOrEmpty(name: string | null | undefined): string {
