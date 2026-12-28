@@ -13,13 +13,13 @@ const files = execFileSync("git", ["ls-files", "-z", "src"], { encoding: "utf8" 
   .split("\0")
   .filter((path) => /\.(test|spec)\.tsx?$/.test(path));
 
-type Report = { success: boolean; testResults: { name: string; assertionResults: object[] }[] };
+type Report = { success: boolean; testResults: { name: string; assertionResults: { status: string }[] }[] };
 
 const report = (paths: string[], more: Partial<Report> = {}): Report => ({
   success: true,
   testResults: paths.map((path) => ({
     name: `/home/runner/work/bcc-frontend/bcc-frontend/${path}`,
-    assertionResults: [{}, {}],
+    assertionResults: [{ status: "passed" }, { status: "skipped" }],
   })),
   ...more,
 });
@@ -47,7 +47,7 @@ describe("every test file runs in exactly one part", () => {
 
   it("is green when the parts add up to all of them", () => {
     const { green, says } = check({ "1-of-2.json": report(first), "2-of-2.json": report(second) });
-    expect(says).toContain(`${files.length} test files, each ran exactly once; ${files.length * 2} tests`);
+    expect(says).toContain(`${files.length} test files, each ran exactly once; ${files.length} tests passed`);
     expect(green).toBe(true);
   });
 
@@ -81,7 +81,20 @@ describe("every test file runs in exactly one part", () => {
           testResults: [...report(second.slice(1)).testResults, { name: `/x/${second[0]}`, assertionResults: [] }],
         }),
       },
-      `${second[0]} ran without a single test`,
+      `${second[0]}: not one test passed`,
+    ],
+    [
+      "every test of a file was skipped",
+      {
+        "1-of-2.json": report(first),
+        "2-of-2.json": report(second.slice(1), {
+          testResults: [
+            ...report(second.slice(1)).testResults,
+            { name: `/x/${second[0]}`, assertionResults: [{ status: "skipped" }, { status: "todo" }] },
+          ],
+        }),
+      },
+      `${second[0]}: not one test passed`,
     ],
     [
       "a file ran that is not in the repository",
@@ -116,14 +129,26 @@ describe("the required check", () => {
       'if [ "$CHECKS" != "success" ] || [ "$TESTS" != "success" ]; then\n            echo "::error::Every job must end in success. See the one that did not."\n            exit 1\n          fi\n',
     );
     expect(closing).toContain("\n        run: node .github/scripts/test-parts.mjs test-parts\n");
-    expect(closing.match(/^ {8}if:/gm)).toBeNull();
   });
 
   it("runs every check it stands for, and none may fail unseen", () => {
     for (const command of ["npx tsc --noEmit", "npx next lint", "npx knip --include files"]) {
       expect(jobs).toContain(`\n        run: ${command}\n`);
     }
-    expect(jobs).toContain("\n          npx vitest run\n          --shard=${{ matrix.part }}/${{ strategy.job-total }}\n");
+    // The whole command: one word more, such as -t, could skip most tests.
+    expect(jobs).toContain(
+      [
+        "        run: >-",
+        "          npx vitest run",
+        "          --shard=${{ matrix.part }}/${{ strategy.job-total }}",
+        "          --reporter=default --reporter=github-actions --reporter=json",
+        "          --outputFile.json=test-parts/${{ matrix.part }}-of-${{ strategy.job-total }}.json",
+        "",
+        "      - name: Keep the list of what ran",
+      ].join("\n"),
+    );
+    // A skipped step is green as well: the closing job's always() is the only condition.
+    expect([...workflow.matchAll(/^[ -]*if:.*$/gm)].map(([line]) => line)).toEqual(["    if: ${{ always() }}"]);
     expect(workflow).not.toMatch(/continue-on-error|\|\| true/);
   });
 });

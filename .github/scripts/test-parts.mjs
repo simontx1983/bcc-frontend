@@ -33,8 +33,10 @@ for (const report of reports) {
   for (const file of testResults) {
     const path = file.name.replaceAll("\\", "/").replace(/^.*?\/(?=src\/)/, "");
     ranIn.set(path, [...(ranIn.get(path) ?? []), name[1]]);
-    if (file.assertionResults.length === 0) problems.push(`${path} ran without a single test`);
-    tests += file.assertionResults.length;
+    // Skipped tests are in the report too, and a part that skips all is green.
+    const passed = file.assertionResults.filter(({ status }) => status === "passed").length;
+    if (passed === 0) problems.push(`${path}: not one test passed`);
+    tests += passed;
   }
   console.log(`part ${name[1]} of ${name[2]}: ${testResults.length} files`);
 }
@@ -42,7 +44,7 @@ for (const report of reports) {
 const [total = 0] = totals;
 if (totals.size !== 1) problems.push(`the reports name ${totals.size} different numbers of parts`);
 for (let part = 1; part <= total; part++) {
-  if (!seen.has(part)) problems.push(`part ${part} of ${total} left no report`);
+  if (!seen.has(part)) problems.push(`part ${part} of ${total} left no report (older than 7 days? start all jobs again)`);
 }
 
 // The same files as `include` in vitest.config.ts.
@@ -59,4 +61,4 @@ for (const [path, parts] of ranIn) {
 
 for (const problem of problems) console.log(`::error::${problem}`);
 if (problems.length > 0) process.exit(1);
-console.log(`${files.length} test files, each ran exactly once; ${tests} tests`);
+console.log(`${files.length} test files, each ran exactly once; ${tests} tests passed`);
