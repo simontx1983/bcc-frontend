@@ -179,6 +179,8 @@ describe("the mark stays on the report that was read", () => {
     await press("k");
     await press("k");
     expect(marked()).toEqual([30]);
+    await press("k");
+    expect(marked()).toEqual([40]);
   });
 });
 
