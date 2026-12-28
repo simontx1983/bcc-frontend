@@ -57,7 +57,9 @@ describe("the profile page after a new handle", () => {
   const keep = vi.fn((again: () => void) => again());
   const inTheTabs = ({ children }: { children: ReactNode }) =>
     wrapper({ children: <ProfilePageRefreshProvider value={keep}>{children}</ProfilePageRefreshProvider> });
-  beforeEach(() => keep.mockClear());
+  beforeEach(() => {
+    keep.mockClear();
+  });
 
   it("is read again through the tabs, which keep the refresh over a click", async () => {
     const { result } = renderHook(() => useUpdateHandle(), { wrapper: inTheTabs });
