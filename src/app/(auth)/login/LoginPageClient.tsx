@@ -40,6 +40,7 @@ import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/aut
 import { loginCaptchaChallenge, type LoginCaptchaChallenge } from "@/lib/auth/login-captcha";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
 import { safeCallbackPath } from "@/lib/auth/safe-callback";
+import { signInErrorCopy } from "@/lib/auth/sign-in-errors";
 import { signUpHref } from "@/lib/auth/sign-in-link";
 import { rememberInTab, rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { stashChallengeToken } from "@/lib/auth/two-factor-challenge";
@@ -88,6 +89,17 @@ const CAPTCHA_COPY = {
   pending: "Complete the check below first.",
 } as const;
 
+/**
+ * NextAuth's client reads `error` from this page's address after a wallet
+ * sign-in, and takes an old one for a new failure. Other params stay.
+ */
+function removeErrorFromUrl(): void {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("error")) return;
+  url.searchParams.delete("error");
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
 /** `githubEnabled`: the server found both GitHub settings (lib/auth/github-signin). */
 function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   const router = useRouter();
@@ -101,7 +113,16 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   /** F-264: a synchronous latch, so one sign-in runs at a time. */
   const inFlightRef = useRef(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /**
+   * NextAuth returns here with `?error=<Code>` when a sign-in with Google, X
+   * or GitHub was cancelled or failed. Read once, because the effect below
+   * takes the code out of the address. The next sign-in clears the reason.
+   */
+  const [providerReason] = useState<string | null>(() => {
+    const code = searchParams.get("error");
+    return code ? signInErrorCopy(code).subheading : null;
+  });
+  const [error, setError] = useState<string | null>(providerReason);
   const [submitting, setSubmitting] = useState(false);
   const [walletSignupOpen, setWalletSignupOpen] = useState(false);
   // F-263 (M22): the chain the visitor just tried, so the sign-up prompt
@@ -136,6 +157,21 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
    * goes to the first field the error is about, or to the error itself.
    */
   const focusAfterRender = useFocusRequest();
+  // Arriving with a failed sign-in: the reason sits below the buttons, out
+  // of view on a phone, so it gets focus like every other error here.
+  useEffect(() => {
+    if (providerReason !== null) focusAfterRender(ERROR_ID);
+  }, [providerReason, focusAfterRender]);
+  useEffect(removeErrorFromUrl, []);
+  /** Another way of signing in was started: the old reason goes, the form's own errors stay. */
+  function clearProviderReason(): void {
+    setError((shown) => (shown === providerReason ? null : shown));
+  }
+  /** With Google, X or GitHub, which may turn out to be a sign-up: that one keeps the page too. */
+  function startWithProvider(): void {
+    clearProviderReason();
+    rememberSignupReturnTo(safeCallback);
+  }
 
   function targetAfterLogin(): Route {
     // Returning sign-in lands on the Floor, not /onboarding. The wizard is
@@ -264,10 +300,10 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
         {/* SSO — returning login lands on the Floor; new SSO users still
             reach onboarding via complete-profile's own redirect, and get to
             the page they came from when it finishes. */}
-        <SSOButton provider="google"  mode="login" callbackUrl={safeCallback ?? "/"} onStart={() => rememberSignupReturnTo(safeCallback)} />
-        <SSOButton provider="twitter" mode="login" callbackUrl={safeCallback ?? "/"} onStart={() => rememberSignupReturnTo(safeCallback)} />
+        <SSOButton provider="google"  mode="login" callbackUrl={safeCallback ?? "/"} onStart={startWithProvider} />
+        <SSOButton provider="twitter" mode="login" callbackUrl={safeCallback ?? "/"} onStart={startWithProvider} />
         {githubEnabled && (
-          <SSOButton provider="github" mode="login" callbackUrl={safeCallback ?? "/"} onStart={() => rememberSignupReturnTo(safeCallback)} />
+          <SSOButton provider="github" mode="login" callbackUrl={safeCallback ?? "/"} onStart={startWithProvider} />
         )}
 
         <AuthDivider />
@@ -379,6 +415,7 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
         {/* Wallet */}
         <WalletAuthButton
           mode="login"
+          onStart={clearProviderReason}
           onSuccess={() => { router.replace(targetAfterLogin()); }}
           onWalletNotLinked={(chainSlug) => {
             setWalletSignupChain(chainSlug);
