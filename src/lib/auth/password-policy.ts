@@ -7,10 +7,12 @@ export const PASSWORD_TOO_SHORT_COPY = `Password must be at least ${PASSWORD_MIN
 
 /**
  * What counts towards the length: the server drops spaces at the start and
- * end before it counts. The forms still send the password as typed.
+ * end before it counts. Plain ones only, which is why this isn't `trim()`:
+ * that one also drops a no-break space, which the server counts. The forms
+ * still send the password as typed.
  */
 export function countedPassword(password: string): string {
-  return password.trim();
+  return password.replace(/^[ \t]+|[ \t]+$/g, "");
 }
 
 export function isPasswordLongEnough(password: string): boolean {
