@@ -99,7 +99,9 @@ export function CollectionStancePanel({ compact = false }: CollectionStancePanel
     if (holdingsStatus === "partial") {
       return (
         <p className="font-serif italic text-bcc-text-secondary">
-          We couldn&rsquo;t finish checking all of your linked wallets. Try again later.
+          We found no collections, but we can&rsquo;t see everything in your linked wallets yet. If
+          you hold an NFT with a community here, try joining from the community&rsquo;s own page. We
+          check your linked wallets again there.
         </p>
       );
     }
@@ -123,7 +125,7 @@ export function CollectionStancePanel({ compact = false }: CollectionStancePanel
           never which wallet, which chain, or what went wrong. */}
       {holdingsStatus === "partial" && (
         <p role="status" className="font-serif italic text-bcc-text-secondary">
-          Some linked wallets could not be fully checked.
+          This list may be incomplete. We can&rsquo;t see everything in your linked wallets yet.
         </p>
       )}
 
