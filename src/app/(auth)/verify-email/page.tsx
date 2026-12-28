@@ -33,6 +33,7 @@
  * cooldown prevents accidental double-taps and shows a countdown.
  */
 
+import type { Route } from "next";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -56,11 +57,14 @@ import {
 import { BccApiError, type VerifyEmailResponse } from "@/lib/api/types";
 import { suspendedCredential } from "@/lib/auth/auth-flags";
 import { canModerateCredential } from "@/lib/auth/can-moderate";
+import { newAccountScope } from "@/lib/auth/new-account-scope";
 import {
   clearPendingVerificationEmail,
   readPendingVerificationEmail,
   stashPendingVerificationEmail,
 } from "@/lib/auth/pending-verification-email";
+import { signInHref } from "@/lib/auth/sign-in-link";
+import { carrySignupReturnTo, readSignupReturnTo } from "@/lib/onboarding/return-to";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_verify_token: "This link has expired or has already been used.",
@@ -143,10 +147,13 @@ function VerifyEmailContent() {
   /** Typed into the OTP form when the address is not known. */
   const [typedEmail, setTypedEmail] = useState("");
   const emailInput = useRef<HTMLInputElement>(null);
+  /** Sign-in keeps the page they signed up from, too (lib/onboarding/return-to). */
+  const [signInPage, setSignInPage] = useState<Route>("/login");
   useEffect(() => {
     if (legacyEmail !== "") stashPendingVerificationEmail(legacyEmail);
     scrubLinkParams();
     setKnownEmail(legacyEmail !== "" ? legacyEmail : readPendingVerificationEmail());
+    setSignInPage(signInHref(readSignupReturnTo()));
     // Mount-only: the address is read once; a scrubbed URL must not re-run this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -190,6 +197,7 @@ function VerifyEmailContent() {
         // manual "Sign in now" fallback below is a plain sign-in and
         // does not mark.
         noteSignupCompleted("password");
+        if (readSignupReturnTo() !== null) carrySignupReturnTo(await newAccountScope());
         // bcc-trust #398: a wallet already linked to this account may
         // not be the viewer's. Ask before onboarding, but only on a
         // positive count: 0 can also mean the server's read failed.
@@ -340,7 +348,7 @@ function VerifyEmailContent() {
   // offered there and on the OTP form, which a reload of that page shows.
   const alreadyVerifiedHint = (
     <p className="bcc-auth-hint" style={{ marginTop: "12px", textAlign: "center" }}>
-      Already verified this address? <Link href="/login">Sign in</Link>.
+      Already verified this address? <Link href={signInPage}>Sign in</Link>.
     </p>
   );
 
@@ -366,7 +374,7 @@ function VerifyEmailContent() {
           </p>
         ) : (
           <Link
-            href="/login"
+            href={signInPage}
             className="bcc-auth-submit"
             style={{ textAlign: "center", textDecoration: "none", display: "block" }}
           >
@@ -414,7 +422,7 @@ function VerifyEmailContent() {
         subheading="This email is already verified, so there's nothing more to do here."
       >
         <Link
-          href="/login"
+          href={signInPage}
           className="bcc-auth-submit"
           style={{ textAlign: "center", textDecoration: "none", display: "block" }}
         >

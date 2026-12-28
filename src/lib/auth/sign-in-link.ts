@@ -24,9 +24,18 @@ import type { MouseEvent } from "react";
 import { safeCallbackPath } from "@/lib/auth/safe-callback";
 
 /** `/login?callbackUrl=<path>`, or plain `/login` when `path` isn't safe. */
-export function signInHref(path: string): Route {
+export function signInHref(path: string | null): Route {
+  return withReturnPath("/login", path);
+}
+
+/** The same for /signup. */
+export function signUpHref(path: string | null): Route {
+  return withReturnPath("/signup", path);
+}
+
+function withReturnPath(page: "/login" | "/signup", path: string | null): Route {
   const safe = safeCallbackPath(path);
-  return (safe === null ? "/login" : `/login?callbackUrl=${encodeURIComponent(safe)}`) as Route;
+  return (safe === null ? page : `${page}?callbackUrl=${encodeURIComponent(safe)}`) as Route;
 }
 
 export function useSignInLink(fallbackPath = "/"): {

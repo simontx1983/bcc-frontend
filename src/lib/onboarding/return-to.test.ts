@@ -25,7 +25,7 @@ describe("onboarding return-to", () => {
     expect(takeOnboardingReturnTo("7")).toBeNull();
   });
 
-  it.each([null, "", "/", "https://evil.example", "//evil.example", "/a b"])(
+  it.each([null, "", "/", "/?compose=1", "/onboarding", "/onboarding?step=2", "https://evil.example", "//evil.example", "/a b"])(
     "stores nothing for %s (onboarding ends on the Floor)",
     (bad) => {
       writeOnboardingReturnTo(bad, "7");

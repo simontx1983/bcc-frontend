@@ -21,7 +21,8 @@
  *   4. When an email was collected, hand it to onboarding's "Secure your
  *      account" step, which asks for the code the server mailed to it. In
  *      this tab's storage, never in the URL.
- *   5. router.replace("/onboarding").
+ *   5. Hand over the page they came from, for when onboarding finishes.
+ *   6. router.replace("/onboarding").
  *
  * The provider_token is short-lived (15 min). On expiry, show an error
  * with a link back to /login so they can restart the OAuth flow. It is
@@ -48,8 +49,10 @@ import { suspendedCredential } from "@/lib/auth/auth-flags";
 import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
 import { newAccountScope } from "@/lib/auth/new-account-scope";
+import { signInHref } from "@/lib/auth/sign-in-link";
 import { type ProviderHandoff, takeProviderHandoffCookie } from "@/lib/auth/provider-token-handoff";
 import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
+import { carrySignupReturnTo, readSignupReturnTo } from "@/lib/onboarding/return-to";
 import { asSignupProvider, writeSignupProvider } from "@/lib/onboarding/signup-provider";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -134,10 +137,13 @@ function CompleteProfileContent() {
   // Taken exactly once: StrictMode runs effects twice in development, and
   // the second run would find the cookie already deleted.
   const tokenTaken   = useRef(false);
+  // Sign-in keeps the page they came from, too.
+  const [signInPage, setSignInPage] = useState<Route>("/login");
   useEffect(() => {
     if (tokenTaken.current) return;
     tokenTaken.current = true;
     setHandoff(takeHandoff());
+    setSignInPage(signInHref(readSignupReturnTo()));
   }, []);
   const pt           = handoff?.pt;
   const needsEmail   = handoff?.collectEmail === true;
@@ -196,10 +202,13 @@ function CompleteProfileContent() {
         if (signupMethod !== null) noteSignupCompleted(signupMethod);
         // The provider confirmed no email, so the typed one is waiting for
         // its code. Keyed to the new member, like the wallet sign-up's.
-        if (mailedTo.current !== null) {
+        if (mailedTo.current !== null || readSignupReturnTo() !== null) {
           const scope = await newAccountScope();
-          writePendingRecoveryEmail(mailedTo.current, scope);
-          writeSignupProvider(asSignupProvider(searchParams.get("provider")), scope);
+          if (mailedTo.current !== null) {
+            writePendingRecoveryEmail(mailedTo.current, scope);
+            writeSignupProvider(asSignupProvider(searchParams.get("provider")), scope);
+          }
+          carrySignupReturnTo(scope);
         }
         router.replace("/onboarding" as Route);
         return;
@@ -245,7 +254,7 @@ function CompleteProfileContent() {
           </p>
         )}
         <Link
-          href="/login"
+          href={signInPage}
           className="bcc-auth-submit"
           style={{ textAlign: "center", textDecoration: "none", display: "block" }}
         >
@@ -272,7 +281,7 @@ function CompleteProfileContent() {
       footer={
         <>
           Want to use a different account?{" "}
-          <Link href="/login">Back to sign in</Link>
+          <Link href={signInPage}>Back to sign in</Link>
         </>
       }
     >

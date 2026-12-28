@@ -1,0 +1,266 @@
+/**
+ * Someone presses "Sign in to join" on a Hall, then "Create an account".
+ * When the new account's first steps are done they are back at that Hall,
+ * whichever way they signed up. The real pages run one after the other; the
+ * server, the provider and the wallet are replaced by their answers.
+ */
+
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+
+const h = vi.hoisted(() => ({
+  signup: vi.fn(),
+  login: vi.fn(),
+  verifyEmail: vi.fn(),
+  oauthComplete: vi.fn(),
+  signIn: vi.fn(),
+  getSession: vi.fn(),
+  replace: vi.fn(),
+}));
+vi.mock("@/lib/api/auth-endpoints", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  signup: (...a: unknown[]) => h.signup(...a),
+  loginWithIdentifier: (...a: unknown[]) => h.login(...a),
+  verifyEmail: (...a: unknown[]) => h.verifyEmail(...a),
+  oauthComplete: (...a: unknown[]) => h.oauthComplete(...a),
+}));
+vi.mock("next-auth", () => ({ getServerSession: () => Promise.resolve(null) }));
+vi.mock("@/lib/auth", () => ({ authOptions: {} }));
+vi.mock("next-auth/react", () => ({
+  signIn: (...a: unknown[]) => h.signIn(...a),
+  getSession: () => h.getSession(),
+}));
+vi.mock("@/lib/analytics/posthog", () => ({
+  captureAnalyticsEvent: vi.fn(),
+  noteSignupCompleted: vi.fn(),
+  signupMethodForProvider: () => null,
+}));
+vi.mock("@/components/auth/WalletAuthButton", () => ({
+  WalletAuthButton: ({ mode, onSuccess }: { mode: string; onSuccess: () => void }) =>
+    mode === "signup" ? <button onClick={onSuccess}>Wallet sign-up</button> : null,
+}));
+vi.mock("@/components/auth/WalletSignupPrompt", () => ({ WalletSignupPrompt: () => null }));
+vi.mock("@/components/auth/WalletOwnershipPrompt", () => ({
+  WalletOwnershipPrompt: ({ onDone }: { onDone: () => void }) => <button onClick={onDone}>It is mine</button>,
+}));
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn(),
+  useRouter: () => ({ replace: h.replace, push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
+const { BccApiError } = await import("@/lib/api/types");
+const { LoginPageClient } = await import("@/app/(auth)/login/LoginPageClient");
+const SignupPage = (await import("@/app/(auth)/signup/page")).default;
+const VerifyEmailPage = (await import("@/app/(auth)/verify-email/page")).default;
+const CompleteProfilePage = (await import("@/app/(auth)/signup/complete-profile/page")).default;
+const { PROVIDER_TOKEN_COOKIE, PROVIDER_TOKEN_COOKIE_PATH, providerHandoffCookieValue } = await import(
+  "@/lib/auth/provider-token-handoff"
+);
+const { takeOnboardingReturnTo } = await import("@/lib/onboarding/return-to");
+
+const HALL = "/communities/cosmos-hall?tab=members";
+const FROM_HALL = `?callbackUrl=${encodeURIComponent(HALL)}`;
+const NEW_MEMBER = "4242";
+const JWT = {
+  user_id: 4242, handle: "jo", token: "jwt", expires_in: 3600, token_type: "Bearer",
+  in_good_standing: true, linked_wallet_count: 0,
+};
+
+/** A new page in the same tab. */
+function arriveAt(path: string): void {
+  cleanup();
+  h.replace.mockReset();
+  window.history.replaceState(null, "", path);
+}
+async function openSignup(query: string) {
+  arriveAt(`/signup${query}`);
+  const callbackUrl = new URLSearchParams(query).get("callbackUrl");
+  render(await SignupPage({ searchParams: Promise.resolve(callbackUrl === null ? {} : { callbackUrl }) }));
+}
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const movedTo = (path: string) => waitFor(() => expect(h.replace).toHaveBeenCalledWith(path));
+
+async function signUpByEmail() {
+  type("Email", "jo@example.com");
+  type("Password", "a-long-password");
+  type("Handle", "jo-welds");
+  press("Create account");
+  await movedTo("/verify-email");
+}
+async function confirmEmail() {
+  arriveAt("/verify-email");
+  render(<VerifyEmailPage />);
+  type("Verification code", "123456");
+  press("Verify email");
+}
+async function returnFromProvider() {
+  arriveAt(`${PROVIDER_TOKEN_COOKIE_PATH}?provider=google`);
+  const value = encodeURIComponent(providerHandoffCookieValue({ pt: "token", collectEmail: false }));
+  document.cookie = `${PROVIDER_TOKEN_COOKIE}=${value}; Path=${PROVIDER_TOKEN_COOKIE_PATH}`;
+  render(<CompleteProfilePage />);
+  fireEvent.change(await screen.findByLabelText("Handle"), { target: { value: "jo-welds" } });
+}
+
+beforeAll(() => {
+  window.matchMedia = ((q: string) => ({
+    matches: false, media: q, onchange: null,
+    addEventListener: () => {}, removeEventListener: () => {},
+    addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+});
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv("GITHUB_CLIENT_ID", "id");
+  vi.stubEnv("GITHUB_CLIENT_SECRET", "secret");
+  window.sessionStorage.clear();
+  h.signup.mockResolvedValue({ ok: true });
+  h.verifyEmail.mockResolvedValue(JWT);
+  h.oauthComplete.mockResolvedValue(JWT);
+  h.signIn.mockResolvedValue({ ok: true });
+  h.getSession.mockResolvedValue({ user: { id: NEW_MEMBER } });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+  document.cookie = `${PROVIDER_TOKEN_COOKIE}=; Path=${PROVIDER_TOKEN_COOKIE_PATH}; Max-Age=0`;
+  window.history.replaceState(null, "", "/");
+});
+
+describe("between sign-in and sign-up", () => {
+  it("goes along both ways", async () => {
+    arriveAt(`/login${FROM_HALL}`);
+    render(<LoginPageClient />);
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", `/signup${FROM_HALL}`);
+    await openSignup(FROM_HALL);
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `/login${FROM_HALL}`);
+  });
+
+  it.each(["", "?callbackUrl=https%3A%2F%2Fevil.example%2Fx", "?callbackUrl=%2F%2Fevil.example"])(
+    "stays plain without one of our own pages (%s)",
+    async (query) => {
+      arriveAt(`/login${query}`);
+      render(<LoginPageClient />);
+      expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/signup");
+      await openSignup(query);
+      expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+    },
+  );
+});
+
+describe("onboarding ends where the visitor came from", () => {
+  it("by email", async () => {
+    await openSignup(FROM_HALL);
+    await signUpByEmail();
+    await confirmEmail();
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+  });
+
+  it("by email, when a linked wallet is asked about first", async () => {
+    h.verifyEmail.mockResolvedValue({ ...JWT, linked_wallet_count: 1 });
+    await openSignup(FROM_HALL);
+    await signUpByEmail();
+    await confirmEmail();
+    fireEvent.click(await screen.findByRole("button", { name: "It is mine" }));
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+  });
+
+  it("by wallet", async () => {
+    await openSignup(FROM_HALL);
+    type("Handle", "jo-welds");
+    press("Wallet sign-up");
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+  });
+
+  it.each(["Sign up with Google", "Sign up with X", "Sign up with GitHub"])("%s", async (name) => {
+    await openSignup(FROM_HALL);
+    press(name);
+    // A member who already has an account goes straight there.
+    expect(h.signIn).toHaveBeenCalledWith(expect.any(String), { callbackUrl: HALL });
+    await returnFromProvider();
+    press("Join the floor");
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+  });
+
+  it.each(["Continue with Google", "Continue with X", "Continue with GitHub"])(
+    "%s on the sign-in page, for someone who has no account yet",
+    async (name) => {
+      arriveAt(`/login${FROM_HALL}`);
+      render(<LoginPageClient githubEnabled />);
+      press(name);
+      await returnFromProvider();
+      press("Join the floor");
+      await movedTo("/onboarding");
+      expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+    },
+  );
+
+  it("after a sign-in that asks to confirm the email first", async () => {
+    h.login.mockRejectedValue(new BccApiError("bcc_email_not_verified", "x", 403, null));
+    arriveAt(`/login${FROM_HALL}`);
+    render(<LoginPageClient />);
+    type("Email or handle", "jo@example.com");
+    type("Password", "a-long-password");
+    press("Sign in");
+    fireEvent.click(await screen.findByRole("link", { name: /Verify your email/ }));
+    await confirmEmail();
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+  });
+});
+
+describe("an earlier page is not followed", () => {
+  it.each([
+    ["by email", async () => { await signUpByEmail(); await confirmEmail(); }],
+    ["with Google", async () => { press("Sign up with Google"); await returnFromProvider(); press("Join the floor"); }],
+  ])("a plain sign-up %s ends on the Floor", async (_name, signUp) => {
+    await openSignup(FROM_HALL);
+    press("Sign up with Google");
+    await openSignup("");
+    await signUp();
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo(NEW_MEMBER)).toBeNull();
+  });
+
+  it("handed over once: the next account in this tab doesn't get it", async () => {
+    await openSignup(FROM_HALL);
+    await signUpByEmail();
+    await confirmEmail();
+    await movedTo("/onboarding");
+    h.getSession.mockResolvedValue({ user: { id: "5000" } });
+    arriveAt("/verify-email?token=from-another-email");
+    render(<VerifyEmailPage />);
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo("5000")).toBeNull();
+  });
+});
+
+describe("back to sign-in from the steps in between", () => {
+  it("from confirming the email", async () => {
+    await openSignup(FROM_HALL);
+    await signUpByEmail();
+    h.verifyEmail.mockRejectedValue(new BccApiError("bcc_already_verified", "x", 409, null));
+    await confirmEmail();
+    await screen.findByRole("heading", { name: "Already verified" });
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `/login${FROM_HALL}`);
+  });
+
+  it("from choosing a handle, also when it took too long", async () => {
+    await openSignup(FROM_HALL);
+    press("Sign up with Google");
+    await returnFromProvider();
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", `/login${FROM_HALL}`);
+    h.oauthComplete.mockRejectedValue(new BccApiError("bcc_invalid_oauth_token", "x", 400, null));
+    press("Join the floor");
+    await screen.findByRole("heading", { name: "Session expired" });
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", `/login${FROM_HALL}`);
+  });
+});

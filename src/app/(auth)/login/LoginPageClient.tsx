@@ -40,7 +40,8 @@ import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/aut
 import { loginCaptchaChallenge, type LoginCaptchaChallenge } from "@/lib/auth/login-captcha";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
 import { safeCallbackPath } from "@/lib/auth/safe-callback";
-import { writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
+import { signUpHref } from "@/lib/auth/sign-in-link";
+import { rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { stashChallengeToken } from "@/lib/auth/two-factor-challenge";
 
 const ERROR_COPY: Record<string, string> = {
@@ -229,6 +230,8 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
         focusAfterRender(ERROR_ID);
       }
       if (code === "bcc_email_not_verified") {
+        // Confirming the email signs them in, on another page.
+        if (safeCallback !== null) rememberSignupReturnTo(safeCallback);
         // An address has something before its "@"; "@anvil" is a handle
         // (the resend endpoint ignores one leading "@").
         const typed = identifier.trim();
@@ -254,16 +257,17 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
         footer={
           <>
             New to BCC?{" "}
-            <Link href="/signup">Create an account</Link>
+            <Link href={signUpHref(safeCallback)}>Create an account</Link>
           </>
         }
       >
         {/* SSO — returning login lands on the Floor; new SSO users still
-            reach onboarding via complete-profile's own redirect. */}
-        <SSOButton provider="google"  mode="login" callbackUrl={safeCallback ?? "/"} />
-        <SSOButton provider="twitter" mode="login" callbackUrl={safeCallback ?? "/"} />
+            reach onboarding via complete-profile's own redirect, and get to
+            the page they came from when it finishes. */}
+        <SSOButton provider="google"  mode="login" callbackUrl={safeCallback ?? "/"} onStart={() => rememberSignupReturnTo(safeCallback)} />
+        <SSOButton provider="twitter" mode="login" callbackUrl={safeCallback ?? "/"} onStart={() => rememberSignupReturnTo(safeCallback)} />
         {githubEnabled && (
-          <SSOButton provider="github" mode="login" callbackUrl={safeCallback ?? "/"} />
+          <SSOButton provider="github" mode="login" callbackUrl={safeCallback ?? "/"} onStart={() => rememberSignupReturnTo(safeCallback)} />
         )}
 
         <AuthDivider />
