@@ -45,7 +45,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     description: "Oldcat moved to a new validator in December 2026, and the old one has stopped. See how to tell them apart and what to do if your ATOM is still there.",
     paragraphs: [
       { text: "Oldcat moved in December 2026. If you staked with Oldcat before then, look at where your ATOM is now. The old validator has stopped, and ATOM that's still staked with it earns nothing. Its name on the chain now asks people to switch to the new one." },
-      { text: "This page is about the new one, ending in fzjz53. The old one ends in ms63vn. Both carry the same website and the same profile text: \"A cat living in HK\", which is Hong Kong. We didn't find either address on the website itself. The commission can go up to 20%, by one point a day at most." },
+      { text: "This page is about the new one, ending in fzjz53. The old one ends in ms63vn. Both carry the same website and the same profile text: \"A cat living in HK\", which is Hong Kong. On 28 December 2026 the website still led to the old validator, so don't use its link. The commission can go up to 20%, by one point a day at most." },
     ],
     recordSentence: "The chain's record shows that this new validator was locked out and couldn't return before 24 December 2026. It also shows one stake cut, of 0.01%.",
     questions: [
@@ -281,7 +281,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     description: "Asterlane used to be called SpaceStake. See how to check that you have the right validator, how high its commission can go, and its record.",
     paragraphs: [
       { text: "Asterlane used to be called SpaceStake, and its guide warns that some wallets may still show the old name. It's the same validator: a new name doesn't change the address, and the ATOM of people who stake here stays where it was. So look at the address, not the name. This one ends in l86uea." },
-      { text: "Its commission can't go above 10%, and it can add one point a day at most. Asterlane can also add your rewards to your stake every four hours, if you allow that in REStake. ECO Stake's public list, which REStake works with, has this address." },
+      { text: "Its commission can't go above 10%, and it can add one point a day at most. ECO Stake, another validator, keeps a public list of validators, and it has this address too." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 19 November 2026. It also shows three stake cuts, each of 0.01%.",
     questions: [
@@ -360,7 +360,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     questions: [
       {
         question: "Is it a problem that a validator doesn't say who runs it?",
-        answer: "It doesn't have to be, and your ATOM stays in your own wallet's name either way. But if something goes wrong, you won't know whom to ask.",
+        answer: "It doesn't have to be, and your ATOM stays in your own wallet's name either way. But you know less about whom you're dealing with. This validator's record on the chain does have an email address, so you can ask before you stake.",
       },
     ],
     links: [
@@ -451,7 +451,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     title: "Vortex.live: Cosmos Hub validator commission and rank",
     description: "Vortex.live comes from crypto mining and also gives courses and talks. See how mining and staking differ, and what it charges on Cosmos Hub.",
     paragraphs: [
-      { text: "Vortex.live comes from mining. It has worked with miners since 2015, it says, and later began to run validators as well. It also teaches: it gives courses and talks, and shares written guides that anyone may use." },
+      { text: "Vortex.live comes from mining. It has worked with miners since 2015, it says, and it runs validators on a number of networks. It also teaches: it gives courses and talks, and shares written guides that anyone may use." },
       { text: "The name carries a Swiss flag, but we found no address or company name on the site to go with it. Its commission can go up to 20%, by one point a day at most. We didn't find this validator's address, ending in lqe6m5, on the site either." },
     ],
     questions: [
@@ -524,14 +524,14 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     title: "Atlas Staking: Cosmos Hub validator commission and rank",
     description: "Atlas Staking's profile still offers its commission back \"until Q2 2026\". See what's left of that offer and how its commission can move.",
     paragraphs: [
-      { text: "One offer in Atlas Staking's profile has run out. It promises people their whole commission back \"until Q2 2026\", and that time has passed. A second part runs until 2030, but only for people who hold what it calls its Hub inscription, a kind of digital collectible. We found no rules for either on its site." },
+      { text: "One offer in Atlas Staking's profile has run out. It promises people their whole commission back \"until Q2 2026\", and that time has passed. The profile also promises it until 2030 for some, but Atlas's own page says that offer has ended too. A few places until 2028 may be left, it says, for people who stake at least 1,000 ATOM." },
       { text: "What the site does have is an app where you can stake with Atlas on Cosmos Hub and other networks, from your own wallet. The machines stand in Amsterdam, and Atlas says it owns them. The commission can go up to 20%, by one point a day at most. The app contains this validator's address, ending in vn46j3." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 6 September 2025. It also shows two stake cuts, each of 0.01%.",
     questions: [
       {
         question: "Will I get my commission back here?",
-        answer: "Don't count on it. The part that was for everyone ended in 2026 by its own words. If you hold the collectible, ask Atlas how you get paid before you stake.",
+        answer: "Don't count on it. The original offer has ended, Atlas says. If you're thinking about a place until 2028, ask before you stake whether any are left and how you get paid. The refund stops while your stake is below the minimum.",
       },
     ],
     links: [
@@ -550,7 +550,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     title: "KalpaTech: Cosmos Hub validator commission and rank",
     description: "KalpaTech wants over 90% of the power behind its validators to be green. See what it says about that, and what it charges on Cosmos Hub.",
     paragraphs: [
-      { text: "KalpaTech wants more than 90% of the power its validators use to be green. It says it runs over 30 servers in Germany and rents them from firms that hold green energy certificates. It doesn't say how close to 90% it is today." },
+      { text: "KalpaTech wants more than 90% of the power its validators use to be green. It says it runs over 30 servers with firms that hold green energy certificates, and it names Germany, Finland and the United States as places. It doesn't say how close to 90% it is today." },
       { text: "The team says it has been on Cosmos Hub since the very first block, and that it works only on networks from the Cosmos family. Its commission can go up to 20%, by one point a day at most. We didn't find this validator's address, ending in udztfe, on its site." },
     ],
     questions: [
@@ -596,16 +596,16 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     written: "28 December 2026",
     changed: "2026-12-29",
     title: "Cosmic Validator: Cosmos Hub validator commission and rank",
-    description: "Cosmic Validator makes videos that explain what's new in Cosmos. See what the \"100%\" in its name leaves out, and what it charges.",
+    description: "Cosmic Validator has a YouTube channel about Cosmos. See how old the videos are, what the \"100%\" in its name leaves out, and what it charges.",
     paragraphs: [
-      { text: "Cosmic Validator makes videos about Cosmos. Its YouTube channel covers news, upgrades and votes, on Cosmos Hub and on networks such as Injective and Celestia. If you want to know what's going on before you vote, that's a place to start." },
+      { text: "Cosmic Validator has made many videos about Cosmos. Its YouTube channel covers news, upgrades and votes, on Cosmos Hub and on networks such as Injective and Celestia. The newest one we found is from October 2024, so it won't tell you what people are voting on now." },
       { text: "Take the \"100%\" in its name with a grain of salt: it has been offline too long before. Its commission can go up to 100%, by up to ten points a day. We didn't find this validator's address, ending in g8fgh9, on its website." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 9 December 2022. It also shows three stake cuts, each of 0.01%.",
     questions: [
       {
         question: "What does \"auto-compound\" in the name mean?",
-        answer: "That your rewards can be added to your stake for you, through the tool REStake. It's off until you allow it, and you can take the permission back.",
+        answer: "That your rewards can be added to your stake for you, through the tool REStake, if you allow it. We saw no transaction from this validator's service between 29 September and 28 December 2026, so ask first whether it still runs.",
       },
     ],
     links: [
@@ -780,7 +780,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     description: "CryptoDungeon says its servers stand underground, in a place built to survive a tornado. See what that does and doesn't help against.",
     paragraphs: [
       { text: "CryptoDungeon says its servers stand underground, in a building made to withstand an F4 tornado. It also has backup power and three separate internet connections. All of that comes from its own profile on the chain, and we couldn't confirm it." },
-      { text: "Its website was empty when we opened it on 28 December 2026, so there's little else to go by. ECO Stake's public list does give this address, ending in 4djh7s, and says CryptoDungeon adds rewards to your stake once a day if you allow it in REStake. The commission can go up to 20%, by one point a day at most." },
+      { text: "The website on its record showed only adverts from a seller of web addresses when we opened it on 28 December 2026, so there's little else to go by. ECO Stake's public list does give this address, ending in 4djh7s. The commission can go up to 20%, by one point a day at most." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 11 June 2026. It also shows three stake cuts, each of 0.01%.",
     questions: [
@@ -807,7 +807,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     description: "Lavender.Five Nodes offers to pay back small stake cuts and wrote the program for it. See what that covers and what it charges here.",
     paragraphs: [
       { text: "Lavender.Five Nodes offers to pay you back after a small stake cut, and it wrote the program to do that itself. The code is online, so other validators can use it for their own people. The offer is about the small cut for being offline, not the big one for signing twice." },
-      { text: "It can also add your rewards to your stake twice a day, if you allow that in REStake. On Cosmos Hub the commission can't go above 10%, though one rise can be as much as five points. Its website lists this validator, ending in fd832j." },
+      { text: "It also offers to add your rewards to your stake for you, through the tool REStake. The chain showed no sign of that service between 29 September and 28 December 2026, so ask before you count on it. On Cosmos Hub the commission can't go above 10%, though one rise can be as much as five points. Its website lists this validator, ending in fd832j." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 9 April 2022. It also shows one stake cut, of 0.01%.",
     questions: [
@@ -884,7 +884,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     description: "Enigma made a map of the computers that keep Celestia going. See what else it builds, and how fast its Cosmos Hub commission could rise.",
     paragraphs: [
       { text: "Enigma likes to make the hidden parts of a network visible. It made a map of the computers that keep the network Celestia going, which shows what kind each one is and where it stands. It also built Hypedexer, a service for looking through everything that happens on Hyperliquid." },
-      { text: "On Cosmos Hub it can add your rewards to your stake once a day, if you allow that in REStake. ECO Stake's public list for that tool has this address, ending in ddn8fs. The commission can go up to 20%, by up to ten points a day: quicker than most validators here allow themselves." },
+      { text: "ECO Stake's public list has this address, ending in ddn8fs. It also names Enigma as a validator that adds your rewards to your stake for you, but we found no such transaction on the chain from 29 September to 28 December 2026. The commission can go up to 20%, by up to ten points a day: quicker than most validators here allow themselves." },
     ],
     questions: [
       {
@@ -908,7 +908,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     description: "Sr20de shows you how to stake ATOM step by step, with pictures. See the one tip in it you shouldn't skip, and what this validator charges.",
     paragraphs: [
       { text: "Sr20de has a page that shows how to stake ATOM with the Keplr wallet, click by click and with pictures. It has one tip that's easy to miss: don't stake everything. Keep 0.1 ATOM back, or you may have nothing left to pay the network's fees." },
-      { text: "The same site has guides in English and Russian for people who run their own computers in a network. Sr20de can add your rewards to your stake every hour, if you allow that in REStake. The commission can go up to 20%, by up to five points a day. The guide gives this address, ending in pwdccl." },
+      { text: "The same site has guides in English and Russian for people who run their own computers in a network. The commission can go up to 20%, by up to five points a day. The guide gives this address, ending in pwdccl." },
     ],
     questions: [
       {
