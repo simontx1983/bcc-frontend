@@ -11,8 +11,8 @@
  *
  * Writes (the member's own side): accept and decline an invite, leave a
  * team, and set the public-visibility choice. An accept refreshes the
- * invites, that page's team and "my teams"; a decline refreshes the
- * invites; leaving marks the team, "my teams" and
+ * invites, that page's team, "my teams" and the pages the member runs; a
+ * decline refreshes the invites; leaving marks the team, "my teams" and
  * the pages the member runs stale. A 409 or 404 on
  * an invite means it changed under the viewer, so the invites refresh then.
  *
@@ -97,27 +97,26 @@ export function useValidatorTeam(pageId: number) {
   });
 }
 
-export function useMyValidatorTeams(options: { enabled?: boolean } = {}) {
+export function useMyValidatorTeams() {
   return useInfiniteQuery<MyValidatorTeamsResponse, BccApiError, InfiniteData<MyValidatorTeamsResponse>, QueryKey, string | null>({
     queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY,
     initialPageParam: null,
     queryFn: ({ pageParam, signal }) => getMyValidatorTeams({ limit: 25, ...(pageParam !== null ? { cursor: pageParam } : {}) }, signal),
     getNextPageParam: nextTeamCursor,
-    enabled: options.enabled ?? true,
     staleTime: 15_000,
     retry: retryTeamRead,
     retryDelay: rateLimitedRetryDelay,
   });
 }
 
-export function useMyTeamInvites(options: { enabled?: boolean } = {}) {
+export function useMyTeamInvites(options: { enabled?: boolean; staleTime?: number } = {}) {
   return useInfiniteQuery<MyTeamInvitesResponse, BccApiError, InfiniteData<MyTeamInvitesResponse>, QueryKey, string | null>({
     queryKey: MY_TEAM_INVITES_QUERY_KEY,
     initialPageParam: null,
     queryFn: ({ pageParam, signal }) => getMyTeamInvites({ limit: 25, ...(pageParam !== null ? { cursor: pageParam } : {}) }, signal),
     getNextPageParam: nextTeamCursor,
     enabled: options.enabled ?? true,
-    staleTime: 15_000,
+    staleTime: options.staleTime ?? 15_000,
     retry: retryTeamRead,
     retryDelay: rateLimitedRetryDelay,
   });
@@ -131,23 +130,24 @@ function refreshInvites(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: MY_TEAM_INVITES_QUERY_KEY });
 }
 
-/** Accept: my invites drop the row, and that page's team now includes the viewer. */
+/**
+ * Accept: my invites drop the row, that page's team now includes the viewer,
+ * and the seat is a row in "my teams" and in the pages the member runs.
+ */
 export function useAcceptTeamInvite() {
   const queryClient = useQueryClient();
+  const refreshSeat = (pageId: number) => {
+    refreshInvites(queryClient);
+    void queryClient.invalidateQueries({ queryKey: teamPageKey(pageId) });
+    void queryClient.invalidateQueries({ queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
+  };
   return useMutation<ValidatorTeamMembershipResponse, BccApiError, { membershipId: number; pageId: number }>({
     mutationFn: ({ membershipId }) => acceptTeamInvite(membershipId),
-    onSuccess: (_res, { pageId }) => {
-      refreshInvites(queryClient);
-      void queryClient.invalidateQueries({ queryKey: teamPageKey(pageId) });
-      void queryClient.invalidateQueries({ queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY });
-    },
+    onSuccess: (_res, { pageId }) => refreshSeat(pageId),
     onError: (err, { pageId }) => {
       if (isCode(err, "bcc_conflict") || isCode(err, "bcc_not_found")) refreshInvites(queryClient);
-      if (isCommittedValidatorResult(err)) {
-        refreshInvites(queryClient);
-        void queryClient.invalidateQueries({ queryKey: teamPageKey(pageId) });
-        void queryClient.invalidateQueries({ queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY });
-      }
+      if (isCommittedValidatorResult(err)) refreshSeat(pageId);
     },
   });
 }
