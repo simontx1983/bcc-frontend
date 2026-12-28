@@ -43,10 +43,12 @@
  * not 1.4.3, and none carries a glyph or label.
  */
 
-import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
+
+import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 const CSS = read("src/app/globals.css");
@@ -94,9 +96,9 @@ const TSX_CONSUMERS = [
 ] as const;
 
 /** Every component and helper, tests left out. */
-const SOURCES = readdirSync(resolve(process.cwd(), "src"), { recursive: true, encoding: "utf-8" })
-  .filter((f) => /\.tsx?$/.test(f) && !/\.(test|testing)\.tsx?$/.test(f))
-  .map((f) => join("src", f));
+const SOURCES = sourceFiles().filter(
+  (f) => isScript(f.rel) && !isTestFile(f.rel) && !f.rel.includes(".testing."),
+);
 
 /** A solid accent fill: as a class in either spelling, or in a `style`. */
 const ACCENT_CLASS = /\bbg-(?:bcc-accent(?:-light)?(?![-\w])|\[var\(--bcc-accent(?:-light)?\)\])/;
@@ -227,8 +229,7 @@ describe("the reconciled consumer set", () => {
     const onClass: string[] = [];
     const onStyle: string[] = [];
     let fills = 0;
-    for (const file of SOURCES) {
-      const src = read(file);
+    for (const { rel: file, code: src } of SOURCES) {
       for (const [literal] of src.matchAll(/"[^"\n]*"|`[^`]*`/g)) {
         if (!ACCENT_CLASS.test(literal)) continue;
         fills += 1;
