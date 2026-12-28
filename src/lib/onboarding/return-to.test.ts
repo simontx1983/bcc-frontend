@@ -7,8 +7,13 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { clearViewerStorage } from "@/lib/auth/viewer-storage";
 import {
+  carrySignupReturnTo,
   ONBOARDING_RETURN_TO_KEY,
+  readSignupReturnTo,
+  rememberSignupReturnTo,
+  SIGNUP_RETURN_TO_KEY,
   takeOnboardingReturnTo,
   writeOnboardingReturnTo,
 } from "@/lib/onboarding/return-to";
@@ -55,5 +60,20 @@ describe("onboarding return-to", () => {
     expect(Object.keys(window.sessionStorage)).toEqual([]);
     window.sessionStorage.setItem(`${ONBOARDING_RETURN_TO_KEY}::anon`, "/v/atlas");
     expect(takeOnboardingReturnTo(scope)).toBeNull();
+  });
+});
+
+describe("before the account exists", () => {
+  it("a tampered stored value is refused on read", () => {
+    window.sessionStorage.setItem(SIGNUP_RETURN_TO_KEY, "//evil.example");
+    expect(readSignupReturnTo()).toBeNull();
+    carrySignupReturnTo("7");
+    expect(takeOnboardingReturnTo("7")).toBeNull();
+  });
+
+  it("a sign-out clears it", () => {
+    rememberSignupReturnTo("/v/atlas");
+    clearViewerStorage("7");
+    expect(readSignupReturnTo()).toBeNull();
   });
 });

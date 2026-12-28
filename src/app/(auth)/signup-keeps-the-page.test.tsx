@@ -60,6 +60,7 @@ const { PROVIDER_TOKEN_COOKIE, PROVIDER_TOKEN_COOKIE_PATH, providerHandoffCookie
   "@/lib/auth/provider-token-handoff"
 );
 const { takeOnboardingReturnTo } = await import("@/lib/onboarding/return-to");
+const { readSignupProvider } = await import("@/lib/onboarding/signup-provider");
 
 const HALL = "/communities/cosmos-hall?tab=members";
 const FROM_HALL = `?callbackUrl=${encodeURIComponent(HALL)}`;
@@ -148,6 +149,8 @@ describe("between sign-in and sign-up", () => {
       expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/signup");
       await openSignup(query);
       expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+      press("Sign up with Google");
+      expect(h.signIn).toHaveBeenCalledWith("google", { callbackUrl: "/onboarding" });
     },
   );
 });
@@ -188,6 +191,8 @@ describe("onboarding ends where the visitor came from", () => {
     press("Join the floor");
     await movedTo("/onboarding");
     expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+    // The provider confirmed the email, so onboarding has none to ask about.
+    expect(readSignupProvider(NEW_MEMBER)).toBeNull();
   });
 
   it.each(["Continue with Google", "Continue with X", "Continue with GitHub"])(
@@ -203,9 +208,13 @@ describe("onboarding ends where the visitor came from", () => {
     },
   );
 
-  it("after a sign-in that asks to confirm the email first", async () => {
+  it.each([
+    ["the sign-in page came from there", () => {}, FROM_HALL],
+    ["the sign-up before it did", async () => { await openSignup(FROM_HALL); await signUpByEmail(); }, ""],
+  ])("after a sign-in that asks to confirm the email first, when %s", async (_name, before, query) => {
+    await before();
     h.login.mockRejectedValue(new BccApiError("bcc_email_not_verified", "x", 403, null));
-    arriveAt(`/login${FROM_HALL}`);
+    arriveAt(`/login${query}`);
     render(<LoginPageClient />);
     type("Email or handle", "jo@example.com");
     type("Password", "a-long-password");
