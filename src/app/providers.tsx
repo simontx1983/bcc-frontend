@@ -18,7 +18,7 @@ import { FingerprintReporter } from "@/components/system/FingerprintReporter";
 import { BadgesProvider } from "@/hooks/useBadges";
 import { retryTransientRead, transientRetryDelay } from "@/lib/api/errors";
 import { ArrivalWindowPending } from "@/lib/arrival-window";
-import { dropExpiredReturnTo } from "@/lib/onboarding/return-to";
+import { tidySignupReturnTo } from "@/lib/onboarding/return-to";
 
 // Code-split — the modal renders null for most sessions (only fires on
 // the post-auth eligible-communities activation moment), so its chunk
@@ -80,7 +80,8 @@ export function Providers({
   session: Session | null;
 }) {
   const [queryClient] = useState(createQueryClient);
-  useEffect(dropExpiredReturnTo, []);
+  const signedIn = session !== null;
+  useEffect(() => tidySignupReturnTo(signedIn), [signedIn]);
 
   return (
     <SessionProvider session={session}>

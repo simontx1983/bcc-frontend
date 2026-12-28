@@ -32,8 +32,9 @@
  * is for one person and one day: it carries a check value made from the
  * path and the handle, never the handle itself, and is used only when the
  * confirmed account has that handle. It goes when it is used, when anybody
- * signs in on this browser (the arrival sweep, lib/auth/viewer-scope), when
- * another sign-up starts, and once the day is over (`dropExpiredReturnTo`).
+ * signs in on this browser (`clearCrossViewerStorage`) or loads a page signed
+ * in, when another sign-up starts, and once the day is over
+ * (`tidySignupReturnTo`). A signed-out page load leaves it alone.
  */
 
 import type { Route } from "next";
@@ -166,8 +167,15 @@ export async function keepForEmailLink(path: string | null, handle: string): Pro
   }
 }
 
-/** On every page load, so a sign-up that was never finished leaves nothing after a day. */
-export function dropExpiredReturnTo(): void {
+/**
+ * On every page load, so a sign-up that was never finished leaves nothing
+ * after a day, and nothing at all once somebody is signed in here.
+ */
+export function tidySignupReturnTo(signedIn: boolean): void {
+  if (signedIn) {
+    rememberSignupReturnTo(null);
+    return;
+  }
   readKept("localStorage");
   readKept("sessionStorage");
 }

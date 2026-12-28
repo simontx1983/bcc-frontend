@@ -41,6 +41,7 @@ import {
   isLegacyUnscopedKey,
   type ViewerScope,
 } from "@/lib/auth/viewer-scope";
+import { SIGNUP_RETURN_TO_KEY } from "@/lib/onboarding/return-to";
 
 /**
  * Cleared on sign-out / viewer switch. Anything identifying a person,
@@ -117,7 +118,7 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   // The same page before the account exists: while the email is confirmed
   // (also in localStorage, for a day), or while the visitor is at Google, X
   // or GitHub.
-  "bcc:signup-return-to",
+  SIGNUP_RETURN_TO_KEY,
   // An operator's unsaved description of their validator
   // (`lib/validators/kept-description`), in sessionStorage. It is unpublished
   // text, so a sign-out or viewer switch clears it.
@@ -168,8 +169,8 @@ function isViewerScoped(key: string, scope: ViewerScope): boolean {
 }
 
 /**
- * Viewer ARRIVAL sweep: remove what an older version left UNSCOPED, and
- * nothing else.
+ * Viewer ARRIVAL sweep: remove what an older version left UNSCOPED, and the
+ * page an unfinished sign-up came from. Nothing else.
  *
  * This used to delete a fixed list of keys outright, because those keys
  * were shared by every viewer and so would be read back and shown to
@@ -189,9 +190,14 @@ function isViewerScoped(key: string, scope: ViewerScope): boolean {
  *     out. Nothing displays them, and nothing in the app reads across
  *     scopes — but they are still there for anyone inspecting this
  *     browser's storage, which scoping never claimed to prevent.
+ *
+ * The sign-up's page has no account to be scoped to yet, and whoever signs in
+ * first may be somebody else. It is not a legacy key: those also go on a
+ * signed-out page load, and the link in the confirmation email and the way
+ * back from Google are both one.
  */
 export function clearCrossViewerStorage(): StoragePurgeOutcome {
-  return sweep(isLegacyUnscopedKey);
+  return sweep((key) => isLegacyUnscopedKey(key) || key === SIGNUP_RETURN_TO_KEY);
 }
 
 /**

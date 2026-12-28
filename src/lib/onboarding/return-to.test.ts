@@ -9,7 +9,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { clearCrossViewerStorage, clearViewerStorage } from "@/lib/auth/viewer-storage";
 import {
-  dropExpiredReturnTo,
   keepForEmailLink,
   ONBOARDING_RETURN_TO_KEY,
   readSignupReturnTo,
@@ -17,6 +16,7 @@ import {
   rememberSignupReturnTo,
   SIGNUP_RETURN_TO_KEY,
   takeSignupReturnTo,
+  tidySignupReturnTo,
   takeOnboardingReturnTo,
   writeOnboardingReturnTo,
 } from "@/lib/onboarding/return-to";
@@ -108,6 +108,7 @@ describe("before the account exists", () => {
 
   it.each([
     ["somebody signs in", () => clearCrossViewerStorage()],
+    ["a page is loaded signed in", () => tidySignupReturnTo(true)],
     ["somebody signs out", () => clearViewerStorage("7")],
     ["another sign-up starts", () => rememberSignupReturnTo(null)],
   ])("is gone when %s", async (_name, happens) => {
@@ -133,11 +134,11 @@ describe("before the account exists", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: 1_800_000_000_000 });
     await signUp({ newTab: false });
     vi.setSystemTime(1_800_000_000_000 + DAY - 1);
-    dropExpiredReturnTo();
+    tidySignupReturnTo(false);
     expect(inBrowser()).not.toBeNull();
     expect(readSignupReturnTo()).toBe("/v/atlas");
     vi.setSystemTime(1_800_000_000_000 + DAY);
-    dropExpiredReturnTo();
+    tidySignupReturnTo(false);
     expect([inBrowser(), inTab()]).toEqual([null, null]);
     await signUp({ newTab: false });
     vi.setSystemTime(1_800_000_000_000 + 2 * DAY);
@@ -151,7 +152,7 @@ describe("before the account exists", () => {
     const value = raw.replace("U9", String(Date.now() + 9 * DAY)).replace("U", String(Date.now() + 1000));
     window.sessionStorage.setItem(SIGNUP_RETURN_TO_KEY, value);
     window.localStorage.setItem(SIGNUP_RETURN_TO_KEY, value);
-    dropExpiredReturnTo();
+    tidySignupReturnTo(false);
     expect([inBrowser(), inTab()]).toEqual([null, null]);
   });
 
