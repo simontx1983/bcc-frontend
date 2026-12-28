@@ -22,6 +22,12 @@ export const FEEDBACK_COPY = {
   back: "Go back",
   pickKind: "Pick one of the four first.",
   writeSomething: "Write a few words first.",
+  failed: "Couldn't send your feedback. Your text is still here. Try again.",
+  tooFast: "That was a lot at once. Wait a few minutes, then send it again. Your text is still here.",
+  dailyLimit: "You've sent as much as we can take in one day. Your text is still here. Try again tomorrow.",
+  signedOut: "Your session expired. Sign in again, then send. Your text is still here.",
+  suspended: "Your account is suspended, so you can't send feedback here. Write to us on the",
+  suspendedLink: "contact page",
 } as const;
 
 export const FEEDBACK_KINDS: ReadonlyArray<{

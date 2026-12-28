@@ -5,6 +5,7 @@
  *
  * Contains:
  *   - Newest members widget
+ *   - Feedback box (reads nothing)
  *   - Trending hashtags widget
  *   - Suggested members widget
  *
@@ -86,7 +87,7 @@ function NewestMembersSkeleton() {
     <div className="bcc-widget">
       <div className="bcc-widget-head">Newest Members</div>
       <div className="bcc-widget-body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <Skeleton className="h-9" count={3} />
+        <Skeleton className="h-9" count={NEWEST_MEMBERS_COUNT} />
       </div>
     </div>
   );

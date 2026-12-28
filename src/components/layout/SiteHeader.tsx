@@ -38,6 +38,7 @@ import dynamic from "next/dynamic";
 
 import { Avatar } from "@/components/identity/Avatar";
 import { FEEDBACK_COPY } from "@/lib/feedback/copy";
+import { rememberFeedbackOrigin } from "@/lib/feedback/feedback-path";
 import { OpenCasesPill, youItemHref, youItemsFor } from "@/components/layout/nav-items";
 import { ConversationsPanel } from "@/components/messages/ConversationsPanel";
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
@@ -353,6 +354,7 @@ function menuItemStyle(color: string): React.CSSProperties {
 const ICON_SLOT: React.CSSProperties = { width: 16, height: 16, flexShrink: 0, opacity: 0.8 };
 
 function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSignOut, anchorRef }: AvatarDropdownProps) {
+  const pathname = usePathname();
   const dropRef = useRef<HTMLDivElement>(null);
   useModalDismiss(dropRef, anchorRef, onClose, { menu: true });
   // The dropdown mounts only while open, so this asks nothing on page load.
@@ -442,7 +444,7 @@ function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSi
           <span style={ICON_SLOT}><MessageSquareHeart size={16} strokeWidth={1.8} aria-hidden /></span>
           {FEEDBACK_COPY.open}
         </>
-      ))}
+      ), () => rememberFeedbackOrigin(pathname))}
 
       {canModerate && (
         <div role="group" aria-labelledby={ADMIN_GROUP_LABEL_ID}>

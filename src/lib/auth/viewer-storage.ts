@@ -118,6 +118,9 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   // (`lib/validators/kept-description`), in sessionStorage. It is unpublished
   // text, so a sign-out or viewer switch clears it.
   "bcc.validator.description",
+  // Feedback that is written but not sent (`lib/feedback/kept-feedback`), in
+  // sessionStorage. It is unsent text, so a sign-out or viewer switch clears it.
+  "bcc.feedback.draft",
 ];
 
 /**

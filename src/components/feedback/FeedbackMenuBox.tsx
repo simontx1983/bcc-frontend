@@ -3,15 +3,21 @@
 import { ChevronRight, MessageSquareHeart } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { FEEDBACK_COPY } from "@/lib/feedback/copy";
+import { rememberFeedbackOrigin } from "@/lib/feedback/feedback-path";
 
 /** The feedback box in the phone menu. It opens a page, not a window. */
-export function FeedbackMenuBox({ signedIn, onClick }: { signedIn: boolean; onClick: () => void }) {
+export function FeedbackMenuBox({ signedIn, onNavigate }: { signedIn: boolean; onNavigate: () => void }) {
+  const pathname = usePathname();
   return (
     <Link
       href={(signedIn ? "/feedback" : "/contact") as Route}
-      onClick={onClick}
+      onClick={() => {
+        rememberFeedbackOrigin(pathname);
+        onNavigate();
+      }}
       className="mx-3 my-2 flex min-h-[56px] items-center gap-3 rounded-bcc-md border border-bcc-accent bg-bcc-surface-raised px-3 py-2 no-underline"
     >
       <MessageSquareHeart size={20} strokeWidth={1.7} aria-hidden className="shrink-0 text-bcc-accent-text" />

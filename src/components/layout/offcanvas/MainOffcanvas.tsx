@@ -315,7 +315,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
             ))}
           </nav>
 
-          <FeedbackMenuBox signedIn={signedIn} onClick={onClose} />
+          <FeedbackMenuBox signedIn={signedIn} onNavigate={onClose} />
 
           {/* You — the avatar menu's items, for phones. Signed in only. */}
           {handle !== null && (
