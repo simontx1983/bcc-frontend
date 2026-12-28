@@ -308,13 +308,32 @@ describe("REMOVE YOUR REVIEW confirms in the app's dialog", () => {
     />
   );
   const open = () => fireEvent.click(button("REMOVE YOUR REVIEW"));
-  const body = REMOVE_REVIEW_COPY.body("Example Validator");
+  const body = REMOVE_REVIEW_COPY.body("Example Validator", "its");
 
   it("opens the dialog and sends nothing yet", () => {
     render(wrap(callout()));
     open();
     expect(dialog(REMOVE_REVIEW_COPY.title)).toHaveTextContent(body);
     expect(api.removeReview).not.toHaveBeenCalled();
+  });
+
+  it("says their trust for a person", () => {
+    render(
+      wrap(
+        <ReviewCallout
+          target={{ kind: "member", userId: 42, removePageId: 9042 }}
+          pageName="Mara Quinn"
+          canReview
+          unlockHint={null}
+          hasReviewed
+          viewerAuthed
+        />,
+      ),
+    );
+    open();
+    expect(dialog(REMOVE_REVIEW_COPY.title)).toHaveTextContent(
+      "Your review of Mara Quinn will be deleted, including what you wrote, and will stop counting toward their trust.",
+    );
   });
 
   it("Keep review and Escape close it and send nothing", async () => {
@@ -502,8 +521,11 @@ describe("the dialogs' approved wording", () => {
 
   it("review", () => {
     expect(REMOVE_REVIEW_COPY.title).toBe("Remove your review?");
-    expect(REMOVE_REVIEW_COPY.body("{page}")).toBe(
+    expect(REMOVE_REVIEW_COPY.body("{page}", "its")).toBe(
       "Your review of {page} will be deleted, including what you wrote, and will stop counting toward its trust.",
+    );
+    expect(REMOVE_REVIEW_COPY.body("{member}", "their")).toBe(
+      "Your review of {member} will be deleted, including what you wrote, and will stop counting toward their trust.",
     );
     expect([REMOVE_REVIEW_COPY.cancel, REMOVE_REVIEW_COPY.confirm, REMOVE_REVIEW_COPY.retry]).toEqual([
       "Keep review",

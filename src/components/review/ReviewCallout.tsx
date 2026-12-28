@@ -81,8 +81,8 @@ export type ReviewCalloutTarget =
  */
 export const REMOVE_REVIEW_COPY = {
   title: "Remove your review?",
-  body: (pageName: string) =>
-    `Your review of ${pageName} will be deleted, including what you wrote, and will stop counting toward its trust.`,
+  body: (name: string, whose: "its" | "their") =>
+    `Your review of ${name} will be deleted, including what you wrote, and will stop counting toward ${whose} trust.`,
   confirm: "Remove review",
   cancel: "Keep review",
   retry: "Try again",
@@ -253,7 +253,7 @@ export function useReviewAction({
           {confirmingRemove && (
             <ConfirmDialog
               title={REMOVE_REVIEW_COPY.title}
-              body={REMOVE_REVIEW_COPY.body(pageName)}
+              body={REMOVE_REVIEW_COPY.body(pageName, target.kind === "member" ? "their" : "its")}
               confirmLabel={REMOVE_REVIEW_COPY.confirm}
               cancelLabel={REMOVE_REVIEW_COPY.cancel}
               retryLabel={REMOVE_REVIEW_COPY.retry}
