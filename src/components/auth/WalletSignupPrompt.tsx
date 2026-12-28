@@ -173,7 +173,9 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
           // the call site stays honest if the modal is ever reused. The
           // account-created marker is what counts, and it is sent on the
           // next allowed page.
-          onStart={() => { captureAnalyticsEvent("signup_started", { method: "wallet" }); }}
+          onStart={(accountPicked) => {
+            if (!accountPicked) captureAnalyticsEvent("signup_started", { method: "wallet" });
+          }}
           onSuccess={() => {
             noteSignupCompleted("wallet");
             void (async () => {

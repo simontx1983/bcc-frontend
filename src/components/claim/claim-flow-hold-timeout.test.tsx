@@ -126,7 +126,7 @@ describe("a wallet that never answers", () => {
     const closeAnyway = screen.getByRole("button", { name: "CLOSE ANYWAY" });
     expect(closeAnyway).toBeEnabled();
     expect(screen.getByRole("button", { name: "Close" })).toBeEnabled();
-    expect(screen.getByText(/Still waiting on Keplr/)).toBeInTheDocument();
+    expect(screen.getByText(/Still waiting on Keplr.*links and claims nothing/)).toBeInTheDocument();
 
     fireEvent.click(closeAnyway);
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -158,6 +158,34 @@ describe("a wallet that never answers", () => {
 });
 
 describe("a closed or superseded attempt never finishes out of sight", () => {
+  it("while the claim itself is on its way, the note says it may still go through", async () => {
+    vi.useFakeTimers();
+    claimPage.mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(await toSignStep());
+    await flush();
+    expect(claimPage).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByRole("button", { name: "CLOSE ANYWAY" })).toBeEnabled();
+    expect(screen.getByText("Still working. If you close this now, the claim may still go through.")).toBeInTheDocument();
+    expect(screen.queryByText(/Still waiting on|claims nothing/)).toBeNull();
+  });
+
+  it("a retry waits for the wallet again, and says so again", async () => {
+    vi.useFakeTimers();
+    linkWallet.mockRejectedValueOnce(new BccApiError("bcc_forbidden", "x", 403, null));
+    fireEvent.click(await toSignStep());
+    await flush();
+    signKeplrChallenge.mockReturnValueOnce(new Promise(() => undefined));
+    fireEvent.click(screen.getByRole("button", { name: "RETRY SIGNATURE" }));
+    await flush();
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByText(/Still waiting on Keplr/)).toBeInTheDocument();
+  });
+
   it("CLOSE ANYWAY, then approving in the wallet: no link, no claim", async () => {
     vi.useFakeTimers();
     let approveLate: (v: unknown) => void = () => undefined;
@@ -210,6 +238,13 @@ describe("a closed or superseded attempt never finishes out of sight", () => {
     await act(async () => {
       vi.advanceTimersByTime(30_000);
     });
+    // The wallet has answered, so the note no longer speaks about it.
+    expect(screen.queryByText(/Still waiting on|claims nothing/)).toBeNull();
+    expect(
+      screen.getByText(
+        "Still working. If you close this now, the wallet may still be added to your account, but the page isn't claimed.",
+      ),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "CLOSE ANYWAY" }));
     finishLink({ wallet_link_id: 9, chain_slug: "cosmos", chain_name: "Cosmos Hub", address: "cosmos1abc" });
     await flush();

@@ -372,9 +372,10 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
           {...(displayName.trim() !== "" ? { displayName } : {})}
           {...(email.trim() !== "" ? { email: email.trim() } : {})}
           disabled={!handleValid || submitting || emailMalformed}
-          onStart={() => {
+          onStart={(accountPicked) => {
             walletSignupEmail.current = email.trim();
-            captureAnalyticsEvent("signup_started", { method: "wallet" });
+            // Picking an account goes on with the same start.
+            if (!accountPicked) captureAnalyticsEvent("signup_started", { method: "wallet" });
           }}
           onSuccess={() => {
             // The account now exists. /signup is allowed, but the event

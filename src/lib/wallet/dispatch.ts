@@ -57,6 +57,7 @@ import {
 } from "@/lib/wallet/polkadot";
 
 import { findWalletChain, type WalletChainType } from "./chain-catalog";
+import { WalletTimeoutError, withWalletTimeout } from "./request-limit";
 
 // ─────────────────────────────────────────────────────────────────────
 // Public surface
@@ -96,17 +97,31 @@ export interface WalletSignature {
 }
 
 /**
- * Connect to (or re-use) the provider that handles `chainType` and
- * return the active signer address.
+ * The accounts to choose from, or null when there is nothing to choose: only
+ * Polkadot wallets hand over several accounts at once.
  */
-export async function connectWallet(
+export function accountChoice(connection: WalletConnection): NonNullable<WalletConnection["accounts"]> | null {
+  return connection.accounts !== undefined && connection.accounts.length > 1 ? connection.accounts : null;
+}
+
+/**
+ * Connect to (or re-use) the provider that handles `chainType` and
+ * return the active signer address. Gives up after 90 seconds
+ * ({@link withWalletTimeout}).
+ */
+export function connectWallet(chainSlug: string, chainType: WalletChainType): Promise<WalletConnection> {
+  return withWalletTimeout((ended) => connectProvider(chainSlug, chainType, ended));
+}
+
+async function connectProvider(
   chainSlug: string,
   chainType: WalletChainType,
+  ended: AbortSignal,
 ): Promise<WalletConnection> {
   switch (chainType) {
     case "evm": {
       const desiredHex = findWalletChain(chainSlug)?.chainIdHex ?? "";
-      const c = await connectMetaMask(desiredHex);
+      const c = await connectMetaMask(desiredHex, ended);
       return { address: c.address, chainId: "", source: "" };
     }
     case "solana": {
@@ -128,9 +143,19 @@ export async function connectWallet(
  * Sign a UTF-8 challenge message with the wallet matching `chainType`
  * and return the bundle the BCC server's `WalletVerifier` accepts.
  *
- * Caller is responsible for calling `connectWallet` first.
+ * Caller is responsible for calling `connectWallet` first. Gives up after
+ * 90 seconds ({@link withWalletTimeout}).
  */
-export async function signWalletChallenge(
+export function signWalletChallenge(
+  chainSlug: string,
+  chainType: WalletChainType,
+  connection: WalletConnection,
+  message: string,
+): Promise<WalletSignature> {
+  return withWalletTimeout(() => signWithProvider(chainSlug, chainType, connection, message));
+}
+
+async function signWithProvider(
   chainSlug: string,
   chainType: WalletChainType,
   connection: WalletConnection,
@@ -212,6 +237,7 @@ export function walletInstallUrl(err: unknown): string | null {
  * don't have to enumerate `instanceof X || instanceof Y || ...` themselves.
  */
 export function humanizeWalletProviderError(err: unknown): string | null {
+  if (err instanceof WalletTimeoutError) return err.message;
   // Unavailable provider — each adapter authors its own copy (different
   // wallets, different install URLs); pass through verbatim.
   if (

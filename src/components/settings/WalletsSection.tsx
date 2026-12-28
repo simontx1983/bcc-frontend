@@ -36,10 +36,16 @@ import type { LinkedWallet } from "@/lib/api/types";
 import { formatShortDate } from "@/lib/format";
 import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, groupedWalletChains, resolveWalletChainSlug } from "@/lib/wallet/chain-catalog";
-import { walletHintFor } from "@/lib/wallet/dispatch";
-import { humanizeLinkError, runLinkFlow } from "@/lib/wallet/linkFlow";
-import { walletInstallUrl } from "@/lib/wallet/dispatch";
+import {
+  accountChoice,
+  connectWallet,
+  walletHintFor,
+  walletInstallUrl,
+  type WalletConnection,
+} from "@/lib/wallet/dispatch";
+import { humanizeLinkError, signLinkChallenge } from "@/lib/wallet/linkFlow";
 import type { WalletChainType } from "@/lib/wallet/chain-catalog";
+import { AccountPicker } from "@/components/wallet/AccountPicker";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { CollectionStancePanel } from "@/components/onchain/CollectionStancePanel";
 import {
@@ -314,6 +320,11 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
   /** The chain type whose wallet wasn't installed, for the phone step. */
   const [notInstalled, setNotInstalled] = useState<WalletChainType | null>(null);
 
+  /** A connected wallet with several accounts; `address` is the picked one. */
+  const [connected, setConnected] = useState<{ chainSlug: string; connection: WalletConnection } | null>(null);
+  const choosing = connected !== null && connected.chainSlug === chainSlug ? connected.connection : null;
+  const accounts = choosing !== null ? accountChoice(choosing) : null;
+
   const selectedChain = findWalletChain(chainSlug);
 
   async function run() {
@@ -327,7 +338,14 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
     setPending(true);
 
     try {
-      const linked = await runLinkFlow(selectedChain.slug, selectedChain.chainType);
+      const { slug, chainType } = selectedChain;
+      const connection = choosing ?? (await connectWallet(slug, chainType));
+      if (choosing === null && accountChoice(connection) !== null) {
+        // Several accounts: the member picks one, then presses again.
+        setConnected({ chainSlug: slug, connection });
+        return;
+      }
+      const linked = await signLinkChallenge(slug, chainType, connection);
 
       const response = await linkWallet({
         wallet_address: linked.address,
@@ -343,6 +361,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
       void queryClient.invalidateQueries({ queryKey: ["user"] });
       void queryClient.invalidateQueries({ queryKey: ["users"] });
 
+      setConnected(null);
       captureAnalyticsEvent("wallet_linked", { chain_slug: response.chain_slug });
       setSuccess(`Linked ${response.chain_name || response.chain_slug} wallet.`);
     } catch (err) {
@@ -352,6 +371,20 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
       setPending(false);
     }
   }
+
+  // Next to the chain; under the list once there are accounts to pick from.
+  const linkButton = (
+    <button
+      type="button"
+      onClick={() => {
+        void run();
+      }}
+      disabled={pending}
+      className={BUTTON_ROLE.primary}
+    >
+      {pending ? "Waiting for wallet…" : accounts !== null ? "Link this account" : "Link wallet"}
+    </button>
+  );
 
   return (
     <div className="flex flex-col gap-2 border border-bcc-border bg-bcc-surface-hover p-4">
@@ -365,7 +398,10 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           <select
             ref={chainSelectRef}
             value={chainSlug}
-            onChange={(e) => setPickedSlug(e.target.value)}
+            onChange={(e) => {
+              setPickedSlug(e.target.value);
+              setConnected(null);
+            }}
             disabled={pending}
             className="rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
           >
@@ -381,17 +417,22 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           </select>
         </label>
 
-        <button
-          type="button"
-          onClick={() => {
-            void run();
-          }}
-          disabled={pending}
-          className={BUTTON_ROLE.primary}
-        >
-          {pending ? "Waiting for wallet…" : "Link wallet"}
-        </button>
+        {accounts === null && linkButton}
       </div>
+
+      {choosing !== null && accounts !== null && (
+        <>
+          <AccountPicker
+            accounts={accounts}
+            prompt="Pick the one to link:"
+            selected={choosing.address}
+            disabled={pending}
+            onPick={(address) => setConnected({ chainSlug, connection: { ...choosing, address } })}
+            takeFocus
+          />
+          <div>{linkButton}</div>
+        </>
+      )}
 
       {selectedChain !== undefined && (
         <p
