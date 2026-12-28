@@ -101,6 +101,12 @@ describe("a failed sign-in with another service says why", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it.each(["Google", "X"])("goes away when another try starts with %s", (name) => {
+    openLogin("error=OAuthCallback");
+    fireEvent.click(screen.getByRole("button", { name: `Continue with ${name}` }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("the next sign-in clears it", async () => {
     h.login.mockReturnValue(new Promise(() => {}));
     openLogin("error=OAuthCallback");

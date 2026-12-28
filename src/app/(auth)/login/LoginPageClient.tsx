@@ -88,6 +88,17 @@ const CAPTCHA_COPY = {
   pending: "Complete the check below first.",
 } as const;
 
+/**
+ * NextAuth's client reads `error` from this page's address after a wallet
+ * sign-in, and takes an old one for a new failure. Other params stay.
+ */
+function removeErrorFromUrl(): void {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("error")) return;
+  url.searchParams.delete("error");
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
 /** `githubEnabled`: the server found both GitHub settings (lib/auth/github-signin). */
 function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   const router = useRouter();
@@ -107,12 +118,14 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   const [showPassword, setShowPassword] = useState(false);
   /**
    * NextAuth returns here with `?error=<Code>` when a sign-in with Google, X
-   * or GitHub was cancelled or failed. The next submit clears it.
+   * or GitHub was cancelled or failed. Read once, because the effect below
+   * takes the code out of the address. The next sign-in clears the reason.
    */
-  const providerError = searchParams.get("error");
-  const [error, setError] = useState<string | null>(
-    providerError ? signInErrorCopy(providerError).subheading : null,
-  );
+  const [providerReason] = useState<string | null>(() => {
+    const code = searchParams.get("error");
+    return code ? signInErrorCopy(code).subheading : null;
+  });
+  const [error, setError] = useState<string | null>(providerReason);
   const [submitting, setSubmitting] = useState(false);
   const [walletSignupOpen, setWalletSignupOpen] = useState(false);
   // F-263 (M22): the chain the visitor just tried, so the sign-up prompt
@@ -150,8 +163,13 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   // Arriving with a failed sign-in: the reason sits below the buttons, out
   // of view on a phone, so it gets focus like every other error here.
   useEffect(() => {
-    if (providerError) focusAfterRender(ERROR_ID);
-  }, [providerError, focusAfterRender]);
+    if (providerReason !== null) focusAfterRender(ERROR_ID);
+  }, [providerReason, focusAfterRender]);
+  useEffect(removeErrorFromUrl, []);
+  /** Another way of signing in was started: the old reason goes, the form's own errors stay. */
+  function clearProviderReason(): void {
+    setError((shown) => (shown === providerReason ? null : shown));
+  }
 
   function targetAfterLogin(): Route {
     // Returning sign-in lands on the Floor, not /onboarding. The wizard is
@@ -277,10 +295,10 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
       >
         {/* SSO — returning login lands on the Floor; new SSO users still
             reach onboarding via complete-profile's own redirect. */}
-        <SSOButton provider="google"  mode="login" callbackUrl={safeCallback ?? "/"} />
-        <SSOButton provider="twitter" mode="login" callbackUrl={safeCallback ?? "/"} />
+        <SSOButton provider="google"  mode="login" callbackUrl={safeCallback ?? "/"} onStart={clearProviderReason} />
+        <SSOButton provider="twitter" mode="login" callbackUrl={safeCallback ?? "/"} onStart={clearProviderReason} />
         {githubEnabled && (
-          <SSOButton provider="github" mode="login" callbackUrl={safeCallback ?? "/"} />
+          <SSOButton provider="github" mode="login" callbackUrl={safeCallback ?? "/"} onStart={clearProviderReason} />
         )}
 
         <AuthDivider />
@@ -392,6 +410,7 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
         {/* Wallet */}
         <WalletAuthButton
           mode="login"
+          onStart={clearProviderReason}
           onSuccess={() => { router.replace(targetAfterLogin()); }}
           onWalletNotLinked={(chainSlug) => {
             setWalletSignupChain(chainSlug);
