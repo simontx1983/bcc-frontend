@@ -269,6 +269,26 @@ describe("sign-up", () => {
     expect(pw).not.toHaveAttribute("aria-invalid");
     expect(describedText(pw)).toBe("8+ characters");
   });
+
+  it("a password that is too short without the spaces around it is caught before the request", async () => {
+    h.signup.mockResolvedValue({});
+    render(<SignupPageClient />);
+    fill();
+    const pw = screen.getByLabelText("Password");
+    fireEvent.change(pw, { target: { value: " 7-chars " } });
+    expect(screen.getByText("Too short")).toBeInTheDocument();
+    submit("Create account");
+    await waitFor(() => expect(focusedId()).toBe("password"));
+    expect(pw).toHaveAttribute("aria-invalid", "true");
+    expect(describedText(pw)).toContain("Password must be at least 8 characters.");
+    expect(h.signup).not.toHaveBeenCalled();
+
+    // Long enough without them: sent as typed.
+    fireEvent.change(pw, { target: { value: " 8-chars! " } });
+    expect(pw).not.toHaveAttribute("aria-invalid");
+    submit("Create account");
+    await waitFor(() => expect(h.signup).toHaveBeenCalledWith(expect.objectContaining({ password: " 8-chars! " })));
+  });
 });
 
 // ── Forgot password ───────────────────────────────────────────────────
@@ -348,6 +368,19 @@ describe("reset password", () => {
     await waitFor(() => expect(h.confirmPasswordReset).toHaveBeenCalled());
     await waitFor(() => expect(focusedId()).toBe("password"));
     expect(screen.getByLabelText("New password")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("spaces around the new password don't count, and it is sent as typed", async () => {
+    render(<ResetPasswordPage />);
+    fill(" 7-chars ");
+    submit("Set new password");
+    await waitFor(() => expect(focusedId()).toBe("password"));
+    expect(h.confirmPasswordReset).not.toHaveBeenCalled();
+
+    h.confirmPasswordReset.mockRejectedValue(offline());
+    fill(" 8-chars! ");
+    submit("Set new password");
+    await waitFor(() => expect(h.confirmPasswordReset).toHaveBeenCalledWith("k", "jo", " 8-chars! "));
   });
 
   it("an expired link or a dropped connection: the message is focused and no field is marked", async () => {

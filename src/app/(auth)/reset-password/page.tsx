@@ -38,13 +38,17 @@ import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
 import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { confirmPasswordReset } from "@/lib/api/auth-endpoints";
 import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
-import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
-
-const MIN_PASSWORD_LENGTH = 8;
+import {
+  isPasswordLongEnough,
+  PASSWORD_BREACHED_CODE,
+  PASSWORD_BREACHED_COPY,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_TOO_SHORT_COPY,
+} from "@/lib/auth/password-policy";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_reset_token: "This reset link is expired or invalid. Request a new one.",
-  bcc_weak_password:       `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
+  bcc_weak_password:       PASSWORD_TOO_SHORT_COPY,
   bcc_rate_limited:        "Too many attempts. Try again later.",
   bcc_invalid_request:     "Missing required fields.",
   [NETWORK_ERROR_CODE]:    NETWORK_ERROR_COPY,
@@ -105,8 +109,8 @@ function ResetPasswordContent() {
       fail("Passwords don't match.", "confirm");
       return;
     }
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      fail(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, "password");
+    if (!isPasswordLongEnough(password)) {
+      fail(PASSWORD_TOO_SHORT_COPY, "password");
       return;
     }
 
@@ -170,7 +174,7 @@ function ResetPasswordContent() {
             id="password"
             type="password"
             required
-            minLength={MIN_PASSWORD_LENGTH}
+            minLength={PASSWORD_MIN_LENGTH}
             autoComplete="new-password"
             value={password}
             onChange={(e) => {
@@ -196,7 +200,7 @@ function ResetPasswordContent() {
             id="confirm"
             type="password"
             required
-            minLength={MIN_PASSWORD_LENGTH}
+            minLength={PASSWORD_MIN_LENGTH}
             autoComplete="new-password"
             value={confirm}
             onChange={(e) => {
