@@ -18,7 +18,7 @@ import { nextAuthBrowser } from "@/test-support/next-auth-server";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
-const h = vi.hoisted(() => ({ replace: vi.fn(), refusal: "" }));
+const h = vi.hoisted(() => ({ replace: vi.fn(), login: vi.fn(), connect: vi.fn(), refusal: "" }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: h.replace, push: vi.fn(), refresh: vi.fn() }),
@@ -32,11 +32,12 @@ vi.mock("@/hooks/useWalletChainGroups", async () => {
 vi.mock("@/components/auth/WalletSignupPrompt", () => ({ WalletSignupPrompt: () => <p>Sign-up prompt</p> }));
 vi.mock("@/lib/api/auth-endpoints", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  loginWithIdentifier: h.login,
   getPublicWalletNonce: async () => ({ message: "sign this" }),
 }));
 vi.mock("@/lib/wallet/dispatch", async (importOriginal) => ({
   ...(await importOriginal<typeof Dispatch>()),
-  connectWallet: async () => ({ address: "0xabc", chainId: "" }),
+  connectWallet: h.connect,
   signWalletChallenge: async () => ({ signature: "s", extra: {} }),
 }));
 
@@ -63,6 +64,8 @@ let server: ReturnType<typeof nextAuthBrowser>;
 beforeEach(() => {
   process.env["NEXTAUTH_URL"] = window.location.origin;
   h.replace.mockReset();
+  h.login.mockReset();
+  h.connect.mockReset().mockResolvedValue({ address: "0xabc", chainId: "" });
   h.refusal = "";
   server = nextAuthBrowser(OPTIONS);
   vi.stubGlobal("fetch", (address: string, init?: RequestInit) => server.fetch(address, init));
@@ -122,4 +125,37 @@ it("a wallet without an account still leads to the sign-up", async () => {
   openLogin("?error=OAuthCallback");
   clickWallet();
   await screen.findByText("Sign-up prompt");
+});
+
+it("Google failed, then the wallet fails, then the password: each try starts without Google's reason", async () => {
+  h.refusal = "bcc_something_else";
+  let shownAtConnect: string | null | undefined;
+  h.connect.mockImplementation(async () => {
+    shownAtConnect = screen.queryByText(REASON)?.textContent;
+    return { address: "0xabc", chainId: "" };
+  });
+  openLogin("?callbackUrl=%2Fhalls&error=OAuthCallback");
+  expect(screen.getByText(REASON)).toBeTruthy();
+
+  clickWallet();
+  await screen.findByText(/Wallet sign-in failed/);
+  expect(shownAtConnect).toBeUndefined();
+
+  h.login.mockResolvedValue({ status: "2fa_required", challenge_token: "c" });
+  fireEvent.change(screen.getByLabelText("Email or handle"), { target: { value: "jo" } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct-horse" } });
+  fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
+  await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/login/two-factor?callbackUrl=%2Fhalls"));
+  expect(screen.queryByText(REASON)).toBeNull();
+});
+
+it("the wallet works after it failed once", async () => {
+  h.refusal = "bcc_something_else";
+  openLogin("?callbackUrl=%2Fhalls&error=OAuthCallback");
+  clickWallet();
+  await screen.findByText(/Wallet sign-in failed/);
+  h.refusal = "";
+  clickWallet();
+  await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/halls"));
+  expect(screen.queryByRole("alert")).toBeNull();
 });
