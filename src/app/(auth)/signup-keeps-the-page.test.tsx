@@ -60,13 +60,14 @@ const { PROVIDER_TOKEN_COOKIE, PROVIDER_TOKEN_COOKIE_PATH, providerHandoffCookie
   "@/lib/auth/provider-token-handoff"
 );
 const { takeOnboardingReturnTo } = await import("@/lib/onboarding/return-to");
+const { clearCrossViewerStorage } = await import("@/lib/auth/viewer-storage");
 const { readSignupProvider } = await import("@/lib/onboarding/signup-provider");
 
 const HALL = "/communities/cosmos-hall?tab=members";
 const FROM_HALL = `?callbackUrl=${encodeURIComponent(HALL)}`;
 const NEW_MEMBER = "4242";
 const JWT = {
-  user_id: 4242, handle: "jo", token: "jwt", expires_in: 3600, token_type: "Bearer",
+  user_id: 4242, handle: "jo-welds", token: "jwt", expires_in: 3600, token_type: "Bearer",
   in_good_standing: true, linked_wallet_count: 0,
 };
 
@@ -99,6 +100,12 @@ async function confirmEmail() {
   type("Verification code", "123456");
   press("Verify email");
 }
+/** The link in the email opens another tab, which starts with an empty sessionStorage. */
+function openEmailLink() {
+  window.sessionStorage.clear();
+  arriveAt("/verify-email?token=from-the-email");
+  render(<VerifyEmailPage />);
+}
 async function returnFromProvider() {
   arriveAt(`${PROVIDER_TOKEN_COOKIE_PATH}?provider=google`);
   const value = encodeURIComponent(providerHandoffCookieValue({ pt: "token", collectEmail: false }));
@@ -119,6 +126,7 @@ beforeEach(() => {
   vi.stubEnv("GITHUB_CLIENT_ID", "id");
   vi.stubEnv("GITHUB_CLIENT_SECRET", "secret");
   window.sessionStorage.clear();
+  window.localStorage.clear();
   h.signup.mockResolvedValue({ ok: true });
   h.verifyEmail.mockResolvedValue(JWT);
   h.oauthComplete.mockResolvedValue(JWT);
@@ -162,6 +170,39 @@ describe("onboarding ends where the visitor came from", () => {
     await confirmEmail();
     await movedTo("/onboarding");
     expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+  });
+
+  it("by email, with the link that opens another tab", async () => {
+    await openSignup(FROM_HALL);
+    await signUpByEmail();
+    openEmailLink();
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+  });
+
+  it("the storage is read before the sign-in, which clears it", async () => {
+    // What the arrival sweep does the moment there is a session.
+    h.signIn.mockImplementation(async () => { clearCrossViewerStorage(); return { ok: true }; });
+    await openSignup(FROM_HALL);
+    await signUpByEmail();
+    openEmailLink();
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+    await openSignup(FROM_HALL);
+    h.signIn.mockResolvedValueOnce(undefined);
+    press("Sign up with X");
+    await returnFromProvider();
+    press("Join the floor");
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+  });
+
+  it("by email, when only the sign-in after it failed: Sign in keeps the page", async () => {
+    h.signIn.mockResolvedValue({ ok: false });
+    await openSignup(FROM_HALL);
+    await signUpByEmail();
+    openEmailLink();
+    expect(await screen.findByRole("link", { name: "Sign in now" })).toHaveAttribute("href", `/login${FROM_HALL}`);
   });
 
   it("by email, when a linked wallet is asked about first", async () => {
@@ -239,16 +280,17 @@ describe("an earlier page is not followed", () => {
     expect(takeOnboardingReturnTo(NEW_MEMBER)).toBeNull();
   });
 
-  it("handed over once: the next account in this tab doesn't get it", async () => {
+  it("somebody else confirms their email first, on the same browser: nobody is sent there", async () => {
     await openSignup(FROM_HALL);
     await signUpByEmail();
-    await confirmEmail();
-    await movedTo("/onboarding");
-    h.getSession.mockResolvedValue({ user: { id: "5000" } });
-    arriveAt("/verify-email?token=from-another-email");
-    render(<VerifyEmailPage />);
+    h.verifyEmail.mockResolvedValueOnce({ ...JWT, user_id: 5000, handle: "sam" });
+    h.getSession.mockResolvedValueOnce({ user: { id: "5000" } });
+    openEmailLink();
     await movedTo("/onboarding");
     expect(takeOnboardingReturnTo("5000")).toBeNull();
+    openEmailLink();
+    await movedTo("/onboarding");
+    expect(takeOnboardingReturnTo(NEW_MEMBER)).toBeNull();
   });
 });
 

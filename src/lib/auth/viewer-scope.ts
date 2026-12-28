@@ -133,6 +133,10 @@ export const LEGACY_UNSCOPED_KEYS: readonly string[] = [
   // value (an early build of the feature) names no owner, so it goes.
   "bcc:pending-recovery-email",
   "bcc:onboarding-return-to",
+  // Not legacy, but it goes for the same reason: the page a sign-up that
+  // isn't finished came from (lib/onboarding/return-to). Whoever signs in on
+  // this browser first must not be sent to somebody else's.
+  "bcc:signup-return-to",
 ];
 
 /**

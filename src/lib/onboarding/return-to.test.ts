@@ -5,20 +5,27 @@
  * member who wrote it (viewer-scoped key).
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { clearViewerStorage } from "@/lib/auth/viewer-storage";
+import { clearCrossViewerStorage, clearViewerStorage } from "@/lib/auth/viewer-storage";
 import {
-  carrySignupReturnTo,
+  dropExpiredReturnTo,
+  keepForEmailLink,
   ONBOARDING_RETURN_TO_KEY,
   readSignupReturnTo,
+  rememberInTab,
   rememberSignupReturnTo,
   SIGNUP_RETURN_TO_KEY,
+  takeSignupReturnTo,
   takeOnboardingReturnTo,
   writeOnboardingReturnTo,
 } from "@/lib/onboarding/return-to";
 
-afterEach(() => window.sessionStorage.clear());
+afterEach(() => {
+  vi.useRealTimers();
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+});
 
 const SCOPED = `${ONBOARDING_RETURN_TO_KEY}::7`;
 
@@ -64,16 +71,87 @@ describe("onboarding return-to", () => {
 });
 
 describe("before the account exists", () => {
-  it("a tampered stored value is refused on read", () => {
-    window.sessionStorage.setItem(SIGNUP_RETURN_TO_KEY, "//evil.example");
-    expect(readSignupReturnTo()).toBeNull();
-    carrySignupReturnTo("7");
-    expect(takeOnboardingReturnTo("7")).toBeNull();
+  const DAY = 24 * 60 * 60 * 1000;
+  const inBrowser = () => window.localStorage.getItem(SIGNUP_RETURN_TO_KEY);
+  const inTab = () => window.sessionStorage.getItem(SIGNUP_RETURN_TO_KEY);
+  /** A sign-up by email. `newTab`: its link was opened in another one. */
+  async function signUp({ newTab }: { newTab: boolean }) {
+    rememberSignupReturnTo("/v/atlas");
+    await keepForEmailLink("/v/atlas", "Jo-Welds ");
+    if (newTab) window.sessionStorage.clear();
+  }
+
+  it.each([true, false])("leads its own account there, once (another tab: %s)", async (newTab) => {
+    await signUp({ newTab });
+    expect(await takeSignupReturnTo("jo-welds")).toBe("/v/atlas");
+    expect([inBrowser(), inTab()]).toEqual([null, null]);
+    expect(await takeSignupReturnTo("jo-welds")).toBeNull();
   });
 
-  it("a sign-out clears it", () => {
-    rememberSignupReturnTo("/v/atlas");
-    clearViewerStorage("7");
-    expect(readSignupReturnTo()).toBeNull();
+  it.each([true, false])("never leads another account there, and is gone then (another tab: %s)", async (newTab) => {
+    await signUp({ newTab });
+    expect(await takeSignupReturnTo("sam")).toBeNull();
+    expect([inBrowser(), inTab()]).toEqual([null, null]);
+  });
+
+  it("doesn't write down whose it is", async () => {
+    await signUp({ newTab: false });
+    expect(inBrowser()).toContain("/v/atlas");
+    expect(`${inBrowser()}${inTab()}`.toLowerCase()).not.toContain("jo-welds");
+  });
+
+  it.each([
+    ["somebody signs in", () => clearCrossViewerStorage()],
+    ["somebody signs out", () => clearViewerStorage("7")],
+    ["another sign-up starts", () => rememberSignupReturnTo(null)],
+  ])("is gone when %s", async (_name, happens) => {
+    await signUp({ newTab: false });
+    happens();
+    expect([inBrowser(), inTab()]).toEqual([null, null]);
+  });
+
+  it("the next sign-up's page replaces it", async () => {
+    await signUp({ newTab: false });
+    rememberSignupReturnTo("/v/other");
+    expect(inBrowser()).toBeNull();
+    expect(readSignupReturnTo()).toBe("/v/other");
+  });
+
+  it("stays while the same sign-up goes on", async () => {
+    await signUp({ newTab: true });
+    rememberInTab("/v/other");
+    expect(await takeSignupReturnTo("jo-welds")).toBe("/v/other");
+  });
+
+  it("works for a day, then it is ignored and removed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 1_800_000_000_000 });
+    await signUp({ newTab: false });
+    vi.setSystemTime(1_800_000_000_000 + DAY - 1);
+    dropExpiredReturnTo();
+    expect(inBrowser()).not.toBeNull();
+    expect(readSignupReturnTo()).toBe("/v/atlas");
+    vi.setSystemTime(1_800_000_000_000 + DAY);
+    dropExpiredReturnTo();
+    expect([inBrowser(), inTab()]).toEqual([null, null]);
+    await signUp({ newTab: false });
+    vi.setSystemTime(1_800_000_000_000 + 2 * DAY);
+    expect(await takeSignupReturnTo("jo-welds")).toBeNull();
+  });
+
+  it.each([
+    '"/v/atlas"', "null", "{", '{"path":"//evil.example","until":U,"owner":"x"}', '{"path":"/v/atlas"}',
+    '{"path":"/v/atlas","until":"U","owner":"x"}', '{"path":"/v/atlas","until":U9,"owner":"x"}',
+  ])("a stored value that isn't ours is refused and removed: %s", async (raw) => {
+    const value = raw.replace("U9", String(Date.now() + 9 * DAY)).replace("U", String(Date.now() + 1000));
+    window.sessionStorage.setItem(SIGNUP_RETURN_TO_KEY, value);
+    window.localStorage.setItem(SIGNUP_RETURN_TO_KEY, value);
+    dropExpiredReturnTo();
+    expect([inBrowser(), inTab()]).toEqual([null, null]);
+  });
+
+  it.each([null, "/", "/?compose=1", "//evil.example"])("keeps nothing for %s", async (path) => {
+    rememberSignupReturnTo(path);
+    await keepForEmailLink(path, "jo-welds");
+    expect([inBrowser(), inTab()]).toEqual([null, null]);
   });
 });

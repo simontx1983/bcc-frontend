@@ -248,6 +248,9 @@ describe("what the site keeps and passes on (approved 2026-12-25)", () => {
     );
     const cookies = text(<CookiesPage />, "div");
     expect(cookies).toContain(
+      "The recovery email you entered during setup, gone when you close the tab, and the page to take you to afterwards, kept for up to a day.",
+    );
+    expect(cookies).toContain(
       "Temporarily saves long-form drafts, and changes to your About page or a validator page's introduction, so you don't lose them.",
     );
   });

@@ -24,8 +24,16 @@
  * A sign-up by email or with Google, X or GitHub leaves the page before
  * there is an account to key anything to: to /verify-email, or to the
  * provider and back to /signup/complete-profile. Until then the target
- * waits in this tab under a key of its own (`rememberSignupReturnTo`), and
- * `carrySignupReturnTo` hands it to the new account.
+ * waits in this tab under a key of its own (`rememberSignupReturnTo`), for a
+ * day at most.
+ *
+ * The link in the confirmation email opens another tab, so a sign-up by
+ * email also leaves a copy in localStorage (`keepForEmailLink`). That one
+ * is for one person and one day: it carries a check value made from the
+ * path and the handle, never the handle itself, and is used only when the
+ * confirmed account has that handle. It goes when it is used, when anybody
+ * signs in on this browser (the arrival sweep, lib/auth/viewer-scope), when
+ * another sign-up starts, and once the day is over (`dropExpiredReturnTo`).
  */
 
 import type { Route } from "next";
@@ -85,29 +93,99 @@ export function takeOnboardingReturnTo(scope: ViewerScope): Route | null {
   }
 }
 
-/** Before a sign-up leaves the page. Null, or the Floor, forgets an earlier one. */
-export function rememberSignupReturnTo(path: string | null): void {
-  const target = worthKeeping(path);
+/** As long as the link in the confirmation email works. */
+const KEPT_MS = 24 * 60 * 60 * 1000;
+
+/** `owner`: only in localStorage, see `ownerOf`. */
+interface Kept {
+  path: Route;
+  until: number;
+  owner?: string;
+}
+
+function keep(store: "localStorage" | "sessionStorage", kept: Kept | null): void {
   try {
-    if (target === null) window.sessionStorage.removeItem(SIGNUP_RETURN_TO_KEY);
-    else window.sessionStorage.setItem(SIGNUP_RETURN_TO_KEY, target);
+    if (kept === null) window[store].removeItem(SIGNUP_RETURN_TO_KEY);
+    else window[store].setItem(SIGNUP_RETURN_TO_KEY, JSON.stringify(kept));
   } catch {
     // Ignore — onboarding ends on the Floor instead.
   }
 }
 
-export function readSignupReturnTo(): Route | null {
+/** What is kept, or null. One that is over, or that isn't ours, is removed as it is read. */
+function readKept(store: "localStorage" | "sessionStorage"): Kept | null {
   try {
-    return worthKeeping(window.sessionStorage.getItem(SIGNUP_RETURN_TO_KEY));
+    const raw = window[store].getItem(SIGNUP_RETURN_TO_KEY);
+    if (raw === null) return null;
+    const kept = JSON.parse(raw) as Partial<Kept> | null;
+    const path = worthKeeping(kept?.path);
+    const until = typeof kept?.until === "number" ? kept.until : 0;
+    const left = until - Date.now();
+    if (path !== null && left > 0 && left <= KEPT_MS) {
+      return { path, until, owner: String(kept?.owner) };
+    }
   } catch {
-    return null;
+    // Unreadable: nothing to use.
+  }
+  keep(store, null);
+  return null;
+}
+
+/** Tells whose page it is without writing down the handle. */
+async function ownerOf(path: string, handle: string): Promise<string> {
+  const text = `${path}\n${handle.trim().toLowerCase()}`;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest).slice(0, 8), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** A sign-up starts: this tab remembers its page, and an earlier sign-up's is forgotten. */
+export function rememberSignupReturnTo(path: string | null): void {
+  keep("localStorage", null);
+  rememberInTab(path);
+}
+
+/** The same sign-up goes on (its email still has to be confirmed): only the tab's page changes. */
+export function rememberInTab(path: string | null): void {
+  const target = worthKeeping(path);
+  keep("sessionStorage", target === null ? null : { path: target, until: Date.now() + KEPT_MS });
+}
+
+/** The page this tab remembers. */
+export function readSignupReturnTo(): Route | null {
+  return readKept("sessionStorage")?.path ?? null;
+}
+
+/** After a sign-up by email: for the link that opens another tab. */
+export async function keepForEmailLink(path: string | null, handle: string): Promise<void> {
+  const target = worthKeeping(path);
+  if (target === null) return;
+  try {
+    keep("localStorage", { path: target, until: Date.now() + KEPT_MS, owner: await ownerOf(target, handle) });
+  } catch {
+    // Not kept: the code still leads there, in the tab they signed up in.
   }
 }
 
-/** Once the new account is signed in: its onboarding ends at the remembered page. */
-export function carrySignupReturnTo(scope: ViewerScope): void {
-  const target = readSignupReturnTo();
-  if (target === null) return;
-  writeOnboardingReturnTo(target, scope);
+/** On every page load, so a sign-up that was never finished leaves nothing after a day. */
+export function dropExpiredReturnTo(): void {
+  readKept("localStorage");
+  readKept("sessionStorage");
+}
+
+/**
+ * Once an email is confirmed: the page for the account with this handle, used
+ * once. Null when what is kept belongs to somebody else's sign-up.
+ *
+ * Call it before signing in, which clears both copies.
+ */
+export async function takeSignupReturnTo(handle: string): Promise<Route | null> {
+  const inTab = readSignupReturnTo();
+  const kept = readKept("localStorage");
   rememberSignupReturnTo(null);
+  if (kept === null) return inTab;
+  try {
+    return (await ownerOf(kept.path, handle)) === kept.owner ? (inTab ?? kept.path) : null;
+  } catch {
+    return null;
+  }
 }

@@ -52,7 +52,7 @@ import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { signInHref } from "@/lib/auth/sign-in-link";
 import { type ProviderHandoff, takeProviderHandoffCookie } from "@/lib/auth/provider-token-handoff";
 import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
-import { carrySignupReturnTo, readSignupReturnTo } from "@/lib/onboarding/return-to";
+import { readSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { asSignupProvider, writeSignupProvider } from "@/lib/onboarding/signup-provider";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -184,6 +184,8 @@ function CompleteProfileContent() {
       if (needsEmail) mailedTo.current ??= email.trim();
 
       setSigningIn(true);
+      // Read before signing in, which clears it (lib/onboarding/return-to).
+      const returnTo = readSignupReturnTo();
       const result = await signIn("bcc-verified", {
         user_id:          String(jwt.user_id),
         handle:           jwt.handle,
@@ -202,13 +204,13 @@ function CompleteProfileContent() {
         if (signupMethod !== null) noteSignupCompleted(signupMethod);
         // The provider confirmed no email, so the typed one is waiting for
         // its code. Keyed to the new member, like the wallet sign-up's.
-        if (mailedTo.current !== null || readSignupReturnTo() !== null) {
+        if (mailedTo.current !== null || returnTo !== null) {
           const scope = await newAccountScope();
           if (mailedTo.current !== null) {
             writePendingRecoveryEmail(mailedTo.current, scope);
             writeSignupProvider(asSignupProvider(searchParams.get("provider")), scope);
           }
-          carrySignupReturnTo(scope);
+          writeOnboardingReturnTo(returnTo, scope);
         }
         router.replace("/onboarding" as Route);
         return;

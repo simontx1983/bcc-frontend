@@ -34,7 +34,7 @@ import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
 import { signInHref } from "@/lib/auth/sign-in-link";
 import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
-import { rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
+import { keepForEmailLink, rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Email, password, and handle are all required.",
@@ -174,9 +174,10 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
       return;
     }
 
-    setSubmitting(false);
     stashPendingVerificationEmail(trimmedEmail);
     rememberSignupReturnTo(returnTo);
+    await keepForEmailLink(returnTo, handle);
+    setSubmitting(false);
     router.replace("/verify-email");
   }
 

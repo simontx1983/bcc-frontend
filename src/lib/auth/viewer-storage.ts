@@ -114,8 +114,9 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   // signed up from (F-332, `lib/onboarding/return-to`), in sessionStorage.
   // It is one person's navigation, so a sign-out or viewer switch clears it.
   "bcc:onboarding-return-to",
-  // The same page before the account exists: while the email is confirmed, or
-  // while the visitor is at Google, X or GitHub.
+  // The same page before the account exists: while the email is confirmed
+  // (also in localStorage, for a day), or while the visitor is at Google, X
+  // or GitHub.
   "bcc:signup-return-to",
   // An operator's unsaved description of their validator
   // (`lib/validators/kept-description`), in sessionStorage. It is unpublished

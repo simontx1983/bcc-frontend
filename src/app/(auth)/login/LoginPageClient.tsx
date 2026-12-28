@@ -41,7 +41,7 @@ import { loginCaptchaChallenge, type LoginCaptchaChallenge } from "@/lib/auth/lo
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
 import { safeCallbackPath } from "@/lib/auth/safe-callback";
 import { signUpHref } from "@/lib/auth/sign-in-link";
-import { rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
+import { rememberInTab, rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { stashChallengeToken } from "@/lib/auth/two-factor-challenge";
 
 const ERROR_COPY: Record<string, string> = {
@@ -231,7 +231,7 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
       }
       if (code === "bcc_email_not_verified") {
         // Confirming the email signs them in, on another page.
-        if (safeCallback !== null) rememberSignupReturnTo(safeCallback);
+        if (safeCallback !== null) rememberInTab(safeCallback);
         // An address has something before its "@"; "@anvil" is a handle
         // (the resend endpoint ignores one leading "@").
         const typed = identifier.trim();

@@ -64,7 +64,7 @@ import {
   stashPendingVerificationEmail,
 } from "@/lib/auth/pending-verification-email";
 import { signInHref } from "@/lib/auth/sign-in-link";
-import { carrySignupReturnTo, readSignupReturnTo } from "@/lib/onboarding/return-to";
+import { readSignupReturnTo, takeSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_verify_token: "This link has expired or has already been used.",
@@ -180,6 +180,8 @@ function VerifyEmailContent() {
 
   async function autoSignIn(tokenResp: VerifyEmailResponse) {
     setSigningIn(true);
+    const returnTo = await takeSignupReturnTo(tokenResp.handle);
+    setSignInPage(signInHref(returnTo));
     try {
       const result = await signIn("bcc-verified", {
         user_id:          String(tokenResp.user_id),
@@ -197,7 +199,7 @@ function VerifyEmailContent() {
         // manual "Sign in now" fallback below is a plain sign-in and
         // does not mark.
         noteSignupCompleted("password");
-        if (readSignupReturnTo() !== null) carrySignupReturnTo(await newAccountScope());
+        if (returnTo !== null) writeOnboardingReturnTo(returnTo, await newAccountScope());
         // bcc-trust #398: a wallet already linked to this account may
         // not be the viewer's. Ask before onboarding, but only on a
         // positive count: 0 can also mean the server's read failed.
