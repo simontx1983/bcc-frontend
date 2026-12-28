@@ -53,10 +53,10 @@ describe.each(LISTS)("%s", (path, read, generateMetadata) => {
     expect(await isEmptyListPage(path)).toBe(true);
   });
 
-  it("one small read of its own list, with no token, shared for a minute", async () => {
+  it("one small read of its own list, with no token, shared for an hour", async () => {
     bccFetch.mockResolvedValue(total(0));
     await generateMetadata();
-    expect(bccFetch.mock.calls).toEqual([[read, { method: "GET", token: null, revalidate: 60 }]]);
+    expect(bccFetch.mock.calls).toEqual([[read, { method: "GET", token: null, revalidate: 3600 }]]);
   });
 
   it("anything on it → indexed", async () => {
@@ -103,7 +103,7 @@ describe("/t/[tag]", () => {
   const meta = (tag: string) => tagPage.generateMetadata({ params: Promise.resolve({ tag }) });
   const feed = (items: unknown[], has_more: boolean) => ({ items, pagination: { next_cursor: null, has_more } });
 
-  it("no posts → out of search; asks for one post, with no token", async () => {
+  it("no posts → out of search; asks for one post, with no token, again after a minute", async () => {
     bccFetch.mockResolvedValue(feed([], false));
     const m = await meta("%23validators");
     expect(m.robots).toEqual(OUT);

@@ -32,6 +32,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { useProfilePageRefresh } from "@/components/profile/profile-page-refresh";
 import {
   SettingsSaveStatus,
   saveStatusFrom,
@@ -82,6 +83,7 @@ export function BioEditor({ profile }: BioEditorProps) {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const refreshPage = useProfilePageRefresh();
   const searchParams = useSearchParams();
   const focusRequested = searchParams?.get("focus") === "bio";
   const focusHandled = useRef(false);
@@ -95,6 +97,9 @@ export function BioEditor({ profile }: BioEditorProps) {
       setSavedBio(data.bio);
       setDraft(data.bio);
       setServerError(null);
+      // About and a reopened editor read the profile the server rendered
+      // with the page, so have it rendered again.
+      refreshPage();
     },
     onError: (err: BccApiError | Error) => {
       // Draft and baseline both untouched, so the row stays dirty and the

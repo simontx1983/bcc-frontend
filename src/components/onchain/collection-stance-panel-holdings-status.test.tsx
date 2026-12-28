@@ -85,6 +85,16 @@ function show(
 
 const DENIAL = /no collections detected in your linked wallets yet/i;
 
+// "partial" stays partial when the member comes back later, so neither
+// sentence asks them to wait. The empty one names what does work: the
+// community's own page, where joining checks the linked wallets again.
+const PARTIAL_WITH_ITEMS =
+  "This list may be incomplete. We can’t see everything in your linked wallets yet.";
+const PARTIAL_WITHOUT_ITEMS =
+  "We found no collections, but we can’t see everything in your linked wallets yet. " +
+  "If you hold an NFT with a community here, try joining from the community’s own page. " +
+  "We check your linked wallets again there.";
+
 afterEach(() => {
   cleanup();
   panelState.data = undefined;
@@ -114,7 +124,7 @@ describe("stance panel — holdings_status", () => {
 
     expect(screen.getByText("Atlas")).toBeTruthy();
     expect(screen.queryByText(DENIAL)).toBeNull();
-    expect(screen.queryByText(/could not be fully checked/i)).toBeNull();
+    expect(screen.queryByText(PARTIAL_WITH_ITEMS)).toBeNull();
   });
 
   it("complete WITHOUT items states the verified-collection wording", () => {
@@ -131,16 +141,14 @@ describe("stance panel — holdings_status", () => {
     show([ROW], "partial");
 
     expect(screen.getByText("Atlas")).toBeTruthy();
-    expect(screen.getByText(/some linked wallets could not be fully checked/i)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(PARTIAL_WITH_ITEMS);
     expect(screen.queryByText(DENIAL)).toBeNull();
   });
 
   it("partial WITHOUT items never reads as a denial", () => {
     show([], "partial");
 
-    expect(
-      screen.getByText(/couldn.t finish checking all of your linked wallets/i),
-    ).toBeTruthy();
+    expect(screen.getByText(PARTIAL_WITHOUT_ITEMS)).toBeTruthy();
     expect(screen.queryByText(DENIAL)).toBeNull();
   });
 
@@ -167,7 +175,7 @@ describe("stance panel — holdings_status", () => {
     show([ROW]);
 
     expect(screen.getByText("Atlas")).toBeTruthy();
-    expect(screen.queryByText(/could not be fully checked/i)).toBeNull();
+    expect(screen.queryByText(PARTIAL_WITH_ITEMS)).toBeNull();
   });
 
   // ── nothing leaks into the copy ─────────────────────────────────────
@@ -213,6 +221,13 @@ describe("stance panel — shared contract fixture", () => {
       expect(fields).toContain(key);
     }
     expect(fields.length).toBe(Object.keys(ROW).length);
+  });
+
+  it("the fixture quotes the two partial sentences the member reads", () => {
+    expect(contract.frontend_copy.partial_with_items).toBe(
+      `render the known collections plus a notice: ${PARTIAL_WITH_ITEMS}`,
+    );
+    expect(contract.frontend_copy.partial_without_items).toBe(PARTIAL_WITHOUT_ITEMS);
   });
 
   it("null is not a member of the vocabulary", () => {

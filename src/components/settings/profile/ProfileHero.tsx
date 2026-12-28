@@ -54,11 +54,11 @@
 import Image from "next/image";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isWpMediaUrl } from "@/lib/media";
 
+import { useProfilePageRefresh } from "@/components/profile/profile-page-refresh";
 import { ActionMenu, type ActionMenuGroup } from "@/components/ui/ActionMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
@@ -166,7 +166,7 @@ interface ProfileHeroProps {
 }
 
 export function ProfileHero({ profile, nav }: ProfileHeroProps) {
-  const router = useRouter();
+  const refreshPage = useProfilePageRefresh();
 
   // ── confirmed state ────────────────────────────────────────────────
   const [confirmed, setConfirmed] = useState<Owned>(() => pick(profile));
@@ -253,7 +253,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       confirmField("display_name", data.display_name);
       setNameEditing(false);
       setNameError(null);
-      router.refresh();
+      refreshPage();
     },
     onError: (err: BccApiError | Error) => {
       setNameError(humanizeError(err));
@@ -274,7 +274,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
     onSuccess: (data) => {
       confirmField("avatar_url", data.avatar_url);
       savedMedia("profile photo");
-      router.refresh();
+      refreshPage();
     },
     onError: (err: BccApiError | Error) =>
       failedMedia("profile photo", err, humanizeUpload(err, "Profile photo")),
@@ -288,7 +288,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       // The menu item that opened the dialog is gone (Remove → Add), so
       // Dialog's own focus-return has nothing to return to.
       setFocusAfter("avatar");
-      router.refresh();
+      refreshPage();
     },
     // Deliberately no setConfirming(null): the dialog stays open so the
     // failure is reported where the decision was made, with a retry.
@@ -303,7 +303,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
         y: data.cover_photo_position.y,
       });
       savedMedia("cover photo");
-      router.refresh();
+      refreshPage();
     },
     onError: (err: BccApiError | Error) =>
       failedMedia("cover photo", err, humanizeUpload(err, "Cover photo")),
@@ -320,7 +320,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       setConfirming(null);
       setFocusAfter("cover");
       setReposMode(false);
-      router.refresh();
+      refreshPage();
     },
     onError: (err: BccApiError | Error) => failedMedia("cover photo", err),
   });
@@ -334,7 +334,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       savedMedia("cover photo");
       setReposMode(false);
       setFocusAfter("cover");
-      router.refresh();
+      refreshPage();
     },
     // The panel stays open with the member's own position.
     onError: (err: BccApiError | Error) => failedMedia("cover photo", err),
