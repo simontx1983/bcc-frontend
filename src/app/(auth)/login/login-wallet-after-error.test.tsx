@@ -53,7 +53,7 @@ const OPTIONS: NextAuthOptions = {
     id: "wallet", name: "wallet", credentials: {},
     authorize: async () => {
       if (h.refusal !== "") throw new Error(h.refusal);
-      return { id: "7" };
+      return { id: "7", handle: "jo", bccToken: "t", bccTokenExpiresAt: 0, inGoodStanding: true };
     },
   })],
 };
@@ -129,17 +129,15 @@ it("a wallet without an account still leads to the sign-up", async () => {
 
 it("Google failed, then the wallet fails, then the password: each try starts without Google's reason", async () => {
   h.refusal = "bcc_something_else";
-  let shownAtConnect: string | null | undefined;
-  h.connect.mockImplementation(async () => {
-    shownAtConnect = screen.queryByText(REASON)?.textContent;
-    return { address: "0xabc", chainId: "" };
-  });
+  let walletAnswers = (_connection: { address: string; chainId: string }) => {};
+  h.connect.mockReturnValue(new Promise((resolve) => { walletAnswers = resolve; }));
   openLogin("?callbackUrl=%2Fhalls&error=OAuthCallback");
   expect(screen.getByText(REASON)).toBeTruthy();
 
   clickWallet();
+  expect(screen.queryByText(REASON)).toBeNull(); // the wallet hasn't answered yet
+  walletAnswers({ address: "0xabc", chainId: "" });
   await screen.findByText(/Wallet sign-in failed/);
-  expect(shownAtConnect).toBeUndefined();
 
   h.login.mockResolvedValue({ status: "2fa_required", challenge_token: "c" });
   fireEvent.change(screen.getByLabelText("Email or handle"), { target: { value: "jo" } });
