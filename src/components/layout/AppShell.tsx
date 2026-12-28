@@ -83,6 +83,15 @@ export function AppShell({
     const content = contentRef.current;
     if (!center || !glow || !layer || !content) return;
 
+    // Room for the glow's lower half on a long page, so scrolling never shows
+    // a cut edge; never taller than the content, so a short page stays as
+    // short as it is. Watched, not read on pointer moves: the content also
+    // changes (next page, shorter list) while the pointer rests.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      layer.style.height = `max(100%, min(100% + 300px, ${content.offsetHeight}px))`;
+    });
+    observer?.observe(content);
+
     let frame = 0;
     let pointerX = 0;
     let pointerY = 0;
@@ -93,12 +102,7 @@ export function AppShell({
       frame = requestAnimationFrame(() => {
         frame = 0;
         const rect = center!.getBoundingClientRect();
-        const contentHeight = content!.offsetHeight;
         glow!.style.transform = `translate(${pointerX - rect.left}px, ${pointerY - rect.top}px)`;
-        // Room for the glow's lower half on a long page, so scrolling never
-        // shows a cut edge; never taller than the content, so a short page
-        // stays as short as it is.
-        layer!.style.height = `max(100%, min(100% + 300px, ${contentHeight}px))`;
       });
     }
     function onMouseEnter() { glow!.style.opacity = "1"; }
@@ -112,6 +116,8 @@ export function AppShell({
     center.addEventListener("mouseenter", onMouseEnter, { passive: true });
     center.addEventListener("mouseleave", onMouseLeave, { passive: true });
     return () => {
+      observer?.disconnect();
+      layer.style.height = "100%";
       cancelAnimationFrame(frame);
       glow.style.opacity = "0";
       center.removeEventListener("mousemove",  onMouseMove);

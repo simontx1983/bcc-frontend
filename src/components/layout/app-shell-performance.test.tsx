@@ -81,14 +81,32 @@ describe("shell work follows the visible layout", () => {
     expect(main.style.overflow).toBe("");
   });
 
-  it("lets the layer grow with a long page only, by the glow's lower half", () => {
-    render(<AppShell>Content</AppShell>);
+  it("sizes the layer by the content, also when the content changes while the pointer rests", () => {
+    let resized: (() => void) | undefined;
+    const observed: Element[] = [];
+    const disconnect = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resized = callback; }
+      observe(element: Element) { observed.push(element); }
+      disconnect = disconnect;
+    });
+    const { unmount } = render(<AppShell>Content</AppShell>);
     const main = screen.getByRole("main");
     const [layer, content] = main.querySelectorAll<HTMLElement>(":scope > div");
-    vi.spyOn(content!, "offsetHeight", "get").mockReturnValue(4000);
+    expect(observed).toEqual([content]);
+    const contentHeight = vi.spyOn(content!, "offsetHeight", "get").mockReturnValue(4000);
     const height = vi.spyOn(layer!.style, "height", "set");
+    resized?.();
+    expect(height).toHaveBeenLastCalledWith("max(100%, min(100% + 300px, 4000px))");
+
     main.dispatchEvent(new MouseEvent("mousemove", { clientX: 5, clientY: 5 }));
     paint?.(0);
-    expect(height).toHaveBeenCalledWith("max(100%, min(100% + 300px, 4000px))");
+    contentHeight.mockReturnValue(200);
+    resized?.();
+    expect(height).toHaveBeenLastCalledWith("max(100%, min(100% + 300px, 200px))");
+
+    unmount();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(height).toHaveBeenLastCalledWith("100%");
   });
 });
