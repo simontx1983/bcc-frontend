@@ -46,6 +46,7 @@ import {
 import { useSession } from "next-auth/react";
 
 import { NOTIFICATIONS_QUERY_KEY } from "@/hooks/notifications-query-key";
+import { CONVERSATIONS_QUERY_KEY_ROOT } from "@/hooks/useConversations";
 import { getBadges } from "@/lib/api/me-badges-endpoint";
 import type {
   BadgesOpenThreadHint,
@@ -70,9 +71,9 @@ const POLL_BACKOFF_MULTIPLIER = 1.5;
 
 /**
  * Root of the badges query key. Mutations that affect badge counts
- * (mark-read, send-message, reply) invalidate by this prefix so the
- * next poll fires immediately rather than waiting up to 8s for the
- * adaptive interval.
+ * (mark-read, send-message) invalidate by this prefix so the next poll
+ * fires immediately rather than waiting for the adaptive interval. A reply
+ * does so only while messages are unread (`useReplyInConversation`).
  */
 export const BADGES_QUERY_KEY_ROOT = ["me", "badges"] as const;
 
@@ -294,6 +295,24 @@ export function BadgesProvider({ children }: { children: ReactNode }) {
       void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
     }
   }, [unreadNotifications, queryClient]);
+
+  // The message list doesn't poll either. Here a fall is news too: a
+  // conversation read in another tab loses its mark. Only an answer newer
+  // than the last one counts: going back to a page brings up that page's
+  // older saved count until the fresh one is there, and that is no change.
+  // The badge counts conversations, so a further message in one that is
+  // already unread doesn't show here.
+  const unreadMessages = query.data?.messages_unread;
+  const answeredAt = query.dataUpdatedAt;
+  const lastMessages = useRef<{ unread: number; at: number } | null>(null);
+  useEffect(() => {
+    const previous = lastMessages.current;
+    if (unreadMessages === undefined || (previous !== null && answeredAt < previous.at)) return;
+    lastMessages.current = { unread: unreadMessages, at: answeredAt };
+    if (previous !== null && unreadMessages !== previous.unread) {
+      void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY_ROOT });
+    }
+  }, [unreadMessages, answeredAt, queryClient]);
 
   const value = useMemo<BadgesContextValue>(
     () => ({
