@@ -54,7 +54,7 @@ export const VALIDATOR_INTRODUCTIONS_7: readonly ValidatorIntroductionEntry[] = 
     questions: [
       {
         question: "Is this an official Crypto.com validator?",
-        answer: "No. Onward says so itself. Crypto.com runs its own.",
+        answer: "No. Onward says so itself.",
       },
       {
         question: "Why does Onward send people to other validators?",
@@ -380,7 +380,7 @@ export const VALIDATOR_INTRODUCTIONS_7: readonly ValidatorIntroductionEntry[] = 
     description: "EZ Staking promises to pay back stake cuts for being offline. See how small that cut is on Akash, and what its record shows.",
     paragraphs: [
       { text: "EZ Staking says it pays back all of what you lose if its validator is offline too long. On Akash that's a small cut: 0.01% of your stake. The promise doesn't mention the big one, 5% for signing twice." },
-      { text: "Its site is in English, French and Spanish, and has staking guides for each network. The commission can go up to 20%, by one point a day at most. The site links to this validator, ending in ua3kt9." },
+      { text: "Its site is in English, French and Spanish, with one guide about staking and one about airdrops. The commission can go up to 20%, by one point a day at most. The site links to this validator, ending in ua3kt9." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 5 March 2026. It also shows one stake cut, of 0.01%.",
     questions: [
@@ -508,7 +508,7 @@ export const VALIDATOR_INTRODUCTIONS_7: readonly ValidatorIntroductionEntry[] = 
       },
       {
         question: "What are the daily airdrops in the name?",
-        answer: "Points called IBEX, which you can exchange for ATOM. HighStakes.ch hands them out itself, on top of the rewards from Injective, and it can change the rules.",
+        answer: "Points called IBEX, which you can exchange for ATOM. You only get them if you register with your wallet and stake at least a set minimum. HighStakes.ch hands them out itself, on top of the rewards from Injective, and it can change the rules.",
       },
     ],
     links: [

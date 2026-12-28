@@ -534,12 +534,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "HighStakes.ch | Daily Airdrops",
     shortName: "HighStakes.ch",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2026-12-28",
     title: "HighStakes.ch: Cosmos Hub validator commission and rank",
     description: "HighStakes.ch says it keeps a reserve to pay back one kind of stake cut. See which one, what its daily points are and how its commission can move.",
     paragraphs: [
       { text: "HighStakes.ch, a Swiss validator started by two brothers, says it keeps ATOM in reserve for one case: a stake cut because its validator was offline too long. Then it would give everyone back what they lost. Its page doesn't promise that for signing twice, the mistake Cosmos Hub punishes with 5%." },
-      { text: "\"Daily Airdrops\" in the name means points called IBEX. You collect them while you stake here, and HighStakes.ch lets you exchange them for ATOM. Its commission can go up to 100%, by up to ten points a day. The address on its homepage ends in keggdn." },
+      { text: "\"Daily Airdrops\" in the name means points called IBEX, which HighStakes.ch lets you exchange for ATOM. You only get them if you register with your wallet and stake at least a set minimum. Its commission can go up to 100%, by up to ten points a day. The address on its homepage ends in keggdn." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 26 October 2023. It also shows one stake cut, of 0.01%.",
     questions: [
