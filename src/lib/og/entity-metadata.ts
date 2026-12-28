@@ -10,16 +10,17 @@
  * image tags pointing at them. URLs are emitted relative and resolved to
  * absolute by the root layout's `metadataBase` (OG requires absolute).
  *
- * Entity pages are PUBLIC, so the fetch uses a null token — the public
- * view-model is exactly what a social crawler sees. A 404 / transient
- * failure → minimal "not found" head rather than a throw (a throw here
- * would 500 the <head> render path).
+ * The words are the public view-model's, exactly what a social crawler
+ * sees: `entityPage` shares the page's own read, and falls back to a guest
+ * read when a member's answer doesn't prove what guests see. A 404 /
+ * transient failure → minimal "not found" head rather than a throw (a throw
+ * here would 500 the <head> render path).
  */
 
 import type { Metadata } from "next";
 
 import { getCardEntity } from "@/lib/api/card-endpoints";
-import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
+import { pageRead } from "@/lib/api/page-read";
 import { handleIsMachineMade } from "@/components/cards/card-face-stats";
 import { displayHandle, presentationTitle } from "@/lib/format";
 import { validatorSearchText } from "@/lib/og/validator-search-text";
@@ -29,8 +30,24 @@ import { metaDescription, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-descript
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import type { Card, CardKind } from "@/lib/api/types";
 
+type EntityKind = Extract<CardKind, "validator" | "project" | "creator">;
+
+/**
+ * Each kind's one read, for the page and its title. `indexable: true` is the
+ * server saying the page is listed for everybody, so a guest sees the same
+ * card. It is false for a page only its members may open as well as for a
+ * quiet one: those titles take the guest read. A creator's card doesn't say
+ * it, so a creator has no rule and always takes the guest read.
+ */
+const guestCard = (card: Card) => (card.indexable === true ? card : null);
+export const entityPage = {
+  validator: pageRead<Card>((...args) => getCardEntity("validator", ...args), guestCard),
+  project: pageRead<Card>((...args) => getCardEntity("project", ...args), guestCard),
+  creator: pageRead<Card>((...args) => getCardEntity("creator", ...args)),
+} as const;
+
 interface EntityMetadataInput {
-  kind: Extract<CardKind, "validator" | "project" | "creator">;
+  kind: EntityKind;
   slug: string;
   /** Title-case kind label for copy, e.g. "Validator", "Project", "Creator". */
   kindLabel: string;
@@ -46,9 +63,7 @@ export async function buildEntityMetadata({
 }: EntityMetadataInput): Promise<Metadata> {
   let card;
   try {
-    card = await getCardEntity(kind, slug, null, {
-      revalidate: ANON_SSR_REVALIDATE_SECONDS,
-    });
+    card = await entityPage[kind].forTitle(slug);
   } catch {
     // 404 or any transient failure → safe minimal head. Don't throw.
     return { title: `${kindLabel} not found` };
