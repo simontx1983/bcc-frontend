@@ -305,7 +305,7 @@ const WITHOUT_THE_HELPER: Readonly<Record<string, string>> = {
   "src/components/notifications/PushReadBridge.tsx": SILENT,
   "src/components/system/FingerprintReporter.tsx": SILENT,
   "src/components/tour/TourProvider.tsx": SILENT,
-  "src/components/composer/LongFormOffer.tsx": "a photo that wasn't sent is mentioned in the article form, which then says why it can't be saved",
+  "src/components/composer/useMoveToArticle.tsx": "a photo that wasn't sent is mentioned in the article form, which then says why it can't be saved",
   "src/components/auth/WalletOwnershipPrompt.tsx": SHARED,
   "src/components/communities/CommunityJoinCard.tsx": SHARED,
   "src/components/composer/Composer.tsx": SHARED,
