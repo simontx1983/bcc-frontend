@@ -37,6 +37,8 @@ import { EMPTY_FEEDBACK, keepFeedback, readKeptFeedback, type FeedbackDraft } fr
 
 const ICONS: Record<FeedbackKind, LucideIcon> = { good: ThumbsUp, bad: ThumbsDown, ugly: Wrench, idea: Lightbulb };
 
+/** Tabbing through it on a phone: what has the focus stops above the bottom bar. */
+const ABOVE_BOTTOM_BAR = "[&_:is(input,textarea,button)]:scroll-mb-[calc(var(--bcc-mobile-nav-total-h)+16px)]";
 const LABEL_CLASS = "font-serif text-[15px] font-semibold text-bcc-text";
 const HINT_CLASS = "font-serif text-[13px] leading-snug text-bcc-text-secondary";
 const ERROR_CLASS = "font-serif text-[15px] leading-snug text-bcc-text-error";
@@ -130,7 +132,7 @@ export function FeedbackForm({ intro, done, readPath, onSendingChange }: Feedbac
   const picked = FEEDBACK_KINDS.find((k) => k.kind === draft.kind);
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form onSubmit={submit} noValidate className={`flex flex-col gap-4 ${ABOVE_BOTTOM_BAR}`}>
       {intro}
       <fieldset ref={kindsRef}>
         <legend className="sr-only">{FEEDBACK_COPY.heading}</legend>
