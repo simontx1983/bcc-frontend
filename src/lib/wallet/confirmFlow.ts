@@ -43,6 +43,35 @@ export class UnsupportedConfirmWalletError extends Error {
   }
 }
 
+/**
+ * The account in the connected wallet that is the linked one, in the form
+ * the wallet shows it; undefined when it isn't there.
+ *
+ * One Polkadot key has several written forms (SS58 prefixes) and a link is
+ * stored in the prefix-0 form, so there the KEY decides, compared by the
+ * library the verify route uses. That library is large, so it loads only
+ * when no address matches as text, and only on Polkadot. The server checks
+ * the signature against the link either way.
+ */
+async function findLinkedAccount(
+  chainType: WalletChainType,
+  candidates: ReadonlyArray<string>,
+  linked: string,
+): Promise<string | undefined> {
+  const kind = walletTypeFor(chainType);
+  const sameText = candidates.find((a) => sameAddress(kind, a, linked));
+  if (sameText !== undefined || chainType !== "polkadot") return sameText;
+
+  const { addressEq } = await import("@polkadot/util-crypto/address/eq");
+  return candidates.find((a) => {
+    try {
+      return addressEq(a, linked);
+    } catch {
+      return false; // not a readable address, so not this account
+    }
+  });
+}
+
 export async function signAccountConfirmation(
   purpose: ConfirmPurpose,
   wallet: Pick<LinkedWallet, "wallet_address" | "chain_slug" | "chain_type">,
@@ -53,8 +82,7 @@ export async function signAccountConfirmation(
   const connection = await connectWallet(wallet.chain_slug, chainType);
   // Polkadot exposes several accounts: use the picked one if present.
   const candidates = [connection.address, ...(connection.accounts?.map((a) => a.address) ?? [])];
-  const kind = walletTypeFor(chainType);
-  const address = candidates.find((a) => sameAddress(kind, a, wallet.wallet_address));
+  const address = await findLinkedAccount(chainType, candidates, wallet.wallet_address);
   if (address === undefined) throw new WrongWalletError(wallet.wallet_address);
 
   const nonce = await getWalletNonce({
