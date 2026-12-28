@@ -283,6 +283,21 @@ describe("SlotHoldersPicker — row behaviour is unchanged", () => {
     expect(rows.some((b) => b.hasAttribute("disabled"))).toBe(true);
   });
 
+  it("lets a long name or note break inside its row, not run over the Release button", () => {
+    const long = "averylongnamewithoutasinglespace".repeat(4);
+    const row = { ...HOLDERS[0]!, target_label: long, context_note: `note${long}` };
+    mount({
+      holders: [
+        { ...row, target_link: "/u/long" },
+        { ...row, id: 13, target_label: `gone${long}`, target_link: "" },
+      ],
+    });
+    // Both the box that may shrink and the rule that may break a word.
+    expect(screen.getByRole("link", { name: long })).toHaveClass("min-w-0", "break-words");
+    expect(screen.getByText(`gone${long}`)).toHaveClass("min-w-0", "break-words");
+    for (const note of screen.getAllByText(new RegExp(`note${long}`))) expect(note).toHaveClass("break-words");
+  });
+
   it("renders the empty state when there are no holders", () => {
     mount({ holders: [] });
     expect(

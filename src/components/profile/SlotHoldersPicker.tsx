@@ -249,14 +249,14 @@ function HolderRow({
                 // is already `text-bcc-text`, so a neutral hover colour would
                 // collapse into it, and a semantic green would imply a state
                 // this link does not carry.
-                className="bcc-mono text-bcc-text hover:underline"
+                className="bcc-mono min-w-0 break-words text-bcc-text hover:underline"
               >
                 {holder.target_label !== ""
                   ? holder.target_label
                   : "Unnamed target"}
               </a>
             ) : (
-              <span className="bcc-mono text-bcc-text-secondary italic">
+              <span className="bcc-mono min-w-0 break-words text-bcc-text-secondary italic">
                 {holder.target_label !== ""
                   ? holder.target_label
                   : "Target unavailable"}
@@ -270,7 +270,7 @@ function HolderRow({
             </span>
           </div>
           {holder.context_note !== null && holder.context_note !== "" && (
-            <p className="font-serif italic text-bcc-text-secondary">
+            <p className="break-words font-serif italic text-bcc-text-secondary">
               &ldquo;{holder.context_note}&rdquo;
             </p>
           )}
