@@ -15,15 +15,15 @@ import { useCallback, useEffect, useRef } from "react";
  * that holds the rows (each an `<li tabIndex={-1}>`) and `headingRef` on the
  * heading, with `tabIndex={-1}`.
  */
-export function useRowFocus<H extends HTMLElement>(ids: readonly number[]) {
+export function useRowFocus<H extends HTMLElement, Id extends string | number = number>(ids: readonly Id[]) {
   const listRef = useRef<HTMLUListElement>(null);
   const headingRef = useRef<H>(null);
-  const acted = useRef<{ id: number; before: readonly number[] } | null>(null);
+  const acted = useRef<{ id: Id; before: readonly Id[] } | null>(null);
 
   const latest = useRef(ids);
   latest.current = ids;
 
-  const pressed = useCallback((id: number) => {
+  const pressed = useCallback((id: Id) => {
     acted.current = { id, before: latest.current.slice(0, latest.current.indexOf(id)) };
   }, []);
 

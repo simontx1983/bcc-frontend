@@ -25,8 +25,8 @@ import { Suspense, use, useCallback, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 
-import { Avatar } from "@/components/identity/Avatar";
 import { AvatarHovercard } from "@/components/identity/AvatarHovercard";
+import { MemberFaces } from "@/components/identity/MemberFaces";
 import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { NEWEST_MEMBERS_COUNT, type RightRailSeeds } from "@/components/layout/right-rail-seed";
@@ -35,7 +35,7 @@ import { useTrendingHashtags } from "@/hooks/useTrendingHashtags";
 import { useSuggestedMembers } from "@/hooks/useSuggestedMembers";
 import { useWatchMutation, useUnwatchMutation, watchErrorCopy } from "@/hooks/useWatch";
 import { FOLLOW_COPY } from "@/lib/copy";
-import type { SuggestedMember, WatchingFollowSource } from "@/lib/api/types";
+import type { SuggestedMember, SuggestionReason, WatchingFollowSource } from "@/lib/api/types";
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -374,34 +374,36 @@ function SuggestedWidget() {
                   squeezed into it, which used to push the name/handle
                   upward off-center against the avatar). `avatars` is only
                   ever present for the mutual_follows reason code. */}
-              {member.suggestion_reason !== null && (
-                <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  {member.suggestion_reason.avatars !== undefined && (
-                    <span style={{ display: "flex" }}>
-                      {member.suggestion_reason.avatars.map((a, i) => (
-                        <span
-                          key={a.handle}
-                          style={{ marginLeft: i === 0 ? 0 : -6, position: "relative", zIndex: 10 - i }}
-                        >
-                          <Avatar
-                            avatarUrl={a.avatar_url}
-                            handle={a.handle}
-                            size="xs"
-                            className="ring-2 ring-[var(--bcc-surface)]"
-                          />
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                  <span className="bcc-mono bcc-text-secondary" style={{ display: "block", fontSize: 11 }}>
-                    {member.suggestion_reason.label}
-                  </span>
-                </span>
-              )}
+              {member.suggestion_reason !== null && <SuggestionReasonLine reason={member.suggestion_reason} />}
             </div>
           );
         })}
       </div>
     </div>
+  );
+}
+
+/**
+ * "Watched by 3 you watch", with up to three of them pictured. The pictures
+ * link to their members, and so do the words when their number is 1. One
+ * picture alone doesn't say that: the server leaves out a member who can't be
+ * shown but still counts them.
+ */
+function SuggestionReasonLine({ reason }: { reason: SuggestionReason }) {
+  const faces = reason.avatars ?? [];
+  const only = /\b1\b/.test(reason.label) ? faces[0] : undefined;
+  return (
+    <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+      {faces.length > 0 && <MemberFaces members={faces} />}
+      <span className="bcc-mono bcc-text-secondary" style={{ display: "block", fontSize: 11 }}>
+        {only === undefined ? (
+          reason.label
+        ) : (
+          <Link href={`/u/${only.handle}`} prefetch={false} title={`@${only.handle}`} className="hover:underline">
+            {reason.label}
+          </Link>
+        )}
+      </span>
+    </span>
   );
 }
