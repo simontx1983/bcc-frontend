@@ -54,7 +54,6 @@ import { HallRunBy } from "@/components/halls/HallRunBy";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
-import { getGroup } from "@/lib/api/groups-detail-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { getHall } from "@/lib/api/halls-endpoints";
 import { BccApiError } from "@/lib/api/types";
@@ -64,6 +63,7 @@ import { hallKicker } from "@/lib/communities/chain-catalog";
 import { hallLogo, isHallLogo } from "@/lib/communities/hall-logos";
 import { asHallGroup } from "@/lib/communities/hall-words";
 import { asNftCollectionGroup } from "@/lib/communities/nft-collection";
+import { communityPage } from "@/lib/og/group-metadata";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
 import { EXPLORE_GROUP_LISTS } from "@/components/communities/explore-group-lists";
 
@@ -100,7 +100,7 @@ export async function CommunityDetail({
   try {
     // An NFT collection's group in the collection's own words, and a chain
     // Hall's with its plain sentence, for all below.
-    group = asHallGroup(asNftCollectionGroup(await getGroup(slug, token, guestCopy)));
+    group = asHallGroup(asNftCollectionGroup((await communityPage.forPage(slug)).value));
   } catch (groupErr) {
     // A Hall can still render from its own read.
     const hall = await getHall(slug, token, guestCopy).catch(() => null);

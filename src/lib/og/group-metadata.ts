@@ -11,11 +11,12 @@
  * resolved to absolute by the root layout's `metadataBase` (OG requires
  * absolute).
  *
- * Anon fetch (null token): the public crawler view is exactly what the
- * social preview should reflect. A PRIVATE/secret group surfaces as 404 (or
- * any transient failure) → a safe minimal head rather than a throw (a throw
- * here would 500 the <head> render path). The page itself owns the privacy
- * gate; this builder only governs the shareable preview tags.
+ * The words are the public crawler view's, exactly what the social preview
+ * should reflect. A secret group is a 404 to guests, so its head stays the
+ * minimal one, also for its members (`communityPage`). So does any transient
+ * failure, rather than a throw (a throw here would 500 the <head> render
+ * path). The page itself owns the privacy gate; this builder only governs
+ * the shareable preview tags.
  *
  * The canonical is built from the route prefix the caller passes, not
  * from `GroupDetailResponse.links.self`: the server still emits /halls/…
@@ -25,8 +26,18 @@
 import type { Metadata } from "next";
 
 import { getGroup } from "@/lib/api/groups-detail-endpoints";
-import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
+import { pageRead } from "@/lib/api/page-read";
+import type { GroupDetailResponse } from "@/lib/api/types";
 import { groupSearchText } from "@/lib/og/group-search-text";
+
+/**
+ * A community's one read, for the page and its title. The server shows a
+ * guest every group but a secret one, so only a group that says it is open or
+ * closed may give a member's title its name.
+ */
+export const communityPage = pageRead<GroupDetailResponse>(getGroup, (group) =>
+  group.privacy === "open" || group.privacy === "closed" ? group : null,
+);
 
 interface GroupMetadataInput {
   slug: string;
@@ -45,11 +56,9 @@ export async function buildGroupMetadata({
 
   let group;
   try {
-    // Anonymous read — the public crawler view. A private/secret group or
-    // any transient failure → safe minimal head, never a throw.
-    group = await getGroup(slug, null, {
-      revalidate: ANON_SSR_REVALIDATE_SECONDS,
-    });
+    // What guests see. A secret group or any transient failure → safe
+    // minimal head, never a throw.
+    group = await communityPage.forTitle(slug);
   } catch {
     return { title: "Community not found" };
   }
