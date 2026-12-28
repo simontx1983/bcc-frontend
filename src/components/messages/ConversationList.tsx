@@ -15,7 +15,7 @@ import Link from "next/link";
 
 import { Avatar } from "@/components/identity/Avatar";
 import type { ConversationSummary } from "@/lib/api/types";
-import { peopleInTitle, personName, titleWithoutPeople } from "@/lib/messages/chat-title";
+import { peopleInTitle, personName, TITLE_WITHOUT_PEOPLE } from "@/lib/messages/chat-title";
 
 interface ConversationListProps {
   items: ConversationSummary[];
@@ -117,7 +117,7 @@ const ConversationRow = memo(function ConversationRow({
 
 function resolveTitle(conv: ConversationSummary): string {
   const people = peopleInTitle(conv);
-  return people.length > 0 ? people.map(personName).join(", ") : titleWithoutPeople(conv);
+  return people.length > 0 ? people.map(personName).join(", ") : TITLE_WITHOUT_PEOPLE;
 }
 
 function previewLine(conv: ConversationSummary): string {

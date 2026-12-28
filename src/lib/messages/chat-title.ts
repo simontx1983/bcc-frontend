@@ -4,14 +4,15 @@
  * With nobody else to show, the server sends `peer: null` and the reader as
  * the only participant. The reader's own name must not become the title then.
  *
- * ⛔ "Deleted member" only when the server says so. Everything else is
- * "Conversation", with no reason given: the other person may have blocked the
- * reader, and nothing here may tell them that (contract §4.19).
+ * ⛔ One title for every reason. The other person may have deleted their
+ * account, or one of the two blocked the other, and nothing here may tell the
+ * reader that they were blocked. A second title for deleted accounts
+ * (`peer_deleted`, contract §4.19) would leave this one to blocks alone.
  */
 
 import type { ConversationDetail, MessageUserMini } from "@/lib/api/types";
 
-type Chat = Pick<ConversationDetail, "is_group" | "participants" | "peer" | "peer_deleted">;
+type Chat = Pick<ConversationDetail, "is_group" | "participants" | "peer">;
 
 export const personName = (person: MessageUserMini): string =>
   person.display_name !== "" ? person.display_name : person.handle;
@@ -26,6 +27,4 @@ export function peopleInTitle(chat: Chat): MessageUserMini[] {
 }
 
 /** The title when `peopleInTitle` is empty. */
-export function titleWithoutPeople(chat: Chat): string {
-  return !chat.is_group && chat.peer_deleted === true ? "Deleted member" : "Conversation";
-}
+export const TITLE_WITHOUT_PEOPLE = "Conversation";

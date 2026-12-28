@@ -33,16 +33,13 @@ function row(over: Partial<ConversationSummary>, author: MessageUserMini | null 
 afterEach(cleanup);
 
 describe("nobody else to show", () => {
-  it("the other person deleted their account", () => {
-    const { title, all } = row({ peer_deleted: true });
-    expect(title).toBe("Deleted member");
-    // The letters in the picture come first; they aren't the reader's.
-    expect(all).toMatch(/^DM/);
-  });
-
-  it.each([false, undefined])("blocked by either side, or not known right now (peer_deleted %s): the same word, no reason", (deleted) => {
-    const { title, all } = row(deleted === undefined ? {} : { peer_deleted: deleted });
+  it.each([
+    ["blocked by either side, or not known right now", { peer_deleted: false }],
+    ["account deleted", { peer_deleted: true }],
+  ])("%s: the same word, no reason", (_why, fromServer) => {
+    const { title, all } = row(fromServer as Partial<ConversationSummary>);
     expect(title).toBe("Conversation");
+    // The letters in the picture come first; they aren't the reader's.
     expect(all).toMatch(/^CO/);
     expect(all).not.toMatch(/block|delet/i);
   });
@@ -52,7 +49,7 @@ describe("nobody else to show", () => {
   });
 
   it("a group with only the reader left", () => {
-    expect(row({ is_group: true, peer_deleted: true }).title).toBe("Conversation");
+    expect(row({ is_group: true }).title).toBe("Conversation");
   });
 
   it("“You:” still stands before the reader's own last message, and not before the other's", () => {
@@ -60,7 +57,7 @@ describe("nobody else to show", () => {
     cleanup();
     expect(row({}, DANA).preview).toBe("see you");
     cleanup();
-    expect(row({ peer_deleted: true }, null).preview).toBe("see you");
+    expect(row({}, null).preview).toBe("see you");
   });
 });
 

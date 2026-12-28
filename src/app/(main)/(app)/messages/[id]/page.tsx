@@ -36,7 +36,7 @@ import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scrol
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { BccApiError, ConversationDetail, ConversationThreadResponse } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
-import { peopleInTitle, personName, titleWithoutPeople } from "@/lib/messages/chat-title";
+import { peopleInTitle, personName, TITLE_WITHOUT_PEOPLE } from "@/lib/messages/chat-title";
 import { personRoute } from "@/lib/messages/person-route";
 
 export default function ConversationPage() {
@@ -264,7 +264,7 @@ function NotFound() {
  */
 function Title({ conversation, viewerId }: { conversation: ConversationDetail; viewerId: number | null }) {
   const people = peopleInTitle(conversation);
-  if (people.length === 0) return titleWithoutPeople(conversation);
+  if (people.length === 0) return TITLE_WITHOUT_PEOPLE;
   return people.map((person, index) => {
     const route = person.id === viewerId ? null : personRoute(person);
     return (
