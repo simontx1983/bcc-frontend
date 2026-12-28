@@ -36,18 +36,14 @@ type EntityKind = Extract<CardKind, "validator" | "project" | "creator">;
  * Each kind's one read, for the page and its title. `indexable: true` is the
  * server saying the page is listed for everybody, so a guest sees the same
  * card. It is false for a page only its members may open as well as for a
- * quiet one, and a creator's card doesn't carry it: those titles take the
- * guest read.
+ * quiet one: those titles take the guest read. A creator's card doesn't say
+ * it, so a creator has no rule and always takes the guest read.
  */
-const readOf = (kind: EntityKind) =>
-  pageRead<Card>(
-    (slug, token, options) => getCardEntity(kind, slug, token, options),
-    (card) => (card.indexable === true ? card : null),
-  );
+const guestCard = (card: Card) => (card.indexable === true ? card : null);
 export const entityPage = {
-  validator: readOf("validator"),
-  project: readOf("project"),
-  creator: readOf("creator"),
+  validator: pageRead<Card>((...args) => getCardEntity("validator", ...args), guestCard),
+  project: pageRead<Card>((...args) => getCardEntity("project", ...args), guestCard),
+  creator: pageRead<Card>((...args) => getCardEntity("creator", ...args)),
 } as const;
 
 interface EntityMetadataInput {

@@ -15,6 +15,7 @@ import type { Metadata } from "next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
+import { pageRead } from "@/lib/api/page-read";
 import { BccApiError, type ApiErrorBody } from "@/lib/api/types";
 
 const TOKEN = "member-token";
@@ -112,13 +113,14 @@ const signIn = () => {
 };
 
 const openValidator = () => open(() => validator.generateMetadata({ params: slug }), () => validator.default({ params: slug }));
+const openProject = () => open(() => project.generateMetadata({ params: slug }), () => project.default({ params: slug }));
 const openCommunity = () =>
   open(() => community.generateMetadata({ params: slug }), () => CommunityDetail({ slug: "forge", initialTab: "stream" }));
 const openMember = () => open(() => member.generateMetadata({ params: handle }), () => member.default({ params: handle }));
 
 const PAGES: Array<[string, ReadStub, unknown, () => ReturnType<typeof open>, string]> = [
   ["a validator", api.card, card(), openValidator, "Iron Forge: validator · Blue Collar Crypto"],
-  ["a project", api.card, card({ card_kind: "project" }), () => open(() => project.generateMetadata({ params: slug }), () => project.default({ params: slug })), "Iron Forge: crypto project"],
+  ["a project", api.card, card({ card_kind: "project" }), openProject, "Iron Forge: crypto project"],
   ["a community", api.group, group(), openCommunity, "Night Shift"],
   ["a member", api.user, profile(), openMember, "Ada Byron (@ada) on Blue Collar Crypto"],
   ["a member's articles", api.user, profile(), () => open(() => articles.generateMetadata({ params: handle }), () => articles.default({ params: handle })), "Articles by Ada Byron"],
@@ -224,12 +226,15 @@ describe("a title never says more than a guest may know", () => {
     expect(JSON.stringify((await openMember()).head)).not.toContain("to myself");
   });
 
-  it.each([false, null, undefined])("a validator page whose `indexable` is %s: the title is the guests'", async (indexable) => {
+  it.each([
+    ["validator", false], ["validator", null], ["validator", undefined],
+    ["project", false], ["project", null], ["project", undefined],
+  ] as const)("a %s page whose `indexable` is %s: the title is the guests'", async (kind, indexable) => {
     signIn();
-    serve(api.card, failure(404), card({ indexable }));
-    const view = await openValidator();
+    serve(api.card, failure(404), card({ card_kind: kind, indexable }));
+    const view = await (kind === "validator" ? openValidator : openProject)();
     expect(view.page.status).toBe("fulfilled");
-    expect(view.title).toBe("Validator not found");
+    expect(view.title).toBe(kind === "validator" ? "Validator not found" : "Project not found");
     expect(readsOf(api.card)).toEqual(["member", "guest"]);
   });
 
@@ -239,9 +244,20 @@ describe("a title never says more than a guest may know", () => {
     expect(JSON.stringify((await openValidator()).head.robots)).toContain('"index":false');
   });
 
-  it("a creator's card doesn't say what guests see, so its title reads as before", async () => {
+  it("a new kind of page that sets no rule takes the guest read", async () => {
     signIn();
-    serve(api.card, card({ card_kind: "creator", indexable: undefined }));
+    const read = vi.fn<Read>();
+    serve(read, "for guests", "for the member");
+    const page = pageRead(read);
+    request.memo.clear();
+    expect((await page.forPage("forge")).value).toBe("for the member");
+    expect(await page.forTitle("forge")).toBe("for guests");
+    expect(readsOf(read)).toEqual(["member", "guest"]);
+  });
+
+  it.each([undefined, true])("a creator page has no rule (`indexable` %s), so its title reads as before", async (indexable) => {
+    signIn();
+    serve(api.card, card({ card_kind: "creator", indexable }));
     await open(() => creator.generateMetadata({ params: slug }), () => creator.default({ params: slug }));
     expect(readsOf(api.card)).toEqual(["member", "guest"]);
   });

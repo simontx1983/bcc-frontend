@@ -46,9 +46,10 @@ export interface PageRead<T> {
 /**
  * @param guestView What guests see, out of a signed-in member's answer; null
  *   when the answer doesn't prove it. Must fail closed: null for any value it
- *   has no reading of.
+ *   has no reading of. Without it the title always takes the guest read, so a
+ *   new kind of page is safe before anybody has thought about it.
  */
-export function pageRead<T>(read: Read<T>, guestView: (own: T) => T | null): PageRead<T> {
+export function pageRead<T>(read: Read<T>, guestView: (own: T) => T | null = () => null): PageRead<T> {
   const guestCopy = (slug: string) => read(slug, null, { revalidate: ANON_SSR_REVALIDATE_SECONDS });
 
   // A failure is an answer too: the title must know whose read it was.
