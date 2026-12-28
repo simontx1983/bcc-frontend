@@ -563,7 +563,7 @@ describe("an article editor that is already open", () => {
       fireEvent.click(screen.getByRole("button", { name: "ADD TO MY DRAFT" }));
 
       expect(body()).toHaveValue(`Not saved yet.\n\n${post}`);
-      expect(notice()).toHaveTextContent("Your post text is at the end of your draft.");
+      expect(notice()).toHaveTextContent("Your post text is at the end of your article.");
       act(() => vi.advanceTimersByTime(20));
       expect(screen.getByRole("form", { name: "Compose an article" })).toHaveFocus();
       expect(push).not.toHaveBeenCalled();
@@ -701,10 +701,10 @@ describe("BlogComposer consumes the handoff once", () => {
 
   it.each([
     [{ text: "moved", notice: "none", cover: COVER }, "Your post text moved here."],
-    [{ text: "added", notice: "none", cover: null }, "Your post text is at the end of your draft."],
+    [{ text: "added", notice: "none", cover: null }, "Your post text is at the end of your article."],
     [
       { text: "added", notice: "gif_dropped", cover: null },
-      "Your post text is at the end of your draft. A GIF can't be used as a cover; you can add an image below.",
+      "Your post text is at the end of your article. A GIF can't be used as a cover; you can add an image below.",
     ],
     [{ text: "none", notice: "none", cover: COVER }, "Your photo is the cover now."],
     [

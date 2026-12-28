@@ -101,7 +101,7 @@ export interface BlogComposerProps {
 function handoffCopy({ text, notice, cover }: LongFormHandoff, hasCover: boolean): string | null {
   const lines = [
     text === "moved" && "Your post text moved here.",
-    text === "added" && "Your post text is at the end of your draft.",
+    text === "added" && "Your post text is at the end of your article.",
     text === "none" && cover !== null && "Your photo is the cover now.",
     notice === "photo_failed" &&
       `The photo couldn't be used as a cover${hasCover ? "." : "; you can add one below."}`,
