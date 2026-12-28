@@ -24,6 +24,8 @@ const server = vi.hoisted(() => ({
   chats: new Map<number, { rows: Row[]; muted: boolean }>(),
   asked: [] as string[],
   badgeFails: false,
+  badgeTakes: 0,
+  threadFails: false,
 }));
 
 const unreadIn = (id: number) => server.chats.get(id)?.rows.filter((row) => !row.mine && !row.read).length ?? 0;
@@ -31,6 +33,7 @@ const unreadIn = (id: number) => server.chats.get(id)?.rows.filter((row) => !row
 vi.mock("@/lib/api/me-badges-endpoint", () => ({
   getBadges: async ({ openThreadIds }: { openThreadIds: number[] }) => {
     server.asked.push("badge");
+    if (server.badgeTakes > 0) await new Promise((resolve) => setTimeout(resolve, server.badgeTakes));
     if (server.badgeFails) throw new Error("no answer");
     const chats = [...server.chats.entries()];
     return {
@@ -47,6 +50,7 @@ vi.mock("@/lib/api/me-badges-endpoint", () => ({
 vi.mock("@/lib/api/messages-endpoints", () => ({
   getConversation: async (id: number) => {
     server.asked.push("conversation");
+    if (server.threadFails) throw new Error("no answer");
     const rows = server.chats.get(id)?.rows ?? [];
     for (const row of rows) row.read = true;
     return { conversation: { id }, items: [...rows].sort((a, b) => a.id - b.id), pagination: { has_more: false } };
@@ -117,6 +121,8 @@ beforeEach(() => {
   lastId = 0;
   server.asked.length = 0;
   server.badgeFails = false;
+  server.badgeTakes = 0;
+  server.threadFails = false;
   server.chats = new Map([
     [5, { rows: [], muted: false }],
     [6, { rows: [], muted: false }],
@@ -125,6 +131,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   client.clear();
   vi.useRealTimers();
 });
@@ -222,6 +229,40 @@ describe.each([["a normal", false], ["a muted", true]])("an incoming message in 
   });
 });
 
+describe("a tab that was hidden for a moment", () => {
+  const tab = (now: "hidden" | "visible") =>
+    act(async () => {
+      vi.spyOn(document, "visibilityState", "get").mockReturnValue(now);
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    });
+
+  /** A badge answer arrives while the tab is hidden. */
+  async function hideDuringABadgeAnswer() {
+    await openThread();
+    server.badgeTakes = 500;
+    while (!server.asked.includes("badge")) await seconds(0.1);
+    await tab("hidden");
+    await seconds(1);
+  }
+
+  it("the check beside an open conversation still comes within ten seconds", async () => {
+    await hideDuringABadgeAnswer();
+    await tab("visible");
+    await send();
+    await seconds(1);
+    incoming(5);
+    await seconds(11);
+    expect(shows("thread")).toBe("1 2 3");
+  });
+
+  it("while it is hidden, nothing is asked", async () => {
+    await hideDuringABadgeAnswer();
+    asked();
+    await seconds(120);
+    expect(asked()).toEqual({});
+  });
+});
+
 describe("the message list follows the badge", () => {
   it("a message while the list is open shows without leaving the page", async () => {
     render(app(<List />));
@@ -265,6 +306,30 @@ describe("a conversation that has just been read", () => {
     expect(shows("list")).toBe("5:0 6:0");
     await seconds(1);
     expect(shows("list")).toBe("5:0 6:0");
+    expect(asked()["list"]).toBe(1);
+  });
+
+  it("a read that failed keeps the mark", async () => {
+    incoming(5);
+    const { rerender } = render(app(<List />));
+    await seconds(1);
+    server.threadFails = true;
+    rerender(app(<Thread />));
+    await seconds(1);
+    rerender(app(<List />));
+    expect(shows("list")).toBe("5:1 6:0");
+  });
+
+  it("a reply has the list read again", async () => {
+    const { rerender } = render(app(<List />));
+    await seconds(1);
+    rerender(app(<Thread />));
+    await seconds(1);
+    await send();
+    await seconds(1);
+    asked();
+    rerender(app(<List />));
+    await seconds(1);
     expect(asked()["list"]).toBe(1);
   });
 

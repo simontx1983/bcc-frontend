@@ -9,7 +9,8 @@
  * server-side cache is 15s with generation-counter invalidation;
  * client-side cadence is adaptive:
  *
- *   - Visible + an open thread                   → 10s  (live chat)
+ *   - An open thread                             → 10s  (live chat; a
+ *     hidden tab asks nothing until it is visible again)
  *   - Visible + unread > 0, no open thread       → 25s  (bell freshness)
  *   - Visible + all zeros + no open threads      → 30s, back off to 60s
  *   - Hidden                                     → 90s
@@ -237,19 +238,23 @@ export function BadgesProvider({ children }: { children: ReactNode }) {
     refetchInterval: (q: Query<BadgesResponse, BccApiError>) => {
       if (!enabled) return false;
 
+      // An open conversation needs live-chat cadence — this poll is the
+      // message-delivery channel for the thread view. ⛔ Before the look at
+      // the tab: an answer that lands just after the tab was hidden would
+      // set 90 s, and a reader who is back within `staleTime` would wait
+      // that long. A hidden tab asks nothing either way
+      // (`refetchIntervalInBackground`).
+      if (openThreadIds.length > 0) {
+        currentIntervalRef.current = POLL_THREAD_MS;
+        return POLL_THREAD_MS;
+      }
+
       const isVisible =
         typeof document !== "undefined" &&
         document.visibilityState === "visible";
       if (!isVisible) {
         currentIntervalRef.current = POLL_HIDDEN_MS;
         return POLL_HIDDEN_MS;
-      }
-
-      // An open conversation needs live-chat cadence — this poll is the
-      // message-delivery channel for the thread view.
-      if (openThreadIds.length > 0) {
-        currentIntervalRef.current = POLL_THREAD_MS;
-        return POLL_THREAD_MS;
       }
 
       // Unread badges but no open thread: only the bell/unread count is
