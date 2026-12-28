@@ -39,7 +39,7 @@ import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
 import { loginCaptchaChallenge, type LoginCaptchaChallenge } from "@/lib/auth/login-captcha";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
-import { safeCallbackPath } from "@/lib/auth/safe-callback";
+import { safeCallbackPath, safeCallbackPathOn } from "@/lib/auth/safe-callback";
 import { signInErrorCopy } from "@/lib/auth/sign-in-errors";
 import { writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { stashChallengeToken } from "@/lib/auth/two-factor-challenge";
@@ -94,7 +94,11 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
   // Only ever follow a same-origin internal path — blocks open-redirect phishing.
-  const safeCallback = safeCallbackPath(callbackUrl);
+  // After a failed Google, X or GitHub sign-in NextAuth writes it as a full
+  // address on our origin. (Not known on the server, where nothing uses it.)
+  const safeCallback = typeof window === "undefined"
+    ? safeCallbackPath(callbackUrl)
+    : safeCallbackPathOn(window.location.origin, callbackUrl);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
