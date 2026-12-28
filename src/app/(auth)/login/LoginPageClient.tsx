@@ -40,6 +40,7 @@ import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/aut
 import { loginCaptchaChallenge, type LoginCaptchaChallenge } from "@/lib/auth/login-captcha";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
 import { safeCallbackPath } from "@/lib/auth/safe-callback";
+import { signInErrorCopy } from "@/lib/auth/sign-in-errors";
 import { writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { stashChallengeToken } from "@/lib/auth/two-factor-challenge";
 
@@ -100,7 +101,14 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   /** F-264: a synchronous latch, so one sign-in runs at a time. */
   const inFlightRef = useRef(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /**
+   * NextAuth returns here with `?error=<Code>` when a sign-in with Google, X
+   * or GitHub was cancelled or failed. The next submit clears it.
+   */
+  const providerError = searchParams.get("error");
+  const [error, setError] = useState<string | null>(
+    providerError ? signInErrorCopy(providerError).subheading : null,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [walletSignupOpen, setWalletSignupOpen] = useState(false);
   // F-263 (M22): the chain the visitor just tried, so the sign-up prompt
@@ -135,6 +143,11 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
    * goes to the first field the error is about, or to the error itself.
    */
   const focusAfterRender = useFocusRequest();
+  // Arriving with a failed sign-in: the reason sits below the buttons, out
+  // of view on a phone, so it gets focus like every other error here.
+  useEffect(() => {
+    if (providerError) focusAfterRender(ERROR_ID);
+  }, [providerError, focusAfterRender]);
 
   function targetAfterLogin(): Route {
     // Returning sign-in lands on the Floor, not /onboarding. The wizard is
