@@ -37,6 +37,8 @@ export function AppShell({
 }: AppShellProps) {
   const centerRef = useRef<HTMLElement>(null);
   const glowRef   = useRef<HTMLDivElement>(null);
+  const glowLayerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState(false);
   const desktop = useMediaQuery("(min-width: 1280px)");
   const reducedMotion = usePrefersReducedMotion();
@@ -77,7 +79,18 @@ export function AppShell({
     if (reducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const center = centerRef.current;
     const glow   = glowRef.current;
-    if (!center || !glow) return;
+    const layer  = glowLayerRef.current;
+    const content = contentRef.current;
+    if (!center || !glow || !layer || !content) return;
+
+    // Room for the glow's lower half on a long page, so scrolling never shows
+    // a cut edge; never taller than the content, so a short page stays as
+    // short as it is. Watched, not read on pointer moves: the content also
+    // changes (next page, shorter list) while the pointer rests.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      layer.style.height = `max(100%, min(100% + 300px, ${content.offsetHeight}px))`;
+    });
+    observer?.observe(content);
 
     let frame = 0;
     let pointerX = 0;
@@ -103,6 +116,8 @@ export function AppShell({
     center.addEventListener("mouseenter", onMouseEnter, { passive: true });
     center.addEventListener("mouseleave", onMouseLeave, { passive: true });
     return () => {
+      observer?.disconnect();
+      layer.style.height = "100%";
       cancelAnimationFrame(frame);
       glow.style.opacity = "0";
       center.removeEventListener("mousemove",  onMouseMove);
@@ -133,21 +148,34 @@ export function AppShell({
           className="bcc-col bcc-col-center"
           style={{ position: "relative" }}
         >
+          {/* The glow is wider than a phone. This layer cuts it off at the
+              column's edges, so it never adds to what the column can scroll.
+              Cut here and not on the column: the column is the scroll
+              container the sticky headers hang on. */}
           <div
-            ref={glowRef}
+            ref={glowLayerRef}
             aria-hidden
             style={{
-              position: "absolute", top: 0, left: 0,
-              width: 600, height: 600, borderRadius: "50%",
-              background: "radial-gradient(circle, var(--bcc-accent-glow) 0%, transparent 65%)",
-              transform: "translate(-9999px, -9999px)",
-              pointerEvents: "none", opacity: 0,
-              transition: "opacity 300ms ease",
-              marginLeft: -300, marginTop: -300,
-              zIndex: 0, willChange: "transform",
+              position: "absolute", top: 0, left: 0, right: 0, height: "100%",
+              maxWidth: "none", margin: 0, padding: 0,
+              overflow: "clip", pointerEvents: "none", zIndex: 0,
             }}
-          />
-          <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
+          >
+            <div
+              ref={glowRef}
+              style={{
+                position: "absolute", top: 0, left: 0,
+                width: 600, height: 600, borderRadius: "50%",
+                background: "radial-gradient(circle, var(--bcc-accent-glow) 0%, transparent 65%)",
+                transform: "translate(-9999px, -9999px)",
+                opacity: 0,
+                transition: "opacity 300ms ease",
+                marginLeft: -300, marginTop: -300,
+                willChange: "transform",
+              }}
+            />
+          </div>
+          <div ref={contentRef} style={{ position: "relative", zIndex: 1 }}>{children}</div>
         </main>
 
         {!hideRightSidebar && (

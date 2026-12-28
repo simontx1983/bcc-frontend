@@ -64,4 +64,49 @@ describe("shell work follows the visible layout", () => {
     screen.getByRole("main").dispatchEvent(new MouseEvent("mousemove"));
     expect(requestAnimationFrame).not.toHaveBeenCalled();
   });
+
+  it("keeps the glow in a layer that cuts it off, and leaves the scroll container alone", () => {
+    render(<AppShell>Content</AppShell>);
+    const main = screen.getByRole("main");
+    const layer = main.querySelector<HTMLElement>(":scope > [aria-hidden]")!;
+    const glow = layer.firstElementChild as HTMLElement;
+    expect(glow.style.width).toBe("600px");
+    expect(main.querySelectorAll(":scope > div")).toHaveLength(2);
+    expect(layer.style).toMatchObject({
+      overflow: "clip", position: "absolute", left: "0px", right: "0px", height: "100%",
+      // `.bcc-col-center > div` caps, centres and pads the content; not this layer.
+      maxWidth: "none", margin: "0px", padding: "0px", pointerEvents: "none",
+    });
+    // An overflow of its own on <main> would break the sticky headers inside it.
+    expect(main.style.overflow).toBe("");
+  });
+
+  it("sizes the layer by the content, also when the content changes while the pointer rests", () => {
+    let resized: (() => void) | undefined;
+    const observed: Element[] = [];
+    const disconnect = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resized = callback; }
+      observe(element: Element) { observed.push(element); }
+      disconnect = disconnect;
+    });
+    const { unmount } = render(<AppShell>Content</AppShell>);
+    const main = screen.getByRole("main");
+    const [layer, content] = main.querySelectorAll<HTMLElement>(":scope > div");
+    expect(observed).toEqual([content]);
+    const contentHeight = vi.spyOn(content!, "offsetHeight", "get").mockReturnValue(4000);
+    const height = vi.spyOn(layer!.style, "height", "set");
+    resized?.();
+    expect(height).toHaveBeenLastCalledWith("max(100%, min(100% + 300px, 4000px))");
+
+    main.dispatchEvent(new MouseEvent("mousemove", { clientX: 5, clientY: 5 }));
+    paint?.(0);
+    contentHeight.mockReturnValue(200);
+    resized?.();
+    expect(height).toHaveBeenLastCalledWith("max(100%, min(100% + 300px, 200px))");
+
+    unmount();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(height).toHaveBeenLastCalledWith("100%");
+  });
 });
