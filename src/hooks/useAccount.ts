@@ -3,6 +3,7 @@
 /**
  * §V2 Phase 2.5 — React Query mutations for /me/account.
  *
+ *   - useMyAccountEmail            — the member's own address (read)
  *   - useChangeAccountEmail        — stages a change; sends a code
  *   - useVerifyAccountEmailChange  — applies it; swaps the bearer
  *   - useChangeAccountPassword
@@ -12,7 +13,7 @@
  *   - useAccountActivity   — paginated audit timeline read
  *   - useLogoutEverywhere  — destructive token-version bump + signOut
  *
- * No cached resource here for the mutations — each is a one-shot,
+ * No cached resource here for the changes — each is a one-shot,
  * side-effecting call. After deleteAccount() succeeds, the auth
  * cookie is gone, so the caller should redirect to logout_url.
  */
@@ -37,6 +38,7 @@ import { resendVerification, verifyEmail } from "@/lib/api/auth-endpoints";
 import {
   deleteAccount,
   getMyAccountActivity,
+  getMyAccountEmail,
   logoutEverywhere,
   patchAccountEmail,
   patchAccountPassword,
@@ -52,10 +54,35 @@ import type {
   AccountActivityResponse,
   BccApiError,
   LogoutEverywhereResponse,
+  MyAccountEmail,
   VerifyAccountEmailChangeResponse,
 } from "@/lib/api/types";
 
 export const ACCOUNT_ACTIVITY_QUERY_KEY_ROOT = ["me", "account-activity"] as const;
+
+export const ACCOUNT_EMAIL_QUERY_KEY = ["me", "account-email"] as const;
+
+/** Coming back to the tab reads the address again, at most this often. */
+const ACCOUNT_EMAIL_REREAD_MS = 60_000;
+
+/**
+ * The signed-in member's own address, for Settings → Account only. Private:
+ * `gcTime: 0` forgets it as soon as that page is left. An address confirmed
+ * in another tab shows on the way back; a failing server is asked no more
+ * often than a working one.
+ */
+export function useMyAccountEmail() {
+  return useQuery<MyAccountEmail, BccApiError>({
+    queryKey: ACCOUNT_EMAIL_QUERY_KEY,
+    queryFn: ({ signal }) => getMyAccountEmail(signal),
+    staleTime: ACCOUNT_EMAIL_REREAD_MS,
+    gcTime: 0,
+    refetchOnWindowFocus: ({ state }) =>
+      Date.now() - Math.max(state.dataUpdatedAt, state.errorUpdatedAt) >= ACCOUNT_EMAIL_REREAD_MS
+        ? "always"
+        : false,
+  });
+}
 
 export function useChangeAccountEmail(
   options: Omit<
@@ -91,11 +118,16 @@ export interface ChangeEmailOutcome {
  * recovery-email verify refreshes (useRecoveryEmail), because a change
  * away from a wallet-only placeholder flips `recovery.has_recovery_email`
  * on the wallets read, and the user view-models carry email-derived
- * badges. The address shown in the change form itself comes from the
- * server session, not a query; the card tracks the confirmed value.
+ * badges. The address itself is written into its own read first, so the
+ * form shows the new one even when reading it again fails.
  */
 // ["user"] is the per-handle profile read (useUser); ["users"] alone missed it.
-const EMAIL_CHANGE_INVALIDATES = [MY_WALLETS_QUERY_KEY, ["users"], ["user"]] as const;
+const EMAIL_CHANGE_INVALIDATES = [
+  ACCOUNT_EMAIL_QUERY_KEY,
+  MY_WALLETS_QUERY_KEY,
+  ["users"],
+  ["user"],
+] as const;
 
 export function useVerifyAccountEmailChange(
   options: Omit<
@@ -119,6 +151,10 @@ export function useVerifyAccountEmailChange(
       // AFTER the session write, so the refetches these trigger carry the
       // replacement bearer rather than the revoked one. Not awaited: a
       // slow refetch must not hold the confirmation open.
+      queryClient.setQueryData<MyAccountEmail>(ACCOUNT_EMAIL_QUERY_KEY, {
+        email: res.email,
+        email_confirmed: true,
+      });
       for (const queryKey of EMAIL_CHANGE_INVALIDATES) {
         void queryClient.invalidateQueries({ queryKey });
       }
@@ -157,9 +193,10 @@ export interface ConfirmOwnEmailOutcome {
  * Success revokes EVERY earlier bearer and returns a replacement, so it is
  * swapped in through the same seam the email and password changes use
  * (updateSessionBearer) — this device stays signed in, every other device is
- * asked to sign in again. The wallets read carries `recovery.email_confirmed`;
- * it is refetched AFTER the session write so the refetch carries the new
- * bearer. Not awaited: a slow refetch must not hold the confirmation open.
+ * asked to sign in again. The address read and the wallets read both say
+ * whether the email is confirmed; they are refetched AFTER the session write
+ * so the refetches carry the new bearer. Not awaited: a slow refetch must not
+ * hold the confirmation open.
  */
 export function useConfirmOwnEmail(
   options: Omit<
@@ -175,6 +212,7 @@ export function useConfirmOwnEmail(
         token: res.token,
         expiresIn: res.expires_in,
       });
+      void queryClient.invalidateQueries({ queryKey: ACCOUNT_EMAIL_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
       return { sessionRestored };
     },

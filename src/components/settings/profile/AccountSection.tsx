@@ -32,6 +32,7 @@ import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import {
   useChangeAccountEmail,
   useChangeAccountPassword,
+  useMyAccountEmail,
   useVerifyAccountEmailChange,
 } from "@/hooks/useAccount";
 import { humanizeCode, isCode } from "@/lib/api/errors";
@@ -131,14 +132,13 @@ function humanizePasswordError(err: BccApiError | Error, mode: ConfirmMode): str
   return humanizeError(err);
 }
 
-interface AccountSectionProps {
-  currentEmail: string;
-}
-
-export function AccountSection({ currentEmail }: AccountSectionProps) {
+export function AccountSection() {
+  // "" while it loads, when the read fails, and for an account without one.
+  const { data } = useMyAccountEmail();
+  const currentEmail = data?.email ?? "";
   return (
     <div className="flex flex-col gap-6">
-      <ConfirmEmailCard currentEmail={currentEmail} />
+      <ConfirmEmailCard currentEmail={currentEmail} confirmed={data?.email_confirmed} />
       <ChangeEmailCard currentEmail={currentEmail} />
       <ChangePasswordCard />
     </div>
@@ -153,12 +153,10 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
   const uid = useId();
   const helpId = `${uid}-email-help`;
   const codeHelpId = `${uid}-email-code-help`;
-  const [email, setEmail] = useState(currentEmail);
-  // `currentEmail` is a server-component prop and does not update when the
-  // change succeeds, so it cannot serve as the baseline — comparing against
-  // it would leave the form permanently dirty after a successful save. This
-  // records what the server confirmed.
-  const [confirmedEmail, setConfirmedEmail] = useState(currentEmail);
+  // What the member typed; null until they do. So the account's address fills
+  // the field when it arrives, and never replaces typed text.
+  const [typed, setTyped] = useState<string | null>(null);
+  const email = typed ?? currentEmail;
   // The confirmation (current password, or a wallet signature for an
   // account with no password — F-253). A typed password is held for the
   // life of the form ONLY — React state, never storage — so "Resend code"
@@ -245,8 +243,9 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
       setServerError(null);
       setCodeError(null);
       setNotice(null);
-      setEmail(outcome.email);
-      setConfirmedEmail(outcome.email);
+      // The hook has written the new address into the read behind
+      // `currentEmail`, so the untouched field shows it.
+      setTyped(null);
       setChangedTo(outcome.email);
       setSessionLost(!outcome.sessionRestored);
     },
@@ -269,7 +268,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
   });
 
   const busy = request.isPending || verify.isPending || confirm.signing;
-  const dirty = email.trim() !== confirmedEmail.trim();
+  const dirty = email.trim() !== currentEmail.trim();
   const canSubmit = dirty && email.trim() !== "" && confirm.ready && !busy;
   const canConfirm = code.length === CODE_LENGTH && !busy;
 
@@ -445,7 +444,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
           <input
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => setTyped(e.target.value)}
             disabled={busy}
             aria-describedby={helpId}
             required

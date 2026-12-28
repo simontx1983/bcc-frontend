@@ -41,6 +41,8 @@ vi.mock("@/lib/wallet/confirmFlow", async (orig) => ({
 }));
 const mutation = (mutate: unknown) => ({ mutate, isPending: false, reset: vi.fn() });
 vi.mock("@/hooks/useAccount", () => ({
+  ACCOUNT_EMAIL_QUERY_KEY: ["me", "account-email"],
+  useMyAccountEmail: () => ({ data: { email: "a@x.io", email_confirmed: true } }),
   useChangeAccountEmail: (o: { onError?: (e: unknown) => void }) => {
     handlers.email = o;
     return mutation(emailMutate);
@@ -123,7 +125,7 @@ describe("which confirmation each account gets", () => {
     ["field absent (older backend)", undefined],
   ])("%s → the current-password field, sent as current_password", (_l, hp) => {
     walletsWith(hp as boolean | null | undefined);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     expect(screen.getAllByLabelText(/current password/i)).toHaveLength(2);
 
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
@@ -135,7 +137,7 @@ describe("which confirmation each account gets", () => {
 
   it("has_password false → no password field; the email change signs with the wallet", async () => {
     walletsWith(false);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     expect(screen.queryByLabelText(/current password/i)).toBeNull();
     expect(screen.getAllByText(/Confirm with Cosmos Hub/).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Set a password" })).toBeInTheDocument();
@@ -150,7 +152,7 @@ describe("which confirmation each account gets", () => {
 
   it("has_password false with no verified wallet → a forgot-password pointer, nothing to submit", () => {
     walletsWith(false, []);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     const links = screen.getAllByRole("link", { name: "Set a password" });
     expect(links[0]).toHaveAttribute("href", "/forgot-password");
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
@@ -161,7 +163,7 @@ describe("which confirmation each account gets", () => {
 describe("wallet-path errors, by code", () => {
   async function failEmail(err: unknown) {
     walletsWith(false);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
     await waitFor(() => expect(emailMutate).toHaveBeenCalled());
@@ -208,7 +210,7 @@ describe("wallet-path errors, by code", () => {
 
   it("a suspended account says so in password mode too", async () => {
     walletsWith(true);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
     fireEvent.change(screen.getAllByLabelText(/current password/i)[0] as HTMLElement, { target: { value: "pw" } });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
@@ -229,7 +231,7 @@ describe("wallet-path errors, by code", () => {
   it("the wrong wallet account in the extension is caught before any request", async () => {
     walletsWith(false);
     sign.mockRejectedValue(new WrongWalletError(KEPLR.wallet_address));
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
     expect(await screen.findByText(/Switch it to cosmos…v7xu/)).toBeInTheDocument();
@@ -241,7 +243,7 @@ describe("the length of a new password", () => {
   const TOO_SHORT = "Password must be at least 8 characters.";
   function fill(hasPassword: boolean, password: string) {
     walletsWith(hasPassword);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     const field = screen.getByLabelText(/^new password$/i);
     if (hasPassword) fireEvent.change(screen.getAllByLabelText(/current password/i)[1] as HTMLElement, { target: { value: "pw" } });
     fireEvent.change(field, { target: { value: password } });
@@ -277,7 +279,7 @@ describe("the length of a new password", () => {
 describe("set a password and delete, wallet path", () => {
   it("a wallet-only account sets its first password by signing (confirm_password_change)", async () => {
     walletsWith(false);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
     fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));
@@ -287,7 +289,7 @@ describe("set a password and delete, wallet path", () => {
 
   it("a 503 on the password change says the password wasn't changed, with a wallet too", async () => {
     walletsWith(false);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
     fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));
@@ -302,7 +304,7 @@ describe("set a password and delete, wallet path", () => {
     ["a wallet that can't confirm", new BccApiError("bcc_forbidden", DECOY, 403, null), /This wallet can't confirm this\./],
   ])("the password form names %s", async (_case, refusal, sentence) => {
     walletsWith(false);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
     fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));
@@ -314,7 +316,7 @@ describe("set a password and delete, wallet path", () => {
   it("the password form names the account the wallet should be on, before any request", async () => {
     walletsWith(false);
     sign.mockRejectedValue(new WrongWalletError(KEPLR.wallet_address));
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
     fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));

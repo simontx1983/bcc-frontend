@@ -448,13 +448,6 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
               writtenCount={profile.counts.reviews_written}
               {...(rosterSeed !== undefined ? { rosterSeed } : {})}
               {...(activitySeed !== undefined ? { activitySeed } : {})}
-              // Owner-only Account tab needs the signed-in address for the
-              // change-email form. Forwarded only to the owner.
-              viewerEmail={
-                isOwner && typeof session?.user.email === "string"
-                  ? session.user.email
-                  : ""
-              }
             />
           </section>
 

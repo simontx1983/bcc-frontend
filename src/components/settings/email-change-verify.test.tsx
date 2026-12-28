@@ -28,10 +28,12 @@ vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
 
+const getMyAccountEmail = vi.fn();
 const patchAccountEmail = vi.fn();
 const verifyAccountEmailChange = vi.fn();
 vi.mock("@/lib/api/account-endpoints", async (importOriginal) => ({
   ...(await importOriginal<typeof AccountEndpointsModule>()),
+  getMyAccountEmail: () => getMyAccountEmail(),
   patchAccountEmail: (body: unknown) => patchAccountEmail(body),
   verifyAccountEmailChange: (body: unknown) => verifyAccountEmailChange(body),
 }));
@@ -53,6 +55,7 @@ vi.mock("@/lib/auth/session-boundary", async (importOriginal) => ({
 import type * as AccountEndpointsModule from "@/lib/api/account-endpoints";
 import type * as SessionBoundaryModule from "@/lib/auth/session-boundary";
 import { AccountSection } from "@/components/settings/profile/AccountSection";
+import { ACCOUNT_EMAIL_QUERY_KEY } from "@/hooks/useAccount";
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 import { BccApiError } from "@/lib/api/types";
 
@@ -85,7 +88,7 @@ function mount() {
   const invalidate = vi.spyOn(qc, "invalidateQueries");
   render(
     <QueryClientProvider client={qc}>
-      <AccountSection currentEmail={OLD} />
+      <AccountSection />
     </QueryClientProvider>,
   );
   return { qc, invalidate };
@@ -142,6 +145,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  getMyAccountEmail.mockReset().mockResolvedValue({ email: OLD, email_confirmed: true });
   patchAccountEmail.mockReset();
   verifyAccountEmailChange.mockReset();
   updateSessionBearer.mockReset();
@@ -202,6 +206,7 @@ describe("step 2 — verify", () => {
 
     await reachCodeStep();
     expect(screen.queryByText(/email changed/i)).toBeNull();
+    getMyAccountEmail.mockResolvedValue({ email: NEW, email_confirmed: true });
     enterCode("123456");
 
     await screen.findByText(`Email changed to ${NEW}.`);
@@ -210,16 +215,31 @@ describe("step 2 — verify", () => {
       token: VERIFIED.token,
       expiresIn: VERIFIED.expires_in,
     });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ACCOUNT_EMAIL_QUERY_KEY });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: MY_WALLETS_QUERY_KEY });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["users"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["user"] });
     // Session write first, so the refetches carry the replacement bearer.
     expect(order[0]).toBe("session");
-    expect(order.filter((o) => o === "invalidate")).toHaveLength(3);
+    expect(order.filter((o) => o === "invalidate")).toHaveLength(4);
     // Back on step 1, showing the confirmed address, password cleared.
     const card = emailCard();
     expect((card.querySelector('input[type="email"]') as HTMLInputElement).value).toBe(NEW);
     expect((card.querySelector('input[type="password"]') as HTMLInputElement).value).toBe("");
+  });
+
+  it("afterwards the field shows the address as the server saved it, not as it was typed", async () => {
+    updateSessionBearer.mockResolvedValue(true);
+    verifyAccountEmailChange.mockResolvedValueOnce(VERIFIED);
+    mount();
+    patchAccountEmail.mockResolvedValueOnce(PENDING);
+    submitStepOne("New@Example.TEST");
+    await screen.findByText(/We sent a code to/);
+    // Reading it again fails: the answer to the code is enough.
+    getMyAccountEmail.mockRejectedValue(apiError("bcc_unavailable", 503));
+    enterCode("123456");
+    await screen.findByText(`Email changed to ${NEW}.`);
+    expect((emailCard().querySelector('input[type="email"]') as HTMLInputElement).value).toBe(NEW);
   });
 
   it("success with a failed session write says the email changed AND that a sign-in is needed", async () => {

@@ -7007,6 +7007,18 @@ export interface VerifyRecoveryEmailResponse {
 //      password change).
 // ────────────────────────────────────────────────────────────────────────
 
+/**
+ * GET /me/account/email — the caller's own address, in full. Private: it is
+ * read only on Settings → Account and never logged, stored or put in an
+ * address line. Both fields null = no usable address on the account;
+ * `email_confirmed: false` = a real address still waiting for its code. A
+ * database error is an error answer, never null.
+ */
+export interface MyAccountEmail {
+  email: string | null;
+  email_confirmed: boolean | null;
+}
+
 /** PATCH /me/account/email — a new address: held pending, code sent. */
 export interface AccountEmailChangePending {
   ok: true;

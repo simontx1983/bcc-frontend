@@ -23,10 +23,8 @@
  * heading of their own, so those two sections showed the same title
  * twice — costly on a phone and confusing anywhere.
  *
- * `currentEmail` is threaded from the server session via the profile
- * page — the settings page read it with getServerSession, which a
- * client-rendered tab panel can't do. The page passes "" for anyone who
- * is not the owner, and this whole tab is owner-gated upstream.
+ * The member's own address is read by AccountSection itself, for the
+ * signed-in caller only; this whole tab is owner-gated upstream.
  */
 
 import { AccountActivitySection } from "@/components/settings/AccountActivitySection";
@@ -37,7 +35,7 @@ import { WalletsSection } from "@/components/settings/WalletsSection";
 import { AccountSection } from "@/components/settings/profile/AccountSection";
 import { DeleteAccountCard } from "@/components/settings/profile/DeleteAccountCard";
 
-export function AccountSettingsPanel({ currentEmail }: { currentEmail: string }) {
+export function AccountSettingsPanel() {
   return (
     <section className="flex flex-col gap-10">
       <p className="font-serif text-[15px] text-bcc-text-secondary">
@@ -52,7 +50,7 @@ export function AccountSettingsPanel({ currentEmail }: { currentEmail: string })
           blurb="Your email address and password. Both changes ask for your current password to confirm."
         />
         <div className="mt-4">
-          <AccountSection currentEmail={currentEmail} />
+          <AccountSection />
         </div>
       </section>
 
