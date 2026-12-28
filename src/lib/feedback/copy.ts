@@ -40,7 +40,7 @@ export const FEEDBACK_KINDS: ReadonlyArray<{
 /** The list behind "What we save". */
 export const FEEDBACK_SAVED: readonly string[] = [
   "What you write here, and your name on this site",
-  "The kind of page you were on. For validators, projects, NFT collections, guides and information pages, also which one",
+  "The kind of page you were on. For Explore, validators, projects, NFT collections, guides and information pages, also which one",
   "Phone, tablet or computer, your browser and its version, and the window size",
   "Light or dark, and the version of the website",
   "The date and time",
