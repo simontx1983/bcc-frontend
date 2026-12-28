@@ -221,6 +221,12 @@ describe("a link to the page that is already open", () => {
     write.mockRestore();
   });
 
+  it("a click changes only the tab in the address and keeps the rest", () => {
+    open("/u/dana?tab=blog&blogsub=create");
+    fireEvent.click(groupTab("Network"));
+    expect(window.location.search).toBe("?tab=backing&blogsub=create");
+  });
+
   it("a visitor asking for an owner's tab stays on Activity", () => {
     open("/u/dana?tab=watching", false);
     follow("/u/dana?tab=account");

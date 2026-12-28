@@ -67,6 +67,7 @@ import { DisputesPanel } from "./panels/DisputesPanel";
 import { GroupsPanel } from "./panels/GroupsPanel";
 import { PhotosPanel } from "./panels/PhotosPanel";
 import { ProfileEditPanel } from "./panels/ProfileEditPanel";
+import { ProfilePageRefreshProvider, useKeptPageRefresh } from "@/components/profile/profile-page-refresh";
 import { ProfilePrivateNotice } from "@/components/profile/ProfilePrivateNotice";
 import { ReviewsPanel } from "./panels/ReviewsPanel";
 import { SetupPanel } from "./panels/SetupPanel";
@@ -664,6 +665,8 @@ export function ProfileTabs({
   const searchParams = useSearchParams();
   const urlTab = searchParams?.get("tab") ?? null;
 
+  const refreshPage = useKeptPageRefresh(profile, searchParams);
+
   const [active, setActive] = useState<TabKey>(tabFromUrl(urlTab));
 
   const handleTabChange = useCallback((key: TabKey) => {
@@ -837,6 +840,7 @@ export function ProfileTabs({
       {/* The provider only carries the registry down to the settings forms;
           the guard state itself lives in this component because the strips
           above need requestNavigation. */}
+      <ProfilePageRefreshProvider value={refreshPage}>
       <SettingsDirtyProvider registry={dirtyGuard.registry}>
       {/* The top strip carries GROUPS — six for an owner, five for a
           visitor. No counts and no chips up here: a count on "Reputation"
@@ -1085,6 +1089,7 @@ export function ProfileTabs({
           that triggered it. */}
       {dirtyGuard.dialog}
       </SettingsDirtyProvider>
+      </ProfilePageRefreshProvider>
     </section>
   );
 }
