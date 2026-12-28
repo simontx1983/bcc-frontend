@@ -100,6 +100,12 @@ describe("before the account exists", () => {
     expect(`${inBrowser()}${inTab()}`.toLowerCase()).not.toContain("jo-welds");
   });
 
+  it("its check value is worth nothing for another page", async () => {
+    await signUp({ newTab: true });
+    window.localStorage.setItem(SIGNUP_RETURN_TO_KEY, inBrowser()!.replace("/v/atlas", "/v/other"));
+    expect(await takeSignupReturnTo("jo-welds")).toBeNull();
+  });
+
   it.each([
     ["somebody signs in", () => clearCrossViewerStorage()],
     ["somebody signs out", () => clearViewerStorage("7")],

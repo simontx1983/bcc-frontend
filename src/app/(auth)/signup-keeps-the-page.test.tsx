@@ -267,6 +267,21 @@ describe("onboarding ends where the visitor came from", () => {
   });
 });
 
+it("a sign-in that is too early leaves the link in the email working", async () => {
+  await openSignup(FROM_HALL);
+  await signUpByEmail();
+  h.login.mockRejectedValue(new BccApiError("bcc_email_not_verified", "x", 403, null));
+  arriveAt(`/login${FROM_HALL}`);
+  render(<LoginPageClient />);
+  type("Email or handle", "jo@example.com");
+  type("Password", "a-long-password");
+  press("Sign in");
+  await screen.findByRole("link", { name: /Verify your email/ });
+  openEmailLink();
+  await movedTo("/onboarding");
+  expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
+});
+
 describe("an earlier page is not followed", () => {
   it.each([
     ["by email", async () => { await signUpByEmail(); await confirmEmail(); }],

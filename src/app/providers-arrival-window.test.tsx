@@ -28,6 +28,13 @@ const Probe = () => <p>{useArrivalWindow()}</p>;
 
 afterEach(cleanup);
 
+it("a page kept for a sign-up is removed on a page load once its day is over", () => {
+  const over = JSON.stringify({ path: "/v/atlas", until: Date.now() - 1, owner: "x" });
+  window.localStorage.setItem("bcc:signup-return-to", over);
+  render(<Providers session={null}><Probe /></Providers>);
+  expect(window.localStorage.getItem("bcc:signup-return-to")).toBeNull();
+});
+
 it("says that the window may still come while its code is loading", () => {
   render(<Providers session={null}><Probe /></Providers>);
   expect(screen.getByText("asking")).toBeInTheDocument();
