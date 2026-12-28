@@ -87,7 +87,7 @@ describe("the page a visitor came from survives a cancelled sign-in", () => {
   it("NextAuth writes it as a full address", async () => {
     const back = await cancelAtGitHub("/halls?view=all");
     expect(back.pathname).toBe("/login");
-    expect(back.searchParams.get("error")).toBe("OAuthCallback");
+    expect(back.searchParams.get("error")).toBe("Callback");
     expect(back.searchParams.get("callbackUrl")).toBe(`${US}/halls?view=all`);
   });
 
