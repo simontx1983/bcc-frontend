@@ -769,7 +769,7 @@ function InlineStatusComposer({
                     </span>
                   </span>
                 )}
-                <span className="bcc-stencil inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--bcc-accent)] text-[11px] tracking-[0.18em] text-[var(--bcc-text-inverse)] shadow-[0_0_0_3px_var(--bcc-accent-subtle)] sm:h-auto sm:w-auto sm:px-4 sm:py-1.5 sm:shadow-none">
+                <span className="bcc-stencil inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--bcc-accent)] text-[11px] tracking-[0.18em] text-bcc-on-accent shadow-[0_0_0_3px_var(--bcc-accent-subtle)] sm:h-auto sm:w-auto sm:px-4 sm:py-1.5 sm:shadow-none">
                   <span className="sr-only sm:not-sr-only">POST</span>
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
                     <path

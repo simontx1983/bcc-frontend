@@ -43,8 +43,8 @@
  * not 1.4.3, and none carries a glyph or label.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -92,6 +92,17 @@ const TSX_CONSUMERS = [
   // (vibe audit #9), so server pages can use it.
   "src/components/ui/filter-kit.ts",
 ] as const;
+
+/** Every component and helper, tests left out. */
+const SOURCES = readdirSync(resolve(process.cwd(), "src"), { recursive: true, encoding: "utf-8" })
+  .filter((f) => /\.tsx?$/.test(f) && !/\.(test|testing)\.tsx?$/.test(f))
+  .map((f) => join("src", f));
+
+/** A solid accent fill: as a class in either spelling, or in a `style`. */
+const ACCENT_CLASS = /\bbg-(?:bcc-accent(?:-light)?(?![-\w])|\[var\(--bcc-accent(?:-light)?\)\])/;
+const ACCENT_STYLE = /background(?:Color)?:\s*["'`]var\(--bcc-accent(?:-light)?\)["'`]/;
+/** The colours that go white on it in the light theme, in any spelling. */
+const WHITE_IN_LIGHT = /bcc-text-inverse|\btext-white\b|color:\s*["'`]?(?:#fff(?:fff)?|white)\b/i;
 
 // ─────────────────────────────────────────────────────────────────────────
 // 1. Preconditions — the scan proves itself
@@ -210,6 +221,30 @@ describe("the reconciled consumer set", () => {
       expect(src).not.toMatch(/bg-bcc-accent(?!-)[^"]*text-bcc-text-inverse/);
     });
   }
+
+  it("no component puts white words or signs on an accent fill, however it is written", () => {
+    expect(SOURCES.length).toBeGreaterThan(300);
+    const onClass: string[] = [];
+    const onStyle: string[] = [];
+    let fills = 0;
+    for (const file of SOURCES) {
+      const src = read(file);
+      for (const [literal] of src.matchAll(/"[^"\n]*"|`[^`]*`/g)) {
+        if (!ACCENT_CLASS.test(literal)) continue;
+        fills += 1;
+        if (WHITE_IN_LIGHT.test(literal)) onClass.push(`${file}: ${literal.slice(0, 80)}`);
+      }
+      // With the fill in a `style`, the text colour can sit on another
+      // element (the feed tabs' moving mark), so the whole file answers.
+      if (ACCENT_STYLE.test(src)) {
+        fills += 1;
+        if (WHITE_IN_LIGHT.test(src)) onStyle.push(file);
+      }
+    }
+    expect(fills).toBeGreaterThan(10);
+    expect(onClass).toEqual([]);
+    expect(onStyle).toEqual([]);
+  });
 
   it("REPO-WIDE: no readable text on a solid accent ground uses #fff or text-inverse", () => {
     // The assertion that actually closes the hole — a new consumer added
