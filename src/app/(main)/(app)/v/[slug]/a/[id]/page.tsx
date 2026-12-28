@@ -22,15 +22,15 @@
 import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
 import { AnnouncementDetailView } from "@/components/announcements/AnnouncementDetailView";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { getAnnouncement } from "@/lib/api/announcement-endpoints";
-import { getCardEntity } from "@/lib/api/card-endpoints";
-import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { BccApiError } from "@/lib/api/types";
 import type { Card } from "@/lib/api/types";
+import { entityPage } from "@/lib/og/entity-metadata";
 import { metaDescription } from "@/lib/seo/meta-description";
 
 interface PageProps {
@@ -42,17 +42,9 @@ interface PageProps {
  * feature is absent. Shared by the page and its metadata so both agree
  * on whether this route exists at all.
  */
-async function loadValidatorCard(
-  slug: string,
-  token: string | null,
-): Promise<Card | null> {
+async function loadValidatorCard(slug: string): Promise<Card | null> {
   try {
-    const card = await getCardEntity(
-      "validator",
-      slug,
-      token,
-      token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined,
-    );
+    const { value: card } = await entityPage.validator.forPage(slug);
     return card.announcements != null ? card : null;
   } catch (err) {
     if (err instanceof BccApiError && err.status === 404) {
@@ -62,18 +54,21 @@ async function loadValidatorCard(
   }
 }
 
+/** One read for the page and its title. Shared inside one request only. */
+const loadAnnouncement = cache(getAnnouncement);
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, id } = await params;
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
 
-  const card = await loadValidatorCard(slug, token);
+  const card = await loadValidatorCard(slug);
   if (card === null) {
     return { title: "Announcement" };
   }
 
   try {
-    const announcement = await getAnnouncement(card.id, id, token);
+    const announcement = await loadAnnouncement(card.id, id, token);
     return {
       title: `${announcement.title} — ${card.name}`,
       // The summary is operator-written and required, so it is the right
@@ -92,14 +87,14 @@ export default async function AnnouncementDetailPage({ params }: PageProps) {
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
 
-  const card = await loadValidatorCard(slug, token);
+  const card = await loadValidatorCard(slug);
   if (card === null) {
     notFound();
   }
 
   let announcement;
   try {
-    announcement = await getAnnouncement(card.id, id, token);
+    announcement = await loadAnnouncement(card.id, id, token);
   } catch (err) {
     if (err instanceof BccApiError && (err.status === 404 || err.status === 403)) {
       notFound();

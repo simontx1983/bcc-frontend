@@ -122,7 +122,6 @@ export interface OAuthHandleRequiredResponse {
   status: "handle_required";
   provider_token: string;
   email: string;
-  display_name: string;
 }
 
 export interface OAuthCompleteRequest {

@@ -13,6 +13,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 const getWalletNonce = vi.fn();

@@ -29,7 +29,7 @@ import {
   SUBHEADING_CLASS,
   TEXT_LINK_CLASS,
 } from "@/components/long-page/frame";
-import { longText, type LongBlock, type LongInline, type LongPage } from "@/lib/long-page";
+import { longText, type LongBlock, type LongInline, type LongPage, type LongSection } from "@/lib/long-page";
 
 function Inline({ parts }: { parts: readonly LongInline[] }) {
   return (
@@ -44,6 +44,14 @@ function Inline({ parts }: { parts: readonly LongInline[] }) {
           );
         }
         if ("em" in part) return <em key={i}>{part.em}</em>;
+        if (part.href.startsWith("https://")) {
+          return (
+            <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className={TEXT_LINK_CLASS}>
+              {part.label}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          );
+        }
         return (
           <Link key={i} href={part.href as Route} className={TEXT_LINK_CLASS}>
             {part.label}
@@ -94,11 +102,16 @@ function Block({ block }: { block: LongBlock }) {
       <table className="mt-4 w-full max-w-3xl border-collapse text-left text-base leading-relaxed text-bcc-text-secondary max-[359px]:text-sm">
         <thead>
           <tr className="border-b border-bcc-border">
-            {block.head.map((cell) => (
-              <th key={cell} scope="col" className="py-2 pr-4 align-bottom font-semibold text-bcc-text last:pr-0 max-[359px]:pr-2">
-                {cell}
-              </th>
-            ))}
+            {block.head.map((cell) =>
+              // A corner with no words is a plain cell: an empty header names nothing.
+              cell === "" ? (
+                <td key={cell} />
+              ) : (
+                <th key={cell} scope="col" className="py-2 pr-4 align-bottom font-semibold text-bcc-text last:pr-0 max-[359px]:pr-2">
+                  {cell}
+                </th>
+              ),
+            )}
           </tr>
         </thead>
         <tbody>
@@ -144,6 +157,19 @@ function Block({ block }: { block: LongBlock }) {
   );
 }
 
+function Section({ section }: { section: LongSection }) {
+  return (
+    <section className={PANEL_CLASS} aria-labelledby={sectionId(section.heading)}>
+      <h2 id={sectionId(section.heading)} className={HEADING_CLASS}>
+        <Unbroken text={section.heading} />
+      </h2>
+      {section.blocks.map((block, i) => (
+        <Block key={i} block={block} />
+      ))}
+    </section>
+  );
+}
+
 export function LongPageView({ page }: { page: LongPage }) {
   return (
     // No words on the right of the strip: a guide has no file index to name.
@@ -172,20 +198,13 @@ export function LongPageView({ page }: { page: LongPage }) {
           ))}
 
           {page.sections.map((section) => (
-            <section key={section.heading} className={PANEL_CLASS} aria-labelledby={sectionId(section.heading)}>
-              <h2 id={sectionId(section.heading)} className={HEADING_CLASS}>
-                <Unbroken text={section.heading} />
-              </h2>
-              {section.blocks.map((block, i) => (
-                <Block key={i} block={block} />
-              ))}
-            </section>
+            <Section key={section.heading} section={section} />
           ))}
         </article>
 
         <section className={PANEL_CLASS} aria-labelledby="page-questions">
           <h2 id="page-questions" className={HEADING_CLASS}>
-            Questions
+            {page.questionsHeading ?? "Questions"}
           </h2>
           <div className="mt-4">
             {page.questions.map((item, i) => (
@@ -202,22 +221,29 @@ export function LongPageView({ page }: { page: LongPage }) {
               </div>
             ))}
           </div>
+          {page.note !== undefined && (
+            <p className={`mt-6 ${MEASURE_CLASS} font-serif text-sm italic leading-relaxed text-bcc-text-secondary`}>{page.note}</p>
+          )}
         </section>
 
-        <nav className={PANEL_CLASS} aria-labelledby="page-next">
-          <h2 id="page-next" className={HEADING_CLASS}>
-            Where to go next
-          </h2>
-          <ul className="mt-4 flex flex-col">
-            {page.next.map((link) => (
-              <li key={link.href}>
-                <Link href={link.href as Route} className={LINK_CLASS}>
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {page.next.length > 0 && (
+          <nav className={PANEL_CLASS} aria-labelledby="page-next">
+            <h2 id="page-next" className={HEADING_CLASS}>
+              Where to go next
+            </h2>
+            <ul className="mt-4 flex flex-col">
+              {page.next.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href as Route} className={LINK_CLASS}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+
+        {page.sources !== undefined && <Section section={page.sources} />}
       </div>
     </PageFrame>
   );

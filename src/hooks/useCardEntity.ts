@@ -11,8 +11,8 @@
  * member it was deep-linked to.
  *
  * Query key: `["card", kind, idOrSlug]`. That deliberately nests under
- * the pre-existing `["card"]` root that useEndorse / usePageAvatar /
- * useAttestations already invalidate after a mutation, so an endorse or
+ * the pre-existing `["card"]` root that usePageAvatar /
+ * useAttestations already invalidate after a mutation, so a vouch or
  * avatar change refreshes this read for free — no new invalidation
  * wiring.
  *

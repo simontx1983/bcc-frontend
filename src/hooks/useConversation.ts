@@ -5,7 +5,8 @@
  *
  * Server marks every unread message in the conversation as viewed
  * as a side-effect of this read, so opening the thread also clears
- * the unread badge automatically.
+ * the unread badge automatically, and the inbox row's mark
+ * (`conversationWasRead`).
  *
  * Live-update mechanism (post polling-coalesce):
  *   The hook no longer polls every 5s. Instead it registers the
@@ -25,6 +26,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useOpenThreadHint } from "@/hooks/useBadges";
+import { conversationWasRead } from "@/hooks/useConversations";
 import { getConversation } from "@/lib/api/messages-endpoints";
 import type { BccApiError, ConversationThreadResponse } from "@/lib/api/types";
 import { readOrForget } from "@/lib/messages/refused-read";
@@ -57,11 +59,15 @@ export function useConversation(
 
   return useQuery<ConversationThreadResponse, BccApiError>({
     queryKey: [...CONVERSATION_QUERY_KEY_ROOT, id ?? 0, page, perPage],
-    queryFn: ({ signal, queryKey }) =>
-      readOrForget(queryClient, queryKey, () =>
-        // `enabled` guards id !== null; React Query won't fire otherwise.
-        getConversation(id as number, { page, perPage }, signal),
-      ),
+    queryFn: async ({ signal, queryKey }) => {
+      // `enabled` guards id !== null; React Query won't fire otherwise.
+      const openId = id as number;
+      const thread = await readOrForget(queryClient, queryKey, () =>
+        getConversation(openId, { page, perPage }, signal),
+      );
+      conversationWasRead(queryClient, openId);
+      return thread;
+    },
     enabled,
     staleTime: 2_000,
     refetchOnWindowFocus: true,

@@ -51,7 +51,6 @@ vi.mock("@/components/common/ShareButton", () => ({ ShareButton: stub("share") }
 vi.mock("@/components/entity/ChainTabs", () => ({ ChainTabs: stub("chains") }));
 vi.mock("@/components/claim/ClaimCallout", () => ({ ClaimCallout: stub("claim") }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
-vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: stub("endorse") }));
 vi.mock("@/components/entity/panels/DelegatorGroupPanel", () => ({ DelegatorGroupPanel: stub("delegators") }));
 vi.mock("@/components/announcements/AnnouncementsSection", () => ({ AnnouncementsSection: stub("atop") }));
 vi.mock("@/components/entity/panels/PageStreamPanel", () => ({ PageStreamPanel: stub("pstream") }));

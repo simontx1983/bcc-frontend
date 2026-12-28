@@ -8,13 +8,12 @@
  * appears: vouch them from one post's byline and every other surface that
  * shows their name reads VOUCHED. It mirrors the profile
  * `AttestationActionCluster` Vouch button exactly (cast when not vouched,
- * revoke when vouched), just in a byline-sized pill.
+ * the question before a removal when vouched), just in a byline-sized pill.
  *
  * State is server-driven (the author block carries `viewer_attestation` +
- * `can_vouch`); the broad cache invalidation in `useCastAttestation` /
- * `useRevokeAttestation` (incl. `["user-profile"]`) refreshes every byline
- * for that author together. No business logic here — the server owns
- * eligibility; this only renders + dispatches.
+ * `can_vouch`). A byline isn't read again after a vouch, so the button keeps
+ * its own last answer until the server's changes. No business logic here —
+ * the server owns eligibility; this only renders + dispatches.
  *
  * Self-contained (owns its own mutation hooks) so it can drop into the
  * memoized AuthorBadge sub-tree without threading a per-render closure
@@ -25,10 +24,8 @@
 
 import { memo, useState } from "react";
 
-import {
-  useCastAttestation,
-  useRevokeAttestation,
-} from "@/hooks/useAttestations";
+import { RevokeVouchDialog } from "@/components/profile/RevokeVouchDialog";
+import { useCastAttestation } from "@/hooks/useAttestations";
 import { humanizeCode } from "@/lib/api/errors";
 import type {
   AuthorVouchPermission,
@@ -91,35 +88,43 @@ function AuthorVouchButtonImpl({
 }: AuthorVouchButtonProps) {
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  const castMutation = useCastAttestation({
-    onSuccess: () => setErrorText(null),
-    onError: (err) => setErrorText(humanizeVouchError(err)),
-  });
-  const revokeMutation = useRevokeAttestation({
-    onSuccess: () => setErrorText(null),
-    onError: (err) => setErrorText(humanizeVouchError(err)),
-  });
+  // What this button saved last, and the server's vouch it replaces. It is
+  // dropped as soon as the server's changes: the same author can be on screen
+  // twice, and the vouch taken back in the other card.
+  const serverVouchId = viewerAttestation?.vouch?.id ?? null;
+  const [saved, setSaved] = useState<{ over: number | null; id: number | null } | null>(null);
+  if (saved !== null && saved.over !== serverVouchId) setSaved(null);
+  const vouchId = saved === null ? serverVouchId : saved.id;
 
-  const hasVouched = viewerAttestation?.vouch != null;
+  const castMutation = useCastAttestation({
+    onSuccess: (data) => {
+      setErrorText(null);
+      setSaved({ over: serverVouchId, id: data.id });
+    },
+    onError: (err) => setErrorText(humanizeVouchError(err)),
+  });
+  const [askingRevoke, setAskingRevoke] = useState(false);
+
+  const hasVouched = vouchId !== null;
   const allowed = canVouch?.allowed === true;
 
   // Surface the toggle to eligible viewers, OR to anyone who already
   // vouched (so a legacy light-voucher still sees VOUCHED and can revoke).
   // Self / anon / below-Neutral with no prior vouch → nothing on the
   // byline (the aspirational sign-in CTA lives on the profile cluster).
-  if (targetUserId <= 0 || (!allowed && !hasVouched)) {
+  if (targetUserId <= 0 || (!allowed && !hasVouched && !askingRevoke)) {
     return null;
   }
 
-  const isPending = castMutation.isPending || revokeMutation.isPending;
+  const isPending = castMutation.isPending;
 
   const handleClick = () => {
     if (isPending) {
       return;
     }
     setErrorText(null);
-    if (hasVouched && viewerAttestation?.vouch?.id != null) {
-      revokeMutation.mutate(viewerAttestation.vouch.id);
+    if (hasVouched) {
+      setAskingRevoke(true);
       return;
     }
     castMutation.mutate({
@@ -129,13 +134,7 @@ function AuthorVouchButtonImpl({
     });
   };
 
-  const label = isPending
-    ? hasVouched
-      ? "REVOKING…"
-      : "VOUCHING…"
-    : hasVouched
-      ? "VOUCHED"
-      : "VOUCH";
+  const label = isPending ? "VOUCHING…" : hasVouched ? "VOUCHED" : "VOUCH";
 
   // Same semantic as the card variant in `.bcc-btn-vouch[-on]`, at byline
   // scale (1px border instead of 1.5px — the card's 1.5px exists only to
@@ -197,6 +196,16 @@ function AuthorVouchButtonImpl({
     </button>
   );
 
+  const question = askingRevoke && (
+    <RevokeVouchDialog
+      vouchId={vouchId}
+      name={displayName}
+      whose="their"
+      onRemoved={() => setSaved({ over: serverVouchId, id: null })}
+      onClose={() => setAskingRevoke(false)}
+    />
+  );
+
   // Card variant is a full-width block (it lives in a flex-1 slot beside
   // Follow); byline variant is an inline chip that rides next to a name.
   if (isCard) {
@@ -211,6 +220,7 @@ function AuthorVouchButtonImpl({
             {errorText}
           </span>
         )}
+        {question}
       </span>
     );
   }
@@ -226,6 +236,7 @@ function AuthorVouchButtonImpl({
           {errorText}
         </span>
       )}
+      {question}
     </span>
   );
 }

@@ -3,7 +3,7 @@
 /**
  * ReportMemberModal — member-report dialog wired to POST /report-user
  * (api-contract §4.27). Opened from the REPORT action in
- * AttestationActionCluster on a member profile (`/u/[handle]`).
+ * the "more" menu of a member page (MemberMoreActions, `/u/[handle]`).
  *
  * Mirrors the content-report ReportModal (components/feed/ReportButton.tsx)
  * with three differences driven by the §4.27 contract:

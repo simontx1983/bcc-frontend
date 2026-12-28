@@ -56,7 +56,7 @@ import {
   useKeyboardShortcuts,
 } from "@/hooks/useKeyboardShortcuts";
 import { useRecentSearches } from "@/hooks/useRecentSearches";
-import { useSearchTerm } from "@/hooks/useSearchTerm";
+import { TYPING_PAUSE_MS, useSearchTerm } from "@/hooks/useSearchTerm";
 import { useTrendingSearches } from "@/hooks/useTrendingSearches";
 import type {
   ProjectSearchResult,
@@ -150,7 +150,7 @@ export function GlobalSearch({
 
   // The settled (debounced, floored) term the query keys on. GlobalSearch
   // owns it so it knows which term the rows on screen answer (F-264).
-  const term = useSearchTerm(query);
+  const term = useSearchTerm(query, TYPING_PAUSE_MS);
   // Fetch only while the dropdown is open: the box can now hold a term
   // while closed (synced from /search?q=, below), and on mobile it is
   // mounted but hidden.

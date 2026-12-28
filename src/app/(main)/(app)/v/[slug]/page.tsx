@@ -15,22 +15,18 @@
  */
 
 import type { Metadata } from "next";
-import { getServerSession } from "next-auth";
 import { notFound } from "next/navigation";
 
 import { EntityProfile } from "@/components/entity/EntityProfile";
 import { handleIsMachineMade } from "@/components/cards/card-face-stats";
 import { StructuredData } from "@/components/seo/StructuredData";
-import { authOptions } from "@/lib/auth";
-import { tokenFromSession } from "@/lib/api/client";
-import { getCardEntity } from "@/lib/api/card-endpoints";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import {
   getAttestationRosterAnonSeed,
   PROFILE_ROSTER_PARAMS,
 } from "@/lib/api/attestations-endpoints";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
-import { buildEntityMetadata } from "@/lib/og/entity-metadata";
+import { buildEntityMetadata, entityPage } from "@/lib/og/entity-metadata";
 import { BccApiError } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
 import { presentationName } from "@/lib/format";
@@ -42,7 +38,7 @@ interface PageProps {
 
 /**
  * generateMetadata — OG / Twitter-card tags for a pasted /v/[slug] link.
- * Shared builder (anon public fetch, no manual og:image — the
+ * Shared builder (what guests see, no manual og:image — the
  * opengraph-image.tsx convention route owns it). See entity-metadata.ts.
  */
 export async function generateMetadata({
@@ -59,17 +55,11 @@ export async function generateMetadata({
 
 export default async function ValidatorProfilePage({ params }: PageProps) {
   const { slug } = await params;
-  const session = await getServerSession(authOptions);
-  const token = tokenFromSession(session);
 
   let card;
+  let session;
   try {
-    card = await getCardEntity(
-      "validator",
-      slug,
-      token,
-      token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined,
-    );
+    ({ value: card, session } = await entityPage.validator.forPage(slug));
   } catch (err) {
     if (err instanceof BccApiError && err.status === 404) {
       notFound();

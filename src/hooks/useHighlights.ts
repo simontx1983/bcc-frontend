@@ -13,7 +13,8 @@
  * Optimistic dismiss:
  *   - onMutate snapshots the items list and removes the dismissed id
  *     immediately. The strip collapses smoothly without a refetch.
- *   - onError restores the snapshot.
+ *   - onError restores the snapshot and reads the list again: with two
+ *     cards dismissed at once, one snapshot isn't right for both.
  *   - onSuccess does NOT refetch — the item stays dismissed by id, and
  *     the rest of the strip is fine as-is. A follow-up `getHighlights()`
  *     on stale-time elapse picks up server-side changes naturally.
@@ -76,6 +77,7 @@ export function useDismissHighlightMutation() {
 
     onError: (_err, _id, context) => {
       context?.undo();
+      void queryClient.invalidateQueries({ queryKey: HIGHLIGHTS_QUERY_KEY });
     },
   });
 }
