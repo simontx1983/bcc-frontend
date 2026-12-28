@@ -125,7 +125,7 @@ export function HighlightStrip() {
     <section aria-labelledby={headingId} className="mb-3 mt-2">
       <div className="bcc-mono mb-3 flex items-center gap-3 text-bcc-text-secondary">
         <span className="inline-block h-px w-8 bg-bcc-border" />
-        <h2 id={headingId} className="bcc-mono text-bcc-text-secondary">What to know</h2>
+        <h2 id={headingId} className="bcc-mono font-normal text-bcc-text-secondary">What to know</h2>
         <span className="inline-block h-px flex-1 bg-bcc-border" />
       </div>
 
