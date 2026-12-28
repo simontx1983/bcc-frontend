@@ -129,7 +129,7 @@ it("a wallet without an account still leads to the sign-up", async () => {
 
 it("Google failed, then the wallet fails, then the password: each try starts without Google's reason", async () => {
   h.refusal = "bcc_something_else";
-  let walletAnswers = (_connection: { address: string; chainId: string }) => {};
+  let walletAnswers: (connection: { address: string; chainId: string }) => void = () => {};
   h.connect.mockReturnValue(new Promise((resolve) => { walletAnswers = resolve; }));
   openLogin("?callbackUrl=%2Fhalls&error=OAuthCallback");
   expect(screen.getByText(REASON)).toBeTruthy();
