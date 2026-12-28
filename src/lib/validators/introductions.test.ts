@@ -56,10 +56,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 173 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(173);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(173);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(173);
+  it("has 213 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(213);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(213);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(213);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -75,7 +75,7 @@ describe("the record", () => {
         ...Array<string>(9).fill(on("25 December 2026")),
         ...Array<string>(29).fill(on("27 December 2026")),
         ...Array<string | undefined>(7).fill(status === "active" ? on("27 December 2026") : undefined),
-        ...Array<string>(58).fill(on("28 December 2026")),
+        ...Array<string>(98).fill(on("28 December 2026")),
       ]);
     }
   });
@@ -207,7 +207,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on fifty-six pages only, and never in the replacement text", () => {
+  it("says something about the record on seventy-nine pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -266,6 +266,29 @@ describe("what depends on a figure", () => {
       "The Chicken Coop",
       "TTT VN",
       "GATA HUB",
+      "kjnodes.com",
+      "Oldcat",
+      "NexuSecurus",
+      "Cryptostake.com",
+      "Tessellated",
+      "Forbole",
+      "Moonlet",
+      "Asterlane",
+      "Colossus",
+      "n1stake",
+      "ITRocket",
+      "Atlas Staking",
+      "Cosmic Validator",
+      "Cosmos Spaces",
+      "EZ Staking",
+      "PathrockNetwork",
+      "Blocks United",
+      "MANTRA",
+      "CryptoDungeon",
+      "Lavender.Five Nodes",
+      "ChainTools",
+      "Bit Cat",
+      "CEX.IO Validator",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");
