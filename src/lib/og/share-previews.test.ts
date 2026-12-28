@@ -27,6 +27,8 @@ import { stripComments } from "@/app/source-comments.testing";
 
 const getCardEntity = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/card-endpoints", () => ({ getCardEntity: (...a: unknown[]) => getCardEntity(...a) }));
+vi.mock("next-auth", () => ({ getServerSession: async () => null }));
+vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
 const { presentationName, presentationTitle, shortenName, PRESENTATION_NAME_MAX } = await import("@/lib/format");

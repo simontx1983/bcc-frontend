@@ -50,6 +50,28 @@ describe("oauthBridgeEmail", () => {
   });
 });
 
+describe("the provider's own name for the person", () => {
+  const signedInWith = (provider: string) => ({
+    account: { type: "oauth", provider, providerAccountId: "p-1" },
+    user: { email: "me@example.com", name: "Given Family" },
+    profile: { email_verified: true, name: "Given Family" },
+  });
+
+  it.each(["google", "twitter", "github"])("%s: neither callback sends it", async (provider) => {
+    await signIn()(signedInWith(provider));
+    await jwt()({ token: {}, ...signedInWith(provider) });
+
+    const bodies = fetchMock.mock.calls.map(([, init]) => String((init as RequestInit).body));
+    expect(bodies).toHaveLength(2);
+    for (const body of bodies) {
+      const sentBody = JSON.parse(body) as { provider_id?: unknown };
+      expect(sentBody.provider_id).toBe("p-1");
+      expect("display_name" in sentBody).toBe(false);
+      expect(body).not.toContain("Given Family");
+    }
+  });
+});
+
 describe("the bridge body sent by the callbacks", () => {
   const verifiedGoogle = {
     account: { type: "oauth", provider: "google", providerAccountId: "g-1" },
