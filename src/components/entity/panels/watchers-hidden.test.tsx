@@ -11,12 +11,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, renderHook, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ReactQueryModule from "@tanstack/react-query";
 import { BccApiError } from "@/lib/api/types";
+import { blockSiteData } from "@/test-support/blocked-storage";
 
 const removeQueries = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({ watchers: null as unknown }));
@@ -100,6 +101,22 @@ beforeEach(() => {
   state.watchers = null;
 });
 afterEach(cleanup);
+
+describe("a browser that blocks site data", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("shows the roster and still switches to the grid", () => {
+    state.watchers = {
+      ...failing([rosterPage([1, 2])], "next", plainForbidden()),
+      isError: false, isRefetchError: false, error: null,
+    };
+    blockSiteData();
+    renderPanel();
+    expect(screen.getByText("Member 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /grid/i }));
+    expect(screen.getByRole("button", { name: /grid/i })).toHaveAttribute("aria-pressed", "true");
+  });
+});
 
 describe("CardWatchersPanel: owner's profile not viewable (F-26)", () => {
   it("first load: the calm hidden state, no alert and no Retry", () => {
