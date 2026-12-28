@@ -154,7 +154,7 @@ export function UnsentCommentNotice() {
           {post !== undefined && (
             <>
               {" — "}
-              <Link href={`/post/${post}` as Route} className="text-bcc-accent-text underline-offset-2 hover:underline">
+              <Link href={`/post/${post}` as Route} prefetch={false} className="text-bcc-accent-text underline-offset-2 hover:underline">
                 {VIEW_POST_COPY}
               </Link>
             </>

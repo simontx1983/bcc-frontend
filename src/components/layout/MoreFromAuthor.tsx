@@ -97,7 +97,7 @@ function MoreRow({ item }: { item: FeedItem }) {
         avatarRingColor="var(--bcc-accent)"
         className="text-[13px]"
       />
-      <Link href={item.links.self as Route} className="mt-2 block">
+      <Link href={item.links.self as Route} prefetch={false} className="mt-2 block">
         {summary !== "" && (
           <p className="line-clamp-2 font-serif text-[12px] leading-snug text-[var(--bcc-text)]">
             {summary}

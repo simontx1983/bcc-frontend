@@ -34,7 +34,7 @@ function PeekCard({ item }: { item: FeedItem }) {
   const stokeCount = item.reactions.stoke_count ?? 0;
 
   return (
-    <Link href={item.links.self as Route} className="bcc-ldg-pcard">
+    <Link href={item.links.self as Route} prefetch={false} className="bcc-ldg-pcard">
       <div className="bcc-ldg-pc-head">
         <span className="bcc-ldg-pc-av" aria-hidden>
           {item.author.avatar_url !== undefined && item.author.avatar_url !== "" ? (

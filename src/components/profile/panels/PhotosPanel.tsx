@@ -392,6 +392,7 @@ function PhotoTile({
     <li>
       <Link
         href={href}
+        prefetch={false}
         className="group relative block aspect-square overflow-hidden border border-bcc-border bg-bcc-surface-raised"
         aria-label={alt}
       >
