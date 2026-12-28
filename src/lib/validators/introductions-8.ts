@@ -103,7 +103,7 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     questions: [
       {
         question: "Could a validator lose its place on Cosmos Hub the same way?",
-        answer: "Yes. Only the 180 validators with the most stake take part. There used to be 200 places, until version 28 of the network's software. If yours drops out, your ATOM is still yours, but it earns nothing. You can switch to another validator without unstaking first.",
+        answer: "Yes. Only the 180 validators with the most stake take part. If yours drops out, your ATOM is still yours, but it earns nothing. You can switch to another validator without unstaking first.",
       },
     ],
     links: [
