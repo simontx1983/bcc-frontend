@@ -11,8 +11,10 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as AvatarModule from "@/components/identity/Avatar";
 import { BccApiError } from "@/lib/api/types";
 
 // The announcement hooks resolve the viewer's storage scope through
@@ -33,9 +35,11 @@ vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
 
-vi.mock("@/components/identity/Avatar", () => ({
-  Avatar: () => <div data-testid="avatar" />,
-}));
+// The real picture, with a mark around it: what it can't draw breaks the page.
+vi.mock("@/components/identity/Avatar", async (original) => {
+  const { Avatar } = await original<typeof AvatarModule>();
+  return { Avatar: (props: ComponentProps<typeof Avatar>) => <div data-testid="avatar"><Avatar {...props} /></div> };
+});
 
 const listAnnouncementComments = vi.fn();
 const createAnnouncementComment = vi.fn();
@@ -114,7 +118,7 @@ describe("a comment whose author's account was deleted", () => {
     expect(rows).toHaveLength(2);
     expect(rows[1]).toHaveTextContent("Thanks for the notice.");
     expect(rows[1]).toHaveTextContent("Deleted account");
-    expect(rows[1]).not.toHaveTextContent("@");
+    expect(within(rows[1]!).getByTestId("avatar")).toHaveTextContent("DA");
     expect(rows[0]).not.toHaveTextContent("Deleted account");
   });
 });
