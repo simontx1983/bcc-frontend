@@ -18,6 +18,7 @@ import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { isWpMediaUrl } from "@/lib/media";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { postPreviewText, readString } from "@/components/feed/postBody";
+import { useHoverPrefetch } from "@/hooks/useHoverPrefetch";
 import { useUserActivity } from "@/hooks/useUserActivity";
 import type { FeedItem } from "@/lib/api/types";
 
@@ -79,6 +80,8 @@ export function MoreFromAuthor({
  * reaction rail — this is a compact pointer, not an interactive row.
  */
 function MoreRow({ item }: { item: FeedItem }) {
+  const href = item.links.self as Route;
+  const hoverPrefetch = useHoverPrefetch(href);
   const summary = postPreviewText(item);
   const mediaUrl =
     readString(item.body, "photo_url") ?? readString(item.body, "gif_url") ?? "";
@@ -97,7 +100,7 @@ function MoreRow({ item }: { item: FeedItem }) {
         avatarRingColor="var(--bcc-accent)"
         className="text-[13px]"
       />
-      <Link href={item.links.self as Route} prefetch={false} className="mt-2 block">
+      <Link href={href} prefetch={false} {...hoverPrefetch} className="mt-2 block">
         {summary !== "" && (
           <p className="line-clamp-2 font-serif text-[12px] leading-snug text-[var(--bcc-text)]">
             {summary}

@@ -5,9 +5,11 @@
  * A fixed list page's robots tag and its line in /sitemaps/static.xml both
  * come from `isEmptyListPage`, so the two follow one rule. A page is empty
  * only when the server says so, in a count of exactly 0: a failed read or an
- * unknown count never hides a page. It comes back by itself, because the
- * answer is read again: a list's count every LIST_TOTAL_REVALIDATE_SECONDS,
- * a hashtag's every ANON_SSR_REVALIDATE_SECONDS.
+ * unknown count never hides a page. (For projects the server also says 0 when
+ * it couldn't count, so that list can be left out until the next read.) It
+ * comes back by itself, because the answer is read again: a list's count
+ * every LIST_TOTAL_REVALIDATE_SECONDS, a hashtag's every
+ * ANON_SSR_REVALIDATE_SECONDS.
  *
  * Off the indexable deployment nothing is read and nothing is added: the
  * root layout's "noindex, nofollow" stands there.

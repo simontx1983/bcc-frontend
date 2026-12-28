@@ -39,7 +39,8 @@ vi.mock("@/components/feed/HelpfulButton", () => ({
   PostHelpfulButton: () => null,
 }));
 
-const { FeedItemCard, HOVER_PREFETCH_DWELL_MS } = await import("@/components/feed/FeedItemCard");
+const { FeedItemCard } = await import("@/components/feed/FeedItemCard");
+const { HOVER_PREFETCH_DWELL_MS } = await import("@/hooks/useHoverPrefetch");
 
 const ITEM = {
   id: "feed_1",

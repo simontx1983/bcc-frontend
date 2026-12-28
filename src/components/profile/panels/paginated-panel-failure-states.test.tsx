@@ -52,6 +52,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
   useQueryClient: () => ({ removeQueries: () => {} }),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch: vi.fn() }) }));
 vi.mock("@/hooks/useUserActivity", () => ({
   USER_ACTIVITY_QUERY_KEY_ROOT: ["users", "activity"],
   USER_ALBUMS_QUERY_KEY_ROOT: ["users", "albums"],
