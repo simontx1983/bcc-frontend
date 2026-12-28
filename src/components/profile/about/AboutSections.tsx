@@ -30,7 +30,7 @@ const KEY_CLASS = "bcc-mono text-[10px] uppercase tracking-[0.18em] text-bcc-tex
 const VALUE_CLASS = "bcc-mono text-[11px] uppercase tracking-[0.12em] text-bcc-text";
 
 export function AboutBioCard({ profile, aside }: SectionCardProps) {
-  const bio = profile.bio.trim();
+  const bio = (profile.bio ?? "").trim();
   // Same formatter the profile FileRail's JOINED reads.
   const joined = formatJoinDate(profile.joined_at);
   const hasJoined = joined !== "—";

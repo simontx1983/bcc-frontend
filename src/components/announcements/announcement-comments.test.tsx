@@ -99,6 +99,26 @@ function renderComments(viewerAuthed = true) {
   );
 }
 
+describe("a comment whose author's account was deleted", () => {
+  it("stays readable, with the others, under the site's own words for it", async () => {
+    if (LIVE_COMMENT.is_removed) throw new Error("fixture");
+    const orphan = {
+      ...LIVE_COMMENT,
+      id: "c_orphan",
+      body: "Thanks for the notice.",
+      author: { id: 0, handle: null, display_name: null, avatar_url: null },
+    };
+    listAnnouncementComments.mockResolvedValue(commentsResponse([LIVE_COMMENT, orphan]));
+    renderComments();
+    const rows = await screen.findAllByTestId("announcement-comment");
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toHaveTextContent("Thanks for the notice.");
+    expect(rows[1]).toHaveTextContent("Deleted account");
+    expect(rows[1]).not.toHaveTextContent("@");
+    expect(rows[0]).not.toHaveTextContent("Deleted account");
+  });
+});
+
 describe("tombstones", () => {
   it("keeps a removed comment in position instead of dropping it", async () => {
     listAnnouncementComments.mockResolvedValue(
