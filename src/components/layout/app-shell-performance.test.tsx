@@ -3,7 +3,11 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ reduced: false, rail: vi.fn() }));
-vi.mock("./LeftSidebar", () => ({ LeftSidebar: () => <div /> }));
+vi.mock("./LeftSidebar", () => ({
+  LeftSidebar: ({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) => (
+    <button onClick={onToggle}>{collapsed ? "sidebar closed" : "sidebar open"}</button>
+  ),
+}));
 vi.mock("./RightRailOutlet", () => ({ RightRailOutlet: () => {
   state.rail();
   return <div data-testid="right-rail" />;
@@ -14,6 +18,7 @@ vi.mock("@/hooks/useScrollRestoration", () => ({ useScrollRestoration: vi.fn() }
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => state.reduced }));
 
 import { AppShell } from "./AppShell";
+import { blockSiteData } from "@/test-support/blocked-storage";
 
 let width = 375;
 const changes = new Set<() => void>();
@@ -34,6 +39,20 @@ beforeEach(() => {
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe("a browser that blocks site data", () => {
+  it("shows the page, follows a resize and folds the sidebar", () => {
+    width = 1440;
+    vi.stubGlobal("innerWidth", 1440);
+    blockSiteData();
+    render(<AppShell>Content</AppShell>);
+    expect(screen.getByText("Content")).toBeInTheDocument();
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    const sidebar = screen.getByRole("button", { name: "sidebar open" });
+    act(() => sidebar.click());
+    expect(screen.getByRole("button", { name: "sidebar closed" })).toBeInTheDocument();
+  });
+});
 
 describe("shell work follows the visible layout", () => {
   it("does not mount the hidden rail on the server or a phone, and follows desktop resize", async () => {

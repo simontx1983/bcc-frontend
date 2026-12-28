@@ -226,11 +226,13 @@ function sweep(matches: (key: string) => boolean): StoragePurgeOutcome {
 
   let complete = true;
 
-  for (const store of [window.localStorage, window.sessionStorage]) {
+  for (const name of ["localStorage", "sessionStorage"] as const) {
     // Enumerate first, then delete: removing while iterating by index
     // re-indexes the store and skips keys.
+    let store: Storage;
     let keys: string[];
     try {
+      store = window[name];
       keys = Object.keys(store);
     } catch {
       // The store itself is unreachable. Nothing here can be removed, and
