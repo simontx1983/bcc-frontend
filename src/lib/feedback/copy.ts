@@ -40,10 +40,12 @@ export const FEEDBACK_KINDS: ReadonlyArray<{
 /** The list behind "What we save". */
 export const FEEDBACK_SAVED: readonly string[] = [
   "What you write here, and your name on this site",
-  "The page you were on. For a profile, a post, an article or a community: only the kind of page",
+  "The kind of page you were on. For validators, projects, NFT collections, guides and information pages, also which one",
   "Phone, tablet or computer, your browser and its version, and the window size",
   "Light or dark, and the version of the website",
   "The date and time",
   "Whether you run a validator page",
 ];
 export const FEEDBACK_NOT_SAVED = "We never add your IP address, your location or your wallet.";
+export const FEEDBACK_KEPT =
+  "We keep it for 12 months, or until you delete your account. Our team also gets a copy by email, without your name, and deletes it within 12 months.";

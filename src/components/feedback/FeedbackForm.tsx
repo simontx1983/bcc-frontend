@@ -18,7 +18,7 @@ import {
   sendFeedback,
   type FeedbackKind,
 } from "@/lib/api/feedback-endpoints";
-import { FEEDBACK_COPY, FEEDBACK_KINDS, FEEDBACK_NOT_SAVED, FEEDBACK_SAVED } from "@/lib/feedback/copy";
+import { FEEDBACK_COPY, FEEDBACK_KEPT, FEEDBACK_KINDS, FEEDBACK_NOT_SAVED, FEEDBACK_SAVED } from "@/lib/feedback/copy";
 
 const ICONS: Record<FeedbackKind, LucideIcon> = { good: ThumbsUp, bad: ThumbsDown, ugly: Wrench, idea: Lightbulb };
 
@@ -195,6 +195,7 @@ export function FeedbackForm({ intro, done }: { intro?: ReactNode; done: ReactNo
             ))}
           </ul>
           <p className="mt-2">{FEEDBACK_NOT_SAVED}</p>
+          <p className="mt-2">{FEEDBACK_KEPT}</p>
         </div>
       </div>
     </form>
