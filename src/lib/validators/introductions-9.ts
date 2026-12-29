@@ -256,7 +256,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     description: "Moonlet began in 2017 as a group inside Flutter, the betting company behind FanDuel. See who runs this Cosmos Hub validator today.",
     paragraphs: [
       { text: "Moonlet started inside a betting company. In 2017 it was a group of people at Flutter, the firm behind FanDuel, who wanted to find out what blockchains could do. A year later it became a company of its own, with its first grant." },
-      { text: "Today it runs validators and makes a page where you can stake and follow your rewards. It's also one of the Guardians of Wormhole, the companies that check messages sent between blockchains through that service. The commission can go up to 20%, by up to five points a day. Moonlet's Cosmos page gives this address, ending in tqxqnu." },
+      { text: "Today it runs validators and makes a page where you can stake and follow your rewards. It's also one of the Guardians of Wormhole, the companies that check messages sent between blockchains through that service. The commission can go up to 20%, by up to five points a day. ECO Stake's public list has this address, ending in tqxqnu. On 29 December 2026 we didn't find it on Moonlet's own Cosmos page." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 24 May 2026.",
     questions: [
