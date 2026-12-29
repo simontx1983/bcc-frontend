@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * A resend first asks the list whether the comment had arrived. The comment
  * is sent only for the member who wrote it, so it is not sent when that
- * member's session ends during the question. The real hook and the real API
- * client; only `fetch` and the session are stand-ins.
+ * member's session ends during the question, or when the browser is signed in
+ * as somebody else and this tab hasn't been told. The real hook and the real
+ * API client; only `fetch` and the session are stand-ins.
  */
 
 const session = vi.hoisted(() => ({ id: "7" }));
@@ -24,7 +25,9 @@ vi.mock("next-auth/react", () => ({
   }),
 }));
 
-import { useCreateCommentMutation } from "@/hooks/useComments";
+import { UnclearSendError, useCreateCommentMutation } from "@/hooks/useComments";
+import { StaleViewerError } from "@/lib/api/client";
+import { __resetSessionIdentityForTests, noteEstablishedViewer } from "@/lib/auth/session-identity";
 import {
   __resetSessionBoundaryForTests,
   purgeViewerState,
@@ -39,6 +42,8 @@ let answerList: () => void;
 
 beforeEach(() => {
   session.id = "7";
+  // What the app notes when the page opens (SessionBoundaryBridge).
+  noteEstablishedViewer("7");
   client = new QueryClient();
   requests = [];
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit = {}) => {
@@ -62,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
   __resetSessionBoundaryForTests();
+  __resetSessionIdentityForTests();
   vi.unstubAllGlobals();
 });
 
@@ -93,6 +99,30 @@ describe("a resend belongs to the member who wrote it", () => {
     });
     await waitFor(() => expect(resend.ended()).toBe("not sent"));
     expect(requests.map((r) => r.method)).toEqual(["GET"]);
+  });
+
+  it("sends nothing when the sign-in is another member's and this tab wasn't told", async () => {
+    const resend = await resendAndWaitForTheQuestion();
+    act(() => {
+      session.id = "8";
+      answerList();
+    });
+    await waitFor(() => expect(resend.ended()).toBe("not sent"));
+    expect(requests.map((r) => r.method)).toEqual(["GET"]);
+  });
+
+  it("sends a first try only for its writer too, and doesn't call it unclear", async () => {
+    const { result } = renderHook(() => useCreateCommentMutation(), { wrapper });
+    session.id = "8";
+    let error: unknown = null;
+    await act(async () => {
+      await result.current
+        .mutateAsync({ feed_id: "feed_1", body: "My comment" })
+        .catch((err: unknown) => (error = err));
+    });
+    expect(error).toBeInstanceOf(StaleViewerError);
+    expect(error).not.toBeInstanceOf(UnclearSendError);
+    expect(requests).toEqual([]);
   });
 
   it("sends it once, as the same member, when nothing changed", async () => {

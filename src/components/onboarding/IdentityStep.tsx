@@ -31,7 +31,8 @@ import {
   useUploadAvatar,
   useUploadCover,
 } from "@/hooks/useUpdateProfile";
-import { BccApiError, type MemberProfile } from "@/lib/api/types";
+import { humanizeCode } from "@/lib/api/errors";
+import type { BccApiError, MemberProfile } from "@/lib/api/types";
 import { deriveInitials } from "@/lib/format/initials";
 import { isWpMediaUrl } from "@/lib/media";
 import { CARD_BIO_HINT } from "@/lib/copy/card";
@@ -41,15 +42,14 @@ const BIO_MAX = 400;
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "We couldn't accept that. Check the file and try again.",
-  bcc_unauthorized:       "Sign in required.",
+  bcc_unauthorized:       "Sign in first.",
   bcc_upload_failed:      "Upload failed. Try again or pick a different file.",
   bcc_peepso_unavailable: "Image storage isn't available right now. Try again later.",
   bcc_internal_error:     "Server error. Try again.",
 };
 
 function humanize(err: BccApiError | Error): string {
-  if (err instanceof BccApiError) return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 /** A photo this browser couldn't get ready; anything else went to the server. */
