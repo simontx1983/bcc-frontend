@@ -87,18 +87,20 @@ afterEach(() => {
   client.clear();
   onlineManager.setOnline(true);
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("a list opened without a connection", () => {
-  it("ends in the error text after one retry, and does not go on trying", async () => {
+  it("ends in the error text, asks nobody, and does not go on trying", async () => {
     setOnline(false);
     show(<List name="walls" />);
     expect(screen.getByText("walls: loading")).toBeInTheDocument();
     await settle();
     expect(screen.getByText("walls: couldn't load")).toBeInTheDocument();
-    expect(requestsFor("walls")).toBe(2);
     await settle(10 * 60_000);
-    expect(requestsFor("walls")).toBe(2);
+    expect(screen.getByText("walls: couldn't load")).toBeInTheDocument();
+    expect(requests).toEqual([]);
   });
 
   it("ends in the error text too when the connection drops while it loads", async () => {
@@ -111,7 +113,7 @@ describe("a list opened without a connection", () => {
     await act(async () => drop());
     await settle();
     expect(screen.getByText("walls: couldn't load")).toBeInTheDocument();
-    expect(requestsFor("walls")).toBe(2);
+    expect(requestsFor("walls")).toBe(1);
   });
 
   it("loads by itself, with one request, when the connection is back", async () => {
@@ -187,6 +189,32 @@ describe("a list that is on screen when the connection drops", () => {
     await settle();
     expect(screen.getByText("from the server")).toBeInTheDocument();
   });
+});
+
+/** next-auth's notice, on which every other tab reads the session again. */
+it("the member's other tabs hear nothing of a list opened offline", async () => {
+  const { bccFetchAsClient } = await vi.importActual<{ bccFetchAsClient: (...args: unknown[]) => Promise<unknown> }>("@/lib/api/client");
+  api.request.mockImplementation(bccFetchAsClient);
+  const asked = vi.fn(() =>
+    onlineManager.isOnline() ? Promise.resolve(Response.json({})) : Promise.reject(new TypeError("Failed to fetch")),
+  );
+  vi.stubGlobal("fetch", asked);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const notice = () => localStorage.getItem("nextauth.message");
+  localStorage.clear();
+
+  setOnline(false);
+  show(<BadgesProvider><NotificationsPanel enabled open onNavigate={() => {}} /></BadgesProvider>);
+  await settle();
+  expect(screen.getByText(/Couldn’t load notifications/)).toBeInTheDocument();
+  expect(asked).not.toHaveBeenCalled();
+  expect(notice()).toBeNull();
+
+  // With a connection the notice does go out, so the check above can see one.
+  setOnline(true);
+  await settle();
+  expect(asked).toHaveBeenCalled();
+  expect(notice()).not.toBeNull();
 });
 
 it("saving still waits for the connection", async () => {

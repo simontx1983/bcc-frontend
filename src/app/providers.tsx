@@ -1,6 +1,6 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import type { Session } from "next-auth";
 import { SessionProvider } from "next-auth/react";
@@ -134,9 +134,14 @@ export function createQueryClient(): QueryClient {
 /**
  * Without a connection React Query holds a read back: no data, no error,
  * and `isLoading` false, which pages show as an empty list. Here a read
- * that has nothing to show yet runs anyway (`networkMode: "always"`), so it
- * fails and the page says so. When the connection is back it loads by
+ * that has nothing to show yet isn't held back (`networkMode: "always"`), so
+ * it fails and the page says so. When the connection is back it loads by
  * itself: a read without data is stale, and `refetchOnReconnect` stays on.
+ *
+ * It fails without asking anybody. A request reads the session first, and
+ * next-auth then tells the other tabs to read it too: without a connection
+ * they get none, and look signed out. The question comes at the moment of
+ * the read, because the same function runs when the connection is back.
  *
  * A read that has data still waits for the connection. Run offline it could
  * only fail, and a number of screens show their error text in place of the
@@ -154,7 +159,14 @@ function failFirstReadsOffline(client: QueryClient): void {
     const hasData =
       filled.initialData !== undefined ||
       client.getQueryCache().get(filled.queryHash)?.state.data !== undefined;
-    if (filled.networkMode === undefined && !hasData) filled.networkMode = "always";
+    if (filled.networkMode === undefined && !hasData) {
+      filled.networkMode = "always";
+      const read = filled.queryFn;
+      if (typeof read === "function") {
+        filled.queryFn = (context) =>
+          onlineManager.isOnline() ? read(context) : Promise.reject(new TypeError("Failed to fetch"));
+      }
+    }
     return filled;
   }) as QueryClient["defaultQueryOptions"];
 }
