@@ -102,7 +102,8 @@ export function IdentityStep({
   onDone: () => void;
 }) {
   const current = draft.profile;
-  const bio = draft.bio ?? current.bio;
+  const saved = current.bio ?? "";
+  const bio = draft.bio ?? saved;
   const avatarChanged = draft.avatarChanged;
   const setBio = (next: string) => onDraftChange((prev) => ({ ...prev, bio: next }));
   const [error, setError] = useState<string | null>(null);
@@ -153,7 +154,7 @@ export function IdentityStep({
 
   function handleContinue() {
     const trimmed = bio.trim();
-    if (trimmed === current.bio.trim()) {
+    if (trimmed === saved.trim()) {
       onDraftChange((prev) => ({ ...prev, bio: null }));
       onDone();
       return;
