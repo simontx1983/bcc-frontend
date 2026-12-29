@@ -168,6 +168,12 @@ describe("panel structure", () => {
     ).toBeDefined();
   });
 
+  it("names no password where it introduces the sign-in boxes: a member may confirm with a wallet", () => {
+    renderWithClient(<AccountSettingsPanel />);
+    expect(screen.getByText("Your email address and password. We ask you to confirm each change.")).toBeInTheDocument();
+    expect(screen.queryByText(/ask for your current password/)).toBeNull();
+  });
+
   it("puts deletion in DANGER ZONE and sign-out-everywhere outside it", () => {
     activityState.data = { items: [], total: 0, total_pages: 0 };
     renderWithClient(<AccountSettingsPanel />);

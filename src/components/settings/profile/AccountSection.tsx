@@ -132,15 +132,20 @@ function humanizePasswordError(err: BccApiError | Error, mode: ConfirmMode): str
   return humanizeError(err);
 }
 
+/** Whatever the email card asks for now: "Set a password" sends a member without an email there. */
+const EMAIL_CARD_INPUT_ID = "account-email-input";
+
 export function AccountSection() {
   // "" while it loads, when the read fails, and for an account without one.
   const { data } = useMyAccountEmail();
   const currentEmail = data?.email ?? "";
+  // Only the read's own null: a failed or older read counts as having one.
+  const noEmail = data !== undefined && data.email === null;
   return (
     <div className="flex flex-col gap-6">
       <ConfirmEmailCard currentEmail={currentEmail} confirmed={data?.email_confirmed} />
-      <ChangeEmailCard currentEmail={currentEmail} />
-      <ChangePasswordCard />
+      <ChangeEmailCard currentEmail={currentEmail} noEmail={noEmail} />
+      <ChangePasswordCard noEmail={noEmail} />
     </div>
   );
 }
@@ -149,7 +154,7 @@ export function AccountSection() {
 // Email
 // ─────────────────────────────────────────────────────────────────────
 
-function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
+function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEmail: boolean }) {
   const uid = useId();
   const helpId = `${uid}-email-help`;
   const codeHelpId = `${uid}-email-code-help`;
@@ -163,6 +168,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
   // can repeat the PATCH, which re-verifies it; in wallet mode a resend
   // signs a fresh challenge. Cleared on a confirmed change and on Cancel.
   const confirm = useAccountConfirm("confirm_email_change");
+  const title = noEmail && confirm.mode === "wallet" ? "Add your email" : "Change email";
   // Step 1 (the address + password form) vs step 2 (code entry). Step 2
   // remembers the exact address the code was sent for, so a resend repeats
   // the same body even if the step-1 field is edited meanwhile.
@@ -346,7 +352,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
     const minutes = Math.max(1, Math.round(step.expiresIn / 60));
     return (
       <section className="bcc-panel p-5">
-        <h3 className="bcc-stencil text-lg text-bcc-text">Change email</h3>
+        <h3 className="bcc-stencil text-lg text-bcc-text">{title}</h3>
         <p id={codeHelpId} className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
           We sent a code to {step.emailMasked}. Enter it to confirm the change.
           The code is valid for {minutes} minutes, and your email stays the same
@@ -366,6 +372,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
         >
           <Field label="Verification code">
             <input
+              id={EMAIL_CARD_INPUT_ID}
               value={code}
               onChange={(e) =>
                 setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, CODE_LENGTH))
@@ -425,7 +432,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
 
   return (
     <section className="bcc-panel p-5">
-      <h3 className="bcc-stencil text-lg text-bcc-text">Change email</h3>
+      <h3 className="bcc-stencil text-lg text-bcc-text">{title}</h3>
       <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
         {confirm.mode === "wallet" || confirm.mode === "no-wallet"
           ? "We'll need a signature from your wallet, then a code sent to the new address to confirm."
@@ -442,6 +449,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
       >
         <Field label="Email">
           <input
+            id={EMAIL_CARD_INPUT_ID}
             type="email"
             value={email}
             onChange={(e) => setTyped(e.target.value)}
@@ -549,7 +557,7 @@ function classifyVerifyError(err: BccApiError | Error): {
 // Password
 // ─────────────────────────────────────────────────────────────────────
 
-function ChangePasswordCard() {
+function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
   const uid = useId();
   const helpId = `${uid}-pw-help`;
   const lengthId = `${uid}-pw-length`;
@@ -558,6 +566,9 @@ function ChangePasswordCard() {
   // Current password, or (an account with no password, F-253) a wallet
   // signature — which is how a wallet-only member sets a first password.
   const confirm = useAccountConfirm("confirm_password_change");
+  // Every password sign-in sends a code by email, so a first password would
+  // be of no use to a member who signs in by wallet and has no email yet.
+  const needsEmail = noEmail && confirm.mode === "wallet";
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -628,7 +639,7 @@ function ChangePasswordCard() {
     id: "account.password",
     label: "your password",
     isDirty:
-      confirm.password !== "" || newPassword !== "" || confirmPassword !== "",
+      !needsEmail && (confirm.password !== "" || newPassword !== "" || confirmPassword !== ""),
     isSaving: mutation.isPending || confirm.signing,
   });
 
@@ -674,6 +685,25 @@ function ChangePasswordCard() {
           className="bcc-auth-submit mt-4 inline-flex min-h-[44px] items-center justify-center"
         >
           Sign in again
+        </button>
+      </section>
+    );
+  }
+
+  if (needsEmail) {
+    return (
+      <section className="bcc-panel p-5">
+        <h3 className="bcc-stencil text-lg text-bcc-text">Set a password</h3>
+        <p className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
+          You sign in with your wallet. To use a password too, first add your
+          email and confirm it: every password sign-in sends a code there.
+        </p>
+        <button
+          type="button"
+          onClick={() => document.getElementById(EMAIL_CARD_INPUT_ID)?.focus()}
+          className={`${BUTTON_ROLE.secondary} mt-4`}
+        >
+          Add your email
         </button>
       </section>
     );

@@ -10,7 +10,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,12 +20,14 @@ import type * as ConfirmFlow from "@/lib/wallet/confirmFlow";
 const DECOY = "SERVER MESSAGE THAT MUST NEVER RENDER";
 
 const wallets = vi.hoisted(() => ({ data: undefined as unknown, isLoading: false }));
+const own = vi.hoisted(() => ({ data: undefined as { email: string | null; email_confirmed: boolean | null } | undefined }));
+const dirty = vi.hoisted(() => vi.fn());
 const sign = vi.hoisted(() => vi.fn());
 const emailMutate = vi.hoisted(() => vi.fn());
 const passwordMutate = vi.hoisted(() => vi.fn());
 const deleteMutate = vi.hoisted(() => vi.fn());
 const handlers = vi.hoisted(() => ({
-  email: {} as { onError?: (e: unknown) => void },
+  email: {} as { onError?: (e: unknown) => void; onSuccess?: (answer: unknown, body: unknown) => void },
   password: {} as { onError?: (e: unknown) => void },
   del: {} as { onError?: (e: unknown) => void },
 }));
@@ -33,7 +35,7 @@ const handlers = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
-vi.mock("@/hooks/useDirtyRegistration", () => ({ useDirtyRegistration: () => {} }));
+vi.mock("@/hooks/useDirtyRegistration", () => ({ useDirtyRegistration: (r: unknown) => dirty(r) }));
 vi.mock("@/hooks/useWallets", () => ({ MY_WALLETS_QUERY_KEY: ["me", "wallets"], useMyWallets: () => wallets }));
 vi.mock("@/lib/wallet/confirmFlow", async (orig) => ({
   ...(await orig<typeof ConfirmFlow>()),
@@ -42,8 +44,8 @@ vi.mock("@/lib/wallet/confirmFlow", async (orig) => ({
 const mutation = (mutate: unknown) => ({ mutate, isPending: false, reset: vi.fn() });
 vi.mock("@/hooks/useAccount", () => ({
   ACCOUNT_EMAIL_QUERY_KEY: ["me", "account-email"],
-  useMyAccountEmail: () => ({ data: { email: "a@x.io", email_confirmed: true } }),
-  useChangeAccountEmail: (o: { onError?: (e: unknown) => void }) => {
+  useMyAccountEmail: () => own,
+  useChangeAccountEmail: (o: typeof handlers.email) => {
     handlers.email = o;
     return mutation(emailMutate);
   },
@@ -107,6 +109,8 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia;
 });
 beforeEach(() => {
+  own.data = { email: "a@x.io", email_confirmed: true };
+  dirty.mockReset();
   sign.mockReset().mockResolvedValue(SIGNED);
   emailMutate.mockReset();
   passwordMutate.mockReset();
@@ -333,5 +337,77 @@ describe("set a password and delete, wallet path", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete forever" }));
     await waitFor(() => expect(deleteMutate).toHaveBeenCalledWith({ ...SIGNED, confirm: "DELETE" }));
     expect(sign).toHaveBeenCalledWith("confirm_account_delete", expect.anything());
+  });
+});
+
+describe("a first password needs an email first", () => {
+  const NONE = { email: null, email_confirmed: null };
+  const SENTENCE =
+    "You sign in with your wallet. To use a password too, first add your email and confirm it: every password sign-in sends a code there.";
+  const addYourEmail = () => screen.getByRole("button", { name: "Add your email" });
+
+  it("a wallet member without an email is asked for it, and gets no password fields", () => {
+    walletsWith(false);
+    own.data = NONE;
+    render(<AccountSection />);
+    expect(screen.getByText(SENTENCE)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Set a password" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Add your email" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Change email" })).toBeNull();
+    expect(screen.queryByLabelText(/new password/i)).toBeNull();
+
+    fireEvent.click(addYourEmail());
+    expect(document.activeElement).toBe(emailField());
+  });
+
+  it("while a code is on its way, the button leads to the code", () => {
+    walletsWith(false);
+    own.data = NONE;
+    render(<AccountSection />);
+    act(() =>
+      handlers.email.onSuccess?.({ pending: true, email_masked: "b***@x.io", expires_in: 600 }, { email: "b@x.io" }),
+    );
+    expect(screen.getByRole("heading", { name: "Add your email" })).toBeInTheDocument();
+    fireEvent.click(addYourEmail());
+    expect(document.activeElement).toBe(screen.getByLabelText(/verification code/i));
+  });
+
+  it("the password fields come as soon as the address is there", () => {
+    walletsWith(false);
+    own.data = NONE;
+    const view = render(<AccountSection />);
+    own.data = { email: "b@x.io", email_confirmed: true };
+    view.rerender(<QueryClientProvider client={qc}><AccountSection /></QueryClientProvider>);
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+    expect(screen.getByLabelText(/^new password$/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Change email" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["has an address", false, [KEPLR], { email: "a@x.io", email_confirmed: true }],
+    ["has an address that waits for its code", false, [KEPLR], { email: "a@x.io", email_confirmed: false }],
+    ["has a password already", true, [KEPLR], NONE],
+    ["may have a password (not known)", null, [KEPLR], NONE],
+    ["has no wallet to sign in with", false, [], NONE],
+    ["gets no answer about the address", false, [KEPLR], undefined],
+  ])("a member who %s sees both boxes as they were", (_who, hasPassword, items, address) => {
+    walletsWith(hasPassword, items);
+    own.data = address;
+    render(<AccountSection />);
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+    expect(screen.getByRole("heading", { name: "Change email" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^new password$/i)).toBeInTheDocument();
+  });
+
+  it("a password typed before the answer came isn't held against leaving the page", () => {
+    walletsWith(false);
+    own.data = undefined;
+    const view = render(<AccountSection />);
+    fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "typed-early" } });
+    const last = () => dirty.mock.calls.map(([r]) => r as { id: string; isDirty: boolean }).filter((r) => r.id === "account.password").at(-1);
+    expect(last()?.isDirty).toBe(true);
+    own.data = NONE;
+    view.rerender(<QueryClientProvider client={qc}><AccountSection /></QueryClientProvider>);
+    expect(last()?.isDirty).toBe(false);
   });
 });

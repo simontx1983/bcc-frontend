@@ -47,7 +47,7 @@ export function AccountSettingsPanel() {
         <SettingsSectionHeader
           eyebrow="SIGN-IN"
           title="How you sign in"
-          blurb="Your email address and password. Both changes ask for your current password to confirm."
+          blurb="Your email address and password. We ask you to confirm each change."
         />
         <div className="mt-4">
           <AccountSection />
