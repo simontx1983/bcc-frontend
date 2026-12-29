@@ -69,7 +69,9 @@ describe("authNotice placement", () => {
     // layout all of them share.
     await waitFor(() => {
       expect(
-        screen.getByText(/your account is under review/i),
+        screen.getByText(
+          "You've been signed out because your account is suspended. You can sign in again to read and browse.",
+        ),
       ).toBeInTheDocument();
     });
     expect(screen.getByText("landing")).toBeInTheDocument();

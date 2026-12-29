@@ -15,6 +15,7 @@ import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ACCOUNT_SUSPENDED_COPY } from "@/lib/api/errors";
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
@@ -139,6 +140,13 @@ describe("after a failure", () => {
     expect(alert.textContent).toBe("Couldn't remove it. Your image hasn't changed.");
     expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Remove photo" })).toBeNull();
+  });
+
+  it("a suspended account is told so, and the button doesn't say to try again", () => {
+    renderDialog({ errorMessage: ACCOUNT_SUSPENDED_COPY });
+    expect(screen.getByRole("alert")).toHaveTextContent(ACCOUNT_SUSPENDED_COPY);
+    expect(screen.getByRole("button", { name: "Remove photo" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("the retry is live", () => {
