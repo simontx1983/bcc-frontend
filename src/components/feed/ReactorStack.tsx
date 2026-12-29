@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * ReactorStack — stacked-avatar social-proof row for feed cards.
+ * ReactorStack — the row of reactors' pictures under a post.
  *
  * Sprint 2 completion of F2 from the cohesion plan: server now ships
  * `social_proof.recent_reactors[]` (up to 3 most-recent unique
@@ -14,14 +14,15 @@
  *     Later reactors that arrive while the post is on screen are
  *     NOT re-animated on refetch — live insertion would be the
  *     machine-demanding-attention pattern this codebase avoids.
- *   - No hover-scale on avatars. Hover shows the operator's display
- *     name via the native title tooltip — acknowledgment of focus,
- *     not solicitation of the click.
+ *   - No hover-scale on avatars. Each links to its member and shows the
+ *     name on hover (MemberFaces). A click on one never opens the post:
+ *     FeedItemCard leaves links alone.
  *   - Order is strict recency (server-supplied). Do not re-sort by
  *     tier/reputation/relationship — curation isn't ours to do here.
  *
  * `headline` is server-rendered text ("Alice and 4 others reacted")
- * and is treated as a paragraph beside the avatars. When the headline
+ * and is treated as a paragraph beside the avatars, without a link: it may
+ * name somebody whose picture isn't among them. When the headline
  * is null/empty but reactors exist, the names alone are the proof.
  *
  * The component renders nothing when neither field is populated.
@@ -29,7 +30,7 @@
 
 import { memo } from "react";
 
-import { Avatar } from "@/components/identity/Avatar";
+import { MemberFaces } from "@/components/identity/MemberFaces";
 import type { FeedSocialProof } from "@/lib/api/types";
 
 interface ReactorStackProps {
@@ -57,29 +58,8 @@ function ReactorStackImpl({ social_proof }: ReactorStackProps) {
   return (
     <div className="flex items-center gap-2">
       {reactors.length > 0 && (
-        <div className="flex shrink-0 items-center">
-          {reactors.map((reactor, index) => (
-            <span
-              key={`${reactor.handle}-${index}`}
-              className={
-                "motion-safe:animate-[bcc-fade-in_240ms_ease-out] " +
-                (index > 0 ? "-ml-1.5" : "")
-              }
-              title={
-                reactor.display_name !== ""
-                  ? reactor.display_name
-                  : `@${reactor.handle}`
-              }
-            >
-              <Avatar
-                avatarUrl={reactor.avatar_url === "" ? null : reactor.avatar_url}
-                handle={reactor.handle}
-                displayName={reactor.display_name}
-                size="xs"
-                variant="rounded"
-              />
-            </span>
-          ))}
+        <div className="flex shrink-0 items-center motion-safe:animate-[bcc-fade-in_240ms_ease-out]">
+          <MemberFaces members={reactors} />
         </div>
       )}
       {headline !== null && (

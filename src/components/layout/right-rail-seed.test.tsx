@@ -34,6 +34,7 @@ const api = vi.hoisted(() => ({
 }));
 const shell = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://cms.example.test" } }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: session.status === "authenticated" ? { user: { id: "7" } } : null, status: session.status }),
@@ -195,13 +196,13 @@ describe("the (app) layout", () => {
     render(<AppLayout><p>page</p></AppLayout>);
 
     expect(screen.getByText("page")).toBeInTheDocument();
-    expect(api.getTrendingHashtagsAnonSeed).toHaveBeenCalledTimes(1);
-    expect(api.getMembersAnonSeed).toHaveBeenCalledTimes(1);
     const props = shell.props as { trendingSeed: Promise<unknown>; newestSeed: Promise<unknown> };
     expect(props.trendingSeed).toBeInstanceOf(Promise);
     expect(props.newestSeed).toBeInstanceOf(Promise);
     await expect(props.trendingSeed).resolves.toMatchObject({ data: TRENDING });
     await expect(props.newestSeed).resolves.toMatchObject({ data: ANON_MEMBERS, perPage: NEWEST_MEMBERS_COUNT });
+    expect(api.getTrendingHashtagsAnonSeed).toHaveBeenCalledTimes(1);
+    expect(api.getMembersAnonSeed).toHaveBeenCalledTimes(1);
   });
 });
 

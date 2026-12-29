@@ -5,8 +5,11 @@
  * A fixed list page's robots tag and its line in /sitemaps/static.xml both
  * come from `isEmptyListPage`, so the two follow one rule. A page is empty
  * only when the server says so, in a count of exactly 0: a failed read or an
- * unknown count never hides a page. It comes back by itself, because the
- * answer is read again every ANON_SSR_REVALIDATE_SECONDS.
+ * unknown count never hides a page. (For projects the server also says 0 when
+ * it couldn't count, so that list can be left out until the next read.) It
+ * comes back by itself, because the answer is read again: a list's count
+ * every LIST_TOTAL_REVALIDATE_SECONDS, a hashtag's every
+ * ANON_SSR_REVALIDATE_SECONDS.
  *
  * Off the indexable deployment nothing is read and nothing is added: the
  * root layout's "noindex, nofollow" stands there.
@@ -21,16 +24,24 @@ import { getGroupsDiscoveryAnon } from "@/lib/api/groups-discovery-endpoints";
 import { getMembersAnon } from "@/lib/api/members-endpoints";
 import { isIndexableEnvironment } from "@/lib/seo/indexing";
 
+/**
+ * A list's total only decides whether search engines may list the page. It
+ * names nobody, and a list that gets its first entry can wait: an hour, or
+ * at most two (see `lib/api/anon-read-cache`). Not for a hashtag, which can
+ * become empty because a post was taken down.
+ */
+const LIST_TOTAL_REVALIDATE_SECONDS = 3600;
+
 /** How many things each list holds for a signed-out visitor. */
 const LIST_TOTALS = {
   "/explore/projects": async () =>
-    (await getCardsListAnon({ kind: "project", per_page: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
+    (await getCardsListAnon({ kind: "project", per_page: 1 }, LIST_TOTAL_REVALIDATE_SECONDS)).pagination.total,
   "/explore/creators": async () =>
-    (await getGroupsDiscoveryAnon({ kind: "nft", page_size: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
+    (await getGroupsDiscoveryAnon({ kind: "nft", page_size: 1 }, LIST_TOTAL_REVALIDATE_SECONDS)).pagination.total,
   "/explore/validator-communities": async () =>
-    (await getGroupsDiscoveryAnon({ kind: "validator", page_size: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
+    (await getGroupsDiscoveryAnon({ kind: "validator", page_size: 1 }, LIST_TOTAL_REVALIDATE_SECONDS)).pagination.total,
   "/members/mentors": async () =>
-    (await getMembersAnon({ mentors: true, perPage: 1 }, ANON_SSR_REVALIDATE_SECONDS)).pagination.total,
+    (await getMembersAnon({ mentors: true, perPage: 1 }, LIST_TOTAL_REVALIDATE_SECONDS)).pagination.total,
 } as const satisfies Record<string, () => Promise<number>>;
 
 export type ListPagePath = keyof typeof LIST_TOTALS;

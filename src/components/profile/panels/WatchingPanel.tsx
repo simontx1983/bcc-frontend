@@ -83,8 +83,13 @@ function readStoredView(): RosterView {
   if (typeof window === "undefined") {
     return "list";
   }
-  const raw = window.localStorage.getItem(VIEW_STORAGE_KEY);
-  return raw === "grid" ? "grid" : "list";
+  try {
+    const raw = window.localStorage.getItem(VIEW_STORAGE_KEY);
+    return raw === "grid" ? "grid" : "list";
+  } catch {
+    // Site data blocked: reading throws.
+    return "list";
+  }
 }
 
 /**
@@ -109,7 +114,11 @@ export function WatchingPanel({ handle, displayName, direction }: WatchingPanelP
   }, []);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(VIEW_STORAGE_KEY, view);
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, view);
+    } catch {
+      // Site data blocked or full: the choice holds until the page is left.
+    }
   }, [view]);
 
   const toggle = <ViewToggle view={view} onChange={setView} />;
