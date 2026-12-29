@@ -8,11 +8,12 @@
  *   - unselected → click → POST /nft-selections (add to showcase)
  *   - selected   → click → DELETE /nft-selections (remove from showcase)
  *
- * Mutations invalidate both the picker query (so this modal flips the
- * checkmark instantly) and the saved-selections list query (so the
- * profile strip stays in sync). Per-tile pending state is keyed on the
- * (chain, contract, token) identity tuple so two simultaneous toggles
- * don't lock each other out.
+ * A toggle changes its one tile in the list the modal already holds, and
+ * re-reads only the saved selections (so the profile strip stays in sync).
+ * The full holdings list is not read again: the server allows ten of those
+ * a minute, and ticking tiles must not use them up. If a re-read does fail,
+ * the list stays and the message stands above it. Per-tile pending state is
+ * keyed on the (chain, contract, token) identity tuple.
  *
  * Visual: hi-vis safety-orange outline + ✓ stencil corner stamp on
  * selected tiles, the theme border on unselected. Dashed dividers and
@@ -27,7 +28,7 @@
  * (via GET ?force=1) and seeds the same cached query slot the modal is
  * reading, so the refetch propagates without remounting the query.
  *
- * The "SYNCED Xm ago" line is the most-recent wallet refresh across
+ * The "SYNCED 5M AGO" line is the most-recent wallet refresh across
  * any chain — backend ships per-wallet timestamps (refreshed_at keyed
  * by wallet_link_id), not per-chain, so we report the global maximum
  * rather than inventing a chain-id → slug aggregation client-side.
@@ -39,8 +40,9 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { useChains } from "@/hooks/useChains";
 import {
   NFT_PICKER_QUERY_KEY_ROOT,
   NFT_SELECTIONS_QUERY_KEY_ROOT,
@@ -48,11 +50,12 @@ import {
   useNftPicker,
   useSaveNftSelection,
 } from "@/hooks/useNftSelections";
-import { humanizeCode } from "@/lib/api/errors";
+import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import { getNftPicker } from "@/lib/api/nft-selections-endpoints";
 import {
   BccApiError,
   type NftPickerItem,
+  type NftPickerResponse,
 } from "@/lib/api/types";
 import { formatRelativeTime } from "@/lib/format";
 import { Dialog } from "@/components/ui/Dialog";
@@ -70,6 +73,7 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
   const picker = useNftPicker();
   const save = useSaveNftSelection();
   const remove = useDeleteNftSelection();
+  const chains = useChains();
 
   // Tracks which tile is mid-mutation by (chain|contract|token) key.
   // Keyed instead of boolean so a second click doesn't double-toggle.
@@ -77,8 +81,22 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const invalidateAll = (): void => {
-    void queryClient.invalidateQueries({ queryKey: NFT_PICKER_QUERY_KEY_ROOT });
+  // Tiles toggled while a refresh is on its way: its answer may have been
+  // read before the toggle was saved, so they are set on it again.
+  const toggledDuringRefresh = useRef(new Map<string, boolean>());
+
+  /** The server saved (or removed) this tile: say so in the held list. */
+  const applyToggle = (item: NftPickerItem, isSelected: boolean): void => {
+    const key = itemKey(item);
+    toggledDuringRefresh.current.set(key, isSelected);
+    queryClient.setQueryData<NftPickerResponse>(
+      PICKER_LIST_KEY,
+      (held) => held && withSelection(held, new Map([[key, isSelected]])),
+    );
+    // A list read already on its way may be older than this toggle.
+    if (queryClient.isFetching({ queryKey: NFT_PICKER_QUERY_KEY_ROOT }) > 0) {
+      void queryClient.invalidateQueries({ queryKey: NFT_PICKER_QUERY_KEY_ROOT });
+    }
     void queryClient.invalidateQueries({ queryKey: NFT_SELECTIONS_QUERY_KEY_ROOT });
   };
 
@@ -86,14 +104,15 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
     if (isRefreshing) return;
     setIsRefreshing(true);
     setErrorMessage(null);
+    toggledDuringRefresh.current.clear();
     try {
       const fresh = await getNftPicker({ force: true });
       // Seed the SAME cache slot the modal is reading from. The "force"
       // and "cached" keys are independent queries; setQueryData on the
       // cached slot makes the new payload visible without remounting.
       queryClient.setQueryData(
-        [...NFT_PICKER_QUERY_KEY_ROOT, "cached"],
-        fresh,
+        PICKER_LIST_KEY,
+        withSelection(fresh, toggledDuringRefresh.current),
       );
     } catch (err) {
       setErrorMessage(humanizeRefreshError(err));
@@ -120,13 +139,19 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
       } else {
         await save.mutateAsync(identity);
       }
-      invalidateAll();
+      applyToggle(item, !item.is_selected);
     } catch (err) {
       setErrorMessage(humanizeError(err));
     } finally {
       setPendingKey(null);
     }
   };
+
+  // A failed RE-READ keeps the list the member is working in; only a first
+  // load that failed, or a "no" from the server, replaces it (the split
+  // CollectionStancePanel makes).
+  const listIsGone =
+    picker.isLoadingError || (picker.isRefetchError && isPermissionDenial(picker.error));
 
   return (
     <Dialog
@@ -165,7 +190,7 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
         </p>
       )}
 
-      {picker.isSuccess && (
+      {picker.data !== undefined && !listIsGone && (
         <>
           {picker.data.items.length === 0 ? (
             <NftPickerEmpty />
@@ -188,6 +213,7 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
                     <li key={key}>
                       <NftTile
                         item={item}
+                        chainName={chains.data?.find((c) => c.id === item.chain_id)?.name ?? ""}
                         pending={pendingKey === key}
                         disabled={pendingKey !== null && pendingKey !== key}
                         onToggle={() => {
@@ -291,7 +317,9 @@ function SyncStatusBlock({
           className="bcc-mono text-bcc-text-secondary"
           style={{ fontSize: "10px", letterSpacing: "0.18em" }}
         >
-          SYNCED {syncedAgo.toUpperCase()} AGO
+          {/* "5m" takes an AGO; "just now" and a date ("Dec 12") do not. */}
+          SYNCED {syncedAgo.toUpperCase()}
+          {/^\d+[mhd]$/.test(syncedAgo) ? " AGO" : ""}
         </p>
       )}
     </div>
@@ -305,11 +333,14 @@ function SyncStatusBlock({
 
 function NftTile({
   item,
+  chainName,
   pending,
   disabled,
   onToggle,
 }: {
   item: NftPickerItem;
+  /** "" while the chain list is not known: our own number is never shown. */
+  chainName: string;
   pending: boolean;
   disabled: boolean;
   onToggle: () => void;
@@ -328,6 +359,11 @@ function NftTile({
       : collection !== ""
         ? collection
         : `Token #${item.token_id}`;
+
+  const source = [collection !== fallbackTitle ? collection : "", chainName]
+    .filter((part) => part !== "")
+    .join(" · ")
+    .toUpperCase();
 
   return (
     <button
@@ -418,10 +454,7 @@ function NftTile({
           className="bcc-mono mt-1 text-bcc-text-secondary"
           style={{ fontSize: "9px", letterSpacing: "0.18em" }}
         >
-          {collection !== "" && collection !== fallbackTitle
-            ? `${collection.toUpperCase()} · `
-            : ""}
-          CHAIN {item.chain_id}
+          {source}
         </p>
       </div>
     </button>
@@ -464,6 +497,24 @@ function NftPickerEmpty() {
 // ─────────────────────────────────────────────────────────────────────
 // Helpers — local to this surface.
 // ─────────────────────────────────────────────────────────────────────
+
+/** The slot `useNftPicker()` reads. */
+const PICKER_LIST_KEY = [...NFT_PICKER_QUERY_KEY_ROOT, "cached"] as const;
+
+/** The same list with these tiles (by itemKey) selected or not. */
+function withSelection(
+  list: NftPickerResponse,
+  toggled: ReadonlyMap<string, boolean>,
+): NftPickerResponse {
+  if (toggled.size === 0) return list;
+  return {
+    ...list,
+    items: list.items.map((item) => {
+      const isSelected = toggled.get(itemKey(item));
+      return isSelected === undefined ? item : { ...item, is_selected: isSelected };
+    }),
+  };
+}
 
 function itemKey(item: NftPickerItem): string {
   return `${item.chain_id}|${item.contract_address}|${item.token_id}`.toLowerCase();

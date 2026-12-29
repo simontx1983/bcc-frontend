@@ -29,6 +29,7 @@ import { useCopyConfirm } from "@/hooks/useCopyConfirm";
 import { useWalletChainGroups } from "@/hooks/useWalletChainGroups";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
+import { refreshAfterWalletChange } from "@/hooks/refresh-after-wallet-change";
 import { MY_WALLETS_QUERY_KEY, useMyWallets, useUnlinkWallet } from "@/hooks/useWallets";
 import { linkWallet } from "@/lib/api/auth-endpoints";
 import { humanizeCode } from "@/lib/api/errors";
@@ -337,11 +338,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
       });
 
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
-      // The user view-model holds wallet badges; refresh them too.
-      // useUser keys on ["user", handle]; ["users", …] is the per-profile
-      // panel namespace (activity, groups, …), kept so those refresh too.
-      void queryClient.invalidateQueries({ queryKey: ["user"] });
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      refreshAfterWalletChange(queryClient);
 
       captureAnalyticsEvent("wallet_linked", { chain_slug: response.chain_slug });
       setSuccess(`Linked ${response.chain_name || response.chain_slug} wallet.`);

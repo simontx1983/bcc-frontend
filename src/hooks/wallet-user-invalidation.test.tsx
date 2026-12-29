@@ -93,11 +93,14 @@ describe("wallet mutations refresh the useUser cache", () => {
     expect(userInvalidated()).toBe(true);
   });
 
-  it("WalletsSection's inline link flow invalidates the ['user'] prefix", () => {
-    const source = readFileSync(
-      resolve(process.cwd(), "src/components/settings/WalletsSection.tsx"),
-      "utf-8",
-    );
-    expect(source).toContain('invalidateQueries({ queryKey: ["user"] })');
-  });
+  // The shared function itself is run in nft-window-keeps-its-list.test.tsx.
+  it.each(["src/components/settings/WalletsSection.tsx", "src/components/claim/ClaimFlow.tsx"])(
+    "the inline link flow in %s reads everything built from the wallets again",
+    (file) => {
+      const source = readFileSync(resolve(process.cwd(), file), "utf-8");
+      expect(source).toMatch(
+        /queryKey: MY_WALLETS_QUERY_KEY \}\);\s+refreshAfterWalletChange\(queryClient\);/,
+      );
+    },
+  );
 });
