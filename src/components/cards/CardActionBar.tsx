@@ -767,20 +767,27 @@ export function ActionBar({
 
 /**
  * Card vouch-cast failure copy. Generic by default (the pill tooltip has
- * no room for detail), except `bcc_not_found` on a PAGE target, which the
- * server returns when the page has no claimed operator to attest to.
- * Member targets keep the generic line.
+ * no room for detail), except a suspended account (the helper's own line),
+ * a sign-in that is gone, and `bcc_not_found` on a PAGE target, which the server returns when the
+ * page has no claimed operator to attest to. Member targets keep the
+ * generic line for that one.
  */
 function humanizeCardCastError(
   err: unknown,
   targetKind: AttestationTargetKind | undefined,
 ): string {
-  const generic = "Couldn't update your vouch. Try again.";
-  if (targetKind === undefined || targetKind === "user_profile") {
-    return generic;
-  }
-  return humanizeCode(err, { bcc_not_found: ATTESTATION_COPY.unclaimed_page_target }, generic);
+  const isPage = targetKind !== undefined && targetKind !== "user_profile";
+  return humanizeCode(
+    err,
+    isPage
+      ? { ...SIGNED_OUT_COPY, bcc_not_found: ATTESTATION_COPY.unclaimed_page_target }
+      : SIGNED_OUT_COPY,
+    VOUCH_FAILED_COPY,
+  );
 }
+
+const SIGNED_OUT_COPY = { bcc_unauthorized: "Sign in first." };
+const VOUCH_FAILED_COPY = "Couldn't update your vouch. Try again.";
 
 // ─────────────────────────────────────────────────────────────────────
 // CommunityActionBar — JOIN only.

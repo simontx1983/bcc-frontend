@@ -73,7 +73,6 @@ describe("the rules", () => {
 
   // Word for word what the server says (bcc-trust, MyGroupsEndpoint::createDenyMessage).
   it.each<[CommunityCustodyDenyReason, string]>([
-    ["suspended", "Your account is suspended."],
     ["new_member", "Reach Apprentice rank to create a community."],
     ["below_neutral", "Your standing must be Neutral or better to create a community."],
     ["in_recovery", "Community actions are paused while your rank is in recovery."],
@@ -83,6 +82,25 @@ describe("the rules", () => {
     render(ui());
     fill();
     expect(await sendAndGet(denied(reason))).toHaveTextContent(words);
+  });
+
+  it.each([[{ reason_code: "account_suspended" }], [{ reason: "suspended" }]])(
+    "a suspended account (%j) reads the sentence it reads everywhere",
+    async (data) => {
+      render(ui());
+      fill();
+      expect(await sendAndGet(refused("bcc_forbidden", 403, data))).toHaveTextContent(
+        "Your account is suspended, so you can't do this.",
+      );
+    },
+  );
+
+  it("a forbidden answer with a reason this page doesn't know has a plain line", async () => {
+    render(ui());
+    fill();
+    expect(await sendAndGet(refused("bcc_forbidden", 403, { reason: "something_new" }))).toHaveTextContent(
+      "You can't create a community right now.",
+    );
   });
 
   it("says what is fixed for good, and promises no later editing", () => {

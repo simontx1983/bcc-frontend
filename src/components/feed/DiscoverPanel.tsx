@@ -62,6 +62,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
+import { FILL_COLUMNS } from "@/components/feed/fillColumns";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
@@ -128,7 +129,7 @@ function DiscoverPanelImpl({ enabled }: DiscoverPanelProps) {
   return (
     <section
       aria-label="Three places to start"
-      className="mx-auto mt-2 max-w-3xl px-4 sm:px-6"
+      className="mt-2"
     >
       <div className="bcc-panel flex flex-col gap-0 overflow-hidden">
         <header className="px-5 py-4">
@@ -143,7 +144,7 @@ function DiscoverPanelImpl({ enabled }: DiscoverPanelProps) {
             label="HALLS YOU MIGHT JOIN"
             viewAllHref={HALLS_TAB_HREF}
           >
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <ul className={`${FILL_COLUMNS} gap-2`}>
               {data.halls.map((hall) => (
                 <HallCard key={hall.slug} hall={hall} />
               ))}
