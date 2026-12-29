@@ -770,33 +770,6 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     ],
   },
   {
-    path: "/v/cryptodungeon-cosmos-4djh7s",
-    operatorAddress: "cosmosvaloper13x4pynlp86prhcmtns742kgsgu7pjtzj4djh7s",
-    name: "CryptoDungeon",
-    shortName: "CryptoDungeon",
-    written: "28 December 2026",
-    changed: "2026-12-29",
-    title: "CryptoDungeon: Cosmos Hub validator commission and rank",
-    description: "CryptoDungeon says its servers stand underground, in a place built to survive a tornado. See what that does and doesn't help against.",
-    paragraphs: [
-      { text: "CryptoDungeon says its servers stand underground, in a building made to withstand an F4 tornado. It also has backup power and three separate internet connections. All of that comes from its own profile on the chain, and we couldn't confirm it." },
-      { text: "The website on its record showed only adverts from a seller of web addresses when we opened it on 28 December 2026, so there's little else to go by. ECO Stake's public list does give this address, ending in 4djh7s. The commission can go up to 20%, by one point a day at most." },
-    ],
-    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 11 June 2026. It also shows three stake cuts, each of 0.01%.",
-    questions: [
-      {
-        question: "If the servers are so well protected, why the stake cuts?",
-        answer: "A strong building helps against storms, not against everything. A validator also stops when its software isn't updated in time or something breaks. We don't know what happened here; the size of the cuts only tells us it was offline too long.",
-        needsRecord: true,
-      },
-    ],
-    links: [
-      { lead: "Also listed under this name: ", links: [{ href: "/v/cryptodungeon-osmosis-z4a3nk", text: "Osmosis" }, { href: "/v/cryptodungeon-jackal-u5g6n9", text: "Jackal" }, { href: "/v/cryptodungeon-dungeon-5leye3", text: "Dungeon Chain" }] },
-      { links: [{ href: "/explore/validators?chain=cosmos", text: "All Cosmos Hub validators" }] },
-      { links: [{ href: "/staking/cosmos", text: "Staking on Cosmos Hub" }] },
-    ],
-  },
-  {
     path: "/v/lavender-five-nodes-🐝-cosmos-fd832j",
     operatorAddress: "cosmosvaloper140l6y2gp3gxvay6qtn70re7z2s0gn57zfd832j",
     name: "Lavender.Five Nodes 🐝",
