@@ -12,7 +12,7 @@
  * the SUCCESS copy still refuses to confirm whether the address exists.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -20,6 +20,7 @@ import {
   stashPendingVerificationEmail,
 } from "@/lib/auth/pending-verification-email";
 import { clearChallengeToken, stashChallengeToken } from "@/lib/auth/two-factor-challenge";
+import { rateLimited } from "@/test-support/rate-limited";
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
@@ -113,7 +114,59 @@ describe("verify-email resend", () => {
     expect(has(/on its way/i)).toBe(false);
   });
 
-  it("surfaces the rate limit instead of hiding it behind a cooldown", async () => {
+  it("a refusal by the limit names the wait, and the button rests until it is over", async () => {
+    vi.useFakeTimers();
+    try {
+      resendVerification.mockRejectedValueOnce(rateLimited(700));
+      renderPage();
+      fireEvent.click(resendBtn());
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.getByRole("alert").textContent).toBe(
+        "We can't send another code yet. Check your spam folder, or try again in 12 minutes.",
+      );
+      expect(resendBtn().textContent).toBe("Resend in 12 minutes");
+      expect(resendBtn().disabled).toBe(true);
+      act(() => { vi.advanceTimersByTime(655_000); });
+      expect(resendBtn().textContent).toBe("Resend in 45s");
+      act(() => { vi.advanceTimersByTime(45_000); });
+      expect(resendBtn().textContent).toBe("Resend code");
+      expect(resendBtn().disabled).toBe(false);
+      expect(resendVerification).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a browser that slows the page's timers doesn't make the rest longer", async () => {
+    vi.useFakeTimers();
+    try {
+      resendVerification.mockResolvedValueOnce(undefined);
+      renderPage();
+      fireEvent.click(resendBtn());
+      await act(async () => { await Promise.resolve(); });
+      expect(resendBtn().textContent).toBe("Resend in 60s");
+      // A tab in the background: a minute passes, the timer runs once.
+      vi.setSystemTime(Date.now() + 60_000);
+      act(() => { vi.advanceTimersByTime(1_000); });
+      expect(resendBtn().disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("another typed address ends the rest: it was about the one before", async () => {
+    resendVerification.mockRejectedValueOnce(rateLimited(700));
+    render(<VerifyEmailPage />);
+    const field = await screen.findByLabelText("Email");
+    fireEvent.change(field, { target: { value: "wrong@example.com" } });
+    fireEvent.click(resendBtn());
+    await waitFor(() => expect(resendBtn().textContent).toBe("Resend in 12 minutes"));
+    fireEvent.change(field, { target: { value: "right@example.com" } });
+    expect(resendBtn().textContent).toBe("Resend code");
+    expect(resendBtn().disabled).toBe(false);
+  });
+
+  it("without a time the refusal says later, and the button stays usable", async () => {
     resendVerification.mockRejectedValueOnce(
       new BccApiError("bcc_rate_limited", "RAW_LEAK", 429, null),
     );
@@ -121,8 +174,9 @@ describe("verify-email resend", () => {
     fireEvent.click(resendBtn());
 
     await waitFor(() => {
-      expect(has(/too many code requests/i)).toBe(true);
+      expect(has(/or try again later\./i)).toBe(true);
     });
+    expect(resendBtn().disabled).toBe(false);
     expect(has(/RAW_LEAK/)).toBe(false);
   });
 
