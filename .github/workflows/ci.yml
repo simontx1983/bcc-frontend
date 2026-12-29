@@ -12,10 +12,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The checks and the tests run side by side; `node` at the end carries the
+# required name and is green only when every one of them succeeded.
 jobs:
-  node:
-    name: Frontend — tsc · lint · vitest
+  checks:
+    name: Typecheck, lint, dead files
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -41,8 +44,76 @@ jobs:
       - name: Dead-file guard (knip)
         run: npx knip --include files
 
+  # Vitest itself deals out the files (`--shard`), new ones included. To change
+  # the number of parts, change the list; nothing else counts them.
+  tests:
+    name: Unit tests, part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Unit tests
-        run: npx vitest run
+        run: >-
+          npx vitest run
+          --shard=${{ matrix.part }}/${{ strategy.job-total }}
+          --reporter=default --reporter=github-actions --reporter=json
+          --outputFile.json=test-parts/${{ matrix.part }}-of-${{ strategy.job-total }}.json
+
+      - name: Keep the list of what ran
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-part-${{ matrix.part }}
+          path: test-parts/
+          if-no-files-found: error
+          overwrite: true
+          # "Re-run failed jobs" needs the lists of the parts that passed.
+          retention-days: 7
+
+  # The required check. `always()`, because a job that is skipped counts as
+  # passed for a required check.
+  node:
+    name: Frontend — tsc · lint · vitest
+    needs: [checks, tests]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Everything succeeded
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          TESTS: ${{ needs.tests.result }}
+        run: |
+          echo "Typecheck, lint, dead files : $CHECKS"
+          echo "Unit tests, all parts       : $TESTS"
+          if [ "$CHECKS" != "success" ] || [ "$TESTS" != "success" ]; then
+            echo "::error::Every job must end in success. See the one that did not."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - name: Fetch the lists of what ran
+        uses: actions/download-artifact@v8
+        with:
+          pattern: test-part-*
+          path: test-parts
+          merge-multiple: true
+
+      - name: Every test file ran exactly once
+        run: node .github/scripts/test-parts.mjs test-parts
 
       # Production build is validated by Vercel on every push + PR preview
       # deploy (the optional native-binary deps make `next build` flaky to
