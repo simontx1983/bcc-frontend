@@ -479,7 +479,7 @@ function EditBox({
   // What the fields open with: the first answer since this box was opened,
   // kept. A later refresh, or its failure, must not take a half-typed text.
   const [opened, setOpened] = useState<AnnouncementDetail | null>(null);
-  const answered = detail.isFetchedAfterMount && !detail.isFetching;
+  const answered = detail.isFetchedAfterMount;
   if (opened === null && answered && detail.isSuccess) setOpened(detail.data);
 
   if (opened === null) {
