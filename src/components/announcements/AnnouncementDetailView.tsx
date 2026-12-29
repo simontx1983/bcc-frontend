@@ -94,12 +94,18 @@ export function AnnouncementDetailView({
   const editRef = useRef<HTMLButtonElement>(null);
   useFocusOpenerOnClose(editing, editRef);
 
-  // Read once. Left in the address, a reload would open the box again.
+  // Read once. Left in the address, a reload would open the box again. One
+  // tick later, because Next's router only hears of a new address through the
+  // replaceState it installs in its own effect, after this one. Unheard, the
+  // old address would come back with the refresh after a save.
   useEffect(() => {
     if (!startEditing) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete(EDIT_PARAM);
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(EDIT_PARAM);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [startEditing]);
 
   // Archiving takes its own button away, and the focus with it.

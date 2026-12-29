@@ -6,7 +6,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
+import { Fragment, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AnnouncementCapabilities, AnnouncementDetail } from "@/lib/api/types";
@@ -84,11 +84,17 @@ function Page({ first, startEditing }: { first: AnnouncementDetail; startEditing
   );
 }
 
-function mount(first: AnnouncementDetail = OWN, startEditing = false) {
+function mount(
+  first: AnnouncementDetail = OWN,
+  startEditing = false,
+  Around: ComponentType<{ children: ReactNode }> = Fragment,
+) {
   onServer = first;
   render(
     <QueryClientProvider client={client}>
-      <Page first={first} startEditing={startEditing} />
+      <Around>
+        <Page first={first} startEditing={startEditing} />
+      </Around>
     </QueryClientProvider>,
   );
 }
@@ -255,12 +261,37 @@ describe("editing", () => {
 describe("arriving through EDIT on the validator's page", () => {
   beforeEach(() => window.history.replaceState(null, "", "/v/blacksmith-node/a/4471?edit=1#x"));
 
-  it("opens the box, and leaves an address that doesn't open it again", () => {
+  it("opens the box, and leaves an address that doesn't open it again", async () => {
     mount(OWN, true);
     expect(box()).toBeInTheDocument();
-    expect(window.location.pathname + window.location.search + window.location.hash).toBe(
-      "/v/blacksmith-node/a/4471#x",
+    await waitFor(() =>
+      expect(window.location.pathname + window.location.search + window.location.hash).toBe(
+        "/v/blacksmith-node/a/4471#x",
+      ),
     );
+  });
+
+  // Next's router keeps its own copy of the address, and learns of a change
+  // only through the replaceState it puts in place in its own effect. That one
+  // runs after the effects of the page inside it. Told too early, it writes
+  // the old address back at the next refresh, the one after a save.
+  it("tells the router too when the page was opened from scratch", async () => {
+    const heard: unknown[] = [];
+    const browsers = window.history.replaceState.bind(window.history);
+    function Router({ children }: { children: ReactNode }) {
+      useEffect(() => {
+        window.history.replaceState = (data, unused, url) => {
+          heard.push(url);
+          browsers(data, unused, url);
+        };
+        return () => {
+          window.history.replaceState = browsers;
+        };
+      }, []);
+      return children;
+    }
+    mount(OWN, true, Router);
+    await waitFor(() => expect(heard).toEqual(["/v/blacksmith-node/a/4471#x"]));
   });
 
   it("opens nothing for somebody who may not edit", () => {
