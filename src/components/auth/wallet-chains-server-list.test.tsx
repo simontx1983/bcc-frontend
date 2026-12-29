@@ -148,6 +148,17 @@ describe("WalletAuthButton — the chain list and GET /chains", () => {
     expect(h.connect).toHaveBeenCalledWith("ethereum", expect.anything());
   });
 
+  it("a group's name has the dark text of a bright bar, in both themes", () => {
+    h.getChains.mockReturnValue(new Promise(() => {}));
+    renderButton();
+    const bars = Array.from(select().querySelectorAll("optgroup"));
+    expect(bars.length).toBeGreaterThan(1);
+    for (const bar of bars) {
+      expect(bar.style.background).toBe("var(--bcc-primary)");
+      expect(bar.style.color).toBe("var(--bcc-on-accent)");
+    }
+  });
+
   it("THORChain signs as Cosmos whatever the server's chain_type says", async () => {
     h.getChains.mockResolvedValue(ALL.map((s) => record(s, s === "thorchain" ? "thorchain" : "evm")));
     renderButton();
