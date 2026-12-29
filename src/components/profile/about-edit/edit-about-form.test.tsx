@@ -292,7 +292,10 @@ describe("EditAboutForm", () => {
     expect(within(groups).getByRole("heading", { level: 3 }).textContent).toBe("Communities · 1");
     const operator = within(typed.container).getByTestId("edit-card-operator");
     expect(within(operator).getByRole("heading", { level: 2 }).textContent).toBe("Pages you run");
-    expect(operator.textContent).toContain("the badges on your member card that count the pages you run");
+    // The project owner's words.
+    expect(within(operator).getByText(/^This switch covers/).textContent).toBe(
+      "This switch covers the badges on your member card that count the pages you run: validators, projects, NFT collections and DAOs. When it's off, you also don't show up when someone filters members by those pages. If you run a validator page, people who message it still see your @name.",
+    );
     typed.unmount();
 
     const untyped = renderForm(BASE_PREFS, false);
