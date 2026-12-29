@@ -148,14 +148,15 @@ describe("WalletAuthButton — the chain list and GET /chains", () => {
     expect(h.connect).toHaveBeenCalledWith("ethereum", expect.anything());
   });
 
-  it("a group's name has the dark text of a bright bar, in both themes", () => {
+  it("group names have no style of their own, like the same list in Settings", () => {
     h.getChains.mockReturnValue(new Promise(() => {}));
     renderButton();
-    const bars = Array.from(select().querySelectorAll("optgroup"));
-    expect(bars.length).toBeGreaterThan(1);
-    for (const bar of bars) {
-      expect(bar.style.background).toBe("var(--bcc-primary)");
-      expect(bar.style.color).toBe("var(--bcc-on-accent)");
+    const groups = Array.from(select().querySelectorAll("optgroup"));
+    expect(groups.length).toBeGreaterThan(1);
+    for (const group of groups) {
+      expect(group.label).not.toBe("");
+      expect(group.hasAttribute("style")).toBe(false);
+      expect(group.hasAttribute("class")).toBe(false);
     }
   });
 

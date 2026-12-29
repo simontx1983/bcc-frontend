@@ -315,12 +315,7 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
                 className="bcc-auth-input bcc-auth-select"
               >
                 {chainGroups.map((group) => (
-                  <optgroup key={group.chainType} label={group.label} style={{
-                      background: "var(--bcc-primary)",
-                      color: "var(--bcc-on-accent)",
-                      fontWeight: "bold",
-                      padding: "44px 8px",
-                    }}>
+                  <optgroup key={group.chainType} label={group.label}>
                     {group.options.map((opt) => (
                       <option key={opt.slug} value={opt.slug}>{opt.label}</option>
                     ))}
