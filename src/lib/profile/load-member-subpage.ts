@@ -1,6 +1,6 @@
 /**
- * Shared server-side read for the /u/[handle] sub-pages (/about, /blogs,
- * /reviews). Mirrors the profile page's read-failure split exactly, so a
+ * Shared server-side read for the /u/[handle] sub-pages (/articles, /reviews,
+ * /about/edit). Mirrors the profile page's read-failure split exactly, so a
  * hidden, private, suspended or blocked member behaves the same on every
  * URL under /u/[handle]:
  *
@@ -14,13 +14,11 @@
  */
 
 import type { Metadata, Route } from "next";
-import { getServerSession, type Session } from "next-auth";
+import type { Session } from "next-auth";
 import { notFound, permanentRedirect } from "next/navigation";
 
-import { authOptions } from "@/lib/auth";
-import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { tokenFromSession } from "@/lib/api/client";
 import { isProfilePrivate } from "@/lib/api/errors";
+import { pageRead } from "@/lib/api/page-read";
 import { getUser } from "@/lib/api/user-endpoints";
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
 import { presentationTitle } from "@/lib/format";
@@ -29,8 +27,30 @@ import { EMPTY_PAGE_ROBOTS } from "@/lib/seo/empty-pages";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
 import { memberSubpageDescription } from "@/lib/profile/member-search-text";
 
+/**
+ * A member's one read, for every page under /u/[handle] and its title.
+ *
+ * `indexable: true` is the server's answer for guests, whoever asks (v1.228):
+ * the profile is open to everybody. An "Only me" or members-only profile, a
+ * suspended one and one kept out of search all say false, and their titles
+ * take the guest read.
+ *
+ * Two things differ even then. Only the member sees a real name they hide, so
+ * their own answer counts only when it says they hide none. And the member
+ * and staff get a bio whose section is hidden from others, without a word
+ * about it, so a title never takes the bio from a signed-in answer.
+ */
+export const memberPage = pageRead<MemberProfile>(getUser, (profile) =>
+  profileIsIndexable(profile) && (profile.is_self === false || profile.privacy?.real_name_hidden === false)
+    ? { ...profile, bio: "" }
+    : null,
+);
+
 /** "about/edit" is owner-only; its page does the gating (see that page). */
-export type MemberSubpage = "about" | "about/edit" | "blogs" | "reviews";
+export type MemberSubpage = "about/edit" | MemberListPage;
+
+/** The pages anyone may open, with a title and description of their own. */
+export type MemberListPage = "articles" | "reviews";
 
 export type MemberSubpageLoad =
   | {
@@ -45,16 +65,10 @@ export async function loadMemberSubpage(
   handle: string,
   subpage: MemberSubpage,
 ): Promise<MemberSubpageLoad> {
-  const session = await getServerSession(authOptions);
-  const token = tokenFromSession(session);
-
   let profile: MemberProfile;
+  let session: Session | null;
   try {
-    profile = await getUser(
-      handle,
-      token,
-      token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined,
-    );
+    ({ value: profile, session } = await memberPage.forPage(handle));
   } catch (err) {
     if (err instanceof BccApiError && err.status === 404) {
       notFound();
@@ -86,27 +100,24 @@ export async function loadMemberSubpage(
  * Whether the profile says this sub-page has nothing on it. Exactly 0: an
  * absent count (an older backend) is not an answer.
  */
-function isEmptySubpage(profile: MemberProfile, subpage: MemberSubpage): boolean {
-  if (subpage === "reviews") return profile.counts?.reviews_received === 0;
-  if (subpage === "blogs") return profile.counts?.blog_posts_written === 0;
-  return false;
+function isEmptySubpage(profile: MemberProfile, subpage: MemberListPage): boolean {
+  const count = subpage === "reviews" ? profile.counts?.reviews_received : profile.counts?.blog_posts_written;
+  return count === 0;
 }
 
 /**
- * Metadata for a sub-page, on the same anon read and the same two
+ * Metadata for a sub-page, on what guests see and the same two
  * fail-closed index gates as the profile page. A member who may be indexed
- * still keeps an empty Reviews or Blogs page out of search.
+ * still keeps an empty Reviews or Articles page out of search.
  */
 export async function memberSubpageMetadata(
   handle: string,
-  subpage: MemberSubpage,
+  subpage: MemberListPage,
   titlePrefix: string,
 ): Promise<Metadata> {
   let profile: MemberProfile;
   try {
-    profile = await getUser(handle, null, {
-      revalidate: ANON_SSR_REVALIDATE_SECONDS,
-    });
+    profile = await memberPage.forTitle(handle);
   } catch (err) {
     // Only a real 404 may say "not found" — a 503, a denial or a network
     // failure gets a neutral title rather than a false claim. Every failure
@@ -124,9 +135,7 @@ export async function memberSubpageMetadata(
 
   const name = presentationTitle(profile);
   const title = `${titlePrefix} ${name}`;
-  // The owner's edit form is no page of its own to a search engine: it
-  // reads as the page it edits.
-  const description = memberSubpageDescription(profile, subpage === "about/edit" ? "about" : subpage);
+  const description = memberSubpageDescription(profile, subpage);
   const canonical = `/u/${encodeURIComponent(profile.handle)}/${subpage}`;
   // The server's own answer (v1.228), never `flags` (empty for non-owners).
   const indexable =

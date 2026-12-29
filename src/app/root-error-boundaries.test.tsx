@@ -110,6 +110,10 @@ describe.each(BOUNDARIES)("%s", (_name, Boundary) => {
     expect(within(main).getByRole("alert")).toHaveTextContent(APP_ERROR_MESSAGE);
     expect(within(main).getByRole("button", { name: /reload this page/i })).toBeInTheDocument();
     expect(within(main).getByRole("link", { name: "Back to the Floor" })).toHaveAttribute("href", "/");
+    // Both are full targets on a phone.
+    for (const action of [within(main).getByRole("button"), within(main).getByRole("link")]) {
+      expect(action).toHaveClass("bcc-btn", "min-h-[44px]");
+    }
   });
 
   it("Reload re-runs the server render and resets the boundary", () => {

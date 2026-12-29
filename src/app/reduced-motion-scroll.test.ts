@@ -109,15 +109,12 @@ describe("globals.css — scroll-behavior under reduced motion (F-426)", () => {
 // ── ratchet: no new unconditional smooth script scroll ─────────────────
 
 /**
- * Files allowed to keep an unconditional smooth scroll, each with its reason.
- * PostDetail.tsx is out of F-426's scope: FE #326 (F-346) is already
- * rewriting that file and folds the same fix in. An entry must still
- * match: once a listed file is fixed (or moved), the stale-entry test
- * below fails until the entry is deleted, so no file stays exempt for free.
+ * Files allowed to keep an unconditional smooth scroll, each with its reason:
+ * none at the moment. An entry must still match: once a listed file is
+ * fixed (or moved), the stale-entry test below fails until the entry is
+ * deleted, so no file stays exempt for free.
  */
-const ALLOWED: Readonly<Record<string, string>> = {
-  "components/feed/PostDetail.tsx": "fixed inside FE #326",
-};
+const ALLOWED: Readonly<Record<string, string>> = {};
 
 /** A literal smooth behaviour, a Tailwind `scroll-smooth`, or an inline scrollBehavior. */
 const UNCONDITIONAL_SMOOTH = [

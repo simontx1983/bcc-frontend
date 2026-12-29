@@ -11,12 +11,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, renderHook, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ReactQueryModule from "@tanstack/react-query";
 import { BccApiError } from "@/lib/api/types";
+import { blockSiteData } from "@/test-support/blocked-storage";
 
 const removeQueries = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({ watchers: null as unknown }));
@@ -91,7 +92,7 @@ const { CardWatchersPanel } = await import("@/components/entity/panels/CardWatch
 const { useCardWatchers } = await import("@/hooks/useCardTabs");
 
 const renderPanel = () =>
-  render(<CardWatchersPanel kind="validator_card" cardId={7} cardName="Node" isClaimed />);
+  render(<CardWatchersPanel kind="validator_card" cardId={7} cardName="Node" isClaimed watcherCount={0} />);
 const retryBtn = () => screen.queryByRole("button", { name: /retry/i });
 const loadMoreBtn = () => screen.queryByRole("button", { name: /load more/i });
 
@@ -100,6 +101,22 @@ beforeEach(() => {
   state.watchers = null;
 });
 afterEach(cleanup);
+
+describe("a browser that blocks site data", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("shows the roster and still switches to the grid", () => {
+    state.watchers = {
+      ...failing([rosterPage([1, 2])], "next", plainForbidden()),
+      isError: false, isRefetchError: false, error: null,
+    };
+    blockSiteData();
+    renderPanel();
+    expect(screen.getByText("Member 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /grid/i }));
+    expect(screen.getByRole("button", { name: /grid/i })).toHaveAttribute("aria-pressed", "true");
+  });
+});
 
 describe("CardWatchersPanel: owner's profile not viewable (F-26)", () => {
   it("first load: the calm hidden state, no alert and no Retry", () => {
@@ -166,7 +183,7 @@ describe("useCardWatchers: a private answer is final after one request", () => {
   });
 });
 
-describe("CardWatchersPanel: the empty list on a page nobody can claim", () => {
+describe("CardWatchersPanel: the empty list", () => {
   const empty = {
     isPending: false,
     isError: false,
@@ -178,19 +195,27 @@ describe("CardWatchersPanel: the empty list on a page nobody can claim", () => {
     fetchNextPage,
     refetch,
   };
-  const show = (noOperator: boolean) => {
+  const show = (claimable: boolean) => {
     state.watchers = empty;
-    render(<CardWatchersPanel kind="validator_card" cardId={7} cardName="Node" isClaimed={false} noOperator={noOperator} />);
+    render(<CardWatchersPanel kind="validator_card" cardId={7} cardName="Node" isClaimed={false} claimable={claimable} watcherCount={0} />);
   };
 
-  it("says only that no one is watching", () => {
-    show(true);
+  it("on a page nobody can claim: only that no one is watching", () => {
+    show(false);
     expect(screen.getByText("No one is watching Node yet.")).toBeInTheDocument();
     expect(screen.queryByText(/claim/i)).toBeNull();
   });
 
-  it("keeps the claim hint otherwise", () => {
-    show(false);
-    expect(screen.getByText(/claim anchors the page/)).toBeInTheDocument();
+  it("on a claimed page: when it fills, and nothing about claiming", () => {
+    state.watchers = empty;
+    renderPanel();
+    expect(screen.getByText("No one is watching Node yet.")).toBeInTheDocument();
+    expect(screen.getByText("Watchers light up once members start watching this card.")).toBeInTheDocument();
+    expect(screen.queryByText(/claim/i)).toBeNull();
+  });
+
+  it("on a page that can be claimed: that watching needs no claim", () => {
+    show(true);
+    expect(screen.getByText("Members can watch a page before anyone claims it.")).toBeInTheDocument();
   });
 });

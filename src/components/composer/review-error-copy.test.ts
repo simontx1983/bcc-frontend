@@ -50,7 +50,22 @@ describe("review limit copy", () => {
   it("the forbidden copy no longer mentions the daily cap (#763 made it a 429)", () => {
     const forbidden = new BccApiError("bcc_forbidden", "x", 403, null);
     expect(humanizeReviewError(forbidden)).not.toContain("capped daily");
-    expect(humanizeReviewError(forbidden)).toContain("trust-safety gate");
+    expect(humanizeReviewError(forbidden)).toBe(
+      "This review can't be posted right now. New accounts have extra checks. Caution reviews also need Trusted or Elite standing and a linked wallet or GitHub.",
+    );
+  });
+});
+
+describe("a member who can't be reviewed (bcc-trust #1080)", () => {
+  it("says so, in the locked button's words, without the server's text", () => {
+    const refused = new BccApiError("bcc_not_found", "RAW SERVER TEXT", 404, null);
+    expect(humanizeReviewError(refused)).toBe("You can't review this member.");
+  });
+
+  it("control: a code with no sentence of its own keeps the general line", () => {
+    expect(humanizeReviewError(new BccApiError("bcc_internal_error", "x", 500, null))).toBe(
+      "Couldn't post your review. Try again.",
+    );
   });
 });
 

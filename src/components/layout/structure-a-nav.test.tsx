@@ -3,7 +3,7 @@
  *
  *   1. Desktop sidebar: Home · Explore (pages) · Members (people) ·
  *      Communities (groups), a dashed rule, then Messages · Watching
- *      (your list) for a member. A guest gets the four sections and the
+ *      (your list) for a member. A guest gets the six sections and the
  *      way in (Join the Floor, Sign in), and no New Post.
  *   2. Phone bar: Home · Explore · ＋ · Communities · Menu signed in;
  *      Home · Explore · Members · Communities · Menu for a guest.
@@ -109,7 +109,7 @@ function subLabel(nav: HTMLElement, label: string): string | null {
 const MOVED = /^\/(halls|directory|validators|mentors)(?=[/?#]|$)/;
 
 function expectGroupsWithRule(nav: HTMLElement) {
-  expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities", "Education", "Messages", "Watching"]);
+  expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities", "Articles", "Education", "Messages", "Watching"]);
   const rules = nav.querySelectorAll("hr");
   expect(rules).toHaveLength(1);
   const rule = rules[0] as HTMLElement;
@@ -119,7 +119,7 @@ function expectGroupsWithRule(nav: HTMLElement) {
 }
 
 function expectPlainLabels(nav: HTMLElement) {
-  for (const [name, href] of [["Home", "/"], ["Explore", "/explore"], ["Members", "/members"], ["Communities", "/communities"], ["Education", "/education"]] as const) {
+  for (const [name, href] of [["Home", "/"], ["Explore", "/explore"], ["Members", "/members"], ["Communities", "/communities"], ["Articles", "/articles"], ["Education", "/education"]] as const) {
     expect(subLabel(nav, name)).toBeNull();
     expect(within(nav).getByRole("link", { name })).toHaveAttribute("href", href);
   }
@@ -139,11 +139,11 @@ describe("1. desktop sidebar", () => {
     expect(screen.queryByRole("link", { name: "Join the Floor" })).toBeNull();
   });
 
-  it("guest: the four sections, Join the Floor and Sign in, nothing of a member's", () => {
+  it("guest: the six sections, Join the Floor and Sign in, nothing of a member's", () => {
     state.session = null;
     render(<LeftSidebar collapsed={false} onToggle={() => {}} />);
     const nav = primaryNav();
-    expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities", "Education"]);
+    expect(rowLabels(nav)).toEqual(["Home", "Explore", "Members", "Communities", "Articles", "Education"]);
     expect(nav.querySelector("hr")).toBeNull();
     expectPlainLabels(nav);
     expect(screen.queryByRole("link", { name: /Messages|Watching/ })).toBeNull();
@@ -294,7 +294,7 @@ describe("3. phone Menu", () => {
   it("guest: only the public sections and the legal links", () => {
     state.session = null;
     render(<MainOffcanvas open onClose={() => {}} />);
-    expect(rowLabels(primaryNav())).toEqual(["Home", "Explore", "Members", "Communities", "Education"]);
+    expect(rowLabels(primaryNav())).toEqual(["Home", "Explore", "Members", "Communities", "Articles", "Education"]);
     expect(screen.queryByRole("navigation", { name: "You" })).toBeNull();
     expect(screen.queryByRole("link", { name: /My cases|My profile|Standing|Settings/ })).toBeNull();
     for (const name of ["Terms", "Privacy", "Cookies"]) {

@@ -26,6 +26,14 @@ export const SITE_LOGO_PATH = "/images/Blue_Collar_Crypto_Logo.png";
 export const SEARCH_PATH = "/search";
 export const SEARCH_QUERY_PARAM = "q";
 
+/**
+ * What BCC is, for search engines and AI assistants: the Organization's
+ * description here and the opening of /llms.txt. Approved by the owner word
+ * for word (2026-12-27); it is on no page.
+ */
+export const SITE_DESCRIPTION =
+  "Blue Collar Crypto is a social platform with education first, for the people who run crypto networks (validators) and the members who rely on them. Members read free staking guides, look up validators and join communities. It's free to join, it has no token, and it doesn't buy or sell anything. Reputation here can't be bought.";
+
 const CONTEXT = "https://schema.org";
 
 /** `path` resolved against `origin`; an absolute URL passes through. */
@@ -44,6 +52,7 @@ export function buildSiteGraph(origin: string): Record<string, unknown> {
         "@type": "Organization",
         "@id": organizationId,
         name: SITE_NAME,
+        description: SITE_DESCRIPTION,
         url: home,
         logo: absolute(origin, SITE_LOGO_PATH),
         sameAs: SOCIAL_ACCOUNTS.filter((account) => account.profile).map((account) => account.href),
@@ -102,6 +111,8 @@ export interface BlogPostingInput {
   headline: string;
   /** ISO 8601. An unparseable value means no posting. */
   datePublished: string;
+  /** ISO 8601. Left out unless it is after `datePublished`. */
+  dateModified?: string | undefined;
   authorName: string;
   /** App path or absolute URL of the author's profile. */
   authorPath: string;
@@ -134,6 +145,9 @@ export function buildBlogPosting(
     author,
     mainEntityOfPage: canonical,
   };
+  if (input.dateModified !== undefined && Date.parse(input.dateModified) > Date.parse(input.datePublished)) {
+    posting["dateModified"] = input.dateModified;
+  }
   // One line, cut where the page's own meta description is (F-673).
   const description = metaDescription(input.description ?? "");
   if (description !== "") posting["description"] = description;
@@ -165,10 +179,27 @@ export function blogPostingForFeedItem(
   return buildBlogPosting(origin, {
     headline,
     datePublished: item.posted_at,
+    dateModified: readString(item.body, "updated_at"),
     authorName: item.author.display_name ?? item.author.handle,
     authorPath: `/u/${encodeURIComponent(item.author.handle)}`,
     canonicalPath: item.links.self !== "" ? item.links.self : routePath,
     description: readString(item.body, "excerpt"),
     imageUrl: readString(item.body, "cover_image_url"),
   });
+}
+
+/** Home, Articles, this article: under the same conditions as its BlogPosting. */
+export function articleBreadcrumbs(
+  origin: string,
+  item: Pick<FeedItem, "post_kind" | "body" | "links" | "indexable">,
+  routePath: string,
+): Record<string, unknown> | null {
+  if (item.post_kind !== "blog_excerpt" || !postIsIndexable(item)) return null;
+  const title = readString(item.body, "title");
+  if (title === undefined) return null;
+  return buildBreadcrumbList(origin, [
+    { name: "Home", path: "/" },
+    { name: "Articles", path: "/articles" },
+    { name: title, path: item.links.self !== "" ? item.links.self : routePath },
+  ]);
 }

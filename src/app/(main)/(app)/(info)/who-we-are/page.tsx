@@ -146,9 +146,12 @@ const QUESTIONS = [
     question: "Are wallet addresses public?",
     answer: (
       <p>
-        Yes. Wallet addresses and associated activity are public on their blockchains. When you link
-        a wallet, Blue Collar Crypto may associate that public data with your profile. We do not
-        custody your crypto assets, private keys, or seed phrase. Read our{" "}
+        On their blockchains, yes: anyone can see an address and its activity there. We do not show
+        other members the wallet addresses you link, or their balances or holdings. The exception is
+        claiming a validator page: it publicly ties your account to that validator, and so to the
+        validator&rsquo;s public address and its own stake. Being in a community for NFT holders or
+        delegators shows that you hold or stake at least its minimum. We do not custody
+        your crypto assets, private keys, or seed phrase. Read our{" "}
         <Link className={TEXT_LINK_CLASS} href={LEGAL_ROUTES.privacy}>
           Privacy Policy
         </Link>{" "}
@@ -221,7 +224,11 @@ function HowClaimingWorks() {
           posted page by page.
         </li>
         <li>
-          Not every chain is ready. The validator&rsquo;s page says whether it can be claimed. The{" "}
+          Proving it with a wallet doesn&rsquo;t work on every chain yet. On the others, our team can{" "}
+          <Link className={TEXT_LINK_CLASS} href="/for-validators#by-hand">
+            link the page by hand
+          </Link>
+          . The{" "}
           <Link className={TEXT_LINK_CLASS} href="/for-validators">
             validator guide
           </Link>{" "}

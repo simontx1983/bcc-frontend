@@ -11,6 +11,7 @@
  */
 
 import { buildMentionToken, MENTION_TOKEN_RE } from "@/lib/api/types";
+import { mentionLabel } from "@/lib/format/stored-text";
 
 interface PickedMember {
   userId: number;
@@ -37,7 +38,7 @@ export interface MentionDraft {
 export const EMPTY_DRAFT: MentionDraft = { text: "", mentions: [], picked: [] };
 
 /** How a member reads in the box. */
-const labelOf = (m: PickedMember) => `@${m.displayName.replace(/\s+/g, " ").trim() || m.handle}`;
+const labelOf = (m: PickedMember) => mentionLabel(m.displayName.replace(/\s+/g, " ").trim() || m.handle);
 
 /** A letter, digit or underscore: right behind a name, it makes it another name. */
 const WORD = /[\p{L}\p{N}_]/u;

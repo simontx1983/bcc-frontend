@@ -79,7 +79,7 @@ describe("one search opt-out", () => {
     expect(
       screen.getByText(
         "Direct links to your profile and posts still work. Pages already on Google can take a few weeks to drop out. " +
-          "Your name and posts can still show on other pages, like the home page, hashtag pages, groups, comments and member lists.",
+          "Your name and posts can still show on other pages, like the home page, the Articles page, hashtag pages, groups, comments and member lists.",
       ),
     ).toBeInTheDocument();
     fireEvent.click(box);

@@ -33,8 +33,7 @@ export function AuthorHoverPanel({
       {...handlers}
       className="fixed z-[500] w-72 overflow-hidden rounded-2xl text-left shadow-xl"
       style={{
-        top: coords.top,
-        left: coords.left,
+        ...coords,
         background: "var(--bcc-glass-bg-solid)",
         backdropFilter: "blur(var(--bcc-glass-blur))",
         WebkitBackdropFilter: "blur(var(--bcc-glass-blur))",

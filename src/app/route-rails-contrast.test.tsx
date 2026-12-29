@@ -63,6 +63,7 @@ const APP = "src/app/(main)/(app)";
 
 const ROUTE_RAIL = "src/components/layout/RouteRail.tsx";
 const FILE_RAIL = "src/components/layout/FileRail.tsx";
+const ARTICLES = `${APP}/articles/page.tsx`;
 const MEMBERS = `${APP}/members/page.tsx`;
 // Explore ▸ Projects + Creators share one component; Explore ▸ Validators
 // is the former /validators page (Site Structure A).
@@ -296,9 +297,9 @@ for (const site of CALL_SITES) {
   });
 }
 
-describe("on a phone, Explore and Members open with their title", () => {
+describe("on a phone, Explore, Members and Articles open with their title", () => {
   // At 375px the rail's two labels wrap to two lines that repeat the title.
-  it.each([EXPLORE, EXPLORE_KIND, EXPLORE_GROUPS, MEMBERS, MENTORS])("%s hides the rail, and only the rail", (file) => {
+  it.each([EXPLORE, EXPLORE_KIND, EXPLORE_GROUPS, MEMBERS, MENTORS, ARTICLES])("%s hides the rail, and only the rail", (file) => {
     const src = read(file);
     expect(src).toMatch(/<div className="max-sm:hidden">\s*<RouteRail [^\n]*\/>\s*<\/div>\s*<SectionHeader/);
     expect(src.match(/max-sm:hidden/g)).toHaveLength(1);

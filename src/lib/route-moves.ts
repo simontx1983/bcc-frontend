@@ -93,6 +93,19 @@ const STRUCTURE_A_MOVES: RouteMove[] = [
 ];
 
 /**
+ * A Hall that got another name and address. These rows stand above the
+ * general ones, so an old link takes one hop whichever way it was written.
+ *
+ *   - Kujira Hall → Rujira Hall (the owner, 2026-12-26): the chain stopped,
+ *     and its team went on as Rujira.
+ */
+const RENAMED_HALL_MOVES: RouteMove[] = [
+  { source: "/communities/kujira-hall/:path*", destination: "/communities/rujira-hall/:path*", permanent: true },
+  { source: "/halls/kujira-hall/:path*", destination: "/communities/rujira-hall", permanent: true },
+  { source: "/groups/kujira-hall/:path*", destination: "/communities/rujira-hall", permanent: true },
+];
+
+/**
  * The WordPress + PeepSo site's public pages, each to the page that
  * replaced it. `/members`, `/login`, `/messages` and `/notifications` kept
  * their address and need no row.
@@ -137,18 +150,23 @@ const OLD_WORDPRESS_MOVES: RouteMove[] = [
 ];
 
 /**
- * Profile addresses with no page behind them. The server's profile
+ * Profile addresses with no page behind them any more. The server's profile
  * view-model lists them in `links`, so crawlers found them and met a 404.
  * Nothing in the app links to them.
  *
- *   - `/blog` was the member's blog list until 2026-05-14. That list is now
- *     at `/blogs`.
+ *   - `/blog` was the member's article list until 2026-05-14, and `/blogs`
+ *     until December 2026, when Blogs became Articles. Both go straight to
+ *     `/articles`, one hop each.
+ *   - `/about` was a page of its own until December 2026 and is a tab of the
+ *     profile now. Its owner's `/about/edit` is still a page.
  *   - The other four never had a page, so they go to the profile.
  *     `/watching` and `/disputes` without `/u/:handle` are the signed-in
  *     member's own pages and are not touched.
  */
 const PROFILE_ADDRESS_MOVES: RouteMove[] = [
-  { source: "/u/:handle/blog", destination: "/u/:handle/blogs", permanent: true },
+  { source: "/u/:handle/blog", destination: "/u/:handle/articles", permanent: true },
+  { source: "/u/:handle/blogs", destination: "/u/:handle/articles", permanent: true },
+  { source: "/u/:handle/about", destination: "/u/:handle?tab=about", permanent: true },
   { source: "/u/:handle/watching", destination: "/u/:handle", permanent: true },
   { source: "/u/:handle/disputes", destination: "/u/:handle", permanent: true },
   { source: "/u/:handle/network", destination: "/u/:handle", permanent: true },
@@ -162,6 +180,7 @@ const STAKING_MOVES: RouteMove[] = [
 
 export const ROUTE_MOVES: readonly RouteMove[] = [
   ...SETTINGS_MOVES,
+  ...RENAMED_HALL_MOVES,
   ...STRUCTURE_A_MOVES,
   ...OLD_WORDPRESS_MOVES,
   ...PROFILE_ADDRESS_MOVES,

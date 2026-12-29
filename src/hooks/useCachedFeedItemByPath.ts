@@ -13,10 +13,13 @@
  * currently cached query for a `FeedItem` (or a feed list's items) whose
  * own `links.self` equals the current pathname — the same field every
  * feed surface already trusts for permalink construction, no shortcode
- * parsing required. Structural checks (`"pages" in data` / `"links" in
- * data`) keep this cheap despite not filtering by query key up front, and
- * it works for any current or future feed surface without needing its
- * query key added here.
+ * parsing required. It works for any current or future feed surface without
+ * needing its query key added here.
+ *
+ * The scan also meets everything that isn't a post: notifications are a
+ * list in pages too, and their rows have a `link`, not `links.self`. So
+ * every entry and every row is checked before its address is read, and
+ * anything else is passed over.
  */
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,8 +28,11 @@ import { usePathname } from "next/navigation";
 import { isInfiniteFeedData } from "@/hooks/useFeedCache";
 import type { FeedItem } from "@/lib/api/types";
 
+/** Is a cached value, or a row in a cached list, a post with an address of its own? */
 function isFeedItem(data: unknown): data is FeedItem {
-  return data !== null && typeof data === "object" && "links" in data && "id" in data;
+  if (data === null || typeof data !== "object" || !("id" in data) || !("links" in data)) return false;
+  const { links } = data;
+  return links !== null && typeof links === "object" && "self" in links && typeof links.self === "string";
 }
 
 export function useCachedFeedItemByPath(): FeedItem | null {
@@ -40,7 +46,7 @@ export function useCachedFeedItemByPath(): FeedItem | null {
     }
     if (isInfiniteFeedData(data)) {
       for (const page of data.pages) {
-        const hit = page.items.find((item) => item.links.self === pathname);
+        const hit = page.items.find((item) => isFeedItem(item) && item.links.self === pathname);
         if (hit !== undefined) return hit;
       }
     }

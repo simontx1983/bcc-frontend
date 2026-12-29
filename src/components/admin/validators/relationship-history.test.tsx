@@ -42,8 +42,9 @@ vi.mock("@/lib/api/admin-validator-endpoints", () => ({
 }));
 
 import { ADMIN_ID_NOT_FOUND_COPY } from "@/components/admin/validators/AdminReadFailure";
-import { DELETED_ACCOUNT_COPY, SYSTEM_ACTOR_COPY } from "@/components/admin/validators/HistoryRow";
+import { SYSTEM_ACTOR_COPY } from "@/components/admin/validators/HistoryRow";
 import { RelationshipHistory } from "@/components/admin/validators/RelationshipHistory";
+import { DELETED_ACCOUNT_COPY } from "@/lib/copy";
 
 const writeText = vi.fn();
 
@@ -128,6 +129,16 @@ describe("Audit history — unfamiliar actions", () => {
   });
 });
 
+it("an entry's title links to its page; an entry without a page has no link", async () => {
+  getHistory.mockResolvedValue(page([entry(1), entry(2, { page: { page_id: 0, title: "Deleted page" } })]));
+  renderHistory();
+  expect(await screen.findByRole("link", { name: "Validator 1" })).toHaveAttribute(
+    "href",
+    "/admin/validators/41",
+  );
+  expect(screen.getByText("Deleted page").closest("a")).toBeNull();
+});
+
 describe("Audit history — evidence is plain text (security D5)", () => {
   const HOSTILE_NOTE = '<img src="x" onerror="alert(1)"> see <a href="https://evil.example">this</a>';
 
@@ -147,11 +158,13 @@ describe("Audit history — evidence is plain text (security D5)", () => {
     expect(screen.getByText("Proof at https://example.com/proof")).toBeInTheDocument();
     expect(screen.getByText(HOSTILE_NOTE)).toBeInTheDocument();
 
-    // …and nothing was turned into a link or parsed as HTML.
-    expect(container.querySelectorAll("a")).toHaveLength(0);
-    expect(screen.queryByRole("link")).toBeNull();
+    // …and nothing was turned into a link or parsed as HTML: the only two
+    // addresses on screen are the entries' own admin pages.
+    const pageLinks = ["/admin/validators/41", "/admin/validators/42"];
+    expect([...container.querySelectorAll("[href]")].map((el) => el.getAttribute("href"))).toEqual(pageLinks);
+    expect(screen.getAllByRole("link").map((el) => el.textContent)).toEqual(["Validator 1", "Validator 2"]);
+    expect(container.querySelectorAll("a")).toHaveLength(2);
     expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector("[href]")).toBeNull();
     expect(container.querySelector("[onerror]")).toBeNull();
   });
 

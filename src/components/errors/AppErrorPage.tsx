@@ -38,6 +38,7 @@ import Link from "next/link";
 import { useEffect, useId } from "react";
 
 import { ReloadControl } from "@/components/errors/ReloadControl";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useBoundaryRetry } from "@/hooks/useBoundaryRetry";
 import { captureAnalyticsException } from "@/lib/analytics/posthog";
@@ -96,7 +97,7 @@ export function AppErrorPage({
       <LoadFailure message={APP_ERROR_MESSAGE} />
       <ReloadControl onReload={retry} isBusy={isRetrying} testIdPrefix="app-error" />
       <nav aria-label="Where to go instead" className="mt-4 flex justify-center">
-        <Link href="/" className="bcc-btn bcc-btn-sm bcc-btn-primary">
+        <Link href="/" className={BUTTON_ROLE.primary}>
           Back to the Floor
         </Link>
       </nav>

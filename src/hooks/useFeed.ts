@@ -23,9 +23,12 @@
  * without making anything feel stale.
  */
 
+import { useEffect } from "react";
+
 import {
   useInfiniteQuery,
   useQuery,
+  useQueryClient,
   type InfiniteData,
   type QueryKey,
 } from "@tanstack/react-query";
@@ -40,6 +43,7 @@ import {
   getTagFeed,
   type FeedQueryParams,
 } from "@/lib/api/feed-endpoints";
+import { isArticleSummary } from "@/lib/blog/article-body";
 import type { BccApiError, FeedItem, FeedResponse, FeedScope } from "@/lib/api/types";
 
 const PAGE_SIZE = 20;
@@ -55,7 +59,8 @@ export const HOT_FEED_QUERY_KEY = ["feed", "hot"] as const;
  * (see useFeedCache) so the detail view's rail stays in sync with the
  * feed row.
  */
-export const FEED_ITEM_QUERY_KEY = (id: string) => ["feedItem", id] as const;
+export const FEED_ITEM_QUERY_KEY_ROOT = ["feedItem"] as const;
+export const FEED_ITEM_QUERY_KEY = (id: string) => [...FEED_ITEM_QUERY_KEY_ROOT, id] as const;
 
 /**
  * useFeedItem — reactive read of one post for the permalink detail view.
@@ -67,14 +72,34 @@ export const FEED_ITEM_QUERY_KEY = (id: string) => ["feedItem", id] as const;
  * static server prop couldn't reflect a toggle, which is why the rail
  * looked dead in the detail view. `staleTime` keeps the SSR snapshot
  * authoritative for a minute rather than refetching on mount.
+ *
+ * `initialData` is ignored when the entry already exists. For an article
+ * that entry can hold the summary only, so an article handed in with its
+ * text puts that body into the entry. Only the body: a Stoke made
+ * meanwhile stays, and the entry keeps its age.
  */
 export function useFeedItem(id: string, initialData: FeedItem) {
-  return useQuery<FeedItem, BccApiError>({
+  const queryClient = useQueryClient();
+  const query = useQuery<FeedItem, BccApiError>({
     queryKey: FEED_ITEM_QUERY_KEY(id),
     queryFn: ({ signal }) => getFeedItemByIdAsClient(id, signal),
     initialData,
     staleTime: 60_000,
   });
+
+  useEffect(() => {
+    if (isArticleSummary(initialData)) return;
+    const key = FEED_ITEM_QUERY_KEY(id);
+    const held = queryClient.getQueryState<FeedItem>(key);
+    if (held?.data === undefined || !isArticleSummary(held.data)) return;
+    queryClient.setQueryData<FeedItem>(
+      key,
+      { ...held.data, body: initialData.body },
+      { updatedAt: held.dataUpdatedAt },
+    );
+  }, [id, initialData, queryClient]);
+
+  return query;
 }
 
 /**

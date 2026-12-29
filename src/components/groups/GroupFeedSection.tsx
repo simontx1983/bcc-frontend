@@ -39,6 +39,7 @@ import { GroupGatedNotice } from "@/components/groups/GroupGatedNotice";
 import { GroupPostPolicyToggle } from "@/components/groups/GroupPostPolicyToggle";
 import { useEmptyPageAutoFetch } from "@/hooks/useEmptyPageAutoFetch";
 import { GROUP_FEED_QUERY_KEY_ROOT, useGroupFeed } from "@/hooks/useGroupFeed";
+import { useNextPageAfterRefresh } from "@/hooks/useNextPageAfterRefresh";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   shouldWithdrawOnDenial,
@@ -272,11 +273,17 @@ function GroupFeedBodyData({
     onDenied,
   );
 
-  const handleLoadMore = useCallback(() => {
-    if (!query.isFetchingNextPage) {
-      void query.fetchNextPage();
-    }
-  }, [query]);
+  const denied = isPermissionDenial(query.error);
+
+  // The home feed's rule: a further page waits for a running refresh, so
+  // the viewer's own new post isn't dropped with it.
+  const { loadMore: handleLoadMore, isLoadingMore } = useNextPageAfterRefresh({
+    listKey: `${groupId}:${channel}`,
+    isRefreshing: query.isRefetching,
+    isFetchingNextPage: query.isFetchingNextPage,
+    canLoadMore: query.hasNextPage && !denied,
+    fetchNextPage: query.fetchNextPage,
+  });
 
   const items = (query.data?.pages ?? []).flatMap((page) => page.items);
 
@@ -289,8 +296,8 @@ function GroupFeedBodyData({
     pageCount: query.data?.pages.length ?? 1,
     hasNextPage: query.hasNextPage,
     isError: query.isError,
-    isFetchingNextPage: query.isFetchingNextPage,
-    fetchNextPage: query.fetchNextPage,
+    isFetchingNextPage: isLoadingMore,
+    fetchNextPage: handleLoadMore,
   });
 
   if (query.isLoading || keepAutoFetching) {
@@ -318,11 +325,8 @@ function GroupFeedBodyData({
     "Couldn't load this group's feed. Try again in a moment.",
   );
 
-  const denied = isPermissionDenial(query.error);
   const refetchProps = denied ? {} : { onRetry: () => void query.refetch() };
-  const nextPageProps = denied
-    ? {}
-    : { onRetry: () => void query.fetchNextPage() };
+  const nextPageProps = denied ? {} : { onRetry: handleLoadMore };
 
   // ONLY a first-load failure may replace the feed. A blanket `isError` was
   // true for all three failures and returned here BEFORE reading
@@ -346,7 +350,7 @@ function GroupFeedBodyData({
   // `aria-busy`, not `disabled`: the browser blurs a focused control that
   // turns disabled (same reason as ProfileUnavailable's isBusy, and the
   // home feed's block in #335). handleLoadMore ignores a press while a
-  // fetch is in flight.
+  // page loads or waits.
   if (emptyRun) {
     return (
       <div className="flex flex-col items-center gap-3 py-8">
@@ -357,13 +361,13 @@ function GroupFeedBodyData({
           <button
             type="button"
             onClick={handleLoadMore}
-            aria-disabled={query.isFetchingNextPage}
-            aria-busy={query.isFetchingNextPage}
-            className={buttonRoleClass("quiet", query.isFetchingNextPage)}
+            aria-disabled={isLoadingMore}
+            aria-busy={isLoadingMore}
+            className={buttonRoleClass("quiet", isLoadingMore)}
           >
             Load more
           </button>
-          {query.isFetchingNextPage && (
+          {isLoadingMore && (
             <span className="text-[var(--bcc-accent-text)]">
               <Spinner size={18} />
             </span>
@@ -441,18 +445,18 @@ function GroupFeedBodyData({
           // `aria-busy`, not `disabled` (the browser blurs a focused
           // control that turns disabled), and a constant name, so the
           // focused button isn't renamed mid-press. handleLoadMore ignores
-          // a press while a fetch is in flight.
+          // a press while a page loads or waits.
           <div className="mx-auto mt-4 flex items-center gap-3">
             <button
               type="button"
               onClick={handleLoadMore}
-              aria-disabled={query.isFetchingNextPage}
-              aria-busy={query.isFetchingNextPage}
-              className={buttonRoleClass("quiet", query.isFetchingNextPage)}
+              aria-disabled={isLoadingMore}
+              aria-busy={isLoadingMore}
+              className={buttonRoleClass("quiet", isLoadingMore)}
             >
               Load more
             </button>
-            {query.isFetchingNextPage && (
+            {isLoadingMore && (
               <span className="text-[var(--bcc-accent-text)]">
                 <Spinner size={18} />
               </span>
@@ -497,7 +501,7 @@ function emptyBody(kind: GroupDetailResponse["type"]): string {
     case "hall":
       return "Nobody's posted in this Hall yet. The first post sets the tone — the rest of the chain sees it when they show up.";
     case "nft":
-      return "You hold the gating NFT and you're inside. So is anyone else who qualifies — but the room's quiet. First post sets the tone for the holders.";
+      return "You hold the NFT, like everyone else here. It's quiet so far. The first post sets the tone.";
     case "system":
     case "user":
     default:

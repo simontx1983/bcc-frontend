@@ -87,7 +87,6 @@ const CSS_CONSUMERS = [
 ] as const;
 
 const TSX_CONSUMERS = [
-  "src/components/admin/ModerationQueue.tsx",
   "src/components/blog/StatusToggle.tsx",
   // The chip class moved from FilterChipRow.tsx into the plain filter kit
   // (vibe audit #9), so server pages can use it.
@@ -187,9 +186,9 @@ describe("contrast: every accent x state x theme combination", () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("the reconciled consumer set", () => {
-  it("covers exactly 8 CSS rules and 3 components", () => {
+  it("covers exactly 8 CSS rules and 2 components", () => {
     expect(CSS_CONSUMERS).toHaveLength(8);
-    expect(TSX_CONSUMERS).toHaveLength(3);
+    expect(TSX_CONSUMERS).toHaveLength(2);
   });
 
   for (const sel of CSS_CONSUMERS) {

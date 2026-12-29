@@ -12,8 +12,8 @@
  * shared one. `UnsavedChangesDialog` deliberately stays separate — it is
  * a two-mode navigation guard, not a destructive confirm.
  *
- * `Dialog` already supplies the portal, focus trap, focus return, scroll
- * lock, Escape handling and reduced-motion awareness. Nothing here
+ * `Dialog` already supplies the portal, focus trap, focus return, the
+ * focus after a refusal, scroll lock, Escape handling and reduced-motion awareness. Nothing here
  * duplicates any of that.
  *
  * ## Why the dialog stays open on failure
@@ -34,9 +34,10 @@
  * dismissal paths so the dialog cannot be torn down mid-flight.
  */
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { ACCOUNT_SUSPENDED_COPY } from "@/lib/api/errors";
 
 export interface ConfirmDialogProps {
   title: string;
@@ -44,7 +45,10 @@ export interface ConfirmDialogProps {
   body: string;
   confirmLabel: string;
   cancelLabel: string;
-  /** Shown in place of `confirmLabel` once a previous attempt failed. */
+  /**
+   * Shown in place of `confirmLabel` once a previous attempt failed, except
+   * for a suspended account: no press can help, so nothing says "try again".
+   */
   retryLabel?: string;
   /** Human, code-mapped copy. Never a raw server message. */
   errorMessage?: string | null | undefined;
@@ -65,6 +69,7 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const failed = errorMessage !== null && errorMessage !== undefined && errorMessage !== "";
+  const offersRetry = failed && errorMessage !== ACCOUNT_SUSPENDED_COPY;
 
   /**
    * One-shot latch.
@@ -76,13 +81,15 @@ export function ConfirmDialog({
    * twice for one confirmed removal. The `disabled` attribute has the
    * same lag.
    *
-   * The latch releases when a failure arrives, which is exactly when a
-   * retry becomes legitimate.
+   * The latch releases when a failed request has ended, which is exactly
+   * when a retry becomes legitimate, and never while one is running. A
+   * layout effect, so it is released before the retry label is painted: a
+   * plain effect runs later, and a press in between was swallowed (E-283).
    */
   const firedRef = useRef(false);
-  useEffect(() => {
-    if (failed) firedRef.current = false;
-  }, [failed]);
+  useLayoutEffect(() => {
+    if (failed && !pending) firedRef.current = false;
+  }, [failed, pending]);
 
   function handleConfirm() {
     if (pending || firedRef.current) return;
@@ -138,7 +145,7 @@ export function ConfirmDialog({
           disabled={pending}
           className="bcc-btn bcc-btn-sm border-2 border-safety/70 text-bcc-danger transition hover:bg-safety/10 disabled:cursor-wait disabled:opacity-50"
         >
-          {pending ? "Working…" : failed ? (retryLabel ?? confirmLabel) : confirmLabel}
+          {pending ? "Working…" : offersRetry ? (retryLabel ?? confirmLabel) : confirmLabel}
         </button>
       </div>
     </Dialog>

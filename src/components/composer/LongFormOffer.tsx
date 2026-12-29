@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * LongFormOffer — the over-limit status post → blog draft handoff.
+ * LongFormOffer — the over-limit status post → article draft handoff.
  *
  * Renders only once the post passes STATUS_POST_MAX_LENGTH, under the
  * character counter of both status composers (the inline Floor composer
@@ -15,6 +15,8 @@
  *      composer's restore can't run ahead of them;
  *   3. clears the short-post draft and pushes the author's blog tab in
  *      create mode. An existing blog draft is replaced without a prompt.
+ *
+ * In a community there is no such offer, so it says how much to remove.
  */
 
 import { useId, useRef, useState } from "react";
@@ -29,6 +31,7 @@ import {
 } from "@/lib/api/types";
 import { ANON_SCOPE } from "@/lib/auth/viewer-scope";
 import { blogUrl } from "@/lib/blog/blog-url";
+import { pluralize } from "@/lib/format";
 import {
   writeLongFormHandoff,
   type LongFormHandoffNotice,
@@ -82,8 +85,14 @@ export function LongFormOffer({
   const movingRef = useRef(false);
   const labelId = useId();
 
-  if (length <= STATUS_POST_MAX_LENGTH || !isLongFormHandoffAvailable(groupId)) {
-    return null;
+  if (length <= STATUS_POST_MAX_LENGTH) return null;
+  if (!isLongFormHandoffAvailable(groupId)) {
+    const over = length - STATUS_POST_MAX_LENGTH;
+    return (
+      <p className="bcc-mono text-[11px] text-bcc-text-secondary">
+        Too long for a post. Remove {over} {pluralize(over, "character", "characters")}.
+      </p>
+    );
   }
 
   const handle =
@@ -140,10 +149,10 @@ export function LongFormOffer({
           className="bcc-mono inline-flex min-h-[44px] items-center text-[11px] text-bcc-text underline underline-offset-2 hover:no-underline disabled:cursor-not-allowed disabled:opacity-50"
         >
           {moving ? (
-            "Moving to a blog post…"
+            "Moving to an article…"
           ) : (
             <>
-              Turn it into a blog post<span aria-hidden="true">&nbsp;→</span>
+              Turn it into an article<span aria-hidden="true">&nbsp;→</span>
             </>
           )}
         </button>

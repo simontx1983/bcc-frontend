@@ -1,6 +1,6 @@
 /**
  * Site-structure audit, the small fixes that hold under any structure:
- *   1. a Hall's collections panel links nowhere that doesn't exist;
+ *   1. a Hall's collections panel draws no link of its own;
  *   2. the landing's floor peek leads to the (members-only) feed via sign-up;
  *   3. the Explore tabs' filter chips print option labels, not
  *      wire slugs, and the tier filter says "Elite" like the card chip;
@@ -82,11 +82,11 @@ function primaryNavLabels(): string[] {
 }
 
 describe("4. the nav hides signed-in-only pages from guests", () => {
-  it("navGroupsFor: both groups for a member; the five public sections for a guest", () => {
+  it("navGroupsFor: both groups for a member; the six public sections for a guest", () => {
     expect(navGroupsFor(true)).toEqual([PRIMARY_NAV, MEMBER_NAV]);
     const guest = navGroupsFor(false).flat().map((item) => item.label);
     for (const label of SIGNED_IN_ONLY) expect(guest).not.toContain(label);
-    expect(guest).toEqual(["Home", "Explore", "Members", "Communities", "Education"]);
+    expect(guest).toEqual(["Home", "Explore", "Members", "Communities", "Articles", "Education"]);
     // Disputes is no primary item for anyone now; members reach it as My cases.
     expect(navGroupsFor(true).flat().map((item) => item.label)).not.toContain("Disputes");
   });
@@ -147,17 +147,16 @@ describe("3. filter chips print the option labels", () => {
 });
 
 describe("1. a Hall's collections panel", () => {
-  it("has no 'All N →' link to a page that doesn't exist", () => {
+  it("has no link when it is given none", () => {
     const { container } = render(
       <HallCollectionsPanel
         chain="solana"
-        collectionCount={12}
+        allLink={null}
         collections={[{ id: 1, name: "Mad Lads", image_url: null, contract_address: "abc" }]}
       />,
     );
     expect(screen.getByRole("heading", { name: "Collections on SOLANA" })).toBeInTheDocument();
-    expect(container.querySelector('a[href="/cards"]')).toBeNull();
-    expect(screen.queryByRole("link", { name: /All 12/ })).toBeNull();
+    expect(container.querySelector("a")).toBeNull();
   });
 });
 

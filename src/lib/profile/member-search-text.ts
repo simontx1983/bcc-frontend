@@ -42,7 +42,7 @@ export function memberTitle(member: MemberProfile): string {
 }
 
 export function memberDescription(member: MemberProfile): string {
-  const bio = oneLine(member.bio);
+  const bio = oneLine(member.bio ?? "");
   if (bio.length >= OWN_WORDS_MIN) return metaDescription(bio);
 
   const name = presentationTitle(member);
@@ -55,11 +55,8 @@ export function memberDescription(member: MemberProfile): string {
   );
 }
 
-export function memberSubpageDescription(member: MemberProfile, subpage: "about" | "blogs" | "reviews"): string {
-  const name = presentationTitle(member);
-  if (subpage === "reviews") return `Reviews of ${nameWithHandle(member)}, written by other members of ${SITE_NAME}.`;
-  if (subpage === "blogs") return `Blogs by ${nameWithHandle(member)}, a member of ${SITE_NAME}.`;
-  if (oneLine(member.bio) !== "") return `About ${name}, a member of ${SITE_NAME}, in their own words.`;
-  const month = inWords(formatJoinDate(member.joined_at));
-  return `About ${name}, a member of ${SITE_NAME}${month === null ? "" : ` who joined in ${month}`}.`;
+export function memberSubpageDescription(member: MemberProfile, subpage: "articles" | "reviews"): string {
+  return subpage === "reviews"
+    ? `Reviews of ${nameWithHandle(member)}, written by other members of ${SITE_NAME}.`
+    : `Articles by ${nameWithHandle(member)}, a member of ${SITE_NAME}.`;
 }

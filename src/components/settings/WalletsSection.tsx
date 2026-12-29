@@ -556,7 +556,7 @@ export function humanizeUnlinkError(err: unknown): string {
   return humanizeCode(
     err,
     {
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
       bcc_rate_limited: "Too many requests. Wait a moment and retry.",
       bcc_invalid_request: "Couldn't unlink that wallet. Refresh and try again.",
       bcc_not_found: "That wallet is no longer linked.",

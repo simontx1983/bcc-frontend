@@ -216,7 +216,7 @@ const APPROVED_SURVIVORS: readonly string[] = [
     "src/components/feed/CommentDrawer.tsx :: className=\"bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left tex",
     "src/components/feed/CommentDrawer.tsx :: className=\"bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left tex",
     "src/components/messages/ConversationsPanel.tsx :: <div style={{ display: \"flex\", justifyContent: \"center\", marginBottom: 10, color: \"var(-",
-    "src/components/notifications/NotificationsPanel.tsx :: className=\"bcc-mono -my-2.5 inline-flex min-h-[44px] items-center px-2 text-[10px] track",
+    "src/components/notifications/NotificationsPanel.tsx :: className=\"bcc-mono -my-2.5 inline-flex min-h-[44px] items-center px-2 text-[12px] track",
     // #205: text-safety became the safety-text token on this line; same exemption.
     "src/components/profile/FindingsSection.tsx :: className=\"bcc-mono text-bcc-text-safety hover:underline underline-offset-4 disabled:cur",
     "src/components/profile/StandingFileBody.tsx :: <span aria-hidden className=\"mx-2 text-bcc-text-muted\">\u00b7</span>",

@@ -25,7 +25,7 @@
  * (`CommunitiesSection`); this file supplies the delegator row and actions.
  */
 
-import { CommunitiesSection } from "@/components/settings/CommunitiesList";
+import { COMMUNITY_ROW_CLASS, CommunitiesSection } from "@/components/settings/CommunitiesList";
 import { GroupActionButton } from "@/components/groups/GroupActionButton";
 import { ValidatorLeaveConfirm } from "@/components/groups/HolderLeaveConfirm";
 import { hasHeat, sortByHeat } from "@/components/groups/group-activity";
@@ -147,7 +147,7 @@ function DelegatorCommunityRow({
   const minimum = stats?.min_stake_display ?? null;
 
   return (
-    <li className="flex items-center justify-between gap-4 px-5 py-4">
+    <li className={COMMUNITY_ROW_CLASS}>
       <div className="min-w-0">
         <p className="bcc-stencil truncate text-bcc-text">{item.name}</p>
         <p className="bcc-mono mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-bcc-text-secondary">
@@ -176,7 +176,7 @@ function DelegatorCommunityRow({
         </p>
       </div>
 
-      {action}
+      {action !== null && <div>{action}</div>}
     </li>
   );
 }

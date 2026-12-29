@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * BlogPanel — Blog tab body inside ProfileTabs on /u/[handle].
+ * BlogPanel — the Articles tab's body inside ProfileTabs on /u/[handle].
+ * Members see "Articles"; the internal names keep "blog".
  *
  * Sub-tab strip (VIEW · CREATE):
  *   VIEW   — UserBlogList, the existing read-only post list (everyone).
@@ -84,7 +85,7 @@ export interface BlogPanelProps {
   isOwner: boolean;
   /** Viewer is signed in (even if not the owner) — drives CREATE empty-state copy. */
   isSignedIn: boolean;
-  /** Signed-in viewer's own handle, for the "write on your own blog" link. */
+  /** Signed-in viewer's own handle, for the "Open your articles" link. */
   viewerHandle: string | null;
 }
 
@@ -173,7 +174,7 @@ export function BlogPanel({
     <div className="flex flex-col gap-6">
       <SubTabNav
         tabs={SUB_TABS}
-        ariaLabel="Blog sections"
+        ariaLabel="Article sections"
         idBase={ID_BASE}
         active={active}
         onSelect={(next) => {
@@ -382,7 +383,7 @@ function CreateSubTab({
             className="bcc-mono text-bcc-text-safety"
             style={{ fontSize: "10px", letterSpacing: "0.24em" }}
           >
-            CAN&rsquo;T OPEN POST
+            CAN&rsquo;T OPEN ARTICLE
           </p>
           <p className="font-serif text-base text-bcc-text">
             {editPostErrorCopy(editError)}
@@ -398,7 +399,7 @@ function CreateSubTab({
             className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.24em" }}
           >
-            LOADING POST…
+            LOADING ARTICLE…
           </p>
         </div>
       );
@@ -430,14 +431,14 @@ function CreateSubTab({
           NOT YOUR FILE
         </p>
         <p className="font-serif text-base text-bcc-text">
-          You can&rsquo;t post to another member&rsquo;s blog. Your
-          composer lives on your own blog page.
+          You can&rsquo;t write articles on another member&rsquo;s profile.
+          Your composer lives on your own.
         </p>
         <Link
           href={yourBlog}
           className={`bcc-mono self-start text-bcc-text-safety underline-offset-4 hover:underline ${HIT_AREA_44}`}
         >
-          Open your blog →
+          Open your articles →
         </Link>
       </div>
     );
@@ -452,7 +453,7 @@ function CreateSubTab({
         SIGN IN
       </p>
       <p className="font-serif text-base text-bcc-text">
-        Sign in to write long-form posts on your own blog page.
+        Sign in to write articles on your own profile.
       </p>
       <Link
         href={"/login" as Route}
@@ -469,10 +470,10 @@ function CreateSubTab({
 function editPostErrorCopy(err: BccApiError): string {
   switch (err.code) {
     case "bcc_forbidden":
-      return "That post belongs to another member — you can only edit your own.";
+      return "That article belongs to another member — you can only edit your own.";
     case "bcc_not_found":
-      return "That post no longer exists — it may have been deleted.";
+      return "That article no longer exists — it may have been deleted.";
     default:
-      return "Couldn't load that post. Try again in a moment.";
+      return "Couldn't load that article. Try again in a moment.";
   }
 }

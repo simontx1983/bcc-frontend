@@ -306,6 +306,28 @@ describe("step 2 — verify", () => {
     expect(screen.getByLabelText(/verification code/i)).toBeInTheDocument();
   });
 
+  it("our own 503 comes before the code is looked at: not changed, code kept", async () => {
+    verifyAccountEmailChange.mockRejectedValueOnce(apiError("bcc_unavailable", 503));
+    mount();
+    await reachCodeStep();
+    enterCode();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Your email wasn't changed. Try again in a moment.");
+    expect((screen.getByLabelText(/verification code/i) as HTMLInputElement).value).not.toBe("");
+  });
+
+  it("a 503 without our own code doesn't say the email wasn't changed", async () => {
+    verifyAccountEmailChange.mockRejectedValueOnce(apiError("bcc_unexpected_status", 503));
+    mount();
+    await reachCodeStep();
+    enterCode();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/couldn't confirm whether the change went through/i);
+    expect(alert.textContent).not.toMatch(/wasn't changed/i);
+  });
+
   it("an indeterminate failure does not claim it is safe to retry", async () => {
     verifyAccountEmailChange.mockRejectedValueOnce(new Error("network"));
     mount();

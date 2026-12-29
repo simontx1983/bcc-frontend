@@ -324,7 +324,8 @@ export function ForValidators() {
           <p className={lead}>
             Your validator&rsquo;s page shows whether it can be claimed today,
             and why not if it can&rsquo;t. If your chain isn&rsquo;t ready, your
-            page stays visible and there&rsquo;s nothing you need to do.
+            page stays visible, and our team can{" "}
+            <a href="#by-hand" className={TEXT_LINK_CLASS}>link it by hand</a>.
           </p>
         </section>
 

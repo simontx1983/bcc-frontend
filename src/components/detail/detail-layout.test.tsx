@@ -144,7 +144,8 @@ describe("1. DetailHeader", () => {
     // font-size in container units, so pin the wiring in the source; the rule
     // itself is the next test, and the real layout was checked in a browser.
     const src = readFileSync(resolve(process.cwd(), "src/components/detail/DetailLayout.tsx"), "utf-8");
-    expect(src).toMatch(/style=\{\{ fontSize: headerNameFontSize\(name\) \}\}/);
+    expect(src).toContain("style={{ fontSize: headerNameFontSize(name, besideName) }}");
+    expect(src).toContain("const besideName = nameAction !== undefined ? NAME_ACTION_REM : 0;");
   });
 
   it("the name's size: the longest spaced word sets it (0.66em a character), six characters at least", () => {
@@ -153,6 +154,39 @@ describe("1. DetailHeader", () => {
     expect(headerNameFontSize("")).toContain("100cqi / 3.96");
     // An unspaced-script word wraps on its own, so it doesn't size the name.
     expect(headerNameFontSize("東京バリデーターノード Akash")).toContain("100cqi / 3.96");
+  });
+
+  it("a control beside the name leaves the name the rest of the column", () => {
+    expect(headerNameFontSize("Akash Hall", 3.5)).toBe("clamp(1.5rem, min(calc((100cqi - 3.5rem) / 3.96), 7.5vw), 3.25rem)");
+  });
+
+  it("nameAction: beside the <h1>, never in it, and before the buttons; without one the name stands as before", () => {
+    const { unmount } = render(
+      <DetailHeader
+        avatar={null}
+        kind="MEMBER"
+        kindColor="x"
+        name="Mara Quinn"
+        nameAction={<button type="button">More actions</button>}
+        handle="mara"
+        actions={<button type="button">Watch</button>}
+      />,
+    );
+    const h1 = screen.getByRole("heading", { level: 1, name: "Mara Quinn" });
+    const dots = screen.getByRole("button", { name: "More actions" });
+    expect(h1.nextElementSibling).toBe(dots);
+    // One line that never wraps: a long name gives way, the control doesn't.
+    const line = h1.parentElement as HTMLElement;
+    expect(line.className.split(" ")).toContain("flex");
+    expect(line.className).not.toContain("flex-wrap");
+    expect(h1.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "max-sm:grow"]));
+    expect((line.parentElement as HTMLElement).style.containerType).toBe("inline-size");
+    expect(dots.compareDocumentPosition(screen.getByRole("button", { name: "Watch" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+    render(<DetailHeader avatar={null} kind="HALL" kindColor="x" name="Akash Hall" handle="akash" />);
+    const plain = screen.getByRole("heading", { level: 1 });
+    expect(plain.className).toBe("bcc-stencil text-[length:clamp(1.75rem,4.5vw,3.25rem)] text-bcc-text leading-[0.92]");
+    expect((plain.parentElement as HTMLElement).className).toBe("min-w-0 flex-1 basis-[14rem]");
   });
 
   it("a word in a script without spaces stays plain text and wraps where its script allows", () => {
@@ -440,6 +474,47 @@ describe("4. any other community", () => {
     expect(screen.getAllByText("Open to all")).toHaveLength(2);
     // The membership strip is a panel, not a button: beside the identity.
     expect(screen.getByRole("button", { name: "Join" }).closest("[data-header-actions]")).toBeNull();
+  });
+
+  describe("the access chip says how to get in, so only to someone who isn't in", () => {
+    const chips = () => {
+      const row = screen.getByRole("heading", { level: 1 }).parentElement?.lastElementChild;
+      return row?.tagName === "DIV" ? Array.from(row.children, (chip) => chip.textContent) : null;
+    };
+    const show = (viewer_membership: GroupDetailResponse["viewer_membership"], over: Partial<GroupDetailResponse> = {}) =>
+      render(<GroupDetailShell group={group(communityCard([members], "user"), { privacy: "closed", viewer_membership, ...over })} />);
+    const joined = { is_member: true, joined_at: "2026-12-01T00:00:00Z", status: "member" } as const;
+
+    it.each([
+      ["signed out", null],
+      ["not a member", { is_member: false, joined_at: null, status: "none" }],
+      ["waiting for an answer", { is_member: false, joined_at: null, status: "requested" }],
+      ["invited", { is_member: false, joined_at: null, status: "invited" }],
+    ] as const)("%s: shown", (_who, membership) => {
+      show(membership);
+      expect(chips()).toEqual(["Request to join", "Akash"]);
+    });
+
+    it("a member: left out, the other chips and the Facts block stay", () => {
+      show(joined);
+      expect(chips()).toEqual(["Akash"]);
+      expect(within(screen.getByRole("region", { name: "Facts" })).getByText("Request to join")).toBeInTheDocument();
+    });
+
+    it("not a member of a community without a chain: shown on its own", () => {
+      show(null, { chain_tag: null });
+      expect(chips()).toEqual(["Request to join"]);
+    });
+
+    it("a member of a verified community without a chain: the verified chip stays", () => {
+      show(joined, { chain_tag: null, verification: { kind: "on_chain", label: "On-chain verified holders" } });
+      expect(chips()).toEqual(["On-chain verified holders"]);
+    });
+
+    it("a member, and nothing else to say: no empty row", () => {
+      show(joined, { chain_tag: null });
+      expect(chips()).toBeNull();
+    });
   });
 
   it("a trust-gated group reads its gate, as the card back does", () => {

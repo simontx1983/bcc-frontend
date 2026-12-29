@@ -30,7 +30,7 @@ import type { Route } from "next";
 import { MentionHovercard } from "@/components/identity/MentionHovercard";
 
 import type { Mention } from "@/lib/api/types";
-import { decodeHtmlEntities } from "@/lib/format/stored-text";
+import { decodeHtmlEntities, mentionLabel } from "@/lib/format/stored-text";
 
 export { readMentions } from "@/lib/format/stored-text";
 
@@ -72,7 +72,7 @@ export function renderTextWithMentions(
           href={`/u/${m.handle}` as Route}
           className="text-[var(--bcc-accent-text)] hover:underline"
         >
-          @{m.display_name}
+          {mentionLabel(m.display_name)}
         </Link>
       </MentionHovercard>
     );

@@ -61,7 +61,7 @@ const noindexed = (meta: { robots?: unknown }) =>
 
 const surfaces: Array<[string, () => Promise<{ robots?: unknown }>]> = [
   ["the profile page", () => generateMetadata({ params: Promise.resolve({ handle: "alice" }) }) as Promise<{ robots?: unknown }>],
-  ["a profile subpage", () => memberSubpageMetadata("alice", "about", "About") as Promise<{ robots?: unknown }>],
+  ["a profile subpage", () => memberSubpageMetadata("alice", "reviews", "Reviews of") as Promise<{ robots?: unknown }>],
 ];
 
 function apiError(code: string, status: number, data?: Record<string, unknown>): BccApiError {
@@ -118,10 +118,10 @@ describe.each(surfaces)("%s", (_label, meta) => {
   });
 });
 
-// A member's Reviews and Blogs pages are real pages, empty for most members.
+// A member's Reviews and Articles pages are real pages, empty for most members.
 describe.each([
   ["reviews", "Reviews of", "reviews_received"],
-  ["blogs", "Blogs by", "blog_posts_written"],
+  ["articles", "Articles by", "blog_posts_written"],
 ] as const)("the %s page leaves search while it is empty", (subpage, prefix, count) => {
   const robots = async (over: Record<string, unknown>) => {
     getUser.mockResolvedValue(profile({ indexable: true, ...over }));
@@ -149,11 +149,6 @@ describe.each([
     await robots({ counts: { [count]: 0 } });
     expect(getUser).toHaveBeenCalledTimes(1);
   });
-});
-
-it("About stays in search whatever the counts are", async () => {
-  getUser.mockResolvedValue(profile({ indexable: true, counts: { reviews_received: 0, blog_posts_written: 0 } }));
-  expect((await memberSubpageMetadata("alice", "about", "About")).robots).toBeUndefined();
 });
 
 describe("the profile page's title", () => {

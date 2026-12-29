@@ -49,10 +49,12 @@ vi.mock("@/hooks/useComments", () => ({
   commentsQueryKey: (feedId: string) => ["comments", feedId],
   commentsListQueryKey: (feedId: string, sort: string) => ["comments", feedId, "list", sort],
   restoreCommentsSnapshot: () => {},
+  findSentComment: async () => undefined,
+  UnclearSendError: class extends Error {},
   useCreateCommentMutation: () => ({
-    mutate: (vars: Record<string, unknown>, cb: Callbacks) => state.createCalls.push({ vars, cb }),
+    mutateAsync: (vars: Record<string, unknown>) =>
+      new Promise<void>((onSuccess, onError) => state.createCalls.push({ vars, cb: { onSuccess, onError } })),
     isPending: false,
-    error: null,
   }),
   useDeleteCommentMutation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -148,6 +150,12 @@ const textbox = () => screen.getByRole("textbox") as HTMLTextAreaElement;
 const replyTo = (name: string) => fireEvent.click(screen.getByRole("button", { name: `Reply to ${name}` }));
 const submit = () => fireEvent.submit(textbox().closest("form") as HTMLFormElement);
 const lastCreate = () => state.createCalls[state.createCalls.length - 1]!;
+/** The answer to the last comment; what failed comes back a moment later. */
+const answer = (send: (cb: Callbacks) => void) =>
+  act(async () => {
+    send(lastCreate().cb);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
 const assertiveRegion = () =>
   document.querySelector('form [aria-live="assertive"]') as HTMLElement;
 
@@ -156,7 +164,7 @@ const assertiveRegion = () =>
 // ─────────────────────────────────────────────────────────────────────
 
 describe("M2: a failed reply keeps its reply target", () => {
-  it("submitting clears the chip at once, and a failure brings it and the draft back", () => {
+  it("submitting clears the chip at once, and a failure brings it and the draft back", async () => {
     drawer();
     replyTo("A1");
     fireEvent.change(textbox(), { target: { value: "my reply" } });
@@ -166,7 +174,7 @@ describe("M2: a failed reply keeps its reply target", () => {
     expect(screen.queryByText(/replying to/i)).toBeNull();
     expect(textbox().value).toBe("");
 
-    act(() => lastCreate().cb.onError?.(apiErr("bcc_unavailable", 503)));
+    await answer((cb) => cb.onError?.(apiErr("bcc_unavailable", 503)));
 
     expect(screen.getByText(/replying to/i)).toHaveTextContent("Replying to @a1");
     expect(textbox().value).toBe("my reply");
@@ -176,19 +184,19 @@ describe("M2: a failed reply keeps its reply target", () => {
     expect(lastCreate().vars).toMatchObject({ body: "my reply", parent_id: "c1" });
   });
 
-  it("does not put the old target over one picked while the request ran", () => {
+  it("does not put the old target over one picked while the request ran", async () => {
     drawer();
     replyTo("A1");
     fireEvent.change(textbox(), { target: { value: "first" } });
     submit();
     replyTo("A2");
 
-    act(() => lastCreate().cb.onError?.(apiErr("bcc_unavailable", 503)));
+    await answer((cb) => cb.onError?.(apiErr("bcc_unavailable", 503)));
 
     expect(screen.getByText(/replying to/i)).toHaveTextContent("Replying to @a2");
   });
 
-  it("does not bring a target back after the thread was withdrawn", () => {
+  it("does not bring a target back after the thread was withdrawn", async () => {
     const view = drawer();
     replyTo("A1");
     fireEvent.change(textbox(), { target: { value: "into the dark" } });
@@ -197,7 +205,7 @@ describe("M2: a failed reply keeps its reply target", () => {
     state.comments = deniedRefetch([comment(1), comment(2)]);
     view.rerender(withClient(<CommentDrawer feedId="f1" isOpen />));
 
-    act(() => lastCreate().cb.onError?.(apiErr("bcc_unavailable", 503)));
+    await answer((cb) => cb.onError?.(apiErr("bcc_unavailable", 503)));
 
     // The viewer's own words come back; the denied thread's author doesn't.
     expect(textbox().value).toBe("into the dark");
@@ -205,12 +213,12 @@ describe("M2: a failed reply keeps its reply target", () => {
     expect(document.body.textContent ?? "").not.toMatch(/@a1/);
   });
 
-  it("a successful reply leaves the chip cleared", () => {
+  it("a successful reply leaves the chip cleared", async () => {
     drawer();
     replyTo("A1");
     fireEvent.change(textbox(), { target: { value: "landed" } });
     submit();
-    act(() => lastCreate().cb.onSuccess?.());
+    await answer((cb) => cb.onSuccess?.());
     expect(screen.queryByText(/replying to/i)).toBeNull();
   });
 });
@@ -268,11 +276,11 @@ describe("M4: a failed comment or attachment is announced", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("a failed post fills it with the mapped line, and a repeat is a fresh span", () => {
+  it("a failed post fills it with the mapped line, and a repeat is a fresh span", async () => {
     drawer();
     fireEvent.change(textbox(), { target: { value: "too fast" } });
     submit();
-    act(() => lastCreate().cb.onError?.(apiErr("bcc_rate_limited", 429)));
+    await answer((cb) => cb.onError?.(apiErr("bcc_rate_limited", 429)));
 
     const region = assertiveRegion();
     expect(region.textContent).toBe("Commenting too fast — slow down.");
@@ -280,7 +288,7 @@ describe("M4: a failed comment or attachment is announced", () => {
     const first = region.firstElementChild;
 
     submit();
-    act(() => lastCreate().cb.onError?.(apiErr("bcc_rate_limited", 429)));
+    await answer((cb) => cb.onError?.(apiErr("bcc_rate_limited", 429)));
     expect(assertiveRegion().textContent).toBe("Commenting too fast — slow down.");
     expect(assertiveRegion().firstElementChild).not.toBe(first);
   });

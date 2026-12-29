@@ -497,7 +497,8 @@ export interface CardClaimTarget {
  *   `queue`       → page is unclaimed; the message is parked for the
  *                   page's first verified operator.
  *   `operator`    → page is claimed; the message goes to a real
- *                   inbox. `operator` is non-null in THIS case only.
+ *                   inbox. `operator` is non-null in THIS case only,
+ *                   and only for a signed-in viewer.
  *   `unavailable` → messaging can't proceed. Deliberately collapses
  *                   two distinct server states into one payload —
  *                   render ONE generic line and never hint at which.
@@ -514,20 +515,18 @@ export type CardMessagingDestination =
   | "unavailable"
   | "none";
 
-/** Identity of the verified operator a message would reach. */
+/** The verified operator a message would reach: the handle, nothing else. */
 export interface CardMessagingOperator {
   /** bcc_handle, no leading "@". */
   handle: string;
-  /** Display name. */
-  name: string;
 }
 
 export interface CardMessaging {
   destination: CardMessagingDestination;
   /**
-   * Non-null ONLY when `destination === "operator"`. Consumers must
-   * null-check rather than assume — on every other destination the
-   * server withholds the identity on purpose.
+   * Non-null ONLY when `destination === "operator"` and the viewer is
+   * signed in. Consumers must null-check rather than assume: a signed-out
+   * card and every other destination carry no identity, on purpose.
    */
   operator: CardMessagingOperator | null;
 }
@@ -885,16 +884,15 @@ export interface Card {
    */
   review_target_id?: number;
   /**
-   * §V1.5 — true when the current viewer has already endorsed this
-   * page. Drives EndorseButton's "ENDORSE" → "REMOVE ENDORSEMENT"
-   * CTA swap. Always false for anonymous viewers and for member cards.
+   * §V1.5 — true when the current viewer has already vouched for this
+   * page. AttestationActionCluster falls back on it when
+   * `viewer_attestation` is absent. Always false for anonymous viewers and for member cards.
    */
   viewer_has_endorsed: boolean;
   /**
    * §V1.5 — server-rendered tooltip copy for when can_endorse.allowed
    * is false. Null when allowed. Mirrors the can_endorse.unlock_hint
-   * value so the EndorseButton can render the hover hint without
-   * reaching into the permission object.
+   * value. Nothing reads it since the second Vouch button went.
    */
   endorse_unlock_hint: string | null;
   crest: CardCrest;
@@ -1441,16 +1439,17 @@ export interface HelpfulMarkResponse {
  *
  * Known body shapes (informational; not enforced at this layer):
  *   - status      → { text: string, attached_card?: Card }
- *   - watch_batch → { card_count, more_count, top_cards: [...] }
+ *   - watch_batch → { card_count, more_count }
  *   - page_claim  → { entity_type, role, page_id }
  *   - review      → { grade, text, page_id }
  *   - dispute     → { reason, page_id, status }
  *   - blog_excerpt
  *       Floor context  → { title, excerpt, full_text: null, author_handle, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
  *       Blog tab ctx   → { title, excerpt, full_text: string, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
+ *       Article page   → as the blog tab, plus updated_at?; full_text is empty when the reader may only have the summary
  *     Frontend reads `full_text` to decide whether to render the full
- *     body inline (blog tab) or show an excerpt + "Read full post"
- *     affordance (Floor) — see §D6 / FeedItemNormalizer. The new
+ *     text (blog tab, article page) or the excerpt with a "Read article"
+ *     link (Floor) — see §D6 / FeedItemNormalizer. The new
  *     post-PR-A fields (title, category, tags, chain_tags, disclosure,
  *     sources, cover_image_url) are nullable/optional for backward
  *     compat with blog posts created before the schema expansion.
@@ -2412,10 +2411,15 @@ export interface HallItem {
   member_count: number;
   /**
    * Indexed on-chain content for this Hall's chain. A Hall with one
-   * member reads as dead; "261 validators · 95 collections" reads as
-   * somewhere worth opening — and that is true on day one because the
-   * indexers already populated it. `0` when the Hall has no chain or
-   * nothing is indexed for it.
+   * member reads as dead; "261 validators" reads as somewhere worth
+   * opening — and that is true on day one because the indexers already
+   * populated it. `0` when the Hall has no chain or nothing is indexed
+   * for it.
+   *
+   * ⚠ `collection_count` is not for display: it counts every collection
+   * known on the chain, checked or not, also those with no page to open.
+   * A number a visitor sees is the NFT group list's own total
+   * (HallAllCollectionsLink).
    *
    * v1.NEXT (stopped networks): `validator_count` is `null` on the Hall of
    * a network that has stopped: show no figure, never a 0.
@@ -3317,7 +3321,8 @@ export type ReviewTargetKind = EntityCardKind | "user_profile";
  */
 export interface CardReview {
   id: number;
-  grade: "A" | "B" | "C";
+  /** The letter for the reviewer's choice: A is trust, C is caution. */
+  grade: "A" | "C";
   text: string;
   posted_at_label: string;
   author: MemberSummary;
@@ -3842,7 +3847,7 @@ export interface BlogEditViewModel {
 }
 
 /** §D2 review grade — symbolic key, server maps to vote_type internally. */
-export type ReviewGrade = "trust" | "neutral" | "caution";
+export type ReviewGrade = "trust" | "caution";
 
 /**
  * §4.7.6 — group-post visibility. Only honored when `group_id` is set;
@@ -4979,15 +4984,10 @@ export interface MemberPermissions {
   can_report?: MemberPermission;
 }
 
-/** Server-built relative URLs for profile sub-pages. */
+/** Server-built relative URLs of the member's own pages (contract §3.1). */
 export interface MemberLinks {
   self: string;
-  watching: string;
   reviews: string;
-  activity: string;
-  disputes: string;
-  network: string;
-  blog: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -6643,7 +6643,8 @@ export interface MemberProfile {
    */
   indexable?: boolean;
   /** Plain string. Server-sanitized. §3.1 contract. */
-  bio: string;
+  /** `null` when the member keeps it off their profile and the reader is somebody else. */
+  bio: string | null;
   /**
    * Pre-shaped bio for the rich profile components — paragraphs,
    * signature line, and viewer-aware edit flag. Server reshapes
@@ -6703,7 +6704,8 @@ export interface MemberProfile {
     profile_complete?: boolean;
   };
   counts: MemberCounts;
-  privacy: MemberPrivacy;
+  /** OWN VIEW ONLY — the member's own switches. Absent for everybody else. */
+  privacy?: MemberPrivacy;
   permissions: MemberPermissions;
   /**
    * §K1 Phase A — true when the viewer is currently blocking this
@@ -8443,7 +8445,8 @@ export type AnnouncementComment =
       id: string;
       is_removed: false;
       body: string;
-      author: { id: number; handle: string; display_name: string; avatar_url: string | null };
+      /** Handle and name are `null` once the account is deleted; the comment stays. */
+      author: { id: number; handle: string | null; display_name: string | null; avatar_url: string | null };
       posted_at: string;
       permissions: { can_remove: CardPermissionEntry };
     }

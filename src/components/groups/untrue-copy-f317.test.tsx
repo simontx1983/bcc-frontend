@@ -10,7 +10,7 @@
  *   - A refused join, bcc_permission_denied: "You don't meet this group's
  *     requirements yet." That code is also admin approval, invite-only and
  *     a moderator's removal (§4.7.1 / §4.7.3), where "yet" is untrue.
- *   - Composer PUBLIC GROUP: "Anyone can see it on the group page." A
+ *   - Composer, the group page choice: "Anyone can see it on the group page." A
  *     secret group's page is members-only (§4.7.6).
  *   - /communities intro: "LOCAL rooms cluster by chain" (locals were
  *     retracted) and "the rest are open rooms anyone can join" (closed
@@ -107,11 +107,11 @@ describe("a refused join, bcc_permission_denied", () => {
   });
 });
 
-describe("Composer — the PUBLIC GROUP option", () => {
+describe("Composer — the choice for the community page", () => {
   it("says who can see the post in a way that is true in a secret group too", () => {
     const src = read("src/components/composer/Composer.tsx");
-    expect(src).toMatch(/label: "PUBLIC GROUP",[\s\S]{0,400}?description: "Anyone who can open the group page can see it\."/);
-    expect(src).not.toMatch(/Anyone can see it on the group page/);
+    expect(src).toMatch(/label: "Community page",[\s\S]{0,400}?description: "Anyone who can open the community page can see it\."/);
+    expect(src).not.toMatch(/Anyone can see it on the (group|community) page/);
   });
 });
 

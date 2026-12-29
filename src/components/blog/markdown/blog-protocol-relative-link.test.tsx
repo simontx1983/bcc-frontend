@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * internal (the control).
  */
 
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://cms.bluecollarcrypto.io" } }));
 vi.mock("@/lib/shiki", () => ({
   getShiki: () => null,
   shikiReady: new Promise(() => undefined),

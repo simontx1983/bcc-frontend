@@ -6,7 +6,8 @@
  * renders `item.message` verbatim and opens `item.link`; nothing reads the
  * type. These tests pin that for this kind: the server's sentence is shown
  * unchanged, a click marks the row read and opens the link, and an unread
- * row says so. Fixtures only.
+ * row says so. The rows for a changed owner are pinned the same way.
+ * Fixtures only.
  */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -14,7 +15,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
-const push = vi.fn();
 const onNavigate = vi.fn();
 const markRead = vi.hoisted(() => ({
   mutate: vi.fn(),
@@ -40,7 +40,6 @@ vi.mock("@/hooks/useNotifications", () => ({
   useUnreadCount: () => ({ data: { unread_count: 0 } }),
   useMarkReadMutation: () => markRead,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
@@ -66,12 +65,35 @@ function invite(extra: Record<string, unknown> = {}) {
 const renderPanel = () => render(<NotificationsPanel enabled open onNavigate={onNavigate} />);
 
 beforeEach(() => {
-  push.mockReset();
   onNavigate.mockReset();
   markRead.mutate.mockReset();
   state.items = [];
 });
 afterEach(() => cleanup());
+
+describe("a page's owner changes: the bell rows", () => {
+  // The server's own sentences and links (NotificationDispatcher, NotificationViewService).
+  // All are self-notices or from staff; the kinds are typed, as above.
+  const ROWS: [NotificationKind, string, string][] = [
+    ["bcc_validator_ownership_granted", "You are now the verified owner of Example Validator.", "/v/example-validator"],
+    ["bcc_validator_ownership_removed", "You are no longer the verified owner of Example Validator.", "/v/example-validator"],
+    [
+      "bcc_claim_badge_removed",
+      "We couldn't confirm you still control the wallet behind your Example Validator claim, so the verified badge was removed. Reconnect the wallet and claim again to restore it.",
+      "/",
+    ],
+    ["bcc_validator_owner_linked", "Avery linked an owner to Example Validator.", "/admin/validators/42"],
+  ];
+
+  it.each(ROWS)("%s: the sentence unchanged, and its link", (type, message, link) => {
+    state.items = [invite({ type, message, link })];
+    renderPanel();
+    const row = screen.getByRole("link", { name: (name) => name.startsWith(`Unread: ${message}`) });
+    expect(row).toHaveAttribute("href", link);
+    fireEvent.click(row);
+    expect(markRead.mutate).toHaveBeenCalledWith(71);
+  });
+});
 
 describe("a validator team invitation in the bell", () => {
   it("shows the server's sentence unchanged, as an unread row", () => {
@@ -79,25 +101,24 @@ describe("a validator team invitation in the bell", () => {
     renderPanel();
     // The accessible name is "Unread:", the sentence, then the relative time.
     expect(
-      screen.getByRole("button", { name: (name) => name.startsWith(`Unread: ${MESSAGE}`) }),
+      screen.getByRole("link", { name: (name) => name.startsWith(`Unread: ${MESSAGE}`) }),
     ).toBeInTheDocument();
   });
 
   it("a click marks it read and opens the validator pages", () => {
     state.items = [invite()];
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: /invited you to join the team/ }));
+    const row = screen.getByRole("link", { name: /invited you to join the team/ });
+    expect(row).toHaveAttribute("href", "/me/validator-pages");
+    fireEvent.click(row);
     expect(markRead.mutate).toHaveBeenCalledWith(71);
-    expect(push).toHaveBeenCalledWith("/me/validator-pages");
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
   it("opens whatever link the server sent, not a link of its own", () => {
     state.items = [invite({ link: "/me/team-invites" })];
     renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: /invited you to join the team/ }));
-    expect(push).toHaveBeenCalledWith("/me/team-invites");
-    expect(push).not.toHaveBeenCalledWith("/me/validator-pages");
+    expect(screen.getByRole("link", { name: /invited you to join the team/ })).toHaveAttribute("href", "/me/team-invites");
   });
 
   it("a staff invitation, sent from the system sender, renders the same way", () => {
@@ -109,7 +130,7 @@ describe("a validator team invitation in the bell", () => {
     ];
     renderPanel();
     expect(
-      screen.getByRole("button", { name: /^Unread: BCC staff invited you to join the team of Example Validator as an administrator\./ }),
+      screen.getByRole("link", { name: /^Unread: BCC staff invited you to join the team of Example Validator as an administrator\./ }),
     ).toBeInTheDocument();
   });
 });

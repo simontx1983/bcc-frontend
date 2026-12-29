@@ -255,7 +255,7 @@ function FeedItemCardImpl({
       <div className="flex flex-col gap-3">
         {isReview && <ReviewBody body={item.body} />}
 
-        {isBlog && <BlogExcerptBody body={item.body} authorHandle={item.author.handle} />}
+        {isBlog && <BlogExcerptBody item={item} />}
 
         {isPhoto && <PhotoBody item={item} />}
 

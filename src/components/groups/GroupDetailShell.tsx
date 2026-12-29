@@ -12,9 +12,12 @@
  *   1. FileRail      — top status strip (FLOOR // KIND  {SLUG}  ·  FILE / OPEN)
  *   2. DetailHeader  — avatar · the card's kind word · name · @slug · chips
  *                      (access, chain, verification) · membership actions ·
- *                      Share · the card's counts. An NFT collection shows
+ *                      Share · the card's counts. The access chip is for
+ *                      people who aren't members; an NFT collection shows
  *                      no access chip, @slug or counts here
- *   3. DetailBody    — GroupTabs (Stream / About / Members [+ a Hall's
+ *   3. DetailBody    — our introduction, on the main tab of an NFT
+ *                      collection or a Hall that has one (NftIntroduction,
+ *                      HallIntroduction), then GroupTabs (Stream / About / Members [+ a Hall's
  *                      Collections / Validators]) beside the side column
  *                      (the page's own blocks · About · Facts; an NFT
  *                      collection has The collection · How joining works)
@@ -23,6 +26,10 @@
  * stays on the Communities lists. Join lives in the header's actions, as it
  * did beside the card. What the card's back says about an NFT collection
  * is in The collection block, so nothing is lost with it.
+ *
+ * A Hall's introduction stands above the posts for anyone who isn't a
+ * member. A member finds it on the About tab instead (the owner, 2026-12-26):
+ * they come back for the posts. It is never on one page twice.
  *
  * Server component: the card rules it shares come from the hook-free
  * modules (card-face-stats, community-access), never from a card component.
@@ -42,10 +49,13 @@ import { GroupMembershipAdmin } from "@/components/groups/GroupMembershipAdmin";
 import { GroupMembersStrip } from "@/components/groups/GroupMembersStrip";
 import { GroupMembershipStrip } from "@/components/groups/GroupMembershipStrip";
 import { GroupTabs, type GroupTabKey } from "@/components/groups/GroupTabs";
+import { HallIntroduction } from "@/components/groups/HallIntroduction";
+import { NftIntroduction } from "@/components/groups/NftIntroduction";
 import { Avatar } from "@/components/identity/Avatar";
 import { FileRail } from "@/components/layout/FileRail";
 import type { GroupDetailResponse } from "@/lib/api/types";
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { communityChainLabel, shownChain } from "@/lib/communities/chain-catalog";
+import { hallIntroduction } from "@/lib/communities/hall-introductions";
 import { ownNfts } from "@/lib/communities/nft-collection";
 import { fileNumber, groupFileStatus } from "@/lib/format/file-rail";
 import { kindTextColor } from "@/components/cards/kind-text-color";
@@ -141,13 +151,21 @@ export function GroupDetailShell({
   const access = communityAccessLabel(group);
   // The chain's name from the catalog ("Cosmos Hub"), the slug only when
   // the catalog has none — as the card back says it.
-  const chain =
-    group.chain_tag !== null && group.chain_tag !== ""
-      ? (communityChainLabel(group.chain_tag) ?? group.chain_tag)
-      : null;
+  const chainSlug = shownChain(group);
+  const chain = chainSlug !== null ? (communityChainLabel(chainSlug) ?? chainSlug) : null;
   // An NFT collection: the join box and "How joining works" say how to get
   // in, so no access word or chip repeats it, and its address isn't a name.
   const isCollection = group.type === "nft";
+  // The access chip says how to get in, so only to someone who isn't in: not
+  // signed in, not a member, or still waiting for an answer.
+  const showAccess = !isCollection && group.viewer_membership?.is_member !== true;
+  // Our words about a Hall: above the posts, or for a member on the About tab.
+  const hasHallIntroduction = hallIntroduction(group) !== null;
+  const introductionLeads = initialTab === "stream" && group.viewer_membership?.is_member !== true;
+  // Where they are open, the short About block beside them says nothing more.
+  const introductionShows = hasHallIntroduction && (introductionLeads || initialTab === "about");
+  // No chip at all: no row either, or its margin would stay as a gap.
+  const hasChips = showAccess || chain !== null || group.verification !== null;
 
   return (
     <DetailPage>
@@ -171,13 +189,17 @@ export function GroupDetailShell({
         kindColor={COMMUNITY_COLOR}
         name={group.name}
         handle={isCollection ? "" : group.slug}
-        chips={
-          <>
-            {!isCollection && <Chip>{access}</Chip>}
-            {chain !== null && <Chip>{chain}</Chip>}
-            {group.verification !== null && <Chip verified>{group.verification.label}</Chip>}
-          </>
-        }
+        {...(hasChips
+          ? {
+              chips: (
+                <>
+                  {showAccess && <Chip>{access}</Chip>}
+                  {chain !== null && <Chip>{chain}</Chip>}
+                  {group.verification !== null && <Chip verified>{group.verification.label}</Chip>}
+                </>
+              ),
+            }
+          : {})}
         actions={actions}
         aside={membershipStrip}
         {...(showShare
@@ -189,6 +211,12 @@ export function GroupDetailShell({
       />
 
       <DetailBody
+        lead={
+          <>
+            {initialTab === "stream" && <NftIntroduction group={group} />}
+            {introductionLeads && <HallIntroduction group={group} />}
+          </>
+        }
         main={
           <GroupTabs
             initialTab={initialTab}
@@ -204,10 +232,12 @@ export function GroupDetailShell({
               </div>
             }
             aboutPanel={
-              // Halls append their chain block below the group's own About
-              // content; other kinds render GroupAboutPanel alone.
-              aboutSupplement !== undefined ? (
+              // Halls add our introduction above the group's own About content
+              // (unless it leads the page already) and their chain block
+              // below it; other kinds render GroupAboutPanel alone.
+              aboutSupplement !== undefined || hasHallIntroduction ? (
                 <div className="flex flex-col gap-6">
+                  {!introductionLeads && <HallIntroduction group={group} />}
                   <GroupAboutPanel group={group} />
                   {aboutSupplement}
                 </div>
@@ -229,7 +259,7 @@ export function GroupDetailShell({
               </>
             ) : (
               <>
-                {description !== "" && (
+                {description !== "" && !introductionShows && (
                   <SideBlock title="About">
                     <p className="line-clamp-6 text-[15px] leading-relaxed text-bcc-text-secondary">{description}</p>
                   </SideBlock>

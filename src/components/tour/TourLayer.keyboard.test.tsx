@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TourAutoStart } from "@/components/tour/TourAutoStart";
 import { TourProvider } from "@/components/tour/TourProvider";
 import { clearLocalSeen, clearProgress, setProgress } from "@/lib/tour/storage";
 
@@ -67,6 +68,8 @@ function renderTourAtStep(step: number) {
   return render(
     <QueryClientProvider client={client}>
       <TourProvider>
+        {/* The Floor: a tour is shown only where it belongs. */}
+        <TourAutoStart tourId={TOUR_ID} />
         <button data-testid="outside-page-control">outside</button>
       </TourProvider>
     </QueryClientProvider>,
@@ -235,6 +238,30 @@ describe("TourLayer keyboard accessibility", () => {
     fireEvent.click(screen.getByRole("button", { name: /done/i }));
     expect(pop()).toBeNull();
     await waitFor(() => expect(hoisted.markTourSeen).toHaveBeenCalledWith(TOUR_ID));
+  });
+
+  it("a tap beside the box does nothing: the tour stays, and isn't marked as seen", async () => {
+    // One step without a place on the page, one with, so both backdrops.
+    await startTourAtStep(0);
+    fireEvent.click(document.querySelector(".bcc-tour-scrim") as Element);
+    expect(progressText()).toContain(`1 / ${TOTAL}`);
+    cleanup();
+
+    const spot = document.createElement("div");
+    spot.setAttribute("data-bcc-tour", "feed.item");
+    spot.getBoundingClientRect = () => ({ left: 20, top: 20, width: 100, height: 40, right: 120, bottom: 60 }) as DOMRect;
+    spot.scrollIntoView = () => {};
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    document.body.append(spot);
+    await startTourAtStep(1);
+    await waitFor(() => expect(document.querySelector(".bcc-tour-scrim-fill")).not.toBeNull());
+    fireEvent.click(document.querySelector(".bcc-tour-scrim-fill") as Element);
+    expect(progressText()).toContain(`2 / ${TOTAL}`);
+    await act(async () => {});
+    expect(hoisted.markTourSeen).not.toHaveBeenCalled();
+    cleanup();
+    spot.remove();
+    vi.unstubAllGlobals();
   });
 
   it("9. Back and Next advance/retreat exactly one step and clamp at the ends", async () => {

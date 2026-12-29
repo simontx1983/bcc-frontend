@@ -34,6 +34,7 @@ function code(src: string): string {
 }
 
 const PAGE = read("src/app/(main)/(app)/v/[slug]/page.tsx");
+const PAGE_READ = read("src/lib/api/page-read.ts");
 const PROFILE = read("src/components/entity/EntityProfile.tsx");
 const ROSTER = read("src/components/profile/AttestationRoster.tsx");
 const HOOK = read("src/hooks/useAttestationRoster.ts");
@@ -72,10 +73,10 @@ describe("authenticated data cannot enter the shared anonymous cache", () => {
   });
 
   it("the card fetch keeps its own authed/anon split", () => {
-    // Untouched by this change: an authed card read must stay uncached.
-    expect(PAGE).toContain(
-      "token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined",
-    );
+    // An authed card read must stay uncached. The split lives in the shared
+    // reader; one-read-per-page.test.tsx checks what it really asks.
+    expect(PAGE).toContain("await entityPage.validator.forPage(slug)");
+    expect(PAGE_READ).toContain("token === null ? guestCopy(slug) : read(slug, token, undefined)");
   });
 });
 

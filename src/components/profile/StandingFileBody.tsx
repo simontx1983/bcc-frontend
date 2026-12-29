@@ -207,7 +207,8 @@ export function StandingFileBody({ profile }: { profile: MemberProfile }) {
                     );
                   case "explore_projects":
                     return (
-                      <span className="flex flex-col items-end gap-1">
+                      // gap-7: the two links' 44px tap areas don't overlap.
+                      <span className="flex flex-col items-end gap-7">
                         <QuestNavLink
                           href={"/communities" as Route}
                           label="Communities →"
@@ -253,9 +254,11 @@ function SectionFrame({
   return (
     <section className="mx-auto mt-12 max-w-[1560px]">
       <div className="mb-6 flex items-baseline justify-between border-b border-dashed border-safety/40 pb-2">
-        <span className="bcc-mono text-bcc-text-safety">
-          FILE {fileNumber} &nbsp;//&nbsp; {label}
-        </span>
+        {/* A heading, so a screen reader can jump between the sections. The file number is decoration. */}
+        <h2 className="bcc-mono font-normal leading-[1.6] text-bcc-text-safety">
+          <span aria-hidden>FILE {fileNumber} &nbsp;//&nbsp; </span>
+          {label}
+        </h2>
       </div>
       {children}
     </section>
@@ -272,7 +275,7 @@ function QuestNavLink({ href, label }: { href: Route; label: string }) {
   return (
     <Link
       href={href}
-      className="bcc-mono whitespace-nowrap text-bcc-text-safety hover:underline underline-offset-4"
+      className={`bcc-mono whitespace-nowrap text-bcc-text-safety underline-offset-4 hover:underline ${HIT_AREA_44}`}
     >
       {label}
     </Link>
@@ -337,7 +340,8 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
   // backend — reads as NOT complete: the "Complete →" CTA shows, same
   // as prod today. Never fabricate completeness from missing data.
   const profileComplete = verifications.profile_complete === true;
-  const settingsRoute = "/u/me?tab=profile" as Route;
+  // Wallets, GitHub and X are on the Account tab, the profile on Details.
+  const accountRoute = "/u/me?tab=account" as Route;
   const profileEditRoute = "/u/me?tab=profile" as Route;
   const hallsRoute = HALLS_TAB_HREF;
 
@@ -356,7 +360,7 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
           ? "Not connected"
           : `${walletCount} verified ${walletCount === 1 ? "link" : "links"}`,
       ctaLabel: walletCount > 0 ? "Manage →" : "Connect →",
-      href: settingsRoute,
+      href: accountRoute,
     },
     {
       label: "GitHub",
@@ -365,7 +369,7 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
         ? `@${verifications.github_username ?? "connected"}`
         : "Not connected",
       ctaLabel: verifications.github_verified ? "Manage →" : "Connect →",
-      href: settingsRoute,
+      href: accountRoute,
     },
     {
       label: "X",
@@ -374,7 +378,7 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
         ? `@${verifications.x_username ?? "connected"}`
         : "Not connected",
       ctaLabel: verifications.x_verified ? "Manage →" : "Connect →",
-      href: settingsRoute,
+      href: accountRoute,
     },
     {
       label: "Profile",
@@ -404,7 +408,7 @@ function VerifiedIdentityBlock({ profile }: { profile: MemberProfile }) {
         recurring check, no expiry. Adding more strengthens your
         standing, but nothing here is on a schedule.
       </p>
-      <ul className="flex flex-col">
+      <ul className="bcc-panel flex flex-col px-4 py-1">
         {rows.map((row) => (
           <li
             key={row.label}
@@ -445,9 +449,9 @@ function OnTheFloorBlock({ profile }: { profile: MemberProfile }) {
     link?: { href: Route; label: string };
   }> = [
     {
-      label: "Blog posts",
+      label: "Articles",
       value: counts.blog_posts_written,
-      link: { href: blogRoute, label: "Open your blog →" },
+      link: { href: blogRoute, label: "Open your articles →" },
     },
     {
       label: "Reviews written",
@@ -601,8 +605,9 @@ function RankProgressBlock({
         </div>
       )}
 
-      {/* Five category bars — server-scored, rendered verbatim. */}
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Five category bars — server-scored, rendered verbatim. The boxes wrap
+          by the room this column has, so the longest word stays inside its box. */}
+      <ul className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         {CATEGORY_ORDER.map((key) => {
           const cat = progression.categories[key];
           if (cat === undefined) {
@@ -611,7 +616,7 @@ function RankProgressBlock({
             return null;
           }
           return (
-            <li key={key} className="bcc-panel flex flex-col gap-2 p-4">
+            <li key={key} className="bcc-panel flex flex-col gap-2 p-4 sm:flex-1 sm:basis-44">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="bcc-mono text-[10px] tracking-[0.2em] text-bcc-text-secondary">
                   {key.toUpperCase()}
@@ -676,7 +681,7 @@ function RequirementsBlock({
 
   return (
     <div className="flex flex-col gap-5">
-      <ul className="flex flex-col">
+      <ul className="bcc-panel flex flex-col px-4 py-1">
         {countRows.map((row) => (
           <li
             key={row.label}
@@ -834,7 +839,9 @@ function pausedPrivilegeLabel(slug: string): string {
 // ──────────────────────────────────────────────────────────────────────
 
 function ReadinessBlock({ readiness }: { readiness: MemberReadiness }) {
-  const settingsRoute = "/u/me?tab=profile" as Route;
+  const profileEditRoute = "/u/me?tab=profile" as Route;
+  // Email and wallets are on the Account tab.
+  const accountRoute = "/u/me?tab=account" as Route;
   const floorRoute = "/" as Route;
 
   const rows: Array<{
@@ -851,7 +858,7 @@ function ReadinessBlock({ readiness }: { readiness: MemberReadiness }) {
         : "Add a photo and a few details",
       cta: readiness.profile_setup
         ? null
-        : { href: settingsRoute, label: "Complete →" },
+        : { href: profileEditRoute, label: "Complete →" },
     },
     {
       label: "Identity",
@@ -861,7 +868,7 @@ function ReadinessBlock({ readiness }: { readiness: MemberReadiness }) {
         : "Verify your email or connect a wallet",
       cta: readiness.verified_identity
         ? null
-        : { href: settingsRoute, label: "Verify →" },
+        : { href: accountRoute, label: "Verify →" },
     },
     {
       label: "First contribution",
@@ -882,7 +889,7 @@ function ReadinessBlock({ readiness }: { readiness: MemberReadiness }) {
         the floor reads before it&rsquo;s awarded — each is a one-time
         step, in any order.
       </p>
-      <ul className="flex flex-col">
+      <ul className="bcc-panel flex flex-col px-4 py-1">
         {rows.map((row) => (
           <li
             key={row.label}

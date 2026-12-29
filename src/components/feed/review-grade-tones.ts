@@ -1,5 +1,5 @@
 /**
- * A review grade's chip label and accent colour: Trust, Neutral, Caution.
+ * A review grade's chip label and accent colour: Trust, Caution.
  *
  * Shared by the feed's review body and the landing page's reputation ledger,
  * so the two never drift. This module has no "use client" on purpose: the
@@ -9,10 +9,7 @@
  * The grade itself is server-resolved (contract §4.36, and the review
  * view-models); this only names the tone it is shown in.
  *
- * The marks match the review composer's (`REVIEW_GRADE_OPTIONS`). NEUTRAL
- * was `--blueprint` here, the theme-blind #0f1e3c navy that the composer
- * already dropped: 1.09:1 on the dark theme's panels, so a neutral review
- * chip was all but invisible in the dark feed.
+ * The marks match the review composer's (`REVIEW_GRADE_OPTIONS`).
  */
 
 export interface ReviewGradeTone {
@@ -22,7 +19,6 @@ export interface ReviewGradeTone {
 
 const TONES = new Map<string, ReviewGradeTone>([
   ["trust",   { label: "TRUST",   accent: "var(--verified)" }],
-  ["neutral", { label: "NEUTRAL", accent: "var(--bcc-text-secondary)" }],
   ["caution", { label: "CAUTION", accent: "var(--bcc-text-safety)" }],
 ]);
 

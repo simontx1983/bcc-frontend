@@ -57,7 +57,8 @@ const EMOJI_SLUG = "perseverance-%f0%9f%87%a9%f0%9f%87%aa-juno-9dgnc2";
 
 describe("profile addresses with no page behind them", () => {
   it.each([
-    ["/u/anvil/blog", "/u/anvil/blogs"],
+    ["/u/anvil/blog", "/u/anvil/articles"],
+    ["/u/anvil/blogs", "/u/anvil/articles"],
     ["/u/anvil/watching", "/u/anvil"],
     ["/u/anvil/disputes", "/u/anvil"],
     ["/u/anvil/network", "/u/anvil"],
@@ -67,21 +68,57 @@ describe("profile addresses with no page behind them", () => {
     expect(forward(from)).toMatchObject({ pathname: to, query: {} });
   });
 
+  it("moves the old Blogs addresses for good, in one hop", () => {
+    for (const from of ["/u/anvil/blog", "/u/anvil/blogs"]) {
+      const row = ROUTE_MOVES.find((move) => getPathMatch(move.source)(from) !== false);
+      expect(row?.permanent, from).toBe(true);
+      expect(forward(forward(from)?.pathname ?? ""), from).toBeNull();
+    }
+  });
+
+  it("opens the old About page as the profile's tab, for good", () => {
+    expect(forward("/u/anvil/about")).toMatchObject({ pathname: "/u/anvil", query: { tab: "about" } });
+    expect(ROUTE_MOVES.find((move) => move.source === "/u/:handle/about")?.permanent).toBe(true);
+  });
+
   it("leaves the real profile pages and the member's own pages alone", () => {
     for (const path of [
-      "/u/anvil", "/u/anvil/blogs", "/u/anvil/reviews", "/u/anvil/about", "/u/anvil/about/edit",
-      "/u/anvil/post/abc", "/u/blog", "/u/activity", "/watching", "/disputes",
+      "/u/anvil", "/u/anvil/articles", "/u/anvil/reviews", "/u/anvil/about/edit",
+      "/u/anvil/post/abc", "/u/blog", "/u/activity", "/u/blogs", "/articles", "/watching", "/disputes",
     ]) {
       expect(forward(path), path).toBeNull();
     }
   });
 
-  it.each(["(main)/(app)/u/[handle]/page.tsx", "(main)/(app)/u/[handle]/blogs/page.tsx"])(
+  it.each(["(main)/(app)/u/[handle]/page.tsx", "(main)/(app)/u/[handle]/articles/page.tsx"])(
     "the destination %s exists",
     (file) => {
       expect(existsSync(resolve(APP, file))).toBe(true);
     },
   );
+});
+
+describe("Kujira Hall, now Rujira Hall", () => {
+  const HALL = "/communities/rujira-hall";
+  it.each([
+    ["/communities/kujira-hall", HALL],
+    ["/communities/kujira-hall/about", `${HALL}/about`],
+    ["/communities/kujira-hall/members", `${HALL}/members`],
+    ["/halls/kujira-hall", HALL],
+    ["/groups/kujira-hall", HALL],
+    ["/groups/kujira-hall/members", HALL],
+  ])("%s → %s, for good and in one hop", (from, to) => {
+    expect(forward(from)).toMatchObject({ pathname: to, query: {} });
+    expect(ROUTE_MOVES.find((move) => getPathMatch(move.source)(from) !== false)?.permanent).toBe(true);
+    expect(forward(to)).toBeNull();
+  });
+
+  it("keeps what follows the address, and touches no other Hall", () => {
+    expect(forward("/communities/kujira-hall", { utm: "x" })).toMatchObject({ pathname: HALL });
+    expect(forward("/halls/akash-hall")).toMatchObject({ pathname: "/communities/akash-hall" });
+    expect(forward("/communities/kujira-hall-2")).toBeNull();
+    expect(forward("/communities/akash-hall/about")).toBeNull();
+  });
 });
 
 describe("old WordPress addresses", () => {

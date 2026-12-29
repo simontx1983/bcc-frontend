@@ -30,7 +30,7 @@ import { getFeedItemById } from "@/lib/api/feed-endpoints";
 import { buildPostMetadata } from "@/lib/og/post-metadata";
 import { BccApiError } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
-import { blogPostingForFeedItem } from "@/lib/seo/site-jsonld";
+import { articleBreadcrumbs, blogPostingForFeedItem } from "@/lib/seo/site-jsonld";
 
 interface PageProps {
   params: Promise<{ handle: string; shortcode: string }>;
@@ -88,6 +88,7 @@ export default async function PostByShortcodePage({ params, searchParams }: Page
     <div className="mx-auto max-w-2xl px-2 py-4 sm:px-0">
       <PostBackButton />
       <StructuredData graph={blogPostingForFeedItem(appOrigin(), item, `/u/${encodeURIComponent(handle)}/post/${encodeURIComponent(shortcode)}`)} />
+      <StructuredData graph={articleBreadcrumbs(appOrigin(), item, `/u/${encodeURIComponent(handle)}/post/${encodeURIComponent(shortcode)}`)} />
       <PostRailRegistrar author={item.author} feedId={item.id} />
       <PostDetail item={item} focusComposer={intent === "comment"} />
     </div>

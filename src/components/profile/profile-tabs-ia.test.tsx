@@ -40,6 +40,7 @@ function stub(testId: string) {
 }
 
 vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({ CardReviewsPanel: stub("panel-reviews") }));
+vi.mock("./panels/AboutPanel", () => ({ AboutPanel: stub("panel-about") }));
 vi.mock("./panels/ActivityPanel", () => ({ ActivityPanel: stub("panel-activity") }));
 vi.mock("./panels/BackingPanel", () => ({ BackingPanel: stub("panel-backing") }));
 vi.mock("./panels/DisputesPanel", () => ({ DisputesPanel: stub("panel-disputes") }));
@@ -138,13 +139,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the parent strip", () => {
-  it("gives an owner FIVE groups, not eleven tabs", () => {
+  it("gives an owner SIX groups, not eleven tabs", () => {
     renderTabs({ isOwner: true });
-    expect(parentTabs()).toHaveLength(5);
-    // Dev note 31 (Figma Handoff v1): Activity first; My Profile after the
+    expect(parentTabs()).toHaveLength(6);
+    // Dev note 31 (Figma Handoff v1): Activity first; About after it; My Profile after the
     // public groups.
     expect(parentLabels()).toEqual([
       "Activity",
+      "About",
       "Reputation",
       "Network",
       "Content",
@@ -152,10 +154,10 @@ describe("the parent strip", () => {
     ]);
   });
 
-  it("gives a visitor FOUR — My Profile is the only owner-only group", () => {
+  it("gives a visitor FIVE — My Profile is the only owner-only group", () => {
     renderTabs({ isOwner: false });
-    expect(parentTabs()).toHaveLength(4);
-    expect(parentLabels()).toEqual(["Activity", "Reputation", "Network", "Content"]);
+    expect(parentTabs()).toHaveLength(5);
+    expect(parentLabels()).toEqual(["Activity", "About", "Reputation", "Network", "Content"]);
   });
 
   it("does not list any LEAF as a top-level tab", () => {
@@ -166,7 +168,7 @@ describe("the parent strip", () => {
       "Privacy", "Notifications", "Communities", "Showcase", "Account", "Blocks", "Details",
       // content/reputation/network leaves
       "Supporters", "Reviews Received", "Reviews Written", "Disputes",
-      "Standing", "Reliability", "Watchers", "Watching", "Groups", "Photos", "Blog",
+      "Standing", "Reliability", "Watchers", "Watching", "Groups", "Photos", "Articles",
     ]) {
       expect(labels, `${leaf} should be a leaf, not a group`).not.toContain(leaf);
     }

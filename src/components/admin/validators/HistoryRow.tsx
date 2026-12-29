@@ -8,6 +8,9 @@
  * key.
  */
 
+import type { Route } from "next";
+import Link from "next/link";
+
 import { AdminField } from "@/components/admin/validators/AdminField";
 import { AdminUserChip } from "@/components/admin/validators/AdminUserChip";
 import { EvidenceNote, EvidenceRef } from "@/components/admin/validators/Evidence";
@@ -21,10 +24,9 @@ import type {
   ValidatorRelationshipHistoryItem,
   ValidatorRelationshipSnapshot,
 } from "@/lib/api/types";
+import { DELETED_ACCOUNT_COPY } from "@/lib/copy";
 import { formatAbsoluteDateTime } from "@/lib/format";
 
-/** The subject's account no longer exists (e.g. after `account_deleted`). */
-export const DELETED_ACCOUNT_COPY = "Deleted account";
 /** No person acted: the re-verify sweep, an expired step-up or invite, a wallet-proof supersede. */
 export const SYSTEM_ACTOR_COPY = "System";
 
@@ -52,9 +54,11 @@ function methodText(snapshot: ValidatorRelationshipSnapshot): string {
 export interface HistoryRowProps {
   item: ValidatorRelationshipHistoryItem;
   onCopyRef: (ref: string) => void;
+  /** Link the title to the page's own admin view. Off on that view itself. */
+  linkPage?: boolean;
 }
 
-export function HistoryRow({ item, onCopyRef }: HistoryRowProps) {
+export function HistoryRow({ item, onCopyRef, linkPage = false }: HistoryRowProps) {
   const when = formatAbsoluteDateTime(item.created_at);
   const note = item.evidence_note ?? "";
   const ref = item.evidence_ref ?? "";
@@ -69,7 +73,17 @@ export function HistoryRow({ item, onCopyRef }: HistoryRowProps) {
             {labelFor(ACTION_LABEL, item.action).toUpperCase()}
           </span>
           <span className="bcc-stencil min-w-0 break-words text-lg text-bcc-text">
-            {item.page.title}
+            {/* An event without a page has id 0. */}
+            {linkPage && item.page.page_id > 0 ? (
+              <Link
+                href={`/admin/validators/${item.page.page_id}` as Route}
+                className="hover:underline"
+              >
+                {item.page.title}
+              </Link>
+            ) : (
+              item.page.title
+            )}
           </span>
           <span className="bcc-mono text-[10px] text-bcc-text-secondary">
             page #{item.page.page_id}
