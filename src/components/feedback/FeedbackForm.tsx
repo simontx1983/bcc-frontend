@@ -291,7 +291,6 @@ function Refusal({ error }: { error: Error }) {
   return humanizeCode(
     error,
     {
-      bcc_unauthorized: FEEDBACK_COPY.signedOut,
       bcc_rate_limited: reason === "feedback_daily_limit" ? FEEDBACK_COPY.dailyLimit : FEEDBACK_COPY.tooFast,
     },
     FEEDBACK_COPY.failed,

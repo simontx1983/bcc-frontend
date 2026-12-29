@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
   badges: undefined as Record<string, unknown> | undefined,
   teamsEntry: true,
   asked: [] as boolean[],
+  profile: undefined as { display_name: string } | undefined,
 }));
 
 vi.mock("next-auth/react", () => ({
@@ -59,7 +60,7 @@ vi.mock("@/hooks/useBadges", () => ({
     unregisterOpenThread: () => {},
   }),
 }));
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: state.profile }) }));
 // The entry hook is tested on its own (useValidatorTeamsEntry.test.tsx);
 // here it answers `teamsEntry` and records whether it was asked to look.
 vi.mock("@/hooks/useValidatorTeamsEntry", () => ({
@@ -68,7 +69,9 @@ vi.mock("@/hooks/useValidatorTeamsEntry", () => ({
     return enabled && state.teamsEntry;
   },
 }));
-vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
+vi.mock("@/components/identity/Avatar", () => ({
+  Avatar: ({ displayName }: { displayName?: string | null }) => <i data-testid="avatar-name">{displayName ?? ""}</i>,
+}));
 vi.mock("@/components/messages/ConversationsPanel", () => ({ ConversationsPanel: () => null }));
 vi.mock("@/components/notifications/NotificationsPanel", () => ({ NotificationsPanel: () => null }));
 vi.mock("@/components/search/GlobalSearch", () => ({ GlobalSearch: () => null }));
@@ -94,10 +97,26 @@ afterEach(() => {
   state.badges = undefined;
   state.teamsEntry = true;
   state.asked = [];
+  state.profile = undefined;
 });
 
 const avatar = () => screen.getByRole("button", { name: /^User menu/ });
 const menuLabels = () => screen.getAllByRole("menuitem").map((el) => el.textContent?.trim());
+
+describe("the name on the avatar", () => {
+  // The session keeps the name of the sign-in; the profile is read again
+  // after a rename.
+  it.each([
+    ["the profile's name, once it is there", { display_name: "New Name" }, "New Name"],
+    ["the sign-in's name while the profile loads", undefined, "Old Name"],
+    ["the sign-in's name when the profile has none", { display_name: " " }, "Old Name"],
+  ])("%s", (_case, profile, name) => {
+    state.session = { user: { handle: "welder", name: "Old Name" } };
+    state.profile = profile;
+    render(<SiteHeader />);
+    expect(screen.getByTestId("avatar-name").textContent).toBe(name);
+  });
+});
 
 describe("1. a guest's header", () => {
   it("Sign In and Sign Up, both 44px targets, and no avatar", () => {

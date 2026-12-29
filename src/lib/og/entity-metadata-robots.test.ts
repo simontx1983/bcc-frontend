@@ -12,6 +12,8 @@ import { BccApiError } from "@/lib/api/types";
 const getCardEntity = vi.hoisted(() => vi.fn());
 const onIndexableSite = vi.hoisted(() => vi.fn(() => true));
 vi.mock("@/lib/api/card-endpoints", () => ({ getCardEntity: (...a: unknown[]) => getCardEntity(...a) }));
+vi.mock("next-auth", () => ({ getServerSession: async () => null }));
+vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/lib/seo/indexing", () => ({ isIndexableEnvironment: onIndexableSite }));
 

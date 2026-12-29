@@ -33,8 +33,8 @@ export interface PersonGraphInput {
   name: string;
   /** Public handle, emitted as alternateName. */
   handle: string;
-  /** Plain-text public bio. Empty string means "absent". */
-  bio: string;
+  /** Plain-text public bio. Empty means "absent"; `null` is one the member keeps to themselves. Both are left out. */
+  bio: string | null;
   /** Absolute canonical profile URL. */
   canonicalUrl: string;
   /** Absolute public avatar URL, when one exists. */
@@ -58,7 +58,7 @@ export function buildPersonGraph(input: PersonGraphInput): Record<string, unknow
     person["alternateName"] = handle;
   }
 
-  const bio = input.bio.trim();
+  const bio = (input.bio ?? "").trim();
   if (bio !== "") {
     person["description"] = bio;
   }

@@ -926,7 +926,7 @@ export function SiteHeader() {
               <Avatar
                 avatarUrl={viewerProfile?.avatar_url}
                 handle={viewerHandle}
-                displayName={session?.user?.name}
+                displayName={viewerProfile?.display_name?.trim() || session?.user?.name}
                 size="sm"
                 ringColor="var(--bcc-accent)"
               />

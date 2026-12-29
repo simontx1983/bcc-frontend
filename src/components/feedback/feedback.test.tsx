@@ -212,6 +212,18 @@ describe("unsent text", () => {
     expect(box()).toHaveValue("Mine");
   });
 
+  it("of the next member starts with an empty form, not with the last member's thank-you", async () => {
+    const view = openWindow();
+    pick(/^The good/);
+    type("Mine");
+    press();
+    await screen.findByText("We got your feedback.");
+    viewer.scope = "8";
+    view.again();
+    await waitFor(() => expect(screen.queryByText("We got your feedback.")).toBeNull());
+    expect(box()).toHaveValue("");
+  });
+
   it("stays in the form while it is unclear who is signed in", () => {
     const view = openWindow();
     type("Mine");
@@ -238,7 +250,7 @@ describe("refusals", () => {
     ["too fast", refusal("bcc_rate_limited", 429, { reason_code: "feedback_too_fast" }), FEEDBACK_COPY.tooFast],
     ["the general limit", refusal("bcc_rate_limited", 429), FEEDBACK_COPY.tooFast],
     ["the daily limit", refusal("bcc_rate_limited", 429, { reason_code: "feedback_daily_limit" }), FEEDBACK_COPY.dailyLimit],
-    ["signed out", refusal("bcc_token_expired", 401), FEEDBACK_COPY.signedOut],
+    ["a sign-in that could not be renewed just now", refusal("bcc_token_expired", 401), FEEDBACK_COPY.failed],
   ])("%s: says so and keeps the text", async (_name, error, words) => {
     api.mockRejectedValue(error);
     openWindow();
