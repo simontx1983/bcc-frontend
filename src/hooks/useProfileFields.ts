@@ -106,8 +106,10 @@ export function useUpdateProfileFieldValue(
 
   return useMutation<ProfileField, BccApiError | Error, ValueMutationVars>({
     mutationKey: SAVE_KEY,
-    mutationFn: ({ key, value }) => patchProfileFieldValue(key, value),
-    onMutate: () => stopReading(queryClient),
+    mutationFn: async ({ key, value }) => {
+      await stopReading(queryClient);
+      return patchProfileFieldValue(key, value);
+    },
     onSettled: () => rereadAfterSaves(queryClient),
     onSuccess: (data) => {
       // `value` only. `data.visibility` is this request's own snapshot and
@@ -137,8 +139,10 @@ export function useUpdateProfileFieldVisibility(
 
   return useMutation<ProfileField, BccApiError | Error, VisibilityMutationVars>({
     mutationKey: SAVE_KEY,
-    mutationFn: ({ key, visibility }) => patchProfileFieldVisibility(key, visibility),
-    onMutate: () => stopReading(queryClient),
+    mutationFn: async ({ key, visibility }) => {
+      await stopReading(queryClient);
+      return patchProfileFieldVisibility(key, visibility);
+    },
     onSettled: () => rereadAfterSaves(queryClient),
     onSuccess: (data) => {
       // `visibility` only — mirror of the value hook above.

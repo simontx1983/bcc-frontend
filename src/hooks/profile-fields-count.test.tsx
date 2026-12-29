@@ -88,7 +88,11 @@ it("a save stops a read under way, so its older answer can't put anything back",
     page.current.visibility.mutate({ key: "trade", visibility: "public" });
   });
   await waitFor(() => expect(page.current.visibility.isSuccess).toBe(true));
-  await act(async () => late.resolve(old));
+  await act(async () => {
+    late.resolve(old);
+    // A drawing of its own, so an answer that is let through would show here.
+    await new Promise((done) => setTimeout(done, 20));
+  });
   expect(page.current.list.data?.fields[0]).toMatchObject({ value: "Welder", visibility: "public" });
 
   await act(async () => slow.resolve());
