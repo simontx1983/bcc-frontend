@@ -131,9 +131,9 @@ function ResetPasswordContent() {
       // Saved. From here on nothing may read as a failed reset. "loading"
       // counts as signed in: signing out a visitor who isn't does no harm.
       if (status !== "unauthenticated") {
-        // Parked too: "Almost signed out" reads it for its second try.
+        // Parked, so that the second try of "Almost signed out" has it too.
         setPendingAuthNotice("password-reset", PENDING_NOTICE_TTL_MS);
-        await endSession("user", { notice: "password-reset", callbackUrl: "/login" });
+        await endSession("user", { callbackUrl: "/login" });
         return;
       }
       // A document load, not router.replace: /login shares the (auth)

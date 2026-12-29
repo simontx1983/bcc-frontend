@@ -101,11 +101,11 @@ export function DeleteAccountCard() {
       // The account is gone, but this browser still holds its sign-in, its
       // cached pages and drafts, and so does every other open tab. The
       // ordinary sign-out hides and clears them before the front page loads
-      // and tells the other tabs. Parked as well as passed: when the sign-out
-      // can't finish at once, "Almost signed out" offers a second try, and
-      // that one reads the parked notice.
+      // and tells the other tabs. The notice is parked, not passed: when the
+      // sign-out can't finish at once, "Almost signed out" offers a second
+      // try, and that one reads the parked notice too.
       setPendingAuthNotice("account-deleted", PENDING_NOTICE_TTL_MS);
-      void endSession("user", { notice: "account-deleted" });
+      void endSession("user");
     },
     onError: (err) => {
       firedRef.current = false;

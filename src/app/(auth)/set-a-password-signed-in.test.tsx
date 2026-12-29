@@ -157,6 +157,11 @@ describe("/reset-password", () => {
     );
     expect(screen.getByRole("link", { name: "Request a new link" })).toHaveAttribute("href", "/forgot-password");
 
+    fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "another-one-9" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set new password" }));
+    expect(await screen.findByText("Passwords don't match.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Request a new link" })).toBeNull();
+
     save();
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Too many attempts. Try again later."));
     expect(screen.queryByRole("link", { name: "Request a new link" })).toBeNull();
