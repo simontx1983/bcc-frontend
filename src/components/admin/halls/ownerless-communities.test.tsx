@@ -343,15 +343,20 @@ describe("the appointment", () => {
     expect(api.appoint).not.toHaveBeenCalled();
   });
 
-  it("a wrong password empties the field and stays; a second try goes through", async () => {
+  // The project owner approved these words.
+  it.each([
+    ["password", "That password isn't right."],
+    ["password_unknown", 'That password isn\'t right. If you never set one, use "Forgot password" on the sign-in page.'],
+    ["password_not_set", 'Your account has no password yet. Set one in Settings, or with "Forgot password" on the sign-in page, then try again.'],
+  ])("a refused password (%s) empties the field and stays; a second try goes through", async (reason, sentence) => {
     api.list.mockResolvedValue(page([community(1)]));
     api.appoint
-      .mockRejectedValueOnce(apiError("bcc_step_up_failed", 403, { reason: "password" }))
+      .mockRejectedValueOnce(apiError("bcc_step_up_failed", 403, { reason }))
       .mockResolvedValueOnce(done());
     renderSection();
     const dialog = await toConfirm();
     confirm(dialog, "nope");
-    expect(await within(dialog).findByText(OWNER_COPY.wrongPassword)).toBeTruthy();
+    expect(await within(dialog).findByText(sentence)).toBeTruthy();
     const field = within(dialog).getByLabelText(OWNER_COPY.passwordLabel) as HTMLInputElement;
     expect(field.value).toBe("");
     expect(document.activeElement).toBe(field);
@@ -390,6 +395,8 @@ describe("appointFailure", () => {
     ["bcc_invalid_request", 400, "invalid_value", "member", OWNER_COPY.pickMember],
     ["bcc_invalid_request", 400, "kind_not_supported", "reload", OWNER_COPY.kindNotSupported],
     ["bcc_invalid_request", 400, undefined, "stay", OWNER_COPY.rejected],
+    // A confirmation refused for a reason this build doesn't know.
+    ["bcc_step_up_failed", 403, "something_new", "stay", OWNER_COPY.rejected],
     ["bcc_forbidden", 403, "receiver_ineligible", "member", OWNER_COPY.ineligible],
     ["bcc_forbidden", 403, undefined, "stay", OWNER_COPY.denied],
     ["rest_forbidden", 403, undefined, "stay", OWNER_COPY.denied],

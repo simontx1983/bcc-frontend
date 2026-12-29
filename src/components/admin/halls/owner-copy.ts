@@ -6,13 +6,13 @@
  * server's message.
  */
 
+import { passwordRefusalCopy } from "@/components/admin/password-refusal";
 import {
   conflictReason,
   invalidReason,
   isAdminDenial,
   isAdminIdNotFound,
   isAdminToolUnavailable,
-  stepUpFailureReason,
 } from "@/lib/api/admin-errors";
 import { isCode } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
@@ -51,7 +51,6 @@ export const OWNER_COPY = {
   notAdministrator: "Only an administrator can own a Hall. Choose someone else.",
   ineligible: "This member can't receive a community right now. Choose someone else.",
   kindNotSupported: "This kind of community can't get an owner here.",
-  wrongPassword: "That password isn't right.",
   hasOwner: "This community has an owner now, so nothing was changed.",
   severalOwners: "More than one member is marked as the owner here; tell an engineer.",
   otherMember: "An earlier appointment for another member isn't finished. The list shows for whom.",
@@ -134,10 +133,7 @@ export function appointFailure(err: unknown): AppointFailure {
   if (isAdminDenial(err)) return stay(OWNER_COPY.denied);
   if (isAdminToolUnavailable(err)) return stay(OWNER_COPY.toolUnavailable);
   if (isCode(err, "bcc_step_up_failed")) {
-    return stay(
-      stepUpFailureReason(err) === "password" ? OWNER_COPY.wrongPassword : OWNER_COPY.rejected,
-      true,
-    );
+    return stay(passwordRefusalCopy(err) ?? OWNER_COPY.rejected, true);
   }
   if (isCode(err, "bcc_invalid_request")) {
     switch (invalidReason(err)) {
