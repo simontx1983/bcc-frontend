@@ -16,6 +16,7 @@ import { PostHelpfulButton } from "@/components/feed/HelpfulButton";
 import { hasEngagementControls } from "@/components/feed/postBody";
 import { ReactionRail } from "@/components/feed/ReactionRail";
 import { ShareButton } from "@/components/feed/ShareButton";
+import { mayTakePart } from "@/components/feed/takePart";
 import { formatRelativeTime } from "@/lib/format";
 import type { FeedItem } from "@/lib/api/types";
 
@@ -67,6 +68,9 @@ export function PostActionBar({
   // populated. See `KINDS_WITHOUT_ENGAGEMENT` for why a reaction grammar
   // cannot express this and why the server half is not sufficient alone.
   const showEngagement = hasEngagementControls(item.post_kind);
+  // Asked here, so the card, the post page and the photo view agree. Only the
+  // reactions go off: Comment opens the post, and Share stays.
+  const canReact = canInteract && mayTakePart(item);
 
   return (
     <footer className={"flex flex-wrap items-center gap-x-3 gap-y-1" + (topBorder ? " border-t border-[var(--bcc-border)] pt-2" : "")}>
@@ -77,8 +81,8 @@ export function PostActionBar({
           hand, comments, Share, then the time pinned right. Helpful used
           to sit behind a divider at the end of the row; it now reads as
           the second action, so the divider is gone with it. */}
-      {showEngagement && <ReactionRail item={item} canInteract={canInteract} />}
-      {showEngagement && <PostHelpfulButton item={item} canInteract={canInteract} />}
+      {showEngagement && <ReactionRail item={item} canInteract={canReact} />}
+      {showEngagement && <PostHelpfulButton item={item} canInteract={canReact} />}
       <ActionRailButton
         icon={<ReplyIcon />}
         label="Comment"
