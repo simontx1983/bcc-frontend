@@ -247,7 +247,7 @@ function buildUrl(path: string): string {
   return `${clientEnv.BCC_API_URL}/wp-json/bcc/v1/${trimmed}`;
 }
 
-function isErrorEnvelope(value: unknown): value is ApiErrorBody {
+export function isErrorEnvelope(value: unknown): value is ApiErrorBody {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
   if (typeof v["error"] !== "object" || v["error"] === null) return false;
@@ -296,6 +296,7 @@ import {
   supersedingBearer,
 } from "@/lib/auth/current-bearer";
 import { discardToken } from "@/lib/auth/discard-token";
+import { getEstablishedViewer } from "@/lib/auth/session-identity";
 import { signOutStartedSince, withSessionLock } from "@/lib/auth/session-lock";
 import { updateSessionBearer, updateSessionBearerUnderLock } from "@/lib/auth/session-update";
 import {
@@ -335,10 +336,15 @@ import {
  * A 401 on a request that carried NO token is an endpoint-specific
  * denial and never touches the session. And a protected request is never
  * retried with a token the server has already refused.
+ *
+ * `onlyAsShownMember` is for text a member typed: it is sent only when the
+ * sign-in read for this request belongs to the member this tab shows. The
+ * browser can be signed in as somebody else before this tab is told; then
+ * nothing goes out and the call ends with `StaleViewerError`.
  */
 export async function bccFetchAsClient<T>(
   path: string,
-  options: Omit<RequestOptions, "token"> = {}
+  options: Omit<RequestOptions, "token"> & { onlyAsShownMember?: true } = {}
 ): Promise<T> {
   if (typeof window === "undefined") {
     throw new Error(
@@ -355,7 +361,7 @@ export async function bccFetchAsClient<T>(
   // reactive path below asked again with a token just refused or just
   // minted, doubling the load on a rate-limited endpoint.
   const { token: sessionToken, epoch: epochAtDispatch, renewed: refreshAttempted } =
-    await bearerForRequest();
+    await bearerForRequest(options);
   const hadSessionToken = sessionToken !== null;
   let effectiveToken = sessionToken;
 
@@ -483,8 +489,13 @@ export async function bccFetchAsClient<T>(
  * It THROWS rather than answering "no token" for a member whose sign-in
  * could not be renewed. Sent without one, the request would be answered as
  * for a guest.
+ *
+ * With `onlyAsShownMember` it also throws, before anything is sent or
+ * renewed, when the session belongs to another member than this tab shows.
  */
-export async function bearerForRequest(): Promise<{
+export async function bearerForRequest(
+  { onlyAsShownMember }: { onlyAsShownMember?: true } = {},
+): Promise<{
   token: string | null;
   epoch: number;
   renewed: boolean;
@@ -492,8 +503,18 @@ export async function bearerForRequest(): Promise<{
   // Before the session is read, so an answer from before a change of viewer
   // counts as the previous viewer's.
   const epoch = currentViewerEpoch();
+  // Also read before the wait: the tab may be told of the new member during it.
+  const shownMember = getEstablishedViewer();
 
   const session = await getSession();
+  if (
+    onlyAsShownMember === true &&
+    session !== null &&
+    shownMember !== null &&
+    session.user.id !== shownMember
+  ) {
+    throw new StaleViewerError("reading the session");
+  }
   const live = tokenFromSession(session);
   const ended = session?.bccEndedToken;
   const canRenew = typeof ended === "string" && ended !== "" ? ended : null;
@@ -1018,7 +1039,7 @@ export async function bccSearchFetchAsClient<T>(
   return parsed as T;
 }
 
-function isLegacyWpError(
+export function isLegacyWpError(
   value: unknown
 ): value is { code: string; message: string; data: { status: number } } {
   if (typeof value !== "object" || value === null) return false;

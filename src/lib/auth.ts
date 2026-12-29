@@ -56,7 +56,6 @@ import {
   type ProviderHandoff,
 } from "@/lib/auth/provider-token-handoff";
 import { clientEnv, serverEnv } from "@/lib/env";
-import { publicDisplayNameOrEmpty } from "@/lib/format";
 import type { ApiSuccess, AuthTokenResponse } from "@/lib/api/types";
 import type { OAuthHandleRequiredResponse } from "@/lib/api/auth-endpoints";
 
@@ -281,6 +280,9 @@ export async function handOffToCompleteProfile(handoff: ProviderHandoff): Promis
  * Called from the `signIn` and `jwt` callbacks. Returns AuthTokenResponse
  * for existing users or OAuthHandleRequiredResponse for new users.
  *
+ * The provider's own name for the person is not sent: a member's name here
+ * is the one they type at sign-up, or their handle.
+ *
  * Server-side only; uses the WP REST base URL directly (no session cookie).
  */
 async function callBccOauth(body: {
@@ -288,7 +290,6 @@ async function callBccOauth(body: {
   provider_id: string;
   email: string;
   email_verified?: true;
-  display_name: string;
 }): Promise<AuthTokenResponse | OAuthHandleRequiredResponse> {
   // Signed server-to-server request. /auth/oauth trusts the OAuth identity
   // we assert (after NextAuth verified the provider token), so we prove we
@@ -566,7 +567,6 @@ export const authOptions: NextAuthOptions = {
           provider:     account.provider,
           provider_id:  account.providerAccountId,
           ...oauthBridgeEmail(account.provider, user.email, profile),
-          display_name: publicDisplayNameOrEmpty(user.name),
         });
 
         if ("status" in result && result.status === "handle_required") {
@@ -596,7 +596,6 @@ export const authOptions: NextAuthOptions = {
             provider:     account.provider,
             provider_id:  account.providerAccountId,
             ...oauthBridgeEmail(account.provider, user.email, profile),
-            display_name: publicDisplayNameOrEmpty(user.name),
           });
           if (!("status" in result)) {
             token.id              = String(result.user_id);

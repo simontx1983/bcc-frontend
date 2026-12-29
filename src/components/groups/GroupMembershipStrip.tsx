@@ -72,7 +72,7 @@ import type {
 } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { isAllowed, isSignInGate, reasonCode, unlockHint } from "@/lib/permissions";
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
 import { humanizeLinkError } from "@/lib/wallet/linkFlow";
 import { walletInstallUrl } from "@/lib/wallet/dispatch";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
@@ -96,11 +96,9 @@ interface GroupMembershipStripProps {
  * §4.7.3):
  *   - a holder, delegator or plain join answers it ONLY for a suspended
  *     account, so it says so;
- *   - a Hall join answers it for a suspended account, a Hall closed to
- *     open joining, AND a moderator's ban, with nothing in `error.data` to
- *     tell them apart. The Hall line is one that is true of all three
- *     (a suspended member used to be told the Hall "doesn't accept open
- *     membership").
+ *   - a Hall join answers it for a Hall closed to open joining AND a
+ *     moderator's ban, and one line here covers both. A suspended account
+ *     says so in `error.data`, and the helper answers that first.
  * A 409 means the server's state moved under the viewer; callers refresh
  * the page on it (`useMembershipHandlers`), so the line says it is showing
  * the latest. A leave refused with `bcc_permission_denied` is only ever
@@ -135,7 +133,7 @@ export function humanizeMembershipError(
             bcc_forbidden:
               noun === "Hall"
                 ? "You can't join this Hall right now."
-                : "Your account is suspended, so you can't join communities right now.",
+                : ACCOUNT_SUSPENDED_COPY,
             // Holder join: the ownership check could not run, or the write
             // failed. Fail-closed and retryable; never an eligibility answer.
             bcc_upstream_unavailable: "Couldn't confirm your membership just now. Nothing changed — try again.",
