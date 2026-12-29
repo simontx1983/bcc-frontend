@@ -56,8 +56,8 @@ describe("a focused element stops clear of the bars", () => {
   });
 });
 
-describe("the feed's sticky tabs", () => {
-  it("are marked, and what follows them leaves room for their height", () => {
+describe("the bars that stick under the header", () => {
+  it("the feed's tabs are marked, and what follows them leaves room for their height", () => {
     const tabs = read("src/components/feed/FeedTabs.tsx");
     expect(tabs).toMatch(/className="bcc-sticky-under-header sticky [^"]*" style=\{\{ top: "var\(--bcc-header-h\)" \}\}/);
     const room = RULES.find((r) => r.selector === ".bcc-sticky-under-header ~ *");
@@ -66,6 +66,18 @@ describe("the feed's sticky tabs", () => {
     expect(tabs).toContain("flex min-h-[44px] flex-1");
     expect(tabs).toMatch(/className="relative flex flex-wrap items-stretch gap-0\.5 rounded-full p-1"/);
     expect(px).toBeGreaterThanOrEqual(44 + 2 * 4 + 2);
+  });
+
+  it("the validator list's filter line is marked too, stays one line, and its room is enough", () => {
+    const page = read("src/app/(main)/(app)/explore/ValidatorDirectoryPage.tsx");
+    expect(page).toMatch(/<div className="bcc-sticky-under-header sticky top-\[var\(--bcc-header-h\)\] [^"]*\bborder-y\b/);
+    expect(page).toMatch(/<ActiveFiltersStrip [^>]*\/>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<div /);
+    // CLEAR ALL is its tallest part (44), the line's own `py-2`, and two borders.
+    expect(page).toContain('gap-3 px-4 py-2 sm:px-7">');
+    expect(page).toContain("min-h-[44px] shrink-0 text-bcc-text-safety");
+    const room = RULES.find((r) => r.selector === ".bcc-sticky-under-header ~ *");
+    const px = Number(/--bcc-sticky-bar-h:\s*(\d+)px/.exec(room?.body ?? "")?.[1]);
+    expect(px).toBeGreaterThanOrEqual(44 + 2 * 8 + 2);
   });
 
   it("the feed is the tabs' next neighbour, which is how it gets that room", () => {

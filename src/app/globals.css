@@ -698,7 +698,8 @@
     scroll-margin-top: calc(var(--bcc-header-h) + var(--bcc-sticky-bar-h, 0px) + 8px);
     scroll-margin-bottom: 8px;
   }
-  .bcc-sticky-under-header ~ * { --bcc-sticky-bar-h: 56px; }
+  /* The tallest of those bars: the validator list's filter line. */
+  .bcc-sticky-under-header ~ * { --bcc-sticky-bar-h: 62px; }
   @media (max-width: 767px), (max-width: 900px) and (orientation: landscape) {
     :where(.bcc-col-center) :focus-visible {
       scroll-margin-bottom: calc(var(--bcc-mobile-nav-total-h) + 8px);
