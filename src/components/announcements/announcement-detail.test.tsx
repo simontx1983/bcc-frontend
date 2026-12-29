@@ -32,6 +32,8 @@ vi.mock("next-auth/react", () => ({
   signOut: vi.fn(async () => undefined),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
@@ -93,6 +95,7 @@ function renderDetail(announcement: typeof PUBLISHED_ANNOUNCEMENT_DETAIL) {
     <QueryClientProvider client={client}>
       <AnnouncementDetailView
         announcement={announcement}
+        pageId={77}
         validatorName="Blacksmith Node"
         viewerAuthed
       />

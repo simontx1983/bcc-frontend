@@ -8378,6 +8378,17 @@ export interface AnnouncementDetail extends Announcement {
   capabilities: AnnouncementCapabilities;
 }
 
+/**
+ * What create, edit, publish, archive and pin answer: the row's id and stored
+ * state, and the PAGE's capabilities. Never the announcement itself, so it
+ * can't stand in for a read.
+ */
+export interface AnnouncementWriteResult {
+  id: number;
+  state: string;
+  capabilities: AnnouncementFeatureCapabilities;
+}
+
 /** §1.5 cursor envelope. */
 export interface AnnouncementListResponse {
   items: Announcement[];

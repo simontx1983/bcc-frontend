@@ -55,6 +55,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { PanelTitle } from "@/components/ui/PanelParts";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import { announcementWriteFailure } from "@/lib/announcements/write-copy";
 import { isAllowed, reasonCode } from "@/lib/permissions";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import {
@@ -64,11 +65,12 @@ import {
   useUpdateAnnouncement,
 } from "@/hooks/useAnnouncements";
 import type {
+  AnnouncementDetail,
   OwnerAnnouncementListItem,
   UpdateAnnouncementRequest,
 } from "@/lib/api/types";
 
-/** Copy keyed on `err.code`, never on `err.message`. */
+/** A failed READ. Keyed on `err.code`, never on `err.message`. */
 function managementFailureCopy(error: unknown): string {
   return humanizeCode(
     error,
@@ -289,24 +291,10 @@ function ManagementRow({
   kind: RowKind;
 }) {
   const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const editRef = useRef<HTMLButtonElement>(null);
   useFocusOpenerOnClose(editing, editRef);
-  const update = useUpdateAnnouncement(pageId, row.id);
   const publish = usePublishAnnouncement(pageId);
-
-  /*
-    The owner list does NOT carry `body` — measured: its row keys are
-    id, title, summary, status, capabilities, dates and counts, and that
-    is all. Only the detail view-model has the Markdown source.
-
-    So "reopen the draft" has to fetch detail, and only once the operator
-    asks to edit: prefetching every row's body would pull the full text
-    of every unpublished announcement on a page the operator may only be
-    glancing at. Until it arrives there is nothing honest to put in the
-    body field, so the form waits rather than opening empty — opening
-    empty would invite the operator to save over their own words.
-  */
-  const detail = useAnnouncement(row.id, pageId, { enabled: editing });
 
   // The row's OWN capability, as the server reported it. A page-level yes
   // authorises nothing here.
@@ -341,8 +329,6 @@ function ManagementRow({
   const publishDeniedReason = serverSentCanPublish
     ? reasonCode(row.capabilities, "can_publish")
     : null;
-
-  const actionError = update.error ?? publish.error;
 
   return (
     <div className="flex flex-col gap-2 pt-4">
@@ -404,7 +390,7 @@ function ManagementRow({
           type="button"
           onClick={() => setEditing(true)}
           aria-expanded={editing}
-          disabled={!canEdit || update.isPending || publish.isPending}
+          disabled={!canEdit || publish.isPending}
           className={BUTTON_ROLE.quiet}
           data-testid={`announcement-edit-${row.id}`}
         >
@@ -419,7 +405,7 @@ function ManagementRow({
             if (!canPublish) return;
             publish.mutate({ announcementId: row.id });
           }}
-          disabled={!canPublish || publish.isPending || update.isPending}
+          disabled={!canPublish || publish.isPending || saving}
           className={BUTTON_ROLE.quiet}
           title={canPublish ? undefined : publishDeniedCopy(publishDeniedReason)}
           data-testid={`announcement-publish-${row.id}`}
@@ -432,60 +418,116 @@ function ManagementRow({
         </button>
       </div>
 
-      {/* Typed failure, keyed on the code. The operator keeps the row and
-          is told what happened — never a silent no-op. */}
-      {actionError !== null && actionError !== undefined && (
+      {/* A failed publish, on the row it was pressed on. A failed save speaks
+          in the writing box, next to what was typed. */}
+      {publish.error !== null && (
         <p
           role="alert"
           className="text-bcc-text-secondary"
           style={{ fontSize: "13px" }}
           data-testid={`announcement-action-error-${row.id}`}
         >
-          {managementFailureCopy(actionError)}
+          {announcementWriteFailure("publish", publish.error)}
         </p>
       )}
 
-      {editing && detail.isPending && (
-        <p className="text-bcc-text-secondary" style={{ fontSize: "13px" }}>
-          Opening…
-        </p>
+      {editing && (
+        <EditBox
+          pageId={pageId}
+          announcementId={row.id}
+          scheduled={kind === "scheduled"}
+          onSaving={setSaving}
+          onClose={() => setEditing(false)}
+        />
       )}
+    </div>
+  );
+}
 
-      {editing && detail.isError && (
-        <p
-          role="alert"
-          className="text-bcc-text-secondary"
-          style={{ fontSize: "13px" }}
-          data-testid={`announcement-open-error-${row.id}`}
-        >
-          {managementFailureCopy(detail.error)}
-        </p>
-      )}
+/**
+ * The writing box for one unpublished row. Mounted per opening, so each one
+ * reads the row again and starts without the last one's refusal.
+ *
+ * The owner list does NOT carry `body` — measured: its row keys are id,
+ * title, summary, status, capabilities, dates and counts, and that is all.
+ * Only the detail view-model has the Markdown source.
+ *
+ * So "reopen the draft" has to fetch detail, and only once the operator asks
+ * to edit: prefetching every row's body would pull the full text of every
+ * unpublished announcement on a page the operator may only be glancing at.
+ * Until it arrives there is nothing honest to put in the body field, so the
+ * form waits rather than opening empty, or with the text of an earlier read —
+ * either would invite the operator to save over their own words.
+ */
+function EditBox({
+  pageId,
+  announcementId,
+  scheduled,
+  onSaving,
+  onClose,
+}: {
+  pageId: number;
+  announcementId: string;
+  scheduled: boolean;
+  /** PUBLISH stays off while a save runs. */
+  onSaving: (saving: boolean) => void;
+  onClose: () => void;
+}) {
+  const update = useUpdateAnnouncement(pageId, announcementId);
+  const detail = useAnnouncement(announcementId, pageId, { readAgain: true });
 
-      {editing && detail.data !== undefined && (
-        <div className="mt-2 border-t border-dashed border-bcc-border pt-5">
-          <AnnouncementComposer
-            variant={kind === "scheduled" ? "edit-scheduled" : "edit-draft"}
-            initial={{
-              title: row.title,
-              summary: row.summary,
-              body: detail.data.body,
-              commentsEnabled: row.comments_enabled,
-              ...(kind === "scheduled" && isoToLocalInput(row.published_at) !== undefined
-                ? { publishAtLocal: isoToLocalInput(row.published_at) as string }
-                : {}),
-            }}
-            canReopenDrafts
-            pending={update.isPending}
-            error={update.error}
-            onClose={() => setEditing(false)}
-            onSubmit={async (request) => {
-              await update.mutateAsync(request as UpdateAnnouncementRequest);
-              setEditing(false);
-            }}
-          />
-        </div>
-      )}
+  // What the fields open with: the first answer since this box was opened,
+  // kept. A later refresh, or its failure, must not take a half-typed text.
+  const [opened, setOpened] = useState<AnnouncementDetail | null>(null);
+  const answered = detail.isFetchedAfterMount && !detail.isFetching;
+  if (opened === null && answered && detail.isSuccess) setOpened(detail.data);
+
+  if (opened === null) {
+    return answered && detail.isError ? (
+      <p
+        role="alert"
+        className="text-bcc-text-secondary"
+        style={{ fontSize: "13px" }}
+        data-testid={`announcement-open-error-${announcementId}`}
+      >
+        {managementFailureCopy(detail.error)}
+      </p>
+    ) : (
+      <p className="text-bcc-text-secondary" style={{ fontSize: "13px" }}>
+        Opening…
+      </p>
+    );
+  }
+
+  const publishAtLocal = scheduled ? isoToLocalInput(opened.published_at) : undefined;
+
+  return (
+    <div className="mt-2 border-t border-dashed border-bcc-border pt-5">
+      <AnnouncementComposer
+        variant={scheduled ? "edit-scheduled" : "edit-draft"}
+        initial={{
+          title: opened.title,
+          summary: opened.summary,
+          body: opened.body,
+          commentsEnabled: opened.comments_enabled,
+          ...(publishAtLocal !== undefined ? { publishAtLocal } : {}),
+        }}
+        canReopenDrafts
+        pending={update.isPending}
+        error={update.error}
+        onClose={onClose}
+        onSubmit={async (request) => {
+          onSaving(true);
+          try {
+            await update.mutateAsync(request as UpdateAnnouncementRequest);
+            onClose();
+          } catch {
+            // `update.error` carries it into the open box. What was typed stays.
+          } finally {
+            onSaving(false);
+          }
+        }}
+      />
     </div>
   );
 }
