@@ -156,6 +156,49 @@ describe("which confirmation each account gets", () => {
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
     expect(screen.getByRole("button", { name: "Send code" })).toBeDisabled();
   });
+
+  describe("no password, no verified wallet, and the address isn't confirmed", () => {
+    const NOTE = /Your account has no password and no verified wallet to confirm with/;
+    const posture = (over: Record<string, unknown>) => {
+      walletsWith(false, []);
+      Object.assign((wallets.data as { recovery: object }).recovery, over);
+    };
+
+    it("confirming the email comes first, and the link leads to that card", () => {
+      posture({ email_confirmed: false });
+      const { container } = render(
+        <>
+          <AccountSection currentEmail="a@x.io" />
+          <DeleteAccountCard />
+        </>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /Delete my account/ }));
+      const notes = screen.getAllByText(NOTE);
+      expect(notes).toHaveLength(3);
+      for (const note of notes) {
+        expect(note).toHaveTextContent(
+          "Your account has no password and no verified wallet to confirm with. Confirm your email first, then set a password and come back.",
+        );
+        const target = note.querySelector("a")?.getAttribute("href") ?? "";
+        const card = container.querySelector(target);
+        expect(card).toHaveTextContent(/^Confirm your email/);
+        // A link within the page moves the focus only to something focusable.
+        expect(card).toHaveAttribute("tabindex", "-1");
+      }
+      expect(screen.queryByRole("link", { name: "Set a password" })).toBeNull();
+    });
+
+    it.each([
+      ["confirmed", { email_confirmed: true }],
+      ["nothing to confirm", { email_confirmed: null }],
+      ["an older server", {}],
+      ["a recovery email is on file", { email_confirmed: false, has_recovery_email: true }],
+    ])("%s: the way to a password, as before", (_name, over) => {
+      posture(over);
+      render(<AccountSection currentEmail="a@x.io" />);
+      expect(screen.getAllByText(NOTE)[0]).toHaveTextContent(/Set a password first, then come back\.$/);
+    });
+  });
 });
 
 describe("wallet-path errors, by code", () => {

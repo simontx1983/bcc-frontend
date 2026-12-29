@@ -6,6 +6,9 @@
 /** The server mails a 6-digit code (PendingEmailService, AuthSupport). */
 export const CODE_LENGTH = 6;
 
+/** The "Confirm your email" card, for links to it on the same page. */
+export const CONFIRM_EMAIL_ID = "confirm-email";
+
 export const textButtonClass =
   "bcc-mono inline-flex min-h-[44px] items-center px-1 py-2 text-[11px] tracking-[0.14em] text-bcc-text-secondary hover:text-bcc-text disabled:opacity-50";
 

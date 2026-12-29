@@ -12,7 +12,8 @@
  *     signature from one of the member's verified wallets, made at submit
  *     time over a challenge bound to this change (lib/wallet/confirmFlow).
  *   - `false` with no verified wallet: nothing can confirm here, so point
- *     at forgot-password, which sets a real password (D2).
+ *     at forgot-password, which sets a real password (D2). An address that
+ *     isn't confirmed yet comes first: "Confirm your email", same page.
  */
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,6 +21,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useState } from "react";
 
+import { CONFIRM_EMAIL_ID } from "@/components/settings/profile/account-card-parts";
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
 import type { AccountCredential } from "@/lib/api/account-endpoints";
 import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended } from "@/lib/api/errors";
@@ -39,7 +41,8 @@ export function useAccountConfirm(purpose: ConfirmPurpose) {
   const queryClient = useQueryClient();
   const wallets = useMyWallets();
   const verified = (wallets.data?.items ?? []).filter((w) => w.verified && w.wallet_type === "user");
-  const hasPassword = wallets.data?.recovery.has_password;
+  const recovery = wallets.data?.recovery;
+  const hasPassword = recovery?.has_password;
 
   // Unknown — still loading, a failed read, or an older backend — means the
   // password field, exactly as the contract treats `has_password: null`.
@@ -71,6 +74,8 @@ export function useAccountConfirm(purpose: ConfirmPurpose) {
 
   return {
     mode,
+    /** A real address on the account that was never confirmed. */
+    emailUnconfirmed: recovery?.email_confirmed === false && !recovery.has_recovery_email,
     password,
     setPassword,
     wallets: verified,
@@ -184,10 +189,21 @@ export function AccountConfirmField({
     return (
       <p role="note" className="bcc-mono text-[11px] text-bcc-text-secondary">
         Your account has no password and no verified wallet to confirm with.{" "}
-        <Link href={"/forgot-password" as Route} className="text-bcc-text underline">
-          Set a password
-        </Link>{" "}
-        first, then come back.
+        {confirm.emailUnconfirmed ? (
+          <>
+            <a href={`#${CONFIRM_EMAIL_ID}`} className="text-bcc-text underline">
+              Confirm your email
+            </a>{" "}
+            first, then set a password and come back.
+          </>
+        ) : (
+          <>
+            <Link href={"/forgot-password" as Route} className="text-bcc-text underline">
+              Set a password
+            </Link>{" "}
+            first, then come back.
+          </>
+        )}
       </p>
     );
   }

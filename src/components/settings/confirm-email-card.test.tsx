@@ -146,7 +146,9 @@ describe("sending the code", () => {
     await openCodeStep();
     expect(resendVerification).toHaveBeenCalledTimes(1);
     expect(resendVerification).toHaveBeenCalledWith(EMAIL);
-    expect(screen.getByText(`We sent a 6-digit code to ${EMAIL}. Enter it below to confirm.`)).toBeTruthy();
+    const sent = screen.getByText(`We sent a 6-digit code to ${EMAIL}. Enter it below to confirm.`);
+    // Links on the page still find the card in this step.
+    expect(sent.closest("section")).toHaveAttribute("id", "confirm-email");
     // Said BEFORE the member confirms.
     expect(screen.getByText("Confirming signs you out on your other devices.")).toBeTruthy();
     expect(verifyEmail).not.toHaveBeenCalled();

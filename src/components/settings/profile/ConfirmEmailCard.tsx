@@ -23,6 +23,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import {
   CODE_LENGTH,
+  CONFIRM_EMAIL_ID,
   Field,
   fieldClass,
   textButtonClass,
@@ -155,7 +156,7 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
 
   if (step === "code") {
     return (
-      <section className="bcc-panel p-5">
+      <section id={CONFIRM_EMAIL_ID} tabIndex={-1} className="bcc-panel scroll-mt-24 p-5">
         <h3 className="bcc-stencil text-lg text-bcc-text">Confirm your email</h3>
         <p id={helpId} className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
           We sent a 6-digit code to {currentEmail}. Enter it below to confirm.
@@ -222,7 +223,7 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
   }
 
   return (
-    <section className="bcc-panel p-5">
+    <section id={CONFIRM_EMAIL_ID} tabIndex={-1} className="bcc-panel scroll-mt-24 p-5">
       <h3 className="bcc-stencil text-lg text-bcc-text">Confirm your email</h3>
       <p id={helpId} className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
         Your email address isn&apos;t confirmed yet, so we don&apos;t send you notices about
