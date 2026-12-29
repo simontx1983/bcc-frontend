@@ -20,6 +20,7 @@ import { useId, useMemo, useState } from "react";
 
 import { BLOG_CHAIN_TAGS_MAX } from "@/lib/api/types";
 import { useBlogChainOptions } from "@/hooks/useBlogChainOptions";
+import { enterSendsNothing } from "@/lib/dom/enter-sends-nothing";
 
 export interface ChainTagsPickerProps {
   /** Chain slugs the writer has picked, in display order. */
@@ -109,6 +110,7 @@ export function ChainTagsPicker({ value, onChange, disabled = false }: ChainTags
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={enterSendsNothing}
             placeholder={
               query.isPending
                 ? "Loading chain list…"

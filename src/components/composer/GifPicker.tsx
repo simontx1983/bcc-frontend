@@ -28,6 +28,7 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useGiphySearch } from "@/hooks/useGiphySearch";
 import type { GiphyIntegrationConfig, GiphySearchResult } from "@/lib/api/types";
+import { enterSendsNothing } from "@/lib/dom/enter-sends-nothing";
 
 export interface GifPickerProps {
   config: GiphyIntegrationConfig;
@@ -62,6 +63,7 @@ export function GifPicker({ config, onSelect, onClose }: GifPickerProps) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={enterSendsNothing}
           placeholder="Search GIFs…"
           aria-label="Search GIFs"
           className="bcc-mono flex-1 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-1.5 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
