@@ -18,7 +18,7 @@ vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () 
 vi.mock("@/components/identity/MemberFollowButton", () => ({ MemberFollowButton: () => null }));
 
 import { AuthorCard } from "@/components/identity/AuthorCard";
-import type { ViewerAttestation } from "@/lib/api/types";
+import { BccApiError, type ViewerAttestation } from "@/lib/api/types";
 
 /** The viewer's vouch as the server has it. */
 let saved: number | null;
@@ -109,4 +109,18 @@ it("a card without a byline offers no vouch, whatever the profile says", async (
   openCard("a bare @mention");
   await screen.findByText("hello");
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+it.each([
+  ["bcc_attestation_ineligible", 403, { unlock_hint: "Verify a wallet first." }, "Verify a wallet first."],
+  ["bcc_attestation_fraud_blocked", 403, {}, "Your account is temporarily restricted from vouching."],
+  ["bcc_unavailable", 503, {}, "Couldn't update your vouch. Try again."],
+])("a refused vouch says why (%s) and the button stays as it was", async (code, status, data, words) => {
+  const message = "raw server prose";
+  api.cast.mockRejectedValueOnce(new BccApiError(code, message, status, { error: { code, message, status, data }, _meta: {} } as never));
+  openCard(null);
+  await screen.findByText("hello");
+  fireEvent.click(screen.getByRole("button", { name: OFF }));
+  expect(await screen.findByText(words)).toHaveAttribute("role", "status");
+  expect(screen.getByRole("button", { name: OFF })).toHaveAttribute("aria-pressed", "false");
 });
