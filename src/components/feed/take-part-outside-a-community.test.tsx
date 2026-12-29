@@ -100,6 +100,7 @@ describe.each(PLACES)("%s", (_place, ui) => {
     show(ui(post(OUTSIDER)));
 
     for (const button of [...stokes(), ...helpfuls()]) expect(button).toHaveProperty("disabled", true);
+    for (const button of stokes()) expect(button.className).toMatch(/(^| )opacity-60/);
     for (const name of [/share/i, /comments/i]) {
       for (const button of screen.getAllByRole("button", { name })) expect(button).toHaveProperty("disabled", false);
     }

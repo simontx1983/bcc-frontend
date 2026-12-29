@@ -173,7 +173,9 @@ export function ReactionRail({
         aria-pressed={hasStoked}
         aria-label={stokeAccessibleName(count)}
         title={hasStoked ? "Remove your stoke" : "Stoke"}
-        className={`${pillClass} disabled:cursor-not-allowed`}
+        // Faded like Helpful for a reader who may not react, and only then:
+        // a tap that is being saved must not make it blink.
+        className={`${pillClass} disabled:cursor-not-allowed${canInteract ? "" : " opacity-60"}`}
       >
         {flame}
         {label}
