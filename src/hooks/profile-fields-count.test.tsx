@@ -80,15 +80,19 @@ it("a save stops a read under way, so its older answer can't put anything back",
   await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2));
   const old = answer();
 
+  // Two saves: the visibility is saved at once, the other one is still under way.
   const slow = deferred<void>();
-  api.visibility.mockImplementation(async () => { saved.visibility = "public"; await slow.promise; return field(); });
-  act(() => page.current.visibility.mutate({ key: "trade", visibility: "public" }));
-  await waitFor(() => expect(api.visibility).toHaveBeenCalled());
-  await act(async () => slow.resolve());
+  api.value.mockImplementation(async (_key, value) => { await slow.promise; saved.value = value; return field(); });
+  act(() => {
+    page.current.value.mutate({ key: "trade", value: "Rigger" });
+    page.current.visibility.mutate({ key: "trade", visibility: "public" });
+  });
+  await waitFor(() => expect(page.current.visibility.isSuccess).toBe(true));
   await act(async () => late.resolve(old));
-
-  await waitFor(() => expect(api.read).toHaveBeenCalledTimes(3));
-  await waitFor(() => expect(page.current.list.isFetching).toBe(false));
   expect(page.current.list.data?.fields[0]).toMatchObject({ value: "Welder", visibility: "public" });
-  expect(page.current.list.data?.stats.filled).toBe(1);
+
+  await act(async () => slow.resolve());
+  await waitFor(() => expect(page.current.list.data?.stats.filled).toBe(1));
+  expect(page.current.list.data?.fields[0]).toMatchObject({ value: "Rigger", visibility: "public" });
+  expect(api.read).toHaveBeenCalledTimes(3);
 });
