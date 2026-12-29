@@ -62,6 +62,7 @@ import { ArrivalWindowPending, useReportArrivalWindow } from "@/lib/arrival-wind
 import { humanizeCode } from "@/lib/api/errors";
 import { scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
 import type { HolderGroupItem } from "@/lib/api/types";
+import { communityPath } from "@/lib/communities/community-path";
 
 const SESSION_DISMISS_KEY = "bcc.communities.dismissed";
 
@@ -414,7 +415,7 @@ function EligibleRow({
         {joined ? (
           <Link
             ref={openRef}
-            href={`/communities/${encodeURIComponent(item.slug)}` as Route}
+            href={communityPath(item.slug)}
             onClick={onOpen}
             aria-label={`Open ${item.name}`}
             className={BUTTON_ROLE.quiet}

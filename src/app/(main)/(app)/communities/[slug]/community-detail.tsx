@@ -60,6 +60,7 @@ import { BccApiError } from "@/lib/api/types";
 import type { GroupDetailResponse, GroupDiscoveryType, HallDetailResponse } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
 import { hallKicker } from "@/lib/communities/chain-catalog";
+import { communityPath } from "@/lib/communities/community-path";
 import { hallLogo, isHallLogo } from "@/lib/communities/hall-logos";
 import { asHallGroup } from "@/lib/communities/hall-words";
 import { asNftCollectionGroup } from "@/lib/communities/nft-collection";
@@ -115,8 +116,8 @@ export async function CommunityDetail({
 
   const hall = group.type === "hall" ? await getHall(slug, token, guestCopy).catch(() => null) : null;
   const back = BACK_TO_LIST[group.type] ?? BACK_TO_COMMUNITIES;
-  const urlBase = `/communities/${slug}`;
-  const sharePath = isStream ? `/communities/${encodeURIComponent(slug)}` : undefined;
+  const urlBase = communityPath(slug);
+  const sharePath = isStream ? communityPath(group.slug) : undefined;
   // The trail is the stream tab's alone (the community's canonical page), and
   // never for a secret group, whose page a crawler cannot reach anyway.
   const breadcrumbs =

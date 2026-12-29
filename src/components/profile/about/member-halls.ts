@@ -9,6 +9,7 @@
 import type { Route } from "next";
 
 import type { MemberHall } from "@/lib/api/types";
+import { communityPath } from "@/lib/communities/community-path";
 
 interface MemberHallSplit {
   halls: MemberHall[];
@@ -46,5 +47,5 @@ export function splitMemberHalls(rows: readonly MemberHall[]): MemberHallSplit {
  */
 export function memberHallHref(row: MemberHall): Route | null {
   if (row.slug === "") return null;
-  return `/communities/${encodeURIComponent(row.slug)}` as Route;
+  return communityPath(row.slug);
 }

@@ -56,6 +56,7 @@ describe("splitMemberHalls", () => {
     expect(memberHallHref(row(1, { type: "hall" }))).toBe("/communities/group-1");
     expect(memberHallHref(row(2))).toBe("/communities/group-2");
     expect(memberHallHref(row(3, { slug: "" }))).toBeNull();
+    expect(memberHallHref(row(4, { slug: "solana-%f0%9f%9a%80" }))).toBe("/communities/solana-%f0%9f%9a%80");
   });
 });
 

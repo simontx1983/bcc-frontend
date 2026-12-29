@@ -337,6 +337,13 @@ describe("6. metadata names a Hall a Hall", () => {
     expect(meta.title).toBe(title);
     expect(meta.alternates?.canonical).toBe("/communities/akash-hall");
   });
+
+  it("the canonical is the stored address, whatever spelling was opened", async () => {
+    api.getGroup.mockResolvedValue({ ...group("user"), slug: "solana-%f0%9f%9a%80" });
+    const meta = await buildGroupMetadata({ slug: "solana-%F0%9F%9A%80", pathPrefix: "/communities" });
+    expect(meta.alternates?.canonical).toBe("/communities/solana-%f0%9f%9a%80");
+    expect(meta.openGraph?.url).toBe("/communities/solana-%f0%9f%9a%80");
+  });
 });
 
 describe("7. the network's logo, and who runs the Hall", () => {
