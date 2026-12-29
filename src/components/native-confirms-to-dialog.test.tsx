@@ -76,7 +76,8 @@ import { ActionBar } from "@/components/cards/CardActionBar";
 import { AuthorVouchButton } from "@/components/identity/AuthorVouchButton";
 import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
 import { FindingsSection, REQUEST_REVIEW_COPY } from "@/components/profile/FindingsSection";
-import { REMOVE_REVIEW_COPY, ReviewCallout } from "@/components/review/ReviewCallout";
+import { ReviewCallout } from "@/components/review/ReviewCallout";
+import { REMOVE_REVIEW_COPY } from "@/lib/copy/remove-review";
 import { REVOKE_VOUCH_COPY } from "@/lib/copy/trust-layer";
 
 beforeAll(() => {

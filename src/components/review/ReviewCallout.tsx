@@ -57,6 +57,7 @@ import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/compo
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { humanizeCode } from "@/lib/api/errors";
 import { removeReview } from "@/lib/api/posts-endpoints";
+import { REMOVE_REVIEW_COPY } from "@/lib/copy/remove-review";
 import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
 import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { HIGHLIGHTS_QUERY_KEY } from "@/hooks/useHighlights";
@@ -72,21 +73,6 @@ export type ReviewCalloutTarget =
        *  → the remove branch is suppressed (write-only degrade). */
       removePageId?: number | undefined;
     };
-
-/**
- * What removing a review asks, in the app's own dialog (it was a
- * `window.confirm`). The body says everything that goes: the trust signal, the
- * text, the comments on it and the reply to it. The dialog stays open on a failed
- * removal, with the mapped error and a retry label (ConfirmDialog).
- */
-export const REMOVE_REVIEW_COPY = {
-  title: "Remove your review?",
-  body: (name: string, whose: "its" | "their") =>
-    `Your review of ${name} will be deleted, including what you wrote, and will stop counting toward ${whose} trust. Comments on it and any reply from ${whose === "their" ? name : "the owner"} go too.`,
-  confirm: "Remove review",
-  cancel: "Keep review",
-  retry: "Try again",
-} as const;
 
 interface ReviewCalloutProps {
   target: ReviewCalloutTarget;

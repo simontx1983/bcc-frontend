@@ -21,20 +21,32 @@
  * back on "⋯", and then open their dialog, which returns focus there when
  * it closes.
  *
+ * Deleting the card of a review you wrote deletes the review itself, so the
+ * dialog then says what goes, in the words of "Remove your review"
+ * (`DeletePostDialog`).
+ *
  * After a delete that button is gone too. The focus goes to the "⋯" of the
  * next post, or the one before it; a host with `onDeleted` places it itself.
  */
 
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
 
 import { canReportFeedItem, ReportModal, resolveTargetId } from "@/components/feed/ReportButton";
+import { readString } from "@/components/feed/postBody";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
 import { useDeletePostMutation } from "@/hooks/useDeletePost";
+import { HIGHLIGHTS_QUERY_KEY } from "@/hooks/useHighlights";
 import { useMenuButton } from "@/hooks/useMenuButton";
+import { USER_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
+import { useViewerScope } from "@/hooks/useViewerScope";
 import { humanizeCode } from "@/lib/api/errors";
 import type { FeedItem } from "@/lib/api/types";
+import type { ViewerScope } from "@/lib/auth/viewer-scope";
+import { REMOVE_REVIEW_COPY } from "@/lib/copy/remove-review";
 import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
 
 /** §γ — keyed on err.code, never err.message. */
@@ -48,6 +60,68 @@ function humanizeDeletePostError(err: unknown): string {
       bcc_rate_limited: "Too fast — wait a moment and try again.",
     },
     "Couldn't delete this post. Try again.",
+  );
+}
+
+/**
+ * The reader's own review behind this card, which goes with it, or null when
+ * only the card goes. Staff may delete the card too, but that only hides
+ * somebody else's review. An empty body means the review is gone already.
+ */
+function ownReviewBehind(item: FeedItem, viewer: ViewerScope): { name: string; whose: "its" | "their" } | null {
+  if (item.post_kind !== "review" || typeof item.body["page_id"] !== "number") return null;
+  if (viewer !== String(item.author.id ?? item.author.user_id)) return null;
+  const whose = readString(item.body, "page_kind") === "member" ? "their" : "its";
+  // The server sends no name for a page that isn't published any more.
+  const name = readString(item.body, "page_name") || (whose === "their" ? "this member" : "this page");
+  return { name, whose };
+}
+
+/**
+ * The question before a delete. Mounted only while it's open, so a list of
+ * cards doesn't look up the reader once per card.
+ */
+function DeletePostDialog({
+  item,
+  onDeleted,
+  onClose,
+}: {
+  item: FeedItem;
+  onDeleted: () => void;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const deleteMutation = useDeletePostMutation();
+  const review = ownReviewBehind(item, useViewerScope());
+
+  return (
+    <ConfirmDialog
+      title="Delete this post?"
+      body={
+        review === null
+          ? "It will be removed everywhere it appears."
+          : REMOVE_REVIEW_COPY.body(review.name, review.whose)
+      }
+      confirmLabel="DELETE"
+      cancelLabel="CANCEL"
+      retryLabel="TRY AGAIN"
+      errorMessage={deleteMutation.error ? humanizeDeletePostError(deleteMutation.error) : null}
+      pending={deleteMutation.isPending}
+      onConfirm={() => {
+        deleteMutation.reset();
+        deleteMutation.mutate(item.id, {
+          onSuccess: () => {
+            if (review !== null) {
+              void queryClient.invalidateQueries({ queryKey: HIGHLIGHTS_QUERY_KEY });
+              void queryClient.invalidateQueries({ queryKey: CARD_REVIEWS_QUERY_KEY_ROOT });
+              void queryClient.invalidateQueries({ queryKey: USER_REVIEWS_QUERY_KEY_ROOT });
+            }
+            onDeleted();
+          },
+        });
+      }}
+      onCancel={onClose}
+    />
   );
 }
 
@@ -66,7 +140,6 @@ export function PostOverflowMenu({
   const { copied, copy } = useCopyConfirm();
   const canReport = item !== undefined && canReportFeedItem(item);
   const canDelete = item !== undefined && item.permissions["can_delete"]?.allowed === true;
-  const deleteMutation = useDeletePostMutation();
   // Items in DOM order: Copy link, then Report and Delete when shown.
   const reportIndex = 1;
   const deleteIndex = canReport ? 2 : 1;
@@ -143,15 +216,7 @@ export function PostOverflowMenu({
               ref={menu.itemRef(deleteIndex)}
               tabIndex={menu.activeIndex === deleteIndex ? 0 : -1}
               onMouseEnter={() => menu.hover(deleteIndex)}
-              onClick={() =>
-                menu.closeThen(
-                  () => {
-                    deleteMutation.reset();
-                    setConfirmingDelete(true);
-                  },
-                  { returnFocus: true },
-                )
-              }
+              onClick={() => menu.closeThen(() => setConfirmingDelete(true), { returnFocus: true })}
               className="bcc-mono flex min-h-[44px] w-full items-center rounded-lg px-2 py-1.5 text-left text-[11px] text-bcc-text-safety hover:bg-[var(--bcc-surface-active)]"
             >
               Delete
@@ -160,28 +225,14 @@ export function PostOverflowMenu({
         </div>
       )}
       {confirmingDelete && item !== undefined && (
-        <ConfirmDialog
-          title="Delete this post?"
-          body="It will be removed everywhere it appears."
-          confirmLabel="DELETE"
-          cancelLabel="CANCEL"
-          retryLabel="TRY AGAIN"
-          errorMessage={deleteMutation.error ? humanizeDeletePostError(deleteMutation.error) : null}
-          pending={deleteMutation.isPending}
-          onConfirm={() => {
-            deleteMutation.reset();
-            deleteMutation.mutate(item.id, {
-              onSuccess: () => {
-                setConfirmingDelete(false);
-                if (onDeleted !== undefined) onDeleted();
-                else aroundRef.current = placesAround(menu.triggerRef.current, "[data-post-menu]");
-              },
-            });
-          }}
-          onCancel={() => {
-            deleteMutation.reset();
+        <DeletePostDialog
+          item={item}
+          onDeleted={() => {
             setConfirmingDelete(false);
+            if (onDeleted !== undefined) onDeleted();
+            else aroundRef.current = placesAround(menu.triggerRef.current, "[data-post-menu]");
           }}
+          onClose={() => setConfirmingDelete(false)}
         />
       )}
       {reportOpen && item !== undefined && (
