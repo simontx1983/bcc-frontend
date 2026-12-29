@@ -32,7 +32,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useGroupMembers } from "@/hooks/useGroupMembers";
 import { useTransferGroupOwnershipMutation } from "@/hooks/useMyGroups";
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
 import {
   BccApiError,
   type GroupDetailResponse,
@@ -60,7 +60,7 @@ const TRANSFER_DENY_COPY: Record<
   string
 > = {
   // Giver-side (TransferGiverDenyReason)
-  suspended: "Your account is suspended.",
+  suspended: ACCOUNT_SUSPENDED_COPY,
   new_member: "Reach Apprentice rank to transfer a community.",
   in_recovery: "Community actions are paused while your rank is in recovery.",
   // Receiver-side (TransferReceiverDenyReason)
@@ -86,12 +86,12 @@ function humanizeTransferError(err: unknown): string {
     if (typeof reason === "string" && reason.startsWith("receiver_")) {
       return RECEIVER_INELIGIBLE_COPY;
     }
-    return "This community can't be transferred right now.";
   }
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in again to transfer this community.",
+      bcc_forbidden: "This community can't be transferred right now.",
       bcc_not_found: "This community can't be transferred right now.",
       bcc_invalid_request:
         "The new owner must already be a member of this community.",

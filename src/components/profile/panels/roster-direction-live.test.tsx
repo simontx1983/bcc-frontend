@@ -51,6 +51,7 @@ vi.mock("@/components/cards/CardGrid", () => ({
   CardGrid: ({ cards }: { cards: unknown[] }) => <div data-testid="grid">{cards.length}</div>,
 }));
 
+const { blockSiteData } = await import("@/test-support/blocked-storage");
 const { WatchingPanel } = await import("@/components/profile/panels/WatchingPanel");
 
 /** Two rows per page, named by direction so a leak is unmistakable. */
@@ -98,6 +99,18 @@ beforeEach(() => {
   calls.following = [];
 });
 afterEach(cleanup);
+
+describe("a browser that blocks site data", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("shows the list and still switches to the grid", async () => {
+    blockSiteData();
+    mount("followers");
+    await waitFor(() => expect(rowNames().length).toBe(2));
+    fireEvent.click(screen.getByRole("button", { name: /grid/i }));
+    expect(screen.getByRole("button", { name: /grid/i })).toHaveAttribute("aria-pressed", "true");
+  });
+});
 
 describe("only the selected direction queries", () => {
   it("Watchers fetches followers and NEVER following", async () => {

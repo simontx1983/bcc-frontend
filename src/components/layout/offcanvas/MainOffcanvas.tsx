@@ -2,11 +2,11 @@
 
 import { Compass, Moon, Palette, Sun, User } from "lucide-react";
 import type { Route } from "next";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 
-import { endSession } from "@/lib/auth/session-boundary";
 import { requestTour, SHOW_ME_AROUND_HREF, SHOW_ME_AROUND_TOUR } from "@/lib/tour/replay";
 import { Fragment, useState, useEffect, useRef, type RefObject } from "react";
 
@@ -41,6 +41,12 @@ interface MainOffcanvasProps {
   modal?: boolean;
 }
 
+// Loaded when Sign Out is pressed, as in SiteHeader.
+const SignOutModal = dynamic(
+  () => import("@/components/auth/SignOutModal").then((m) => m.SignOutModal),
+  { ssr: false },
+);
+
 /** The theme drawer inside the menu, for the palette button's `aria-controls`. */
 const THEME_DRAWER_ID = "bcc-offcanvas-theme-drawer";
 
@@ -61,6 +67,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
   const showValidatorTeams = useValidatorTeamsEntry(open && handle !== null);
 
   const [themeOpen, setThemeOpen] = useState(false);
+  const [askingSignOut, setAskingSignOut] = useState(false);
   const [currentTheme, setCurrentTheme] = useState<Theme>("dark");
   const [currentAccent, setCurrentAccent] = useState<Accent>("primary");
   const cardRef = useRef<HTMLDivElement>(null);
@@ -389,7 +396,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
                 Show me around
               </Link>
               <button
-                onClick={() => { onClose(); void endSession("user"); }}
+                onClick={() => { onClose(); setAskingSignOut(true); }}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -415,6 +422,7 @@ export function MainOffcanvas({ open, onClose, anchorRef, modal = true }: MainOf
       {open && modal && (
         <ModalDismiss panelRef={panelRef} anchorRef={anchorRef ?? noAnchor} onClose={onClose} />
       )}
+      {askingSignOut && <SignOutModal onClose={() => setAskingSignOut(false)} />}
     </>
   );
 }

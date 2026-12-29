@@ -31,6 +31,11 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
     heading: "Start here",
     guides: [
       {
+        href: "/what-is-staking",
+        name: "What is staking?",
+        line: "How it works, where rewards come from and what can go wrong.",
+      },
+      {
         href: "/what-is-a-validator",
         name: "What is a validator?",
         line: "Who these operators are, what they do and how they get paid.",

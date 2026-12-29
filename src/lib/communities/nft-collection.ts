@@ -15,6 +15,7 @@
  */
 
 import type { Card, CollectionStats, GroupDetailResponse } from "@/lib/api/types";
+import { isGeneratedDescription } from "@/lib/communities/generated-description";
 import { deriveInitials } from "@/lib/format/initials";
 
 /** The kind word on the card and the page. */
@@ -24,11 +25,6 @@ export const NFT_COLLECTION_KIND = "NFT COLLECTION";
 export function nftCollectionName(name: string): string {
   const bare = name.replace(/^Holders:\s*/u, "").trim();
   return bare !== "" ? bare : name;
-}
-
-/** A description the server wrote itself, not a person. */
-export function isGeneratedDescription(text: string): boolean {
-  return /auto-managed\.?$/iu.test(text.trim());
 }
 
 /** "Own 1 NFT", "Own 2 NFTs" (server-formatted, §A2). */

@@ -497,7 +497,8 @@ export interface CardClaimTarget {
  *   `queue`       → page is unclaimed; the message is parked for the
  *                   page's first verified operator.
  *   `operator`    → page is claimed; the message goes to a real
- *                   inbox. `operator` is non-null in THIS case only.
+ *                   inbox. `operator` is non-null in THIS case only,
+ *                   and only for a signed-in viewer.
  *   `unavailable` → messaging can't proceed. Deliberately collapses
  *                   two distinct server states into one payload —
  *                   render ONE generic line and never hint at which.
@@ -514,20 +515,18 @@ export type CardMessagingDestination =
   | "unavailable"
   | "none";
 
-/** Identity of the verified operator a message would reach. */
+/** The verified operator a message would reach: the handle, nothing else. */
 export interface CardMessagingOperator {
   /** bcc_handle, no leading "@". */
   handle: string;
-  /** Display name. */
-  name: string;
 }
 
 export interface CardMessaging {
   destination: CardMessagingDestination;
   /**
-   * Non-null ONLY when `destination === "operator"`. Consumers must
-   * null-check rather than assume — on every other destination the
-   * server withholds the identity on purpose.
+   * Non-null ONLY when `destination === "operator"` and the viewer is
+   * signed in. Consumers must null-check rather than assume: a signed-out
+   * card and every other destination carry no identity, on purpose.
    */
   operator: CardMessagingOperator | null;
 }
@@ -885,16 +884,15 @@ export interface Card {
    */
   review_target_id?: number;
   /**
-   * §V1.5 — true when the current viewer has already endorsed this
-   * page. Drives EndorseButton's "ENDORSE" → "REMOVE ENDORSEMENT"
-   * CTA swap. Always false for anonymous viewers and for member cards.
+   * §V1.5 — true when the current viewer has already vouched for this
+   * page. AttestationActionCluster falls back on it when
+   * `viewer_attestation` is absent. Always false for anonymous viewers and for member cards.
    */
   viewer_has_endorsed: boolean;
   /**
    * §V1.5 — server-rendered tooltip copy for when can_endorse.allowed
    * is false. Null when allowed. Mirrors the can_endorse.unlock_hint
-   * value so the EndorseButton can render the hover hint without
-   * reaching into the permission object.
+   * value. Nothing reads it since the second Vouch button went.
    */
   endorse_unlock_hint: string | null;
   crest: CardCrest;
@@ -2416,10 +2414,15 @@ export interface HallItem {
   member_count: number;
   /**
    * Indexed on-chain content for this Hall's chain. A Hall with one
-   * member reads as dead; "261 validators · 95 collections" reads as
-   * somewhere worth opening — and that is true on day one because the
-   * indexers already populated it. `0` when the Hall has no chain or
-   * nothing is indexed for it.
+   * member reads as dead; "261 validators" reads as somewhere worth
+   * opening — and that is true on day one because the indexers already
+   * populated it. `0` when the Hall has no chain or nothing is indexed
+   * for it.
+   *
+   * ⚠ `collection_count` is not for display: it counts every collection
+   * known on the chain, checked or not, also those with no page to open.
+   * A number a visitor sees is the NFT group list's own total
+   * (HallAllCollectionsLink).
    *
    * v1.NEXT (stopped networks): `validator_count` is `null` on the Hall of
    * a network that has stopped: show no figure, never a 0.
@@ -6694,7 +6697,8 @@ export interface MemberProfile {
    */
   indexable?: boolean;
   /** Plain string. Server-sanitized. §3.1 contract. */
-  bio: string;
+  /** `null` when the member keeps it off their profile and the reader is somebody else. */
+  bio: string | null;
   /**
    * Pre-shaped bio for the rich profile components — paragraphs,
    * signature line, and viewer-aware edit flag. Server reshapes
@@ -8495,7 +8499,8 @@ export type AnnouncementComment =
       id: string;
       is_removed: false;
       body: string;
-      author: { id: number; handle: string; display_name: string; avatar_url: string | null };
+      /** Handle and name are `null` once the account is deleted; the comment stays. */
+      author: { id: number; handle: string | null; display_name: string | null; avatar_url: string | null };
       posted_at: string;
       permissions: { can_remove: CardPermissionEntry };
     }

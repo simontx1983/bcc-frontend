@@ -32,6 +32,9 @@
  *     /leave on never-joined groups would record a 90-day opt-out the
  *     user never asked for. Skip is "show me later" only.
  *
+ * An explainer that starts by itself waits for this window: its state is
+ * reported to lib/arrival-window.
+ *
  * Per-row Join uses the existing useJoinHolderGroupMutation — same
  * pipeline as the settings panel. The server moves a joined community out of
  * the eligible bucket, but its row stays here and says JOINED, with a link to
@@ -55,6 +58,7 @@ import { HeatBadge } from "@/components/groups/HeatBadge";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { Dialog } from "@/components/ui/Dialog";
 import { useViewerScope } from "@/hooks/useViewerScope";
+import { ArrivalWindowPending, useReportArrivalWindow } from "@/lib/arrival-window";
 import { humanizeCode } from "@/lib/api/errors";
 import { scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
 import type { HolderGroupItem } from "@/lib/api/types";
@@ -149,14 +153,17 @@ export function EligibleCommunitiesModal() {
     writeNoneEligible(scope, Date.now());
   }, [scope]);
 
-  if (status !== "authenticated") return null;
+  if (status === "unauthenticated") return null;
   // The inner reader renders only while the record was read for the CURRENT
   // viewer. On an account switch without a page load it unmounts in the
   // switch's own commit, so none of its effects can run with the new
   // viewer's key while it still holds the previous viewer's answer (the
   // list's query key isn't split by viewer). It mounts again, fresh, once
   // the new viewer's own record has been read.
-  if (stored === null || stored.scope !== scope || stored.suppressed) return null;
+  if (status === "loading" || scope === null || stored === null || stored.scope !== scope) {
+    return <ArrivalWindowPending />;
+  }
+  if (stored.suppressed) return null;
 
   const handleDismiss = () => {
     writeDismissed(scope);
@@ -224,6 +231,9 @@ function EligibleCommunitiesModalInner({
     setOpen(false);
     onDismiss();
   };
+
+  // By the rows and not by `open`, which follows a moment after them.
+  useReportArrivalWindow(items.length > 0 ? "open" : listQuery.isPending ? "asking" : "clear");
 
   // ESC dismissal is handled by <Dialog> (onClose → handleDismiss), which
   // matches the click-outside / Skip path.

@@ -61,6 +61,7 @@ import {
 } from "react";
 
 import { UnsavedChangesDialog } from "@/components/settings/UnsavedChangesDialog";
+import { isPrivateRenderBlocked } from "@/lib/auth/session-boundary";
 
 /** One registered surface. Booleans and a label — never a value. */
 export interface DirtyEntry {
@@ -234,6 +235,9 @@ export function useSettingsDirtyGuard<K extends string = string>(
   useEffect(() => {
     if (!anyDirty && !anySaving) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      // The session ended, perhaps in another tab: this page reloads before
+      // the forms are taken away, and there is nothing left to save.
+      if (isPrivateRenderBlocked()) return;
       e.preventDefault();
       // Legacy browsers need a truthy returnValue; the string is ignored.
       e.returnValue = "";

@@ -67,6 +67,8 @@ describe("/signout — sign-out fails", () => {
     });
 
     expect(await screen.findByText("Almost signed out")).toBeInTheDocument();
+    // The button that was pressed is gone with the page.
+    expect(screen.getByRole("heading", { name: "Almost signed out" })).toHaveFocus();
     expect(screen.getByRole("alert")).toHaveTextContent(/couldn.t reach the server/i);
     expect(screen.getByRole("button", { name: /finish signing out/i })).toBeInTheDocument();
     // The page's own (re-enabled) controls are not what the viewer sees.

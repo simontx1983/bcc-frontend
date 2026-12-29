@@ -27,6 +27,7 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Spinner } from "@/components/ui/Spinner";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import { DELETED_ACCOUNT_COPY } from "@/lib/copy";
 import { formatAbsoluteDateTime, formatShortDate } from "@/lib/format";
 import { isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 import {
@@ -237,14 +238,14 @@ export function AnnouncementComments({
                 <div className="flex items-start gap-3">
                   <Avatar
                     avatarUrl={comment.author.avatar_url}
-                    handle={comment.author.handle}
-                    displayName={comment.author.display_name}
+                    handle={comment.author.handle ?? ""}
+                    displayName={comment.author.display_name ?? DELETED_ACCOUNT_COPY}
                     size="sm"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <span className="bcc-stencil text-bcc-text" style={{ fontSize: "14px" }}>
-                        {comment.author.display_name}
+                        {comment.author.display_name ?? DELETED_ACCOUNT_COPY}
                       </span>
                       <time
                         dateTime={comment.posted_at}

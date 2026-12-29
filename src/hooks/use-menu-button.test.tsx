@@ -22,6 +22,42 @@ describe("useMenuButton hover", () => {
   });
 });
 
+describe("useMenuButton held keys", () => {
+  const key = (name: string, repeat: boolean) => ({ key: name, repeat, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+  type Trigger = KeyboardEvent<HTMLButtonElement>;
+
+  it.each(["Enter", " "])("%j held since before the trigger had the focus opens nothing; a new press does", (name) => {
+    const { result } = renderHook(() => useMenuButton({ itemCount: 2 }));
+    const held = key(name, true);
+    act(() => result.current.onTriggerKeyDown(held as unknown as Trigger));
+    expect(result.current.open).toBe(false);
+    // Or the browser would click the button.
+    expect(held.preventDefault).toHaveBeenCalled();
+    act(() => result.current.onTriggerKeyDown(key(name, false) as unknown as Trigger));
+    expect(result.current.open).toBe(true);
+  });
+
+  it.each(["Enter", " "])("%j still held once the menu is open presses no item; a new press does", (name) => {
+    const { result } = renderHook(() => useMenuButton({ itemCount: 2 }));
+    act(() => result.current.toggle());
+    const held = key(name, true);
+    act(() => result.current.onMenuKeyDown(held as unknown as KeyboardEvent<HTMLElement>));
+    expect(held.preventDefault).toHaveBeenCalled();
+    expect(result.current.open).toBe(true);
+    const fresh = key(name, false);
+    act(() => result.current.onMenuKeyDown(fresh as unknown as KeyboardEvent<HTMLElement>));
+    expect(fresh.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("held arrow keys still open the menu and move in it", () => {
+    const { result } = renderHook(() => useMenuButton({ itemCount: 3 }));
+    act(() => result.current.onTriggerKeyDown(key("ArrowDown", true) as unknown as Trigger));
+    expect(result.current.open).toBe(true);
+    act(() => result.current.onMenuKeyDown(key("ArrowDown", true) as unknown as KeyboardEvent<HTMLElement>));
+    expect(result.current.activeIndex).toBe(1);
+  });
+});
+
 describe("useMenuButton typeahead", () => {
   afterEach(() => vi.useRealTimers());
 

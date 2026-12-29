@@ -8,16 +8,11 @@
  */
 
 import type { Metadata } from "next";
-import { getServerSession } from "next-auth";
 import { notFound } from "next/navigation";
 
 import { CreatorGallery } from "@/components/creator/CreatorGallery";
 import { EntityProfile } from "@/components/entity/EntityProfile";
-import { authOptions } from "@/lib/auth";
-import { tokenFromSession } from "@/lib/api/client";
-import { getCardEntity } from "@/lib/api/card-endpoints";
-import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
-import { buildEntityMetadata } from "@/lib/og/entity-metadata";
+import { buildEntityMetadata, entityPage } from "@/lib/og/entity-metadata";
 import { BccApiError } from "@/lib/api/types";
 
 interface PageProps {
@@ -26,7 +21,7 @@ interface PageProps {
 
 /**
  * generateMetadata — OG / Twitter-card tags for a pasted /c/[slug] link.
- * Shared builder (anon public fetch, no manual og:image — the
+ * Shared builder (what guests see, no manual og:image — the
  * opengraph-image.tsx convention route owns it). See entity-metadata.ts.
  */
 export async function generateMetadata({
@@ -43,17 +38,11 @@ export async function generateMetadata({
 
 export default async function CreatorProfilePage({ params }: PageProps) {
   const { slug } = await params;
-  const session = await getServerSession(authOptions);
-  const token = tokenFromSession(session);
 
   let card;
+  let session;
   try {
-    card = await getCardEntity(
-      "creator",
-      slug,
-      token,
-      token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined,
-    );
+    ({ value: card, session } = await entityPage.creator.forPage(slug));
   } catch (err) {
     if (err instanceof BccApiError && err.status === 404) {
       notFound();

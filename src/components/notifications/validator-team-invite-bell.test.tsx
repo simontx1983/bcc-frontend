@@ -6,7 +6,8 @@
  * renders `item.message` verbatim and opens `item.link`; nothing reads the
  * type. These tests pin that for this kind: the server's sentence is shown
  * unchanged, a click marks the row read and opens the link, and an unread
- * row says so. Fixtures only.
+ * row says so. The rows for a changed owner are pinned the same way.
+ * Fixtures only.
  */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -69,6 +70,30 @@ beforeEach(() => {
   state.items = [];
 });
 afterEach(() => cleanup());
+
+describe("a page's owner changes: the bell rows", () => {
+  // The server's own sentences and links (NotificationDispatcher, NotificationViewService).
+  // All are self-notices or from staff; the kinds are typed, as above.
+  const ROWS: [NotificationKind, string, string][] = [
+    ["bcc_validator_ownership_granted", "You are now the verified owner of Example Validator.", "/v/example-validator"],
+    ["bcc_validator_ownership_removed", "You are no longer the verified owner of Example Validator.", "/v/example-validator"],
+    [
+      "bcc_claim_badge_removed",
+      "We couldn't confirm you still control the wallet behind your Example Validator claim, so the verified badge was removed. Reconnect the wallet and claim again to restore it.",
+      "/",
+    ],
+    ["bcc_validator_owner_linked", "Avery linked an owner to Example Validator.", "/admin/validators/42"],
+  ];
+
+  it.each(ROWS)("%s: the sentence unchanged, and its link", (type, message, link) => {
+    state.items = [invite({ type, message, link })];
+    renderPanel();
+    const row = screen.getByRole("link", { name: (name) => name.startsWith(`Unread: ${message}`) });
+    expect(row).toHaveAttribute("href", link);
+    fireEvent.click(row);
+    expect(markRead.mutate).toHaveBeenCalledWith(71);
+  });
+});
 
 describe("a validator team invitation in the bell", () => {
   it("shows the server's sentence unchanged, as an unread row", () => {

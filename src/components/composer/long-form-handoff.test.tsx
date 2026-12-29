@@ -181,11 +181,16 @@ describe("the offer appears only past the limit", () => {
     expect(screen.getByRole("button", { name: OFFER_NAME })).toBeEnabled();
   });
 
-  it("is never offered in a group-scoped composer", () => {
+  it("is never offered in a group-scoped composer, which says how much to remove instead", () => {
     signedIn();
     renderInline({ groupId: 12 });
+    fireEvent.change(inlineTextarea(), { target: { value: atCap } });
+    expect(screen.queryByText(/Too long for a post/)).toBeNull();
     fireEvent.change(inlineTextarea(), { target: { value: over } });
     expect(screen.queryByRole("button", { name: OFFER_NAME })).toBeNull();
+    expect(screen.getByText("Too long for a post. Remove 1 character.")).toBeInTheDocument();
+    fireEvent.change(inlineTextarea(), { target: { value: over + "xx" } });
+    expect(screen.getByText("Too long for a post. Remove 3 characters.")).toBeInTheDocument();
   });
 });
 

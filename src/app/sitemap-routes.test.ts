@@ -260,6 +260,7 @@ describe("/sitemaps/static.xml (the app's own fixed pages, F-674)", () => {
       "/staking/injective",
       "/staking/near",
       "/staking/solana",
+      "/what-is-staking",
       "/what-is-a-validator",
       "/unstaking-times",
       "/how-to-choose-a-validator",

@@ -20,9 +20,12 @@
  * menu open so "Copied" can show; Report and Delete close it, put focus
  * back on "⋯", and then open their dialog, which returns focus there when
  * it closes.
+ *
+ * After a delete that button is gone too. The focus goes to the "⋯" of the
+ * next post, or the one before it; a host with `onDeleted` places it itself.
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 
 import { canReportFeedItem, ReportModal, resolveTargetId } from "@/components/feed/ReportButton";
@@ -32,6 +35,7 @@ import { useDeletePostMutation } from "@/hooks/useDeletePost";
 import { useMenuButton } from "@/hooks/useMenuButton";
 import { humanizeCode } from "@/lib/api/errors";
 import type { FeedItem } from "@/lib/api/types";
+import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
 
 /** §γ — keyed on err.code, never err.message. */
 function humanizeDeletePostError(err: unknown): string {
@@ -68,11 +72,21 @@ export function PostOverflowMenu({
   const deleteIndex = canReport ? 2 : 1;
   const menu = useMenuButton({ itemCount: 1 + (canReport ? 1 : 0) + (canDelete ? 1 : 0) });
 
+  // Set once the post is deleted, just before its row leaves the list.
+  const aroundRef = useRef<HTMLElement[] | null>(null);
+  useEffect(
+    () => () => {
+      if (aroundRef.current !== null) focusWhatIsLeft(aroundRef.current, document.getElementById("main"));
+    },
+    [],
+  );
+
   return (
     <div className="relative shrink-0">
       <button
         type="button"
         ref={menu.triggerRef}
+        data-post-menu=""
         onClick={(e) => {
           e.stopPropagation();
           menu.toggle();
@@ -159,7 +173,8 @@ export function PostOverflowMenu({
             deleteMutation.mutate(item.id, {
               onSuccess: () => {
                 setConfirmingDelete(false);
-                onDeleted?.();
+                if (onDeleted !== undefined) onDeleted();
+                else aroundRef.current = placesAround(menu.triggerRef.current, "[data-post-menu]");
               },
             });
           }}

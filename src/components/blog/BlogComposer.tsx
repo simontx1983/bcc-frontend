@@ -105,7 +105,7 @@ const COMPOSER_COPY: Record<string, string> = {
   bcc_not_found:      "Article not found — it may have been deleted.",
   bcc_invalid_request: "One of the fields didn't validate. Check title, category, and disclosure.",
   bcc_rate_limited:   "Slow down — too many submissions in a short window.",
-  bcc_unavailable:    "Publishing is temporarily unavailable.",
+  bcc_unavailable:    "Publishing is temporarily unavailable. Try again shortly.",
 };
 
 export function BlogComposer({

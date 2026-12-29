@@ -192,7 +192,7 @@ describe("a failed comment comes back only into an empty box", () => {
 
     await act(async () => fail());
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
-    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment."));
+    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment. Try again."));
     expect(box.value).toBe("");
     expect(screen.getByRole("button", { name: "Remove attachment" })).toBeInTheDocument();
   });
@@ -212,7 +212,7 @@ describe("a failed comment comes back only into an empty box", () => {
 
     await act(async () => fail());
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
-    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment."));
+    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment. Try again."));
     expect(box.value).toBe("");
   });
 
@@ -227,7 +227,7 @@ describe("a failed comment comes back only into an empty box", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reply to Rivet" }));
     await act(async () => fail());
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
-    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment."));
+    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment. Try again."));
     expect(box.value).toBe("");
     expect(screen.getByText(/replying to/i)).toHaveTextContent("Replying to @rivet");
   });
@@ -259,7 +259,7 @@ describe("a failed comment comes back only into an empty box", () => {
     await act(async () => fail());
 
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
-    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment."));
+    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment. Try again."));
     expect(box.value).toBe("a new top-level comment");
     expect(screen.queryByText(/replying to/i)).toBeNull();
   });

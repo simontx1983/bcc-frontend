@@ -26,6 +26,9 @@ import { useRouter } from "next/navigation";
 import { PROFILE_PREFS_QUERY_KEY } from "@/hooks/useProfilePrefs";
 import { updateHandle } from "@/lib/api/onboarding-endpoints";
 import type { BccApiError, HandleUpdateResponse } from "@/lib/api/types";
+import { withSessionLock } from "@/lib/auth/session-lock";
+
+const LOCK_WAIT_MS = 3_000;
 
 export interface HandleUpdateResult extends HandleUpdateResponse {
   /** False when the session could not be confirmed to carry the new handle. */
@@ -45,9 +48,10 @@ export function useUpdateHandle() {
       }
       let sessionRefreshed = false;
       try {
-        const next = (await update({ refreshHandle: true })) as
-          | { user?: { handle?: unknown } }
-          | null;
+        // This rewrites the session cookie, so not while somebody else does.
+        const next = (await withSessionLock(LOCK_WAIT_MS, async (held) =>
+          held ? update({ refreshHandle: true }) : null,
+        )) as { user?: { handle?: unknown } } | null;
         sessionRefreshed = next?.user?.handle === saved.handle;
       } catch {
         sessionRefreshed = false;

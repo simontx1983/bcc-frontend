@@ -75,11 +75,12 @@ interface Props {
   /**
    * Called when the toast should disappear — either:
    *   - user clicked Undo (after the mutation settles, success OR error)
-   *   - countdown elapsed
+   *   - countdown elapsed, unless Undo was clicked: then its answer decides
    *   - user clicked the close X
-   * The queue clears its `lastUndoable` state on this callback.
+   * The queue clears its `lastUndoable` state on this callback, when it is
+   * still this toast's. Must be stable: the timers below depend on it.
    */
-  onDismiss: () => void;
+  onDismiss: (instanceKey: string) => void;
 }
 
 const ACTION_LABELS: Record<ModerationAction, string> = {
@@ -89,20 +90,31 @@ const ACTION_LABELS: Record<ModerationAction, string> = {
 };
 
 export function UndoToast({ descriptor, onDismiss }: Props) {
-  const { undo, action, reportId } = descriptor;
+  const { instanceKey, undo, action, reportId } = descriptor;
 
   // The mutation is owned by THIS toast instance so that the toast's
   // unmount cleans up the in-flight click cleanly.
   const undoMutation = useUndoAdminReport({
-    onSuccess: () => onDismiss(),
-    onError:   () => {
-      // Surface the error in the toast body, then dismiss. 4s — long
-      // enough to actually read "Undo window expired." (2s proved too
-      // short to register during the 2026-07-21 admin audit). No
-      // retry, no requeue — see the file-level docblock.
-      window.setTimeout(onDismiss, 4000);
-    },
+    onSuccess: () => onDismiss(instanceKey),
   });
+  // Set on the click itself: from then on the countdown no longer closes
+  // the toast, the answer does.
+  const undoClicked = useRef(false);
+
+  // §γ — render keyed on err.code via undoFailureCopy; we hold only a
+  // presence flag, never the server's raw err.message.
+  const hasError  = undoMutation.error !== null;
+  const errorCode = undoMutation.error?.code ?? null;
+
+  // Surface the error in the toast body, then dismiss. 4s — long
+  // enough to actually read "Undo window expired." (2s proved too
+  // short to register during the 2026-07-21 admin audit). No
+  // retry, no requeue — see the file-level docblock.
+  useEffect(() => {
+    if (!hasError) return;
+    const id = window.setTimeout(() => onDismiss(instanceKey), 4000);
+    return () => window.clearTimeout(id);
+  }, [hasError, instanceKey, onDismiss]);
 
   // Local countdown driven by setInterval; the server's expires_at
   // is the authority. We re-derive secondsLeft each tick from the
@@ -114,36 +126,28 @@ export function UndoToast({ descriptor, onDismiss }: Props) {
   );
 
   useEffect(() => {
-    if (secondsLeft <= 0) {
-      onDismiss();
-      return;
-    }
-    const id = window.setInterval(() => {
+    const tick = () => {
       const next = Math.max(0, Math.ceil((expiresAtMs.current - Date.now()) / 1000));
-      setSecondsLeft(next);
       if (next <= 0) {
-        // The interval callback dismisses; the useEffect on `secondsLeft`
-        // would also dismiss on the next render, but doing it here means
-        // we don't render a 0-second flash.
         window.clearInterval(id);
-        onDismiss();
+        // Dismissed here, before a render: no 0-second flash.
+        if (!undoClicked.current) {
+          onDismiss(instanceKey);
+          return;
+        }
       }
-    }, 250);
+      setSecondsLeft(next);
+    };
+    const id = window.setInterval(tick, 250);
+    tick();
     return () => window.clearInterval(id);
-    // descriptor.instanceKey changes => component remounts (different key
-    // at the call site), so this effect only ever runs for one toast.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [instanceKey, onDismiss]);
 
   const handleUndoClick = () => {
     if (undoMutation.isPending) return;
+    undoClicked.current = true;
     undoMutation.mutate(undo.token);
   };
-
-  // §γ — render keyed on err.code via undoFailureCopy; we hold only a
-  // presence flag, never the server's raw err.message.
-  const hasError  = undoMutation.error !== null;
-  const errorCode = undoMutation.error?.code ?? null;
 
   const progressPercent = Math.max(0, Math.min(100, (secondsLeft / undo.ttl_seconds) * 100));
 
@@ -188,7 +192,7 @@ export function UndoToast({ descriptor, onDismiss }: Props) {
             )}
             <button
               type="button"
-              onClick={onDismiss}
+              onClick={() => onDismiss(instanceKey)}
               aria-label="Dismiss undo affordance"
               className="bcc-mono inline-flex min-h-[36px] min-w-[36px] items-center justify-center text-[14px] text-bcc-text-secondary hover:text-bcc-text"
             >

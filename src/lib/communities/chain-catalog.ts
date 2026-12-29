@@ -22,7 +22,7 @@
  */
 
 import { findWalletChain } from "@/lib/wallet/chain-catalog";
-import { validatorPageChainLabel } from "@/lib/validators/chain-catalog";
+import { isSwitchedOffChain, validatorPageChainLabel } from "@/lib/validators/chain-catalog";
 
 export interface CommunityChainOption {
   /** `bcc_onchain_chains.slug` — the value sent to `/bcc/v1/groups`. */
@@ -46,9 +46,13 @@ export const COMMUNITY_CHAIN_CATALOG: ReadonlyArray<CommunityChainOption> = [
   { slug: "base",     label: "Base" },
 ];
 
-/** The filter's options for these chains, named as everywhere else, by name. */
+/**
+ * The filter's options for these chains, named as everywhere else, by name. A
+ * switched-off chain is no choice; a link that names it still works.
+ */
 export function chainOptions(slugs: readonly string[]): CommunityChainOption[] {
   return slugs
+    .filter((slug) => !isSwitchedOffChain(slug))
     .map((slug) => ({ slug, label: communityChainLabel(slug) ?? slug.toUpperCase() }))
     .sort((a, b) => a.label.localeCompare(b.label, "en"));
 }
@@ -59,6 +63,27 @@ export function chainOptions(slugs: readonly string[]): CommunityChainOption[] {
  * COMMUNITY_CHAIN_CATALOG above). A Map: the slug can come from a URL.
  */
 const OTHER_CHAIN_LABELS: ReadonlyMap<string, string> = new Map([["bitcoin", "Bitcoin"]]);
+
+/**
+ * The chain a community is shown with, or null for none. A Hall whose chain is
+ * switched off is no longer about that chain (the Kujira chain stopped, and
+ * its Hall became the Rujira Hall; the owner, 2026-12-26), so it shows none.
+ * Any other community, and every validator's page, still names its chain.
+ */
+export function shownChain(community: { readonly type: string; readonly chain_tag: string | null }): string | null {
+  const { type, chain_tag: chain } = community;
+  if (chain === null || chain === "") return null;
+  return type === "hall" && isSwitchedOffChain(chain) ? null : chain;
+}
+
+/**
+ * The small line over a Hall's name in a plain list: its chain's code,
+ * "GENERAL" for a Hall without a chain, "HALL" when the chain isn't shown.
+ */
+export function hallKicker(chain: string | null): string {
+  if (chain === null || chain === "") return "GENERAL";
+  return shownChain({ type: "hall", chain_tag: chain })?.toUpperCase() ?? "HALL";
+}
 
 /**
  * A chain slug's display label ("cosmos" → "Cosmos Hub"), or null when

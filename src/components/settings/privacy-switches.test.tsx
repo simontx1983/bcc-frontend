@@ -12,6 +12,7 @@ import { BccApiError, type MyPrivacyPatch, type MyPrivacySettings } from "@/lib/
 
 const api = vi.hoisted(() => ({ getMyPrivacy: vi.fn(), updateMyPrivacy: vi.fn() }));
 vi.mock("@/lib/api/privacy-endpoints", () => api);
+vi.mock("@/lib/api/profile-prefs-endpoints", () => ({ getProfilePrefs: vi.fn(), patchProfilePrefs: vi.fn() }));
 
 import { PrivacySettingsForm } from "@/components/settings/PrivacySettingsForm";
 

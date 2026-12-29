@@ -139,12 +139,12 @@ export function humanizeLinkError(err: unknown): string {
   return humanizeCode(
     err,
     {
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
       bcc_rate_limited: "Too many wallet attempts. Wait a moment and retry.",
       bcc_signature_invalid: "Wallet signature didn't verify. Try again.",
       bcc_conflict: "This wallet is already linked.",
       bcc_invalid_request: "Couldn't link the wallet. Check the chain selection.",
     },
-    "Couldn't link the wallet.",
+    "Couldn't link the wallet. Try again.",
   );
 }

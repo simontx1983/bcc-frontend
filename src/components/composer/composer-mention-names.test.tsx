@@ -19,6 +19,8 @@ vi.mock("@/components/composer/useComposerSubmit", () => ({
   useInlineComposerSubmit: () => ({ isPending: false, submit }),
   humanizeError: () => "",
 }));
+// The question before a draft is dropped is a window, which asks for this.
+vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => false }));
 vi.mock("@/hooks/useMentionSearch", () => ({
   useMentionSearch: () => ({
     data: [
@@ -169,6 +171,7 @@ describe("a mention in the post box", () => {
     type("@b");
     pick(/Bo/);
     fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "DISCARD" }));
     expect(document.getElementById("composer-status-content")).toHaveValue("");
   });
 });

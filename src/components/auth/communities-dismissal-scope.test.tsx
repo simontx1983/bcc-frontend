@@ -95,6 +95,7 @@ vi.mock("@/hooks/useHolderGroups", async () => {
 });
 
 import { EligibleCommunitiesModal } from "@/components/auth/EligibleCommunitiesModal";
+import { useArrivalWindow } from "@/lib/arrival-window";
 
 const DISMISS_KEY = (scope: string) => `bcc.communities.dismissed::${scope}`;
 
@@ -150,6 +151,25 @@ describe("the activation prompt is dismissed per viewer", () => {
   it("stays shut while the session is still loading", () => {
     render(<EligibleCommunitiesModal />);
     expect(prompt()).toBeNull();
+  });
+
+  it("never tells the explainers that it may come when nobody is signed in", () => {
+    const told: string[] = [];
+    const Told = () => {
+      told.push(useArrivalWindow());
+      return null;
+    };
+    const site = () => (<><Told /><EligibleCommunitiesModal /></>);
+    sessionState.status = "unauthenticated";
+    const view = render(site());
+    view.rerender(site());
+    expect(new Set(told)).toEqual(new Set(["clear"]));
+    expect(holder.reads).toBe(0);
+    // The same probe does hear it for somebody whose session is still loading.
+    view.unmount();
+    sessionState.status = "loading";
+    render(site());
+    expect(told).toContain("asking");
   });
 
   it("stays shut for an authenticated session with no usable viewer id", () => {
