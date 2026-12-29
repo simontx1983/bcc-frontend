@@ -3,8 +3,7 @@
 /**
  * EditAboutForm — the Edit About cards (Figma "Handoff v1", dev notes
  * 39–41), in the About page's order: YOUR BIO, VERIFICATIONS, HALLS,
- * OPERATOR / PROJECTS (the groups; GROUPS on an untyped backend), PAGES YOU
- * RUN, ARTICLES, REVIEWS. Each card but HALLS carries a SHOW ON PROFILE pill
+ * COMMUNITIES (every other group), PAGES YOU RUN, ARTICLES, REVIEWS. Each card but HALLS carries a SHOW ON PROFILE pill
  * bound to one `/me/profile-prefs` field (absent on the wire = shown). A
  * card that gates an About card has that card's title, so a switch is
  * always next to the name of what it hides.
@@ -103,8 +102,6 @@ export interface EditAboutFormProps {
   halls: MemberHall[];
   /** Every other group (splitMemberHalls `groups`): what the groups switch hides. */
   groups: MemberHall[];
-  /** splitMemberHalls `typed`: picks the groups card's title, as the About card does. */
-  groupsTyped: boolean;
   blogTotal: number;
   /** `counts.reviews_received` — optional during the v1.49 rollout. */
   reviewTotal: number | undefined;
@@ -116,7 +113,6 @@ export function EditAboutForm({
   verifications,
   halls,
   groups,
-  groupsTyped,
   blogTotal,
   reviewTotal,
 }: EditAboutFormProps) {
@@ -387,23 +383,18 @@ export function EditAboutForm({
             that isn't a Hall from everyone but you; Halls stay. Secret
             groups and holder / delegator groups have their own rules on
             top, whatever this switch says. Titled as the About card this
-            switch gates (AboutGroupsCard): "Operator / Projects" with a
-            "Groups · N" line on a typed backend, "Groups" on an untyped
-            one (the review agent on #295). */}
+            switch gates (AboutGroupsCard; the review agent on #295). */}
         <EditSectionCard
-          label={groupsTyped ? "Operator / Projects" : "Communities"}
-          count={groupsTyped ? undefined : groups.length}
+          label="Communities"
+          count={groups.length}
           testId="edit-card-groups"
           toggle={toggleFor("show_groups_on_profile")}
         >
-          {groupsTyped && <h3 className={KEY_CLASS}>Communities · {groups.length}</h3>}
-          <div className={groupsTyped ? "mt-2" : undefined}>
-            {groups.length > 0 ? (
-              <MembershipRows rows={groups} layout="stacked" />
-            ) : (
-              <p className={NOTE_CLASS}>No other communities to show.</p>
-            )}
-          </div>
+          {groups.length > 0 ? (
+            <MembershipRows rows={groups} layout="stacked" />
+          ) : (
+            <p className={NOTE_CLASS}>No other communities to show.</p>
+          )}
           <p className={`${NOTE_CLASS} mt-3`}>
             This switch covers your communities that aren&apos;t Halls. Your Halls stay on your
             profile either way. This includes delegator communities. You still appear in each
@@ -418,8 +409,7 @@ export function EditAboutForm({
             owned_pages_count / owned_pages_by_type, the badges on the
             member card that count the pages the member runs, and leaves
             the member out of the member filter by those pages. It hides no
-            About card, so the card is named for what it hides, never
-            "Operator / Projects" (the About groups card's title). */}
+            About card, so the card is named for what it hides. */}
         <EditSectionCard
           label="Pages you run"
           testId="edit-card-operator"

@@ -3,9 +3,9 @@
  * of the same title that carries that pref: one fact, pinned end to end.
  *
  * The review agent on #295: Edit About's switch titled "Operator / Projects"
- * (show_operator_on_profile) did not hide the About card titled "Operator /
- * Projects" (gated by show_groups_on_profile), so an owner who switched it
- * off still showed that card. Nothing pinned titles against prefs.
+ * (show_operator_on_profile) did not hide the About card of that title then
+ * (gated by show_groups_on_profile, "Communities" today), so an owner who
+ * switched it off still showed that card. Nothing pinned titles against prefs.
  *
  *   - The About side is read off the tab itself, as its owner sees it: each
  *     card element it renders, the title from rendering that card, and the
@@ -138,7 +138,7 @@ function aboutCards(): Array<{ title: string; pref: string | null }> {
 
 /** Every Edit About switch: its card's title, and the one pref a save of it PATCHes. */
 async function editSwitches(): Promise<Array<{ title: string; pref: string }>> {
-  const { halls, groups, typed } = splitMemberHalls(HALLS);
+  const { halls, groups } = splitMemberHalls(HALLS);
   const form = () => (
     <EditAboutForm
       handle="alice"
@@ -146,7 +146,6 @@ async function editSwitches(): Promise<Array<{ title: string; pref: string }>> {
       verifications={VERIFICATIONS}
       halls={halls}
       groups={groups}
-      groupsTyped={typed}
       blogTotal={2}
       reviewTotal={3}
     />
@@ -185,12 +184,12 @@ describe("About card titles and the switches that hide them", () => {
     const about = aboutCards();
     const edit = await editSwitches();
 
-    // The tab as its owner sees it (a typed backend).
+    // The tab as its owner sees it.
     expect(about).toEqual([
       { title: "About", pref: "show_about_on_profile" },
       { title: "Verifications", pref: "show_verifications_on_profile" },
       { title: "Halls", pref: null },
-      { title: "Operator / Projects", pref: "show_groups_on_profile" },
+      { title: "Communities", pref: "show_groups_on_profile" },
       { title: "Articles", pref: "show_blogs_on_profile" },
       { title: "Reviews", pref: null },
     ]);

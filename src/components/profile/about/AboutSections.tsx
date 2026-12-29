@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * The About sections — ABOUT, VERIFICATIONS, HALLS and OPERATOR / PROJECTS
- * (groups). Each returns null when it has nothing to show (Figma note 36: an
- * empty section is hidden, not stubbed).
+ * The About sections — ABOUT, VERIFICATIONS, HALLS and COMMUNITIES (every
+ * other group). Each returns null when it has nothing to show (Figma note 36:
+ * an empty section is hidden, not stubbed).
  *
  * Every value is a server field rendered as-is. Not rendered because the
  * backend does not ship them yet: LOCATION, TRADE, WEBSITE, verification
- * dates, and the validator/node claim subsections of OPERATOR / PROJECTS.
+ * dates, and the validators and nodes a member runs.
  *
  * Section visibility (SHOW ON PROFILE) is the CALLER's decision — see the
  * About tab. `aside` is passed through to the card header (the owner's
@@ -123,23 +123,11 @@ export function AboutHallsCard({ profile, aside }: SectionCardProps) {
 }
 
 export function AboutGroupsCard({ profile, aside }: SectionCardProps) {
-  const { groups, typed } = splitMemberHalls(profile.halls);
+  const { groups } = splitMemberHalls(profile.halls);
   if (groups.length === 0) return null;
-  // Untyped (a backend before #671): these rows may include Halls, so they
-  // get one neutral GROUPS card rather than an operator/projects heading.
-  if (!typed) {
-    return (
-      <AboutCard label="Communities" count={groups.length} testId="about-card-groups" aside={aside}>
-        <ShortMembershipList rows={groups} layout="stacked" of="communities" />
-      </AboutCard>
-    );
-  }
   return (
-    <AboutCard label="Operator / Projects" testId="about-card-groups" aside={aside}>
-      <h3 className={KEY_CLASS}>Communities · {groups.length}</h3>
-      <div className="mt-2">
-        <ShortMembershipList rows={groups} layout="stacked" of="communities" />
-      </div>
+    <AboutCard label="Communities" count={groups.length} testId="about-card-groups" aside={aside}>
+      <ShortMembershipList rows={groups} layout="stacked" of="communities" />
     </AboutCard>
   );
 }
