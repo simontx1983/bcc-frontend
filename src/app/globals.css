@@ -4353,8 +4353,8 @@
 }
 .bcc-ldg-marquee-track {
   display: inline-flex; gap: 34px; padding: 9px 0;
-  /* One cycle slides half the track. The half is the three slogans four
-     times over (MARQUEE_REPEATS in FloorIntro.tsx), about 2570px, and 40s
+  /* One cycle slides half the track. The half is the two slogans six
+     times over (MARQUEE_REPEATS in FloorIntro.tsx), about 2590px, and 40s
      keeps the speed the eight-item ticker had (about 2150px in 34s, 63px/s).
      Change the repeat count and this duration together. */
   animation: bcc-ldg-slide 40s linear infinite; will-change: transform;
@@ -4379,7 +4379,9 @@
    IS the bright value. (The ✕ mark's orange rule, `.bcc-ldg-marquee-x`,
    went with the "— not available" items; slogans only now.) */
 .bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-accent-text-primary); font-style: italic; }
-@keyframes bcc-ldg-slide { to { transform: translateX(-50%); } }
+/* Half the track plus half a gap: the track has no gap after its last item, so
+   exactly half would land 17px short and the text would jump at every restart. */
+@keyframes bcc-ldg-slide { to { transform: translateX(calc(-50% - 17px)); } }
 
 /* ---- shared section frame ---- */
 .bcc-ldg-section { max-width: 1180px; margin: 0 auto; padding: clamp(56px, 9vw, 120px) clamp(20px, 5vw, 40px); }
