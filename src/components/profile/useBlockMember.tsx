@@ -2,7 +2,8 @@
 
 /**
  * useBlockMember — block or unblock a member, from the "more" menu of their
- * page (MemberMoreActions, §K1). The hook holds the state, the question and
+ * page (MemberMoreActions, §K1) or of a conversation with them
+ * (ConversationMoreMenu). The hook holds the state, the question and
  * the lines; the menu draws the item.
  *
  * Server-driven state via `viewer_blocking` on the user view-model. A
@@ -28,7 +29,6 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useBlockUser, useUnblockUser } from "@/hooks/useBlocks";
 import type { MemberProfile } from "@/lib/api/types";
 import { BccApiError } from "@/lib/api/types";
-import { isAllowed } from "@/lib/permissions";
 
 /**
  * What a block does, each line matching the server:
@@ -61,14 +61,16 @@ function failureCopy(err: unknown, verb: "block" | "unblock"): string {
       : "Couldn't unblock. Try again.";
 }
 
-export function useBlockMember(profile: MemberProfile): {
+export function useBlockMember(
+  profile: Pick<MemberProfile, "user_id" | "handle" | "viewer_blocking">,
+  canBlock: boolean,
+): {
   /** The menu's item; null when this viewer can't block this member. */
   item: HeaderMenuItem | null;
   /** The question and the lines. Render them outside the menu. */
   after: ReactNode;
 } {
   const router = useRouter();
-  const canBlock = isAllowed(profile.permissions, "can_block");
   const [optimisticBlocking, setOptimisticBlocking] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
