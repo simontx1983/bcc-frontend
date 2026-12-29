@@ -1,7 +1,7 @@
 /**
  * /u/[handle]/about/edit is owner-only:
- *   anonymous → login, returning here; non-owner → /about;
- *   unreadable profile → /about (which renders the real failure state);
+ *   anonymous → login, returning here; non-owner → the About tab;
+ *   unreadable profile → the same (the profile renders the real failure state);
  *   owner → the form. Never indexed.
  */
 
@@ -68,14 +68,14 @@ describe("edit about page — owner gating", () => {
     expect(getUser).not.toHaveBeenCalled();
   });
 
-  it("a signed-in non-owner is sent to the About page", async () => {
+  it("a signed-in non-owner is sent to the About tab", async () => {
     session.current = { user: { handle: "bob" } };
     getUser.mockResolvedValue(PROFILE);
     await expect(EditAboutPage({ params })).rejects.toThrow("NEXT_REDIRECT");
-    expect(redirectTo).toHaveBeenCalledWith("/u/alice/about");
+    expect(redirectTo).toHaveBeenCalledWith("/u/alice?tab=about");
   });
 
-  it("an unreadable profile is sent to the About page", async () => {
+  it("an unreadable profile is sent to the About tab", async () => {
     session.current = { user: { handle: "bob" } };
     const body: ApiErrorBody = {
       error: { code: "bcc_permission_denied", message: "no", status: 403 },
@@ -83,7 +83,7 @@ describe("edit about page — owner gating", () => {
     };
     getUser.mockRejectedValue(new BccApiError("bcc_permission_denied", "no", 403, body));
     await expect(EditAboutPage({ params })).rejects.toThrow("NEXT_REDIRECT");
-    expect(redirectTo).toHaveBeenCalledWith("/u/alice/about");
+    expect(redirectTo).toHaveBeenCalledWith("/u/alice?tab=about");
   });
 
   it("the owner gets the form", async () => {

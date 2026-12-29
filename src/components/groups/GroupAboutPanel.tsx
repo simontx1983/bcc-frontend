@@ -15,10 +15,11 @@ import { hasHeat } from "@/components/groups/group-activity";
 import { HeatBadge } from "@/components/groups/HeatBadge";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import type { GroupDetailResponse } from "@/lib/api/types";
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { communityChainLabel, shownChain } from "@/lib/communities/chain-catalog";
 import { ownNfts } from "@/lib/communities/nft-collection";
 
 export function GroupAboutPanel({ group }: { group: GroupDetailResponse }) {
+  const chain = shownChain(group);
   return (
     <article className="bcc-panel flex flex-col gap-6 p-6 sm:p-8">
       <header className="flex flex-col gap-2">
@@ -60,8 +61,8 @@ export function GroupAboutPanel({ group }: { group: GroupDetailResponse }) {
             <HeatBadge activity={group.activity} />
           </MetaCell>
         )}
-        {group.chain_tag !== null && (
-          <MetaCell label="Chain" value={chainLabel(group.chain_tag)} />
+        {chain !== null && (
+          <MetaCell label="Chain" value={chainLabel(chain)} />
         )}
         {group.trust_min !== null && (
           <MetaCell

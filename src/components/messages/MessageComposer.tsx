@@ -28,7 +28,6 @@ import {
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
-import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { counterToneClass } from "@/lib/counter-tone";
 import { MessageNotSent } from "@/components/messages/MessageNotSent";
 import { useMessageDraft } from "@/hooks/useMessageDraft";
@@ -92,7 +91,6 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
 
   const mutation = useReplyInConversationMutation({
     onSuccess: () => {
-      captureAnalyticsEvent("message_sent");
       draft.clearBox();
       setError(null);
       // Ready for the next message without a tap: on a phone this keeps

@@ -40,7 +40,6 @@ vi.mock("@/components/entity/OperatorDescription", () => ({
   },
 }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
-vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: stub("endorse") }));
 vi.mock("@/components/entity/panels/DelegatorGroupPanel", () => ({
   DelegatorGroupPanel: stub("delegators"),
 }));
@@ -69,7 +68,8 @@ vi.mock("@/components/layout/FileRail", () => ({ FileRail: stub("rail") }));
 vi.mock("@/components/cards/Crest", () => ({ Crest: stub("crest") }));
 vi.mock("@/components/entity/EntityWatchButton", () => ({ EntityWatchButton: stub("watch") }));
 vi.mock("@/components/profile/ReputationSummaryPanel", () => ({ ReputationSummaryPanel: stub("standing") }));
-vi.mock("@/components/messages/MessageValidatorButton", () => ({
+vi.mock("@/components/messages/MessageValidatorButton", async (original) => ({
+  ...(await original<object>()),
   MessageValidatorButton: stub("message-validator"),
 }));
 vi.mock("@/components/profile/AttestationActionCluster", () => ({
@@ -207,26 +207,22 @@ describe("EntityProfile attestation cluster", () => {
 
 
 /**
- * The side column's "Act on this page" block: Vouch (EndorseButton) and the
- * owner-only dispute entry. A never-claimed validator has no operator, so the
- * header cluster and the card already withhold Vouch / Back / Report; the
- * side block used to offer a locked VOUCH anyway ("Sign in to vouch.") and
- * contradicted them. Now it offers none, and the block goes with it unless
- * something is left to act on. Validators only: projects and every other
- * kind are untouched.
+ * The side column's "Act on this page" block holds the owner-only dispute
+ * entry and nothing else: Vouch is in the header only (project owner,
+ * 2026-12-27). Without a dispute to open there is no block, on every kind.
  */
 describe("EntityProfile \"Act on this page\" block", () => {
   const actBlock = () => screen.queryByRole("region", { name: "Act on this page" });
   const QUEUE = { destination: "queue", operator: null };
   const OPERATOR = { destination: "operator", operator: null };
-  const OWNER_CAN_DISPUTE = {
+  const CAN_DISPUTE = {
     can_vouch: { allowed: true, unlock_hint: null },
     can_stand_behind: { allowed: true, unlock_hint: null },
     can_report: { allowed: true, unlock_hint: null },
     can_open_dispute: { allowed: true, unlock_hint: null },
   };
 
-  it.each([true, false])("never-claimed validator, viewerAuthed %s: no Vouch and no empty block", (authed) => {
+  it.each([true, false])("never-claimed validator, viewerAuthed %s: no block", (authed) => {
     render(
       <EntityProfile
         card={card({ is_claimed: false, messaging: QUEUE })}
@@ -235,35 +231,25 @@ describe("EntityProfile \"Act on this page\" block", () => {
         viewerAuthed={authed}
       />,
     );
-    expect(screen.queryByTestId("endorse")).toBeNull();
     expect(actBlock()).toBeNull();
     expect(screen.queryByText("Act on this page")).toBeNull();
   });
 
-  it("claimed validator: the block is there with Vouch and the dispute entry, as before", () => {
-    renderProfile(card({ messaging: OPERATOR }));
-    const block = actBlock();
-    expect(block).not.toBeNull();
-    expect(block?.querySelector("[data-testid='endorse']")).toBeTruthy();
-    expect(block?.querySelector("[data-testid='dispute']")).toBeTruthy();
+  it.each(["validator", "project", "creator"])("a claimed %s: no block for whoever can't open a dispute", (kind) => {
+    renderProfile(card({ card_kind: kind, messaging: OPERATOR }));
+    expect(actBlock()).toBeNull();
+    // Vouch is where it always was, in the header.
+    expect(screen.getByTestId("attestation-cluster")).not.toBeNull();
   });
 
-  it.each(["project", "creator"])("a %s with a queue-shaped messaging block keeps its Vouch block", (kind) => {
-    renderProfile(card({ card_kind: kind, messaging: QUEUE }));
-    expect(actBlock()?.querySelector("[data-testid='endorse']")).toBeTruthy();
+  it.each(["validator", "project", "creator"])("a claimed %s: the dispute entry for whoever can", (kind) => {
+    renderProfile(card({ card_kind: kind, messaging: OPERATOR, permissions: CAN_DISPUTE }));
+    expect(actBlock()?.querySelector("[data-testid='dispute']")).toBeTruthy();
   });
 
-  it("a validator with no messaging block (absent) is not treated as never-claimed", () => {
-    renderProfile(card({}));
-    expect(actBlock()?.querySelector("[data-testid='endorse']")).toBeTruthy();
-  });
-
-  it("never-claimed validator that somehow can open a dispute: the block stays, with the dispute entry only", () => {
-    renderProfile(card({ is_claimed: false, messaging: QUEUE, permissions: OWNER_CAN_DISPUTE }));
-    const block = actBlock();
-    expect(block).not.toBeNull();
-    expect(block?.querySelector("[data-testid='endorse']")).toBeNull();
-    expect(block?.querySelector("[data-testid='dispute']")).toBeTruthy();
+  it("never-claimed validator that somehow can open a dispute: the block is there", () => {
+    renderProfile(card({ is_claimed: false, messaging: QUEUE, permissions: CAN_DISPUTE }));
+    expect(actBlock()?.querySelector("[data-testid='dispute']")).toBeTruthy();
   });
 });
 
@@ -273,7 +259,7 @@ describe("EntityProfile \"Act on this page\" block", () => {
  * with `can_vouch.reason_code: "unclaimed"` (contract v1.102); its messaging
  * destination is "unavailable", the same value as competing claims, so that
  * value is not what the rule reads. Same rule as a never-claimed page:
- * no header cluster, no Vouch, no "Act on this page" block. Validators only.
+ * no header cluster, no "Act on this page" block. Validators only.
  */
 describe("EntityProfile validator claimed once and released (reason_code unclaimed)", () => {
   const actBlock = () => screen.queryByRole("region", { name: "Act on this page" });
@@ -285,7 +271,7 @@ describe("EntityProfile validator claimed once and released (reason_code unclaim
     can_report: UNCLAIMED,
   };
 
-  it.each([true, false])("viewerAuthed %s: no cluster, no Vouch, no empty block", (authed) => {
+  it.each([true, false])("viewerAuthed %s: no cluster, no empty block", (authed) => {
     render(
       <EntityProfile
         card={card({ messaging: UNAVAILABLE, permissions: RELEASED })}
@@ -295,7 +281,6 @@ describe("EntityProfile validator claimed once and released (reason_code unclaim
       />,
     );
     expect(screen.queryByTestId("attestation-cluster")).toBeNull();
-    expect(screen.queryByTestId("endorse")).toBeNull();
     expect(actBlock()).toBeNull();
     expect(screen.queryByText("Act on this page")).toBeNull();
   });
@@ -307,10 +292,9 @@ describe("EntityProfile validator claimed once and released (reason_code unclaim
     expect(text).not.toMatch(/first to vouch|send a message/i);
   });
 
-  it("competing claims (destination unavailable, no reason code) keep Vouch and the cluster", () => {
+  it("competing claims (destination unavailable, no reason code) keep the cluster", () => {
     renderProfile(card({ messaging: UNAVAILABLE }));
     expect(screen.getByTestId("attestation-cluster")).not.toBeNull();
-    expect(actBlock()?.querySelector("[data-testid='endorse']")).toBeTruthy();
   });
 
   it("a project or creator with the same reason code is left as it is", () => {
@@ -324,18 +308,15 @@ describe("EntityProfile validator claimed once and released (reason_code unclaim
         />,
       );
       expect(screen.getByTestId("attestation-cluster")).not.toBeNull();
-      expect(actBlock()?.querySelector("[data-testid='endorse']")).toBeTruthy();
-      unmount();
+        unmount();
     }
   });
 
-  it("released validator that somehow can open a dispute: the block stays, with the dispute entry only", () => {
+  it("released validator that somehow can open a dispute: the block is there", () => {
     renderProfile(
       card({ messaging: UNAVAILABLE, permissions: { ...RELEASED, can_open_dispute: { allowed: true, unlock_hint: null } } }),
     );
-    const block = actBlock();
-    expect(block?.querySelector("[data-testid='endorse']")).toBeNull();
-    expect(block?.querySelector("[data-testid='dispute']")).toBeTruthy();
+    expect(actBlock()?.querySelector("[data-testid='dispute']")).toBeTruthy();
   });
 });
 

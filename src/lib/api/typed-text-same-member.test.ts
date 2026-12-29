@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const browser = vi.hoisted(() => ({
   id: "7" as string | null,
   token: "token-7",
+  /** The token has ended and must be renewed before anything is sent. */
+  ended: false,
   whileAsking: () => {},
 }));
 
@@ -23,8 +25,9 @@ vi.mock("next-auth/react", () => ({
       ? null
       : {
           user: { id: browser.id },
-          bccToken: browser.token,
-          bccTokenExpiresAt: Date.now() + 10_000_000,
+          ...(browser.ended
+            ? { bccSignIn: "renew-now", bccEndedToken: browser.token }
+            : { bccSignIn: "live", bccToken: browser.token, bccTokenExpiresAt: Date.now() + 10_000_000 }),
         };
   },
 }));
@@ -63,6 +66,7 @@ let status: number;
 beforeEach(() => {
   browser.id = "7";
   browser.token = "token-7";
+  browser.ended = false;
   browser.whileAsking = () => {};
   noteEstablishedViewer("7");
   sent.length = 0;
@@ -137,6 +141,14 @@ describe("the check compares the member, and only for typed text", () => {
   it("doesn't send when this tab learns of the other member while it asks", async () => {
     browser.id = "8";
     browser.whileAsking = () => noteEstablishedViewer("8");
+    await expect(send()).rejects.toBeInstanceOf(StaleViewerError);
+    expect(sent).toEqual([]);
+  });
+
+  it("doesn't even renew the other member's sign-in for it", async () => {
+    browser.id = "8";
+    browser.token = "token-8";
+    browser.ended = true;
     await expect(send()).rejects.toBeInstanceOf(StaleViewerError);
     expect(sent).toEqual([]);
   });

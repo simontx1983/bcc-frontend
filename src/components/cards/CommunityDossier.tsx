@@ -29,7 +29,7 @@ import { collectionFacts } from "@/components/cards/collection-facts";
 import { communityAccessLabel, holdingRequirement } from "@/components/cards/community-access";
 import { DossierSection, Row } from "@/components/cards/MemberDossier";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { communityChainLabel, shownChain } from "@/lib/communities/chain-catalog";
 import type { CardCommunityDossier } from "@/lib/api/types";
 
 export function CommunityDossierBack({
@@ -148,10 +148,8 @@ function CollectionBlock({
 // ─────────────────────────────────────────────────────────────────────
 
 function FloorBlock({ dossier }: { dossier: CardCommunityDossier }) {
-  const chainLabel =
-    dossier.chain_tag !== null
-      ? (communityChainLabel(dossier.chain_tag) ?? dossier.chain_tag.toUpperCase())
-      : null;
+  const chain = shownChain(dossier);
+  const chainLabel = chain !== null ? (communityChainLabel(chain) ?? chain.toUpperCase()) : null;
 
   return (
     <DossierSection label="THE FLOOR">

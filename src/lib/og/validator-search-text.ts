@@ -32,6 +32,7 @@ import { META_DESCRIPTION_MAX, oneLine, OWN_WORDS_MIN } from "@/lib/seo/meta-des
 import { SITE_NAME } from "@/lib/seo/page-metadata";
 import { validatorIntroduction } from "@/lib/validators/introductions";
 import { hasLetters, operatorSearchName } from "@/lib/validators/operator-search-name";
+import { unnamedValidatorAddress } from "@/lib/validators/unnamed-validator";
 import type { Card } from "@/lib/api/types";
 
 /** The longest whole title, the site's name included. */
@@ -81,7 +82,8 @@ export function validatorSearchText(card: Card): ValidatorSearchText {
 function readFacts(card: Card): Facts {
   const { name, isNotice } = operatorSearchName(
     presentationName({
-      display_name: card.name,
+      // Without a name: the address alone, as isAddress() below expects it.
+      display_name: unnamedValidatorAddress(card.name) ?? card.name,
       handle: card.handle,
       handle_is_machine_made: card.handle_is_machine_made === true,
     }),
@@ -251,7 +253,7 @@ function thorchainNode({ name, rank }: Facts): Sentences {
 
 // ── Words ────────────────────────────────────────────────────────────
 
-/** The server's stand-in for a validator with no name: its address, shortened. */
+/** A validator without a name goes by its address, shortened (see readFacts). */
 function isAddress(name: string): boolean {
   return /^[0-9A-Za-z]{4,10}\.{3}[0-9A-Za-z]{4}$/u.test(name);
 }

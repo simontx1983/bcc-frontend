@@ -11,6 +11,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
+
 import type * as KeplrModule from "@/lib/wallet/keplr";
 
 const refresh = vi.fn();
@@ -44,6 +49,7 @@ vi.mock("@/lib/api/pages-endpoints", () => ({
 }));
 
 import { ClaimFlow } from "@/components/claim/ClaimFlow";
+import { BccApiError } from "@/lib/api/types";
 
 const TARGET = { entity_type: "validator" as const, entity_id: 42, chain_slug: "cosmos" };
 const onClose = vi.fn();
@@ -143,6 +149,20 @@ describe("claim confirmation — what's next", () => {
     openPage();
     fireEvent.click(await toSignStep());
     await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
+  });
+
+  it("a suspended account, refused while linking the wallet: on the page too", async () => {
+    linkWallet.mockRejectedValue(
+      new BccApiError("bcc_forbidden", "x", 403, {
+        error: { code: "bcc_forbidden", message: "x", status: 403, data: { reason_code: "account_suspended" } },
+      } as never),
+    );
+    openPage();
+    fireEvent.click(await toSignStep());
+    await screen.findByRole("alert");
+    expect(claimPage).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
   });

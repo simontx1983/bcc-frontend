@@ -46,6 +46,13 @@ describe("a chainless Hall in Discover", () => {
     expect(cosmos.getAttribute("style")).toContain("var(--chain-cosmos, var(--bcc-border))");
   });
 
+  it("a Hall whose chain is switched off names no chain, in words or in its colour", () => {
+    data = hallsResponse([{ slug: "rujira-hall", name: "Rujira Hall", chain_slug: "kujira", member_count: 1 }]);
+    const { container } = render(<DiscoverPanel enabled />);
+    expect(textOf("Rujira Hall")).toContain("HALL · 1 member");
+    expect(container.innerHTML).not.toMatch(/kujira/i);
+  });
+
   it("an absent or blank chain_slug reads the same way", () => {
     data = hallsResponse([
       { slug: "a-hall", name: "A Hall", member_count: 2 },

@@ -78,6 +78,9 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   // written by the status composer and consumed by BlogComposer on mount
   // (`lib/blog/long-form-handoff`).
   "bcc.blog.handoff",
+  // Unsaved Edit About changes: a bio draft and the switches
+  // (`lib/profile/kept-about-edits`), in sessionStorage.
+  "bcc.about.edits",
   // The server-side push-subscription row id for this viewer+device.
   "bcc-push-subscription-id",
   // The pre-auth 2FA challenge token, handed from /login to
@@ -143,6 +146,13 @@ export const DEVICE_SCOPED_STORAGE_KEYS: readonly string[] = [
   // A choice about this DEVICE, not a person, so sign-out keeps it rather
   // than re-asking after every sign-in.
   "bcc-analytics-consent",
+  // When this tab last loaded a page again after renewing a sign-in
+  // (SessionBoundaryBridge). A time and nothing else, in sessionStorage.
+  "bcc-sign-in-renewal-reload",
+  // When a sign-out last began in this browser (lib/auth/session-lock), so
+  // that no tab puts the session back. A time and nothing else. It has to
+  // outlive the sign-out, or the other tabs could not see it.
+  "bcc-sign-out-started",
 ];
 
 function isViewerScoped(key: string, scope: ViewerScope): boolean {
@@ -216,11 +226,13 @@ function sweep(matches: (key: string) => boolean): StoragePurgeOutcome {
 
   let complete = true;
 
-  for (const store of [window.localStorage, window.sessionStorage]) {
+  for (const name of ["localStorage", "sessionStorage"] as const) {
     // Enumerate first, then delete: removing while iterating by index
     // re-indexes the store and skips keys.
+    let store: Storage;
     let keys: string[];
     try {
+      store = window[name];
       keys = Object.keys(store);
     } catch {
       // The store itself is unreachable. Nothing here can be removed, and

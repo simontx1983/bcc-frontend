@@ -6,7 +6,7 @@
  *
  * Behaviour:
  *   - Caller passes the SETTLED term from the shared useSearchTerm
- *     (debounced ~200ms, "" under 2 chars), not the raw input. The
+ *     (debounced by TYPING_PAUSE_MS, "" under 2 chars), not the raw input. The
  *     caller owns the debounce because it must know which term the
  *     rows on screen answer (F-264): GlobalSearch lets ↓/↑/Enter act
  *     only on rows for the term typed now. A second useSearchTerm
