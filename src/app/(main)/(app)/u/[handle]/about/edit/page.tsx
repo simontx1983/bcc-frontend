@@ -63,7 +63,7 @@ export default async function EditAboutPage({ params }: PageProps) {
       <div className="mt-4">
         <EditAboutForm
           handle={profile.handle}
-          bio={profile.bio}
+          bio={profile.bio ?? ""}
           verifications={profile.verifications}
           halls={halls}
           groups={groups}

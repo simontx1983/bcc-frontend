@@ -71,12 +71,12 @@ describe("hallJoinRefusal reads reason_code on a bcc_forbidden only", () => {
 });
 
 describe("humanizeError on a join", () => {
-  it("each known refusal gets the contract's wording, never the server's message", () => {
+  it("each known refusal gets its own line, never the server's message", () => {
     expect(humanizeError(forbidden("hall_not_open"), "join")).toBe("This Hall does not accept open membership.");
     expect(humanizeError(forbidden("opt_out_active"), "join")).toBe(
       "A moderator removed you from this Hall, so you cannot rejoin it.",
     );
-    expect(humanizeError(forbidden("account_suspended"), "join")).toBe("Your account is suspended.");
+    expect(humanizeError(forbidden("account_suspended"), "join")).toBe("Your account is suspended, so you can't do this.");
   });
 
   it("fallback: an unknown or absent code keeps the generic line", () => {
@@ -84,8 +84,8 @@ describe("humanizeError on a join", () => {
     expect(humanizeError(forbidden(), "join")).toBe(GENERIC_JOIN_FORBIDDEN);
   });
 
-  it("other actions are unchanged: set-primary's bcc_forbidden still means 'not a member'", () => {
-    expect(humanizeError(forbidden("account_suspended"), "primary")).toBe(
+  it("on set-primary, a forbidden answer without that reason still means 'not a member'", () => {
+    expect(humanizeError(forbidden(), "primary")).toBe(
       "Only members can make a Hall their primary. Showing the latest.",
     );
   });

@@ -24,23 +24,20 @@ import {
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { SettingsSaveStatus, saveStatusFrom } from "@/components/settings/SettingsSaveStatus";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
-import { isNonRetryableFixedReadFailure, isPermissionDenial } from "@/lib/api/errors";
-import { BccApiError } from "@/lib/api/types";
+import { humanizeCode, isNonRetryableFixedReadFailure, isPermissionDenial } from "@/lib/api/errors";
+import type { BccApiError } from "@/lib/api/types";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "We couldn't accept that change. Try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
   bcc_internal_error:  "Server error. Try again.",
 };
 
 function humanize(err: BccApiError | Error): string {
   // §γ — keyed on err.code; unmapped codes fall back to generic copy,
   // never the server's raw err.message.
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  }
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 interface DraftState {

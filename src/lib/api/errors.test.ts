@@ -64,6 +64,20 @@ describe("humanizeCode", () => {
     },
   );
 
+  // WordPress's own refusal: 401 is signed out, 403 is signed in but not allowed.
+  it.each([
+    [401, "Sign in again."],
+    [403, "Default."],
+  ])("rest_forbidden with a %i reads as: %s", (status, copy) => {
+    const refused = new BccApiError("rest_forbidden", "raw server message", status, null);
+    expect(humanizeCode(refused, { bcc_unauthorized: "Sign in again." }, "Default.")).toBe(copy);
+  });
+
+  it("another 401 is not taken for signed out", () => {
+    const refused = new BccApiError("bcc_wrong_password", "raw server message", 401, null);
+    expect(humanizeCode(refused, { bcc_unauthorized: "Sign in again." }, "Default.")).toBe("Default.");
+  });
+
   it("a call site's own entry for the new code still wins", () => {
     expect(
       humanizeCode(

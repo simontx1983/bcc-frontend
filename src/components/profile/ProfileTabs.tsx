@@ -67,6 +67,7 @@ import { DisputesPanel } from "./panels/DisputesPanel";
 import { GroupsPanel } from "./panels/GroupsPanel";
 import { PhotosPanel } from "./panels/PhotosPanel";
 import { ProfileEditPanel } from "./panels/ProfileEditPanel";
+import { ProfilePageRefreshProvider, useKeptPageRefresh } from "@/components/profile/profile-page-refresh";
 import { ProfilePrivateNotice } from "@/components/profile/ProfilePrivateNotice";
 import { ReviewsPanel } from "./panels/ReviewsPanel";
 import { SetupPanel } from "./panels/SetupPanel";
@@ -189,6 +190,27 @@ const TAB_KEYS: ReadonlyArray<TabKey> = [
 
 function isTabKey(value: string | null | undefined): value is TabKey {
   return value !== null && value !== undefined && (TAB_KEYS as ReadonlyArray<string>).includes(value);
+}
+
+/**
+ * Every viewer — owner and visitor alike — lands on "activity"
+ * (Figma Handoff v1 dev note 31, user-approved design). The trust
+ * headline lives in the member's header above the tabs
+ * (MemberDetailHeader), so the tab strip no longer has to carry it by
+ * opening on Supporters.
+ */
+const FALLBACK_TAB: TabKey = "activity";
+
+/** The tab a `?tab=` value means; none, or an unknown one, is the fallback. */
+function tabFromUrl(value: string | null | undefined): TabKey {
+  return isTabKey(value) ? value : FALLBACK_TAB;
+}
+
+/** Put a tab in the address, without a navigation. The rest of the query stays. */
+function writeTabToAddress(key: TabKey): void {
+  const params = new URLSearchParams(window.location.search);
+  params.set("tab", key);
+  window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
 }
 
 /**
@@ -643,47 +665,45 @@ export function ProfileTabs({
   const searchParams = useSearchParams();
   const urlTab = searchParams?.get("tab") ?? null;
 
-  // Every viewer — owner and visitor alike — lands on "activity"
-  // (Figma Handoff v1 dev note 31, user-approved design). The trust
-  // headline lives in the member's header above the tabs
-  // (MemberDetailHeader), so the tab strip no longer has to carry it by
-  // opening on Supporters.
-  const fallbackTab: TabKey = "activity";
-  const initialTab: TabKey = isTabKey(urlTab) ? urlTab : fallbackTab;
-  const [active, setActive] = useState<TabKey>(initialTab);
+  const refreshPage = useKeptPageRefresh(profile, searchParams);
 
-  // Tab we just wrote to the URL. Until the History update propagates
-  // back through useSearchParams we ignore the (still stale) URL, so a
-  // click can never be reverted by its own echo — and if propagation
-  // never lands, we degrade to "URL follows clicks" rather than fighting.
-  const pendingTab = useRef<TabKey | null>(null);
-
-  // Follow the URL when it genuinely changes underneath us (an in-page
-  // link to ?tab=…, or a deep link arriving while already mounted).
-  useEffect(() => {
-    if (!isTabKey(urlTab)) return;
-    if (pendingTab.current !== null) {
-      if (urlTab === pendingTab.current) pendingTab.current = null;
-      return;
-    }
-    if (urlTab !== active) setActive(urlTab);
-  }, [urlTab, active]);
+  const [active, setActive] = useState<TabKey>(tabFromUrl(urlTab));
 
   const handleTabChange = useCallback((key: TabKey) => {
     setActive(key);
     if (typeof window === "undefined") return;
-    pendingTab.current = key;
-    const params = new URLSearchParams(window.location.search);
-    params.set("tab", key);
-    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+    writeTabToAddress(key);
   }, []);
 
   // Everything that can change tabs goes through requestNavigation instead
   // of handleTabChange. handleTabChange stays the RAW move and is called
   // only by the guard — the choke point is what makes this one wrapper
-  // enough to cover clicks, Enter and Space on both strips.
+  // enough to cover clicks, Enter and Space on both strips, and links.
   const dirtyGuard = useSettingsDirtyGuard(handleTabChange);
-  const { requestNavigation } = dirtyGuard;
+  const { requestNavigation, anyDirty, anySaving } = dirtyGuard;
+
+  // Follow the address when a link or Back changes it while the page stays
+  // open. An address without a tab ("My profile" in the menu) means
+  // Activity, as on a first visit.
+  //
+  // Only a CHANGE counts. After a click `useSearchParams` still gives the
+  // old tab for a moment, and following that would undo the click. And
+  // following never writes the address: a newer click may already have.
+  const seenUrlTab = useRef(urlTab);
+  useEffect(() => {
+    if (urlTab === seenUrlTab.current) return;
+    seenUrlTab.current = urlTab;
+    const wanted = tabFromUrl(urlTab);
+    if (wanted === active) return;
+    if (!anyDirty && !anySaving) {
+      setActive(wanted);
+      return;
+    }
+    // While the question is open the form is still on the screen, so the
+    // address says so too; a reload would otherwise open something else.
+    writeTabToAddress(active);
+    requestNavigation(wanted);
+  }, [urlTab, active, anyDirty, anySaving, requestNavigation]);
 
   // The six (or five) top-level groups this viewer sees.
   const groups = useMemo(() => visibleGroups(isOwner), [isOwner]);
@@ -746,7 +766,7 @@ export function ProfileTabs({
     [isOwner],
   );
 
-  const effectiveActive: TabKey = validLeafKeys.has(active) ? active : fallbackTab;
+  const effectiveActive: TabKey = validLeafKeys.has(active) ? active : FALLBACK_TAB;
 
   // Which top-level tab lights up. A leaf (`account`, `following`) selects its
   // GROUP up top while the sub-strip selects the leaf itself. Derived from the
@@ -792,9 +812,9 @@ export function ProfileTabs({
   const activateGroup = useCallback(
     (groupKey: ProfileGroupKey) => {
       if (groupKey === activeGroupKey) return;
-      requestNavigation(defaultLeafOfProfileGroup(groupKey, isOwner, fallbackTab));
+      requestNavigation(defaultLeafOfProfileGroup(groupKey, isOwner, FALLBACK_TAB));
     },
-    [activeGroupKey, isOwner, requestNavigation, fallbackTab],
+    [activeGroupKey, isOwner, requestNavigation],
   );
 
   /** Same no-op rule one level down, for the settings group strip. */
@@ -820,6 +840,7 @@ export function ProfileTabs({
       {/* The provider only carries the registry down to the settings forms;
           the guard state itself lives in this component because the strips
           above need requestNavigation. */}
+      <ProfilePageRefreshProvider value={refreshPage}>
       <SettingsDirtyProvider registry={dirtyGuard.registry}>
       {/* The top strip carries GROUPS — six for an owner, five for a
           visitor. No counts and no chips up here: a count on "Reputation"
@@ -1068,6 +1089,7 @@ export function ProfileTabs({
           that triggered it. */}
       {dirtyGuard.dialog}
       </SettingsDirtyProvider>
+      </ProfilePageRefreshProvider>
     </section>
   );
 }
