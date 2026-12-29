@@ -56,10 +56,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 213 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(213);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(213);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(213);
+  it("has 249 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(249);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(249);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(249);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -75,7 +75,7 @@ describe("the record", () => {
         ...Array<string>(9).fill(on("25 December 2026")),
         ...Array<string>(29).fill(on("27 December 2026")),
         ...Array<string | undefined>(7).fill(status === "active" ? on("27 December 2026") : undefined),
-        ...Array<string>(98).fill(on("28 December 2026")),
+        ...Array<string>(134).fill(on("28 December 2026")),
       ]);
     }
   });
@@ -207,7 +207,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on seventy-nine pages only, and never in the replacement text", () => {
+  it("says something about the record on ninety-three pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -289,6 +289,20 @@ describe("what depends on a figure", () => {
       "ChainTools",
       "Bit Cat",
       "CEX.IO Validator",
+      "CoinoneNode",
+      "Binance Staking",
+      "Citadel.one",
+      "InfStones",
+      "The_Cybernetics",
+      "StakeLab.zone",
+      "BlockHunters",
+      "biglazycat.com",
+      "VALIDARIOS",
+      "Interstellar",
+      "IRISNET",
+      "CrowdControl",
+      "DPOSelect",
+      "Endorphine Stake",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");
