@@ -115,6 +115,39 @@ describe("the page was left while the wallet was still asking", () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
+  it("while it asks for the connection: nothing further is asked", async () => {
+    let connect: () => void = () => undefined;
+    const connecting = new Promise<void>((r) => (connect = r));
+    (window as unknown as Record<string, unknown>)["injectedWeb3"] = {
+      "polkadot-js": {
+        enable: async () => {
+          await connecting;
+          return { accounts: { get: async () => [{ address: ONE }] }, signer: { signRaw: h.signRaw } };
+        },
+      },
+    };
+    const { unmount } = show("login");
+    await press("Sign in with wallet");
+    unmount();
+    connect();
+    await flush();
+    expect(h.nonce).not.toHaveBeenCalled();
+    expect(h.signRaw).not.toHaveBeenCalled();
+  });
+
+  it("while the account is being created: no second signature is asked", async () => {
+    let created: (v: { ok: true }) => void = () => undefined;
+    h.walletSignup.mockReturnValueOnce(new Promise((r) => (created = r)));
+    const { unmount } = show("signup");
+    await press("Sign up with wallet");
+    expect(h.walletSignup).toHaveBeenCalledTimes(1);
+    unmount();
+    created({ ok: true });
+    await flush();
+    expect(h.signRaw).toHaveBeenCalledTimes(1);
+    expect(h.signIn).not.toHaveBeenCalled();
+  });
+
   it("at a sign-up's second signature: nobody is signed in", async () => {
     h.signRaw.mockResolvedValueOnce({ signature: "0xfirst" });
     const answerLate = openRequest();
@@ -176,6 +209,9 @@ describe("a Polkadot wallet with several accounts", () => {
     fireEvent.change(screen.getByLabelText("Wallet chain"), { target: { value: "ethereum" } });
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByRole("button", { name: "Sign in with wallet" })).toBeEnabled();
+
+    fireEvent.change(screen.getByLabelText("Wallet chain"), { target: { value: "polkadot" } });
+    expect(screen.queryByRole("radio")).toBeNull();
   });
 
   it("one account: no list, one press", async () => {

@@ -5,7 +5,7 @@
  * type, connect + sign with the matching provider."
  *
  * Replaces two parallel copies of the same chainType → provider switch
- * (one in WalletsSection's runLinkFlow, one inline in WalletAuthButton).
+ * (one for linking a wallet, one inline in WalletAuthButton).
  *
  * Wraps lib/wallet/{keplr,metamask,phantom}.ts. The chain-specific
  * adapters stay as is; this layer just picks one based on chainType
