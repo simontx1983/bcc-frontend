@@ -29,6 +29,7 @@ vi.mock("@/hooks/useMentionSearch", () => ({
     ],
     isLoading: false,
     isError: false,
+    isCurrent: true,
   }),
 }));
 
