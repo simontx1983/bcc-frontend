@@ -44,6 +44,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import { exactPhotoId } from "@/lib/api/photo-id";
+import { firstChars } from "@/lib/format/initials";
 import { readMentions, textWithMentions } from "@/lib/format/stored-text";
 import {
   shouldWithdrawOnDenial,
@@ -908,7 +909,7 @@ function AlbumCoverPlaceholder({ title }: { title: string }) {
   // as a stencil glyph on a raised band. Mirrors the
   // CommunityCover fallback rhythm so empty albums don't read as
   // "broken image" — they read as "no cover set yet."
-  const glyph = title !== "" ? title.charAt(0).toUpperCase() : "·";
+  const glyph = title !== "" ? firstChars(title, 1).toUpperCase() : "·";
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-bcc-surface-raised">
       <span
