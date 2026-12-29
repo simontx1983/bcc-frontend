@@ -12,6 +12,8 @@
  * /login?authNotice=password-reset in place of this page: the (auth)
  * layout's AuthRedirectNotice says the password was reset, then scrubs the
  * param (B-09; the old `?reset=1` promised that banner but nothing read it).
+ * A browser that is signed in, as this member or as somebody else, is signed
+ * out first, and only once the password is saved: /login would send it on.
  *
  * Error contract:
  *   - bcc_invalid_reset_token → link expired or already used
@@ -21,7 +23,7 @@
  *                               password field; the key is not consumed,
  *                               so the same link takes another password
  *   - network failure         → "Couldn't reach BCC …" (B-09)
- *   - missing key/login in URL → "Invalid reset link"
+ *   - missing key/login in URL → "Open the link in your email again"
  *
  * Focus (UI audit B-09): after a failure, focus goes to the field the
  * error is about (the new password, or the confirmation that doesn't
@@ -31,6 +33,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { type FormEvent, useEffect, useState, Suspense } from "react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
@@ -45,9 +48,13 @@ import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_TOO_SHORT_COPY,
 } from "@/lib/auth/password-policy";
+import { endSession, PENDING_NOTICE_TTL_MS, setPendingAuthNotice } from "@/lib/auth/session-boundary";
+
+/** One answer for every link the server refuses, on purpose: it never says why. */
+const LINK_REFUSED_CODE = "bcc_invalid_reset_token";
 
 const ERROR_COPY: Record<string, string> = {
-  bcc_invalid_reset_token: "This reset link is expired or invalid. Request a new one.",
+  [LINK_REFUSED_CODE]:     "This link doesn't work. It may have expired, been used already, or been replaced by a newer email.",
   bcc_weak_password:       PASSWORD_TOO_SHORT_COPY,
   bcc_rate_limited:        "Too many attempts. Try again later.",
   bcc_invalid_request:     "Missing required fields.",
@@ -89,7 +96,10 @@ function ResetPasswordContent() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   /** The field the form-level error is about: marked invalid and described by it (B-09). */
   const [errorField, setErrorField] = useState<ErrorField>(null);
+  /** The error is a refused link: it offers the way to a new one. */
+  const [linkRefused, setLinkRefused] = useState(false);
   const focusAfterRender = useFocusRequest();
+  const { status } = useSession();
 
   const linkValid = key !== "" && login !== "";
 
@@ -104,6 +114,7 @@ function ResetPasswordContent() {
     setError(null);
     setPasswordError(null);
     setErrorField(null);
+    setLinkRefused(false);
 
     if (password !== confirm) {
       fail("Passwords don't match.", "confirm");
@@ -117,6 +128,14 @@ function ResetPasswordContent() {
     setSubmitting(true);
     try {
       await confirmPasswordReset(key, login, password);
+      // Saved. From here on nothing may read as a failed reset. "loading"
+      // counts as signed in: signing out a visitor who isn't does no harm.
+      if (status !== "unauthenticated") {
+        // Parked too: "Almost signed out" reads it for its second try.
+        setPendingAuthNotice("password-reset", PENDING_NOTICE_TTL_MS);
+        await endSession("user", { notice: "password-reset", callbackUrl: "/login" });
+        return;
+      }
       // A document load, not router.replace: /login shares the (auth)
       // layout, which stays mounted across a client navigation, and its
       // AuthRedirectNotice reads the slug only when it mounts. Replace, so
@@ -129,6 +148,7 @@ function ResetPasswordContent() {
         setPasswordError(PASSWORD_BREACHED_COPY);
         focusAfterRender("password");
       } else {
+        setLinkRefused(code === LINK_REFUSED_CODE);
         fail(ERROR_COPY[code] ?? "Something went wrong. Try again.", code === "bcc_weak_password" ? "password" : null);
       }
       setSubmitting(false);
@@ -147,12 +167,12 @@ function ResetPasswordContent() {
   if (!linkValid) {
     return (
       <AuthCard
-        heading="Invalid reset link"
-        subheading="This link is missing required info — it may have been truncated by your email client."
+        heading="Open the link in your email again"
+        subheading="This page only works when you open it from the link in our email."
         footer={<Link href={"/forgot-password" as Route}>Request a new reset link</Link>}
       >
         <p className="bcc-auth-error" role="alert">
-          Open the link directly from the email, or request a new one below.
+          If you reloaded the page, just open that link again. If it doesn&apos;t work, request a new one below.
         </p>
       </AuthCard>
     );
@@ -214,7 +234,15 @@ function ResetPasswordContent() {
         </div>
 
         {error !== null && (
-          <p id={ERROR_ID} role="alert" tabIndex={-1} className="bcc-auth-error">{error}</p>
+          <p id={ERROR_ID} role="alert" tabIndex={-1} className="bcc-auth-error">
+            {error}
+            {linkRefused && (
+              <>
+                {" "}
+                <Link href={"/forgot-password" as Route} className="underline">Request a new link</Link>.
+              </>
+            )}
+          </p>
         )}
 
         <button

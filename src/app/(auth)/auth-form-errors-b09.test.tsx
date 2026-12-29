@@ -55,7 +55,10 @@ vi.mock("@/lib/api/auth-endpoints", () => ({
   getPublicWalletNonce: vi.fn(),
   walletSignup: vi.fn(),
 }));
-vi.mock("next-auth/react", () => ({ signIn: vi.fn() }));
+vi.mock("next-auth/react", () => ({
+  signIn: vi.fn(),
+  useSession: () => ({ data: null, status: "unauthenticated" }),
+}));
 vi.mock("@/components/auth/WalletSignupPrompt", () => ({ WalletSignupPrompt: () => null }));
 
 const searchParams = new URLSearchParams();
@@ -296,7 +299,7 @@ describe("sign-up", () => {
 describe("forgot password", () => {
   it("a dropped connection says so, with focus on the message", async () => {
     h.requestPasswordReset.mockRejectedValue(offline());
-    render(<ForgotPasswordPageClient />);
+    render(<ForgotPasswordPageClient signedIn={false} />);
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "jo@example.com" } });
     submit("Send reset link");
 
@@ -306,7 +309,7 @@ describe("forgot password", () => {
 
   it("other failures keep their copy, also with focus on the message", async () => {
     h.requestPasswordReset.mockRejectedValue(api("bcc_rate_limited", 429));
-    render(<ForgotPasswordPageClient />);
+    render(<ForgotPasswordPageClient signedIn={false} />);
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "jo@example.com" } });
     submit("Send reset link");
 
@@ -316,7 +319,7 @@ describe("forgot password", () => {
 
   it("after a send, focus goes to the 'Check your inbox' panel that replaced the form", async () => {
     h.requestPasswordReset.mockResolvedValue(undefined);
-    render(<ForgotPasswordPageClient />);
+    render(<ForgotPasswordPageClient signedIn={false} />);
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "jo@example.com" } });
     submit("Send reset link");
 
@@ -388,7 +391,7 @@ describe("reset password", () => {
     render(<ResetPasswordPage />);
     fill("a-fresh-one-9");
     submit("Set new password");
-    expect(await screen.findByRole("alert")).toHaveTextContent("This reset link is expired or invalid.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This link doesn't work.");
     await waitFor(() => expect(focusedId()).toBe("reset-error"));
     expect(screen.getByLabelText("New password")).not.toHaveAttribute("aria-invalid");
 

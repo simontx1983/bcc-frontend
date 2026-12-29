@@ -2,8 +2,8 @@
 
 /**
  * AuthRedirectNotice — the toast an already-authenticated visitor sees
- * after being bounced off /login, /signup, or /forgot-password (see each
- * route's server-component guard). Those guards redirect to
+ * after being bounced off /login or /signup (see each route's
+ * server-component guard). Those guards redirect to
  * `/?authNotice=<source>`; this component reads that param once, shows a
  * short-lived dismissible toast explaining why they landed here instead
  * of the page they clicked, then scrubs the param off the URL so a
@@ -55,8 +55,6 @@ const COPY: Record<string, string> = {
   "password-reset": "Your password has been reset. Sign in with your new password.",
   login: "You're already signed in — no need to log in again.",
   signup: "You're already a member and signed in — no need to sign up again.",
-  "forgot-password":
-    "You're already signed in, so there's nothing to reset. Sign out first if you meant to change your password.",
 };
 
 /**

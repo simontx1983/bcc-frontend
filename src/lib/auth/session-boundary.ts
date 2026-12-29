@@ -153,7 +153,8 @@ export type AuthNoticeSlug =
   | "standing"
   | "push-cleanup"
   | "password-changed"
-  | "account-deleted";
+  | "account-deleted"
+  | "password-reset";
 
 export interface SessionTeardownHandlers {
   /**
