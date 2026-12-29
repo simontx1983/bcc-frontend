@@ -3,10 +3,11 @@
 /**
  * EditAboutForm — the Edit About cards (Figma "Handoff v1", dev notes
  * 39–41), in the About page's order: YOUR BIO, VERIFICATIONS, HALLS,
- * COMMUNITIES (every other group), PAGES YOU RUN, ARTICLES, REVIEWS. Each card but HALLS carries a SHOW ON PROFILE pill
- * bound to one `/me/profile-prefs` field (absent on the wire = shown). A
- * card that gates an About card has that card's title, so a switch is
- * always next to the name of what it hides.
+ * COMMUNITIES (every other group), PAGES YOU RUN, ARTICLES, REVIEWS. Each
+ * card but HALLS carries a SHOW ON PROFILE pill bound to one
+ * `/me/profile-prefs` field (absent on the wire = shown). A card that gates
+ * an About card has that card's title, so a switch is always next to the
+ * name of what it hides.
  *
  * HALLS has no pill, because no switch hides them. `show_groups_on_profile`
  * hides the member's OTHER groups and keeps every Hall on the profile, so
