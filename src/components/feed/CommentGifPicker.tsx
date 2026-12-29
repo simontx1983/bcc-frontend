@@ -97,7 +97,8 @@ export function CommentGifPicker({ config, onSelect, onClose }: CommentGifPicker
                   onClick={() => onSelect(gif)}
                   // Inset focus ring (UI audit B-15): the grid scrolls,
                   // so the global ring's offset is clipped at its edges.
-                  className="block w-full overflow-hidden rounded-lg border border-[var(--bcc-border)] transition hover:border-[var(--bcc-accent)] focus:border-[var(--bcc-accent)] focus-visible:outline-offset-[-2px]"
+                  // No room for the page's bars either: it would cut a tall GIF off.
+                  className="block w-full scroll-my-0 overflow-hidden rounded-lg border border-[var(--bcc-border)] transition hover:border-[var(--bcc-accent)] focus:border-[var(--bcc-accent)] focus-visible:outline-offset-[-2px]"
                   aria-label={gif.title !== "" ? gif.title : "Select GIF"}
                   title={gif.title}
                 >

@@ -73,7 +73,8 @@ describe.each([
   it("Enter in the search doesn't send what is being written", async () => {
     giphy.trending.mockResolvedValue([gif]);
     open();
-    await screen.findByRole("button", { name: "Hammer" });
+    // Its own scroll box: the room focus leaves for the page's bars is off here.
+    expect(await screen.findByRole("button", { name: "Hammer" })).toHaveClass("scroll-my-0");
     const box = screen.getByRole("searchbox");
     // False = the browser's own answer to the key, sending the form, is off.
     expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
