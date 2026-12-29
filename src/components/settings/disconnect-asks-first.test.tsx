@@ -25,7 +25,8 @@ vi.mock("@/lib/api/oauth-endpoints", () => ({
 import { ConnectionsSection } from "@/components/settings/ConnectionsSection";
 import { BccApiError } from "@/lib/api/types";
 
-const BODY = "It leaves your profile, and your trust score can go down. You can connect it again later.";
+const body = (name: string) =>
+  `It leaves your profile. Your Trust Score stays the same. You may no longer be able to sign in with ${name}. You can usually connect it again later.`;
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
@@ -68,7 +69,7 @@ describe.each([
 
   it("says what it does, and sends nothing on Keep it or Esc", async () => {
     const button = await press();
-    expect(question()).toHaveTextContent(`${title} ${BODY}`);
+    expect(question()).toHaveTextContent(`${title} ${body(name)}`);
     answer("Keep it");
     expect(question()).toBeNull();
     fireEvent.click(button);
