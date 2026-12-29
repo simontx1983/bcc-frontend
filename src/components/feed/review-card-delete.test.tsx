@@ -95,6 +95,7 @@ describe("before a delete", () => {
   it.each([
     ["a review that is gone already", card({})],
     ["any other post", card({ text: "Hello." }, "status")],
+    ["another kind that names a page", card(PAGE, "page_claim")],
   ])("%s: the short question", (_what, item) => {
     expect(ask(item)).toHaveTextContent(SHORT);
   });
