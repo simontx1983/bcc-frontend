@@ -16,9 +16,8 @@
  *   - requestRecoveryEmail → POST /me/account/recovery-email
  *   - verifyRecoveryEmail  → POST /me/account/recovery-email/verify
  *
- * After a successful deleteAccount() the server tears down the auth
- * cookie, so the client should redirect to `logout_url` (or `/`) rather
- * than try another authenticated call.
+ * After a successful deleteAccount() every token of the account is dead, but
+ * this browser still holds its own sign-in: end it with `endSession()`.
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
@@ -100,6 +99,7 @@ export type DeleteAccountBody = AccountCredential & {
 
 export interface DeleteAccountResponse {
   deleted: true;
+  /** Not used: the browser ends its own sign-in (DeleteAccountCard). */
   logout_url: string;
 }
 

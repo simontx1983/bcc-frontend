@@ -13,8 +13,8 @@
  *   - useLogoutEverywhere  — destructive token-version bump + signOut
  *
  * No cached resource here for the mutations — each is a one-shot,
- * side-effecting call. After deleteAccount() succeeds, the auth
- * cookie is gone, so the caller should redirect to logout_url.
+ * side-effecting call. After deleteAccount() succeeds, the caller ends
+ * this browser's own sign-in (DeleteAccountCard).
  */
 
 import {
