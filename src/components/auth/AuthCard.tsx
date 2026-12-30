@@ -11,11 +11,13 @@ import { applyTheme, getStoredAccent, getStoredTheme, type Accent, type Theme } 
 interface AuthCardProps {
   heading: string;
   subheading?: string | undefined;
+  /** Lets the page move focus to the heading (hooks/useFocusRequest). */
+  headingId?: string | undefined;
   children: React.ReactNode;
   footer?: React.ReactNode;
 }
 
-export function AuthCard({ heading, subheading, children, footer }: AuthCardProps) {
+export function AuthCard({ heading, subheading, headingId, children, footer }: AuthCardProps) {
   const [theme, setTheme] = useState<Theme>("dark");
   // No accent switcher on auth pages (kept simple by design) — this only
   // mirrors the globally-saved accent so buttons/links here follow whatever
@@ -66,7 +68,9 @@ export function AuthCard({ heading, subheading, children, footer }: AuthCardProp
 
       {/* Heading */}
       <div className="bcc-auth-heading-group">
-        <h1 className="bcc-auth-heading">{heading}</h1>
+        <h1 id={headingId} tabIndex={headingId === undefined ? undefined : -1} className="bcc-auth-heading">
+          {heading}
+        </h1>
         {subheading && <p className="bcc-auth-subheading">{subheading}</p>}
       </div>
 

@@ -153,16 +153,29 @@ describe("the link", () => {
     expect(h.verifyEmail).toHaveBeenCalledTimes(1);
     expect(heading()).toBe("Too many tries");
     expect(document.body.textContent).toContain(
-      "There were too many tries from your network just now. We haven't checked your link yet. Try again in 12 minutes.");
+      "There were too many tries from your network just now, so your link wasn't checked. Try again in 12 minutes.");
     expect(document.body.textContent).not.toMatch(/expired/i);
     expect(button("Try again")).toBeDisabled();
     await act(async () => { await vi.advanceTimersByTimeAsync(721_000); });
     expect(button("Try again")).toBeEnabled();
+    // The wait is over: nothing says "later" beside a button that is ready.
+    expect(document.body.textContent).toContain("so your link wasn't checked.");
+    expect(document.body.textContent).not.toMatch(/try again (in|later)/i);
+  });
+
+  it("too many tries after a lost answer: doesn't say the link wasn't checked", async () => {
+    await openLink(dropped(), api("bcc_rate_limited", 429, 720));
+    expect(h.verifyEmail).toHaveBeenCalledTimes(2);
+    expect(heading()).toBe("Too many tries");
+    expect(document.body.textContent).toContain(
+      "There were too many tries from your network just now. Try again in 12 minutes.");
+    expect(document.body.textContent).not.toMatch(/checked/i);
+    expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
   });
 
   it("too many tries without a time: 'later', and the button works", async () => {
     await openLink(api("bcc_rate_limited", 429));
-    expect(document.body.textContent).toContain("We haven't checked your link yet. Try again later.");
+    expect(document.body.textContent).toContain("so your link wasn't checked. Try again later.");
     expect(button("Try again")).toBeEnabled();
   });
 
@@ -173,6 +186,37 @@ describe("the link", () => {
     expect(document.body.textContent).toContain("Something went wrong on our side. Get a new code to finish.");
     expect(button("Get a new code")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("RAW SERVER TEXT");
+  });
+
+  it.each([
+    ["nobody answers", [dropped(), dropped()]],
+    ["too many tries", [api("bcc_rate_limited", 429, 720)]],
+    ["used after a lost answer", [dropped(), usedOrOld()]],
+    ["old", [usedOrOld()]],
+    ["not saved", [api("bcc_internal_error", 500)]],
+    ["the email went to another account", [api("bcc_conflict", 409)]],
+  ])("%s: focus goes to the heading, so a screen reader says it", async (_l, answers) => {
+    await openLink(...answers);
+    expect(document.activeElement).toBe(screen.getByRole("heading"));
+  });
+
+  it("focus stays put while the link is checked, and comes back after 'Try again' fails", async () => {
+    h.params = new URLSearchParams({ token: "link-1" });
+    h.verifyEmail.mockReturnValueOnce(new Promise(() => {}));
+    render(<VerifyEmailPage />);
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+    expect(screen.getByRole("heading")).not.toHaveAttribute("tabindex");
+    cleanup();
+
+    await openLink(dropped(), dropped());
+    h.verifyEmail.mockRejectedValueOnce(dropped());
+    button("Try again")!.focus();
+    fireEvent.click(button("Try again")!);
+    expect(document.activeElement).toBe(document.body);
+    await settle();
+    expect(heading()).toBe("We couldn't check your link");
+    expect(document.activeElement).toBe(screen.getByRole("heading"));
   });
 
   it("no second try once the page is gone", async () => {
@@ -216,6 +260,15 @@ describe("the code", () => {
     await openForm();
     await send("123456", dropped(), api("bcc_invalid_otp", 400));
     expect(screen.getByRole("alert").textContent).toBe(MAYBE);
+  });
+
+  it("the code was right but couldn't be saved: points to a new one", async () => {
+    await openForm();
+    await send("123456", api("bcc_internal_error", 500));
+    expect(h.verifyEmail).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Something went wrong on our side. Press Resend code to get a new one.");
+    expect(button("Resend code")).toBeEnabled();
   });
 
   it("another code after that is judged on its own", async () => {

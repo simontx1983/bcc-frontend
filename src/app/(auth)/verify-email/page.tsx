@@ -50,6 +50,7 @@ import {
 import { AuthCard } from "@/components/auth/AuthCard";
 import { WalletOwnershipPrompt } from "@/components/auth/WalletOwnershipPrompt";
 import { RECOVERY_EMAIL_SETTINGS_HREF } from "@/components/settings/RecoveryEmailNudge";
+import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { useRest } from "@/hooks/useRest";
 import { noteSignupCompleted } from "@/lib/analytics/posthog";
 import {
@@ -84,6 +85,8 @@ const ERROR_COPY: Record<string, string> = {
   bcc_otp_exhausted:        "Too many attempts. Request a new code.",
   bcc_invalid_request:     "Something went wrong. Try resending the code.",
   bcc_unknown:              "Verification failed. Try resending the code.",
+  // The code was right and is spent, but the server couldn't save the email.
+  bcc_internal_error:       "Something went wrong on our side. Press Resend code to get a new one.",
 };
 
 /** §γ — unmapped codes fall back to generic copy, never err.message. */
@@ -115,6 +118,9 @@ const EMAIL_TAKEN_COPY = "That email is already in use. Add a different one in S
  * since Resend does nothing for an account that is verified already.
  */
 const ALREADY_VERIFIED_CODE = "bcc_already_verified";
+
+/** The heading of a card that says why the link didn't work: focus goes there. */
+const LINK_RESULT_ID = "verify-link-result";
 
 /** A code whose first try got no answer, and whose second was refused as wrong or old. */
 const CODE_MAYBE_USED_COPY =
@@ -217,11 +223,14 @@ function VerifyEmailContent() {
   const resendInFlight = useRef(false);
   /** The link's own rest, after too many tries. */
   const linkRest = useRest();
+  /** What the server's "too many tries" said, and whether an earlier try got no answer. */
+  const [linkLimit, setLinkLimit] = useState({ timed: false, unansweredBefore: false });
   /** A try of this link got no answer. It may have worked all the same. */
   const linkUnanswered = useRef(false);
   /** The last code a try of which got no answer. The same goes for it. */
   const unansweredCode = useRef("");
   const onPage = useRef(true);
+  const focusAfterRender = useFocusRequest();
   useEffect(() => {
     onPage.current = true;
     return () => { onPage.current = false; };
@@ -284,15 +293,19 @@ function VerifyEmailContent() {
       setPageState("success");
       void autoSignIn(tokenResp);
     } catch (err) {
+      // "Try again" went away with the card before, and focus with it.
+      focusAfterRender(LINK_RESULT_ID);
       if (isCode(err, EMAIL_TAKEN_CODE)) {
         // The server dropped the address: nothing left to verify.
         clearPendingVerificationEmail();
         setPageState("email-taken");
         return;
       }
+      const wait = retryAfterSeconds(err);
       setPageState(linkFailure(err, linkUnanswered.current));
+      setLinkLimit({ timed: wait !== null, unansweredBefore: linkUnanswered.current });
       if (gotNoAnswer(err)) linkUnanswered.current = true;
-      linkRest.start(retryAfterSeconds(err));
+      linkRest.start(wait);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tokenParam]);
@@ -452,6 +465,7 @@ function VerifyEmailContent() {
     return (
       <AuthCard
         heading="Email already in use"
+        headingId={LINK_RESULT_ID}
         subheading="Another account has this email now, so it wasn't added to yours."
       >
         <p role="alert" className="bcc-auth-error" style={{ marginBottom: "12px" }}>
@@ -509,18 +523,25 @@ function VerifyEmailContent() {
   }
 
   // ── The link: nobody answered, or too many tries ──────────────
-  // The server hasn't looked at the link, so it can still work.
+  // Nobody refused the link, so it can still work. "Wasn't checked" is only
+  // said when every try was refused by the limit: an unanswered one may have
+  // been checked. Once a named wait is over, the button says the rest.
   if (pageState === "link-unchecked" || pageState === "link-too-many-tries") {
     const resting = linkRest.secondsLeft > 0;
+    const tooManyTries = [
+      `There were too many tries from your network just now${linkLimit.unansweredBefore ? "" : ", so your link wasn't checked"}.`,
+      ...(resting
+        ? [`Try again in ${formatWaitDuration(linkRest.secondsLeft)}.`]
+        : linkLimit.timed ? [] : ["Try again later."]),
+    ].join(" ");
     return (
       <AuthCard
         heading={pageState === "link-unchecked" ? "We couldn't check your link" : "Too many tries"}
+        headingId={LINK_RESULT_ID}
         subheading={
           pageState === "link-unchecked"
             ? "We couldn't reach BCC just now. Try again, or open the link in your email again later."
-            : `There were too many tries from your network just now. We haven't checked your link yet. Try again ${
-                resting ? `in ${formatWaitDuration(linkRest.secondsLeft)}` : "later"
-              }.`
+            : tooManyTries
         }
       >
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -548,6 +569,7 @@ function VerifyEmailContent() {
     return (
       <AuthCard
         heading="Try signing in"
+        headingId={LINK_RESULT_ID}
         subheading="The connection dropped while we checked your link, so your email may be confirmed already. Sign in to find out."
       >
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -575,6 +597,7 @@ function VerifyEmailContent() {
     return (
       <AuthCard
         heading={pageState === "link-expired" ? "Link expired" : "We couldn't confirm your email"}
+        headingId={LINK_RESULT_ID}
         subheading={
           pageState === "link-expired"
             ? "This verification link has expired or already been used."
