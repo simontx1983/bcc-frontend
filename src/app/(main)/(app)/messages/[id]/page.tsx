@@ -34,8 +34,9 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
-import type { BccApiError, ConversationDetail, ConversationThreadResponse, MessageUserMini } from "@/lib/api/types";
+import type { BccApiError, ConversationDetail, ConversationThreadResponse } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
+import { peopleInTitle, personName, TITLE_WITHOUT_PEOPLE } from "@/lib/messages/chat-title";
 import { personRoute } from "@/lib/messages/person-route";
 
 export default function ConversationPage() {
@@ -256,27 +257,25 @@ function NotFound() {
 }
 
 /**
- * The other person's name, or everybody's in a group, with a comma between.
+ * The other person's name, or everybody's in a group, with a comma between;
+ * without anybody to name, see `chat-title`.
  * No prefetch, here and in the thread: each link on screen would have the
  * server read that profile for its page title.
  */
 function Title({ conversation, viewerId }: { conversation: ConversationDetail; viewerId: number | null }) {
-  const nameOf = (p: MessageUserMini) => (p.display_name !== "" ? p.display_name : p.handle);
-  const people = !conversation.is_group && conversation.peer !== null
-    ? [conversation.peer]
-    : conversation.participants.filter((p) => nameOf(p) !== "");
-  if (people.length === 0) return "Conversation";
+  const people = peopleInTitle(conversation);
+  if (people.length === 0) return TITLE_WITHOUT_PEOPLE;
   return people.map((person, index) => {
     const route = person.id === viewerId ? null : personRoute(person);
     return (
       <Fragment key={person.id}>
         {index > 0 && ", "}
-        {route === null ? nameOf(person) : (
+        {route === null ? personName(person) : (
           // One name alone gets about 44px to tap (large type has it already);
           // the padding of an inline link moves nothing. Several names can
           // wrap, and would overlap.
           <Link href={route} prefetch={false} className={`hover:underline ${people.length === 1 ? "py-2 lg:py-0" : ""}`}>
-            {nameOf(person)}
+            {personName(person)}
           </Link>
         )}
       </Fragment>

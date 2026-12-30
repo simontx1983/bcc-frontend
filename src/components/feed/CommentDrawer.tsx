@@ -105,7 +105,7 @@ import { useMenuButton } from "@/hooks/useMenuButton";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { uploadBlogCoverImage } from "@/lib/api/blog-endpoints";
 import { imageAccept, prepareImage } from "@/lib/images/prepare-image";
-import { humanizeCode, isCode, isPermissionDenial } from "@/lib/api/errors";
+import { humanizeCode, isCode, isPermissionDenial, retryAfterSeconds } from "@/lib/api/errors";
 import {
   shouldWithdrawOnDenial,
   useDenialGate,
@@ -114,7 +114,7 @@ import {
 import { backToField } from "@/lib/dom/back-to-field";
 import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
 import { findScrollAncestor, readScrollTop, setScrollTop } from "@/lib/dom/scroll-ancestor";
-import { formatRelativeTime } from "@/lib/format";
+import { formatRelativeTime, formatWaitDuration } from "@/lib/format";
 import { renderTextWithMentions } from "@/lib/format/mentions";
 import { currentViewerEpoch, isPrivateRenderBlocked, isStaleEpoch } from "@/lib/auth/session-boundary";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
@@ -2290,11 +2290,14 @@ function commentMedia(photo: UploadedPhoto | null, gif: GiphySearchResult | null
 
 /** A failed comment, in the footer's red row and in the announcement (M4). */
 function commentPostErrorCopy(err: unknown): string {
+  const wait = retryAfterSeconds(err);
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in to comment.",
-      bcc_rate_limited: "Commenting too fast — slow down.",
+      bcc_rate_limited: `Your comment wasn't sent. ${
+        wait === null ? "Try again in a few minutes" : `You can comment again in ${formatWaitDuration(wait)}`
+      }.`,
       bcc_forbidden: "You can't comment here.",
       bcc_invalid_request: "Comment couldn't be posted.",
       bcc_not_found: "Comment couldn't be posted. This is no longer available.",
@@ -2312,7 +2315,7 @@ function SubmitIconButton({ disabled, pending }: { disabled: boolean; pending: b
       disabled={disabled}
       aria-label="Post comment"
       title="Post comment"
-      className={`${HIT_AREA_44} inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--bcc-text-inverse)] transition-opacity disabled:opacity-40`}
+      className={`${HIT_AREA_44} inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-bcc-on-accent transition-opacity disabled:opacity-40`}
       style={{ background: "var(--bcc-accent)" }}
     >
       {pending ? (

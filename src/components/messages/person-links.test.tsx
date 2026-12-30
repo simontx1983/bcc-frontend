@@ -152,10 +152,8 @@ describe("the name at the top of the conversation", () => {
     });
   });
 
-  it("a deleted account leaves the heading as it was: no link", () => {
-    expect(top({ is_group: false, peer: null, participants: [ME] })).toMatchObject({ text: "Ada", hrefs: [] });
-    cleanup();
-    expect(top({ is_group: false, peer: null, participants: [] })).toMatchObject({ text: "Conversation", hrefs: [] });
+  it("nobody else to show: not the viewer's own name, and no link", () => {
+    expect(top({ is_group: false, peer: null, participants: [ME] })).toMatchObject({ text: "Conversation", hrefs: [] });
   });
 
   it("no display name: the handle; no handle: no link", () => {

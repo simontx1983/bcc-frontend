@@ -300,7 +300,7 @@ describe("a comment that fails after its box was closed", () => {
     fireEvent.click(screen.getByRole("button", { name: "Attach GIF" }));
     fireEvent.click(screen.getByRole("button", { name: "pick test gif" }));
     await failAfterLeaving(app, "with a picture", refused("bcc_rate_limited", 429));
-    expect(notice()).toHaveTextContent("Commenting too fast — slow down. — View post");
+    expect(notice()).toHaveTextContent("Your comment wasn't sent. Try again in a few minutes. — View post");
     app.go("feed_1");
     await waitFor(() => expect(box()).toHaveValue("with a picture"));
     expect(screen.getByText(/replying to/i)).toHaveTextContent("Replying to @anvil");

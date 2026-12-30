@@ -14,8 +14,8 @@
  * `?compose=1` deep link: NewPostTrigger sends signed-out viewers to
  * /login?callbackUrl=/?compose=1 — on successful sign-in they land
  * back here with the composer pre-expanded instead of the idle
- * collapsed row. Sign-up doesn't thread callbackUrl through, so
- * brand-new members never see this (see NewPostTrigger's doc comment).
+ * collapsed row. Brand-new members never see this (see NewPostTrigger's
+ * doc comment).
  */
 
 import { getServerSession } from "next-auth";
