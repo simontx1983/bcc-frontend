@@ -96,7 +96,7 @@ describe("the addresses the server is tested with too", () => {
     expect(cases.length).toBeGreaterThan(70);
   });
 
-  it.each(cases)("$field, $why: $ok", ({ kind: of, url, ok }) => {
+  it.each(cases)("$field $url: $ok", ({ kind: of, url, ok }) => {
     const result = checkOperatorLink(of, url);
     // What is taken is sent as it stands.
     if (ok) expect(result).toEqual({ url });
