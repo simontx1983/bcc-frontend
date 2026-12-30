@@ -497,6 +497,8 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
+  // Not an action button: the phone menu's two-line row that leads to /feedback.
+  "src/components/feedback/FeedbackMenuBox.tsx": 1,
   // A chip: the comment sort menu's compact trigger (HIT_AREA_44).
   "src/components/feed/CommentDrawer.tsx": 1,
   // A floating glass control: the post page's Back to Floor pill, on its own

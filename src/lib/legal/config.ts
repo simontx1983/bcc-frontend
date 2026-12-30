@@ -39,12 +39,13 @@ export const LEGAL = {
    * Effective + last-updated date shown on each document. Change only the
    * one whose text changed.
    *
-   * All three: the day the pages said what others see of a linked wallet,
-   * where IP addresses are kept, and which other services the site uses.
+   * Terms: the day the page said what others see of a linked wallet.
+   * Privacy and Cookies: the day the feedback form went live, with what it
+   * saves and what stays in the browser until it is sent.
    */
   effectiveDate: {
     terms: "25 December 2026",
-    privacy: "25 December 2026",
+    privacy: "30 December 2026",
     cookies: "30 December 2026",
   },
 

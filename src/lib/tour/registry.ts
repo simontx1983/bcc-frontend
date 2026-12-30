@@ -29,13 +29,13 @@ const HOME_FEED: TourDefinition = {
     {
       target: '[data-bcc-tour="feed.item"]',
       title: "Every post is on the record.",
-      body: "Reviews, vouches, disputes, and posts all land here. Nothing disappears — the chain remembers.",
+      body: "Reviews, vouches, disputes, and posts all land here.",
       placement: "auto",
     },
     {
       target: '[data-bcc-tour="rankchip.trigger"]',
       title: "Rank tells you who's earned it.",
-      body: "Tap any rank chip to see how that member's reputation was built — who backed them, and how reliable those judges are.",
+      body: "Tap any rank chip to see what the ranks and the trust colors mean.",
       placement: "auto",
     },
     {
@@ -44,7 +44,7 @@ const HOME_FEED: TourDefinition = {
       // step working on every viewport.
       target: '[data-bcc-tour="composer.box"]',
       title: "Say your piece.",
-      body: "Post an update, drop a review, or open a dispute from here. Your record starts with your first move.",
+      body: "Post an update from here. To review somebody, open their page. Your record starts with your first move.",
       placement: "bottom",
     },
     {
