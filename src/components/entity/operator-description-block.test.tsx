@@ -119,7 +119,7 @@ describe("a signed-in member", () => {
     show(page(null), true);
     await waitFor(() => expect(claims).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(region()).toBeNull();
+    expectNoAbout();
     expect(screen.queryByRole("link")).toBeNull();
   });
 
@@ -238,6 +238,7 @@ describe("the About tab", () => {
     show(page("Our words."));
     expect(tabs()).toEqual(["About", ...PLAIN]);
     expect(openTab()).toBe("About");
+    expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
   });
 
   it("stays in the page while another tab is open, and nobody can reach it there", () => {
