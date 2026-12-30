@@ -34,6 +34,7 @@ import {
   useChangeAccountPassword,
   useVerifyAccountEmailChange,
 } from "@/hooks/useAccount";
+import { StaleViewerError } from "@/lib/api/client";
 import { humanizeCode, isCode } from "@/lib/api/errors";
 import { BccApiError, type VerifyAccountEmailChangeErrorCode } from "@/lib/api/types";
 import {
@@ -93,7 +94,10 @@ function humanizePasswordError(err: BccApiError | Error, mode: ConfirmMode): str
   // The server's own `bcc_unavailable` is definite: the password route sends
   // it only before the new password is stored, with a password or a wallet.
   // A 503 without our code stays unknown (below).
-  if (isCode(err, "bcc_unavailable")) {
+  // Nor was anything sent when the browser is signed in as somebody else
+  // (StaleViewerError). It can also mean an answer that came too late, but
+  // then the sign-out is running and this form is no longer on screen.
+  if (isCode(err, "bcc_unavailable") || err instanceof StaleViewerError) {
     return "Your password wasn't changed. Try again in a moment.";
   }
   const confirmError = humanizeConfirmError(err, mode);
@@ -519,6 +523,10 @@ function classifyVerifyError(err: BccApiError | Error): {
   restart: boolean;
   message: string;
 } {
+  // Nothing was sent: see humanizePasswordError.
+  if (err instanceof StaleViewerError) {
+    return { restart: false, message: "Your email wasn't changed. Try again in a moment." };
+  }
   if (err instanceof BccApiError) {
     // Branch on the code. bcc_invalid_request means "no pending change"
     // (400); the status guard only keeps the 422 empty-code case, which

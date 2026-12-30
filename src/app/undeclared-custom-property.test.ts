@@ -19,7 +19,10 @@
  *
  * `var(--x, fallback)` is legitimate and deliberately allowed — it is how
  * caller-supplied properties (`--card-kind`, `--pill-color`, `--stagger`,
- * `--bcc-onboarding-delay`) are consumed.
+ * `--bcc-onboarding-delay`) are consumed. The exception is a fixed colour as
+ * the fallback of a name nobody declares: that colour then always applies, in
+ * both designs. The sign-in pages' error text was the dark design's red that
+ * way, 2.6:1 on the light one (E-723).
  *
  * ## Scope
  *
@@ -43,6 +46,7 @@ import { describe, expect, it } from "vitest";
 
 import { stripComments } from "@/app/source-comments.testing";
 import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
+import { tokenContrast } from "@/test-support/token-contrast";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 const CSS = read("src/app/globals.css");
@@ -100,17 +104,36 @@ function declaredProperties(files: readonly SourceFile[]): Set<string> {
 interface VarRef {
   name: string;
   site: string;
+  /** `var(--x, #f87171)` — the fallback is a colour written out. */
+  fixedColour: boolean;
   /** `var(--x, y)` — a missing declaration is survivable, so not a defect. */
   hasFallback: boolean;
 }
 
+/**
+ * How a colour written out begins: `#`, a colour function, or one word alone
+ * (`crimson`). Any lone word counts, except these, which name no colour. A
+ * new word that isn't a colour is added here.
+ */
+const FIXED_COLOUR =
+  /^\s*(?:#|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|(?!(?:none|auto|normal|inherit|initial|unset|revert|transparent|currentcolor|ease|linear|serif|monospace)\s*\))[a-z]+\s*\))/i;
+
 function varRefs(path: string, code: string): VarRef[] {
   const out: VarRef[] = [];
-  code.split(/\r?\n/).forEach((line, i) => {
-    for (const m of line.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*([,)])/g)) {
-      out.push({ name: m[1] ?? "", site: `${path}:${i + 1}`, hasFallback: m[2] === "," });
-    }
-  });
+  let line = 1;
+  let from = 0;
+  // Over the whole text, not line by line: a fallback may stand on the next line.
+  for (const m of code.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*([,)])/g)) {
+    line += code.slice(from, m.index).split("\n").length - 1;
+    from = m.index;
+    const end = m.index + m[0].length;
+    out.push({
+      name: m[1] ?? "",
+      site: `${path}:${line}`,
+      hasFallback: m[2] === ",",
+      fixedColour: m[2] === "," && FIXED_COLOUR.test(code.slice(end, end + 200)),
+    });
+  }
   return out;
 }
 
@@ -119,6 +142,13 @@ function undeclared(files: readonly SourceFile[], declared: Set<string>): VarRef
   return files
     .flatMap((f) => varRefs(f.path, f.code))
     .filter((r) => !r.hasFallback && !declared.has(r.name));
+}
+
+/** Names nobody declares, with a written-out colour as the fallback: it always applies. */
+function alwaysFixedColour(files: readonly SourceFile[], declared: Set<string>): VarRef[] {
+  return files
+    .flatMap((f) => varRefs(f.path, f.code))
+    .filter((r) => r.fixedColour && !declared.has(r.name));
 }
 
 const DECLARED = declaredProperties(FILES);
@@ -231,6 +261,24 @@ describe("every var() in the component layer resolves", () => {
     expect(hits.map((h) => `${h.name} @ ${h.site}`)).toEqual([]);
   });
 
+  it("no undeclared name hides behind a fixed colour", () => {
+    expect(alwaysFixedColour(FILES, DECLARED).map((h) => `${h.name} @ ${h.site}`)).toEqual([]);
+  });
+
+  it.each([
+    ["a hex colour", "color: var(--nope, #f87171)", 1],
+    ["an rgb colour", "color: var(--nope, rgba(0, 0, 0, 0.5))", 1],
+    ["capitals", "color: var(--nope, RGB(0 0 0))", 1],
+    ["a colour by name", "color: var(--nope, crimson)", 1],
+    ["a fallback on the next line", "color: var(\n  --nope,\n  #f87171\n)", 1],
+    ["a declared name", "color: var(--bcc-danger, #f87171)", 0],
+    ["a declared fallback", "color: var(--nope, var(--bcc-danger))", 0],
+    ["a length", "height: var(--nope, 0px)", 0],
+    ["a word that names no colour", "color: var(--nope, currentColor)", 0],
+  ])("the fixed-colour check, %s: %i", (_label, code, count) => {
+    expect(alwaysFixedColour([{ path: "x.css", code, isCode: false }], DECLARED)).toHaveLength(count);
+  });
+
   it("MUTATION CONTROL — reintroducing the old name fails this guard", () => {
     // Proves the exemption's removal is real: with the name put back, the
     // detector reports it. Runs against a copy, never the file on disk.
@@ -274,6 +322,20 @@ const over = (fg: string, bg: string, alpha: number) => {
 };
 const decls = (n: string) =>
   [...CSS.matchAll(new RegExp(`--${n}:\\s*([^;]+);`, "g"))].map((m) => m[1]?.trim() ?? "");
+
+describe("the sign-in pages' error text (E-723)", () => {
+  const colourOf = (selector: string) =>
+    new RegExp(`\\${selector} \\{[^}]*?\\scolor: ([^;]+);`).exec(CSS)?.[1] ?? "none";
+
+  it.each(["light", "dark"] as const)("reads at 4.5:1 or better, %s", (theme) => {
+    // In the pink box on the card, and as the hint under a field.
+    const card = "var(--bcc-surface)";
+    const box = "rgba(248, 113, 113, 0.08)";
+    expect(CSS).toMatch(/\.bcc-auth-error \{[^}]*background: rgba\(248, 113, 113, 0\.08\);/);
+    expect(tokenContrast(colourOf(".bcc-auth-error"), box, theme, card)).toBeGreaterThanOrEqual(4.5);
+    expect(tokenContrast(colourOf(".bcc-auth-hint--error"), card, theme)).toBeGreaterThanOrEqual(4.5);
+  });
+});
 
 describe("the vouch error message reads as an error", () => {
   const SRC_FILE = read("src/components/identity/AuthorVouchButton.tsx");

@@ -354,6 +354,10 @@ export function SessionBoundaryBridge() {
       return;
     }
     if (shownViewer.current === viewer) {
+      // The SAME member, named by the session again: what hid the page is
+      // answered. Nobody else can uncover it here, because our own confirm
+      // stops asking as soon as the session names a member.
+      if (viewer !== null) setSessionUnknown(false);
       return;
     }
 
@@ -675,6 +679,12 @@ export function SessionBoundaryBridge() {
           }
         }
         confirming.current = false;
+
+        // Not a give-up: the session named the same member again while we
+        // were asking, and the effect above has seen it.
+        if (latestViewer.current === previous) {
+          return;
+        }
 
         // Attempts exhausted without a verdict. Deliberately INERT: we never
         // proved the session is gone, and this module's rule is that an

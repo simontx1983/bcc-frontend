@@ -22,6 +22,10 @@
  * Disconnect: bearer JWT alone is sufficient (the wp_verify_nonce check
  * was removed when this file landed — it was incompatible with headless
  * callers). No X-WP-Nonce header required.
+ *
+ * Connecting and disconnecting go out only as the member this tab shows
+ * (`onlyAsShownMember`). For connecting that is the START: the server ties
+ * the provider's page to the member who asked for it.
  */
 
 import { bccTrustFetch } from "@/lib/api/bcc-trust-client";
@@ -72,6 +76,7 @@ export function getXStatus(signal?: AbortSignal): Promise<XStatusResponse> {
 export function getXAuthUrl(): Promise<XAuthUrlResponse> {
   return bccTrustFetch<XAuthUrlResponse>(`/x/auth${returnToQuery()}`, {
     method: "GET",
+    onlyAsShownMember: true,
   });
 }
 
@@ -88,7 +93,10 @@ export function completeX(ticket: string): Promise<XCompleteResponse> {
 }
 
 export function disconnectX(): Promise<XDisconnectResponse> {
-  return bccTrustFetch<XDisconnectResponse>("/x/disconnect", { method: "POST" });
+  return bccTrustFetch<XDisconnectResponse>("/x/disconnect", {
+    method: "POST",
+    onlyAsShownMember: true,
+  });
 }
 
 export function verifyXShare(): Promise<XVerifyShareResponse> {
@@ -108,7 +116,7 @@ export function getGitHubStatus(signal?: AbortSignal): Promise<GitHubStatusRespo
 export function getGitHubAuthUrl(): Promise<GitHubAuthUrlResponse> {
   return bccTrustFetch<GitHubAuthUrlResponse>(
     `/github/auth${returnToQuery()}`,
-    { method: "GET" },
+    { method: "GET", onlyAsShownMember: true },
   );
 }
 
@@ -123,6 +131,7 @@ export function completeGitHub(ticket: string): Promise<GitHubCompleteResponse> 
 export function disconnectGitHub(): Promise<GitHubDisconnectResponse> {
   return bccTrustFetch<GitHubDisconnectResponse>("/github/disconnect", {
     method: "POST",
+    onlyAsShownMember: true,
   });
 }
 

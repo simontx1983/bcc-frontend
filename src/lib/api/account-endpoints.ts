@@ -18,6 +18,9 @@
  *
  * After a successful deleteAccount() every token of the account is dead, but
  * this browser still holds its own sign-in: end it with `endSession()`.
+ *
+ * Everything that changes the account asks for `onlyAsShownMember`: it goes
+ * out only while the browser is signed in as the member this tab shows.
  */
 
 import { bccFetch, bccFetchAsClient, bearerForRequest } from "@/lib/api/client";
@@ -109,6 +112,7 @@ export function patchAccountEmail(
   return bccFetchAsClient<PatchAccountEmailResponse>("me/account/email", {
     method: "PATCH",
     body,
+    onlyAsShownMember: true,
   });
 }
 
@@ -126,7 +130,7 @@ export function verifyAccountEmailChange(
 ): Promise<VerifyAccountEmailChangeResponse> {
   return bccFetchAsClient<VerifyAccountEmailChangeResponse>(
     "me/account/email/verify",
-    { method: "POST", body },
+    { method: "POST", body, onlyAsShownMember: true },
   );
 }
 
@@ -136,6 +140,7 @@ export function patchAccountPassword(
   return bccFetchAsClient<PatchAccountPasswordResponse>("me/account/password", {
     method: "PATCH",
     body,
+    onlyAsShownMember: true,
   });
 }
 
@@ -150,7 +155,7 @@ export function patchAccountPassword(
 export async function deleteAccount(
   body: DeleteAccountBody,
 ): Promise<DeleteAccountResponse> {
-  const { token } = await bearerForRequest();
+  const { token } = await bearerForRequest({ onlyAsShownMember: true });
   return bccFetch<DeleteAccountResponse>("me/account", {
     method: "DELETE",
     body,
@@ -178,7 +183,7 @@ export function requestRecoveryEmail(
 ): Promise<RecoveryEmailRequestResponse> {
   return bccFetchAsClient<RecoveryEmailRequestResponse>(
     "me/account/recovery-email",
-    { method: "POST", body },
+    { method: "POST", body, onlyAsShownMember: true },
   );
 }
 
@@ -197,7 +202,7 @@ export function verifyRecoveryEmail(
 ): Promise<VerifyRecoveryEmailResponse> {
   return bccFetchAsClient<VerifyRecoveryEmailResponse>(
     "me/account/recovery-email/verify",
-    { method: "POST", body },
+    { method: "POST", body, onlyAsShownMember: true },
   );
 }
 
@@ -237,5 +242,6 @@ export function getMyAccountActivity(
 export function logoutEverywhere(): Promise<LogoutEverywhereResponse> {
   return bccFetchAsClient<LogoutEverywhereResponse>("auth/logout-everywhere", {
     method: "POST",
+    onlyAsShownMember: true,
   });
 }
