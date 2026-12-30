@@ -13,14 +13,11 @@
  *
  *   ALBUMS     — collection view: each tile is an album cover + title
  *                + photo-count. Click navigates into the album.
- *                Albums are PeepSo's `peepso_user_album` table; the
- *                BCC REST contract doesn't expose them yet, so this
- *                sub-tab ships as a soft "no albums yet" state and
- *                is the next backend follow-up.
+ *                Read only: the website has no way to make an album,
+ *                so nothing here offers one.
  *
- * Owner affordance: "+ ADD PHOTO" routes to the floor composer
- * (V1) on both sub-tabs; future inline album-create button lands
- * with the albums endpoint.
+ * Owner affordance: "+ ADD PHOTO" on ALL PHOTOS routes to the floor
+ * composer.
  */
 
 import Image from "next/image";
@@ -40,10 +37,10 @@ import {
   useUserAlbums,
 } from "@/hooks/useUserActivity";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
-import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import { exactPhotoId } from "@/lib/api/photo-id";
+import { firstChars } from "@/lib/format/initials";
 import { readMentions, textWithMentions } from "@/lib/format/stored-text";
 import {
   shouldWithdrawOnDenial,
@@ -57,7 +54,6 @@ const ALBUMS_WITHDRAWN_COPY = "You can’t see this member’s albums.";
 const ALBUM_WITHDRAWN_COPY = "You can’t see this album.";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import type { AlbumPhoto, FeedItem, PhotoBody, UserAlbum } from "@/lib/api/types";
-import { clientEnv } from "@/lib/env";
 
 interface PhotosPanelProps {
   handle: string;
@@ -71,30 +67,15 @@ export function PhotosPanel({ handle, isOwner = false }: PhotosPanelProps) {
 
   return (
     <article className="bcc-panel">
-      <PhotosHeader handle={handle} active={active} isOwner={isOwner} />
+      <PhotosHeader active={active} isOwner={isOwner} />
       <SubTabStrip active={active} onChange={setActive} />
 
       <div role="tabpanel" id={`photos-subpanel-${active}`}>
         {active === "all"    && <AllPhotos handle={handle} isOwner={isOwner} />}
-        {active === "albums" && <Albums handle={handle} isOwner={isOwner} />}
+        {active === "albums" && <Albums handle={handle} />}
       </div>
     </article>
   );
-}
-
-/**
- * PeepSo serves album CRUD from its own profile route, not from
- * /bcc/v1. The native "Create Album" dialog lives on
- * `/profile/{slug}/photos/album/`, so the BCC "+ NEW ALBUM" CTA links
- * out to that surface — the dialog there handles the multi-step
- * upload + privacy + naming flow PeepSo already maintains. Owner-only.
- *
- * Same-origin link (WP + Next.js share the host) but built off the
- * BCC_API_URL env so dev/stage/prod all resolve correctly.
- */
-function peepsoAlbumCreateUrl(handle: string): string {
-  const base = clientEnv.BCC_API_URL;
-  return `${base}/profile/${encodeURIComponent(handle)}/photos/album/`;
 }
 
 // ──────────────────────────────────────────────────────────────────────
@@ -102,11 +83,9 @@ function peepsoAlbumCreateUrl(handle: string): string {
 // ──────────────────────────────────────────────────────────────────────
 
 function PhotosHeader({
-  handle,
   active,
   isOwner,
 }: {
-  handle: string;
   active: PhotoSubTab;
   isOwner: boolean;
 }) {
@@ -122,21 +101,6 @@ function PhotosHeader({
         >
           + ADD PHOTO
         </Link>
-      )}
-      {isOwner && active === "albums" && (
-        // PeepSo's album-create flow needs file upload + activity-stream
-        // post side-effects, so V1 routes to its native dialog instead
-        // of duplicating that logic in a BCC-native form. Plain <a> (not
-        // Link) because the target is WP-rendered, outside the
-        // typedRoutes graph.
-        <a
-          href={peepsoAlbumCreateUrl(handle)}
-          className="bcc-mono text-bcc-text-safety hover:underline"
-          style={{ fontSize: "10px", letterSpacing: "0.18em" }}
-          aria-label="Create a new album"
-        >
-          + NEW ALBUM
-        </a>
       )}
     </div>
   );
@@ -479,7 +443,7 @@ function AllPhotosEmpty({
 // within the window doesn't refetch.
 // ──────────────────────────────────────────────────────────────────────
 
-function Albums({ handle, isOwner }: { handle: string; isOwner: boolean }) {
+function Albums({ handle }: { handle: string }) {
   const [selected, setSelected] = useState<UserAlbum | null>(null);
 
   if (selected !== null) {
@@ -492,12 +456,11 @@ function Albums({ handle, isOwner }: { handle: string; isOwner: boolean }) {
     );
   }
 
-  return <AlbumsGrid handle={handle} isOwner={isOwner} onOpen={setSelected} />;
+  return <AlbumsGrid handle={handle} onOpen={setSelected} />;
 }
 
 function AlbumsGrid(props: {
   handle: string;
-  isOwner: boolean;
   onOpen: (album: UserAlbum) => void;
 }) {
   const gate = useDenialGate([...USER_ALBUMS_QUERY_KEY_ROOT, props.handle]);
@@ -509,12 +472,10 @@ function AlbumsGrid(props: {
 
 function AlbumsGridData({
   handle,
-  isOwner,
   onOpen,
   onDenied,
 }: {
   handle: string;
-  isOwner: boolean;
   onOpen: (album: UserAlbum) => void;
   onDenied: (cause?: unknown) => void;
 }) {
@@ -574,7 +535,7 @@ function AlbumsGridData({
   const albums = query.data?.items ?? [];
   // Empty stays success-only — a failed refresh is not an empty shelf.
   if (albums.length === 0 && !query.isError) {
-    return <AlbumsEmpty handle={handle} isOwner={isOwner} />;
+    return <AlbumsEmpty />;
   }
 
   return (
@@ -668,9 +629,8 @@ function AlbumTile({
 //
 // Receives the full UserAlbum row from the grid so the header + count
 // can render immediately (no second meta fetch). Photos load lazily
-// via useAlbumPhotos. Each tile links to its source post when one
-// exists; falls back to a no-op tile for photos without a parent
-// activity post.
+// via useAlbumPhotos. A tile is a plain picture: the address the server
+// sends for its post is the old site's, which only leads to the front page.
 // ──────────────────────────────────────────────────────────────────────
 
 function AlbumDetail(props: {
@@ -837,18 +797,17 @@ function AlbumDetailHeader({
 }
 
 function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
-  const sourceUrl = photo.source_post?.url ?? "";
-  const hasUrl    = photo.photo_url !== "";
+  const hasUrl = photo.photo_url !== "";
 
-  const inner = (
-    <>
+  return (
+    <li className="relative block aspect-square overflow-hidden border border-bcc-border bg-bcc-surface-raised">
       {hasUrl && isWpMediaUrl(photo.photo_url) ? (
         <Image
           src={photo.photo_url}
           alt=""
           fill
           sizes="(max-width: 420px) 100vw, 240px"
-          className="object-cover transition-transform duration-200 motion-safe:group-hover:scale-105"
+          className="object-cover"
         />
       ) : hasUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- non-WP host — outside the next/image allowlist; see lib/media.ts
@@ -857,7 +816,7 @@ function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
           alt=""
           loading="lazy"
           decoding="async"
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 motion-safe:group-hover:scale-105"
+          className="absolute inset-0 h-full w-full object-cover"
         />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center bg-bcc-surface-raised">
@@ -870,35 +829,6 @@ function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
           </span>
         </div>
       )}
-    </>
-  );
-
-  // Link out to the source activity post when one exists; otherwise
-  // render an inert tile so the keyboard tab order doesn't focus a
-  // non-interactive element. Plain <a> because activity post URLs are
-  // WP-rendered and outside typedRoutes.
-  if (sourceUrl !== "") {
-    return (
-      <li>
-        <a
-          href={sourceUrl}
-          className="group relative block aspect-square overflow-hidden border border-bcc-border bg-bcc-surface-raised"
-          aria-label="Open the post this photo was shared on"
-        >
-          {inner}
-        </a>
-      </li>
-    );
-  }
-
-  return (
-    <li>
-      <div
-        className="group relative block aspect-square overflow-hidden border border-bcc-border bg-bcc-surface-raised"
-        aria-hidden
-      >
-        {inner}
-      </div>
     </li>
   );
 }
@@ -908,7 +838,7 @@ function AlbumCoverPlaceholder({ title }: { title: string }) {
   // as a stencil glyph on a raised band. Mirrors the
   // CommunityCover fallback rhythm so empty albums don't read as
   // "broken image" — they read as "no cover set yet."
-  const glyph = title !== "" ? title.charAt(0).toUpperCase() : "·";
+  const glyph = title !== "" ? firstChars(title, 1).toUpperCase() : "·";
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-bcc-surface-raised">
       <span
@@ -922,29 +852,11 @@ function AlbumCoverPlaceholder({ title }: { title: string }) {
   );
 }
 
-function AlbumsEmpty({ handle, isOwner }: { handle: string; isOwner: boolean }) {
+function AlbumsEmpty() {
   return (
     <PanelEmpty
       heading="No albums yet."
-      hint={
-        <>
-          Albums group related photos into a named set with its own cover
-          and privacy.
-          {isOwner
-            ? " Build the first one and it'll appear here with the cover you pick."
-            : ""}
-        </>
-      }
-    >
-      {isOwner && (
-        <a
-          href={peepsoAlbumCreateUrl(handle)}
-          className={`${BUTTON_ROLE.secondary} mt-6`}
-          aria-label="Create a new album"
-        >
-          + NEW ALBUM
-        </a>
-      )}
-    </PanelEmpty>
+      hint="Albums group related photos into a named set with its own cover and privacy."
+    />
   );
 }

@@ -3,7 +3,8 @@
 /**
  * TagsInput — free-form 0..5 tag pills for the blog composer.
  *
- * Type to add; comma or Enter commits the current draft as a pill.
+ * Type to add; comma, space or Enter commits the current draft as a pill.
+ * Several pasted at once become a pill each (`addEntries`).
  * Backspace on empty input removes the last pill. Click ✕ on a pill
  * to remove. Pills are normalized: lowercased, trimmed, alnum + dash
  * only, capped at `BLOG_TAG_LEN_MAX` chars. Duplicates silently
@@ -15,6 +16,7 @@
 
 import { useId, useState } from "react";
 
+import { addEntries, ENTRY_BREAK } from "@/components/blog/add-entries";
 import { BLOG_TAG_LEN_MAX, BLOG_TAGS_MAX } from "@/lib/api/types";
 
 export interface TagsInputProps {
@@ -37,14 +39,9 @@ export function TagsInput({ value, onChange, disabled = false }: TagsInputProps)
   const atCap = value.length >= BLOG_TAGS_MAX;
 
   const commit = (candidate: string) => {
-    const tag = normalizeTag(candidate);
-    if (tag === "") return;
-    if (value.includes(tag)) {
-      setDraft("");
-      return;
-    }
-    if (value.length >= BLOG_TAGS_MAX) return;
-    onChange([...value, tag]);
+    if (normalizeTag(candidate) === "") return;
+    const next = addEntries(value, candidate, normalizeTag, BLOG_TAGS_MAX);
+    if (next !== value) onChange(next);
     setDraft("");
   };
 
@@ -80,8 +77,8 @@ export function TagsInput({ value, onChange, disabled = false }: TagsInputProps)
           value={draft}
           onChange={(e) => {
             const v = e.target.value;
-            if (v.endsWith(",") || v.endsWith(" ")) {
-              commit(v.slice(0, -1));
+            if (ENTRY_BREAK.test(v)) {
+              commit(v);
             } else {
               setDraft(v.slice(0, BLOG_TAG_LEN_MAX + 5));
             }

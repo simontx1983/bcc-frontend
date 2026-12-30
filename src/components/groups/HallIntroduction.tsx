@@ -8,7 +8,7 @@
  */
 
 import { PageIntroduction } from "@/components/common/PageIntroduction";
-import { HALL_INTRODUCTION_BYLINE, hallIntroduction, type HallRecord } from "@/lib/communities/hall-introductions";
+import { hallIntroduction, hallIntroductionByline, type HallRecord } from "@/lib/communities/hall-introductions";
 
 export function HallIntroduction({ group }: { group: HallRecord }) {
   const entry = hallIntroduction(group);
@@ -21,7 +21,7 @@ export function HallIntroduction({ group }: { group: HallRecord }) {
       paragraphs={entry.paragraphs}
       questions={entry.questions}
       links={entry.links}
-      byline={HALL_INTRODUCTION_BYLINE}
+      byline={hallIntroductionByline(entry)}
     />
   );
 }

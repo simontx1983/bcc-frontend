@@ -28,7 +28,8 @@
  * The renderer overrides anchor (`a`) rendering: internal links
  * (starting with `/`) use Next.js `<Link>` for client-side nav;
  * external links open in a new tab with `rel="noopener noreferrer"`
- * + a subtle external-link chip styling.
+ * + a subtle external-link chip styling. A link within the text (`#…`, a
+ * footnote's mark and its way back) stays in the same tab.
  *
  * It overrides pictures (`img`) too: only a picture uploaded to BCC loads.
  * Any other address becomes a link, so reading never sends a browser to a
@@ -131,6 +132,8 @@ const ARTICLE_TEXT = [
   "[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-bcc-md [&_pre]:border [&_pre]:border-bcc-border [&_pre]:p-3 [&_code]:font-mono [&_code]:text-sm",
   "[&_table]:my-4 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:border-bcc-border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-bcc-border [&_th]:px-3 [&_th]:py-2 [&_th]:text-left",
   "[&_hr]:my-6 [&_hr]:border-bcc-border",
+  // A footnote reached from its mark stops below the fixed site header.
+  "[&_.footnotes_li]:scroll-mt-24",
 ].join(" ");
 
 /** True inside a link's own content, where another link can't be drawn. */
@@ -231,8 +234,32 @@ export function BlogMarkdownRenderer({
             }
             return <pre>{children}</pre>;
           },
-          a: ({ href, children, title }) => {
+          a: ({
+            href,
+            children,
+            title,
+            id,
+            "aria-label": ariaLabel,
+            "aria-describedby": ariaDescribedBy,
+          }) => {
             const url = href ?? "";
+
+            // A footnote's mark and its way back point at each other's `id`.
+            if (url.startsWith("#")) {
+              return (
+                <a
+                  href={url}
+                  id={id}
+                  aria-label={ariaLabel}
+                  aria-describedby={ariaDescribedBy}
+                  className={`${LINK_CLASS} scroll-mt-24`}
+                  {...(title !== undefined ? { title } : {})}
+                >
+                  <InsideLink.Provider value>{children}</InsideLink.Provider>
+                </a>
+              );
+            }
+
             // The RESOLVED same-site path (or null): render what was checked,
             // never the raw string, which a browser may resolve off-site.
             const internalPath = internalPathOf(url);

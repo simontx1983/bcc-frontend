@@ -36,6 +36,7 @@
  */
 
 import { BccApiError } from "@/lib/api/types";
+import { formatWaitDuration } from "@/lib/format";
 
 /**
  * Type-narrowing predicate: did this `unknown` come back as a BCC
@@ -58,6 +59,17 @@ export function retryAfterSeconds(err: unknown): number | null {
   if (!isCode(err, "bcc_rate_limited")) return null;
   const hinted = (err as BccApiError).data?.["retry_after_seconds"];
   return typeof hinted === "number" && Number.isFinite(hinted) && hinted > 0 ? hinted : null;
+}
+
+/**
+ * When a refused request can work again, for the end of a sentence: "try
+ * again in 12 minutes" with the server's wait, "try again later" without one.
+ * `verb` replaces "try again" ("Try again", "you can post again");
+ * `otherwise` replaces "later".
+ */
+export function tryAgain(err: unknown, verb = "try again", otherwise = "later"): string {
+  const seconds = retryAfterSeconds(err);
+  return `${verb} ${seconds === null ? otherwise : `in ${formatWaitDuration(seconds)}`}`;
 }
 
 /**
