@@ -402,7 +402,7 @@ export function NotificationPrefsForm() {
   if (query.isLoading || draft === null) {
     return (
       <div className="bcc-panel p-6">
-        <p className="bcc-mono text-[11px] text-bcc-text-secondary/70">
+        <p className="bcc-mono text-[11px] text-bcc-text-secondary">
           Loading your preferences…
         </p>
       </div>
@@ -525,13 +525,13 @@ export function NotificationPrefsForm() {
            * behavior — the toggle renders and we discover the gap
            * via the 503 from getVapidPublicKey on click).
            */
-          <p className="bcc-mono mt-2 text-[11px] text-bcc-text-secondary/70">
+          <p className="bcc-mono mt-2 text-[11px] text-bcc-text-secondary">
             Push notifications aren&apos;t configured on this site yet.
             Contact an administrator if you&apos;d like them enabled.
             The bell and weekly email digest above still work.
           </p>
         ) : !push.isSupported ? (
-          <p className="bcc-mono mt-2 text-[11px] text-bcc-text-secondary/70">
+          <p className="bcc-mono mt-2 text-[11px] text-bcc-text-secondary">
             Your browser doesn&apos;t support push notifications. The bell
             and weekly email digest above still work.
           </p>
@@ -606,7 +606,7 @@ export function NotificationPrefsForm() {
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="bcc-mono text-[11px] text-bcc-text-secondary/70">
+        <div className="bcc-mono text-[11px] text-bcc-text-secondary">
           <SettingsSaveStatus
             status={
               error !== null
