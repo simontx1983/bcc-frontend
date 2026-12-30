@@ -177,14 +177,15 @@ describe("which pages get one", () => {
 });
 
 describe("what depends on a figure", () => {
-  it("shows Upbit's first paragraph only while the commission is 100%", () => {
+  it("shows Upbit's paragraph about 100% only while the commission is 100%", () => {
     const at = (commission_rate: number | null) =>
       validatorIntroduction(card(UPBIT, { signals: { commission_rate } }))?.paragraphs ?? [];
     expect(at(1)).toHaveLength(2);
-    expect(at(1)[0]).toMatch(/^Upbit Staking takes 100% commission/);
+    expect(at(1)[0]).toMatch(/^Upbit Staking gives the website of Upbit/);
+    expect(at(1)[1]).toMatch(/^It takes 100% commission/);
     for (const other of [0.05, 0.99, null]) {
       expect(at(other)).toHaveLength(1);
-      expect(at(other)[0]).toMatch(/^We didn't find this address/);
+      expect(at(other)[0]).toMatch(/^Upbit Staking gives the website of Upbit/);
     }
   });
 

@@ -127,12 +127,12 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Everstake",
     shortName: "Everstake",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
     title: "Everstake: Solana validator commission and rank",
     description: "A Solana validator can take a share of two kinds of rewards. See what Everstake says about each one, and how to check its address on Solana.",
     paragraphs: [
-      { text: "The 7% you see for Everstake isn't its only commission on Solana. On 25 December 2026, it also kept all of the tips that traders pay to go first. Everstake's Solana page gives the 7%, but we didn't find the other one there." },
-      { text: "Tips are the smaller part. In an epoch we looked at in December 2026, they made up 2% to 3% of all rewards. Everstake's page shows the vote address you stake to, which ends in aM29mF." },
+      { text: "Everstake's own Solana page shows the vote address you stake to, which ends in aM29mF, so you can check that you have the right one. It also gives the commission you see here, 7%." },
+      { text: "That isn't its only commission on Solana. On 25 December 2026, it also kept all of the tips that traders pay to go first, and we didn't find that on its page. Tips are the smaller part. In an epoch we looked at in December 2026, they made up 2% to 3% of all rewards." },
     ],
     questions: [
       {
@@ -202,12 +202,12 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Coinbase 02",
     shortName: "Coinbase 02",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
     title: "Coinbase 02: Solana validator commission and rank",
     description: "Coinbase 02 is one of several Solana validators run by Coinbase. See how to check you have the right address, and how it differs from the app.",
     paragraphs: [
-      { text: "Don't copy this validator's address from the text of Coinbase's guide. On 25 December 2026, the guide to staking SOL showed it with a letter missing. The right one has 44 characters, and the printed one has 43. The link on the validator's name does lead to the right one." },
-      { text: "No validator uses the printed address. Coinbase runs several validators on Solana, and on that day all of the ones we have here took the same: 8% of the new SOL and 8% of the tips from traders." },
+      { text: "Coinbase runs several validators on Solana, and on 25 December 2026 all of the ones we have here took the same: 8% of the new SOL and 8% of the tips from traders." },
+      { text: "Don't copy this validator's address from the text of Coinbase's guide. That day, the guide to staking SOL showed it with a letter missing. The right one has 44 characters, and the printed one has 43. No validator uses the printed address. The link on the validator's name does lead to the right one." },
     ],
     questions: [
       {

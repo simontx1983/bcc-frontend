@@ -161,12 +161,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "everstake",
     shortName: "Everstake",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2026-12-31",
     title: "Everstake: NEAR validator commission and rank",
     description: "Everstake's NEAR page covers rewards, risks and unstaking. See where your NEAR goes when you stake, and what to do when the wait is over.",
     paragraphs: [
-      { text: "Everstake explains NEAR staking at length, but its page gives two answers to one question. At the top, unstaking takes about 24 to 28 hours. In a table further down, it's 52 to 65. The first is close to what we measured: 21 to 28." },
-      { text: "It also says your NEAR stays in your own account. That's not quite how it works. Your NEAR moves into the validator's staking contract, everstake.poolv1.near. What is true is that only you can take it out again, and Everstake can't." },
+      { text: "Everstake explains NEAR staking at length. Its page says your NEAR stays in your own account, but that's not quite how it works. Your NEAR moves into the validator's staking contract, everstake.poolv1.near. What is true is that only you can take it out again, and Everstake can't." },
+      { text: "The page also gives two answers to one question. At the top, unstaking takes about 24 to 28 hours. In a table further down, it's 52 to 65. The first is close to what we measured: 21 to 28." },
     ],
     questions: [
       {
@@ -323,12 +323,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "Keplr",
     shortName: "Keplr",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2026-12-31",
     title: "Keplr: Cosmos Hub validator commission and rank",
     description: "The Keplr wallet and the Keplr validator are two separate things. See how fast this validator's commission can move and where to check it.",
     paragraphs: [
-      { text: "Keplr has more room to raise its commission than most. On Cosmos Hub it can add up to 50 points in one day and go as high as 99%. On 25 December 2026, more than half of the active validators there could add one point a day at most." },
-      { text: "The rate that day was 5%, although Keplr's own validator site gave 10%. The number on this page comes from the chain. Most people know Keplr for its wallet, and using the wallet doesn't mean you stake here. The address, which ends in fp9md2, is on Keplr's validator site." },
+      { text: "Keplr's own validator site shows this address, which ends in fp9md2. Most people know Keplr for its wallet, and using the wallet doesn't mean you stake here. The rate on 25 December 2026 was 5%, although that site gave 10%. The number on this page comes from the chain." },
+      { text: "Keplr has more room to raise its commission than most. On Cosmos Hub it can add up to 50 points in one day and go as high as 99%. That day, more than half of the active validators there could add one point a day at most." },
     ],
     questions: [
       {
