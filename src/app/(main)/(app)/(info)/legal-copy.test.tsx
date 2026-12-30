@@ -101,7 +101,7 @@ describe("the trade name on the other legal surfaces", () => {
     for (const [Page, date] of [
       [TermsPage, "25 December 2026"],
       [PrivacyPage, "25 December 2026"],
-      [CookiesPage, "29 December 2026"],
+      [CookiesPage, "30 December 2026"],
     ] as const) {
       const { container } = render(<Page />);
       const header = [...container.querySelectorAll("header p")].map((p) => p.textContent);

@@ -45,7 +45,7 @@ export const LEGAL = {
   effectiveDate: {
     terms: "25 December 2026",
     privacy: "25 December 2026",
-    cookies: "29 December 2026",
+    cookies: "30 December 2026",
   },
 
   /** Public site origin, used in copy. */
