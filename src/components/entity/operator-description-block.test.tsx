@@ -163,7 +163,7 @@ describe("the operator's links", () => {
     const links = screen.getAllByRole("link");
     expect(links.map((a) => a.getAttribute("href"))).toEqual(Object.values(ALL));
     expect(links.map((a) => a.textContent?.replace(/\s+/g, " "))).toEqual([
-      "Website ironforge.example (opens in a new tab)",
+      "Website www.ironforge.example (opens in a new tab)",
       "X (opens in a new tab)",
       "Discord (opens in a new tab)",
       "Telegram (opens in a new tab)",

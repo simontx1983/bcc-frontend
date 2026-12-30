@@ -65,6 +65,11 @@ export const OPERATOR_LINKS_COPY = {
 export const OPERATOR_LINKS_ANCHOR = "your-links";
 export const OPERATOR_LINKS_HREF = `/me/validator-pages#${OPERATOR_LINKS_ANCHOR}`;
 
+/** As the server reads a host: names with a dot, the last one starting with a letter, so no IP address. */
+const HOST = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])$/;
+/** The characters the server takes after the host. */
+const REST = /^[a-z0-9\-~+_.?#=!&;,/:%@$|*'()[\]]*$/i;
+
 /** An address on the public web, without a name or password in it. */
 function parseAddress(raw: string): URL | null {
   let url: URL;
@@ -75,12 +80,9 @@ function parseAddress(raw: string): URL | null {
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   if (url.username !== "" || url.password !== "") return null;
-  // "ironforge" and "localhost" parse, and lead nowhere.
-  return /\.[^.]*[a-z][^.]*\.?$/i.test(url.hostname) ? url : null;
+  // "ironforge" and "localhost" parse too, and lead nowhere.
+  return HOST.test(url.hostname) ? url : null;
 }
-
-/** `host`, not `hostname`: a port is another server. */
-const siteOf = (url: URL) => url.host.replace(/^www\./, "");
 
 const onAllowedSite = (kind: LinkKind, url: URL) =>
   kind.sites === null || kind.sites.includes(url.host.replace(/^(?:www|m)\./, ""));
@@ -97,7 +99,9 @@ export function checkOperatorLink(kind: LinkKind, typed: string): { url: string 
   if (url.protocol !== "https:") return { error: OPERATOR_LINKS_COPY.notHttps };
   if (!onAllowedSite(kind, url)) return { error: kind.wrongSite };
   // One saved with a port is still shown; no new one is taken.
-  if (url.port !== "") return { error: OPERATOR_LINKS_COPY.notAnAddress };
+  if (url.port !== "" || !REST.test(url.href.slice(url.origin.length))) {
+    return { error: OPERATOR_LINKS_COPY.notAnAddress };
+  }
   // "https://example.com" stays as people write it.
   const href = url.pathname === "/" && url.search === "" && url.hash === "" ? url.origin : url.href;
   return [...href].length > OPERATOR_LINK_MAX ? { error: OPERATOR_LINKS_COPY.tooLong } : { url: href };
@@ -121,7 +125,8 @@ export function shownOperatorLink(kind: LinkKind, saved: string): ShownOperatorL
   return {
     name: kind.name,
     href: url.href,
-    site: kind.sites === null ? siteOf(url) : null,
+    // All of it: also "www." can be part of the name somebody registered.
+    site: kind.sites === null ? url.host : null,
     // The owner's ruling: search engines follow an operator's website. The
     // rest carry what every link a member writes carries.
     rel: kind.field === "website_url" ? "noopener" : "ugc nofollow noopener noreferrer",

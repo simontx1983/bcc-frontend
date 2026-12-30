@@ -38,7 +38,7 @@ describe("what is sent for a typed address", () => {
     expect(check(field, typed)).toEqual({ url });
   });
 
-  it.each(["@mara", "ironforge", "localhost", "two words.example", "https://", "ftp://ironforge.example", "javascript:alert(1)", "mailto:a@ironforge.example", "https://mara:pw@ironforge.example", "https://127.0.0.1", "ironforge.example:8443", "https://[::1]"])(
+  it.each(["@mara", "ironforge", "localhost", "two words.example", "https://", "ftp://ironforge.example", "javascript:alert(1)", "mailto:a@ironforge.example", "https://mara:pw@ironforge.example", "https://127.0.0.1", "https://ironforge.example.", "https://iron_forge.example", "https://-ironforge.example", "https://ironforge.example/?a={b}", "https://ironforge.example/?a=b^c", "https://ironforge.example/#a`b|{", "ironforge.example:8443", "https://[::1]"])(
     "refuses %j as no address",
     (typed) => {
       expect(check("website_url", typed)).toEqual(FULL);
@@ -90,7 +90,8 @@ describe("what the page shows", () => {
 
   it("the site beside a website is where it really goes", () => {
     const site = (saved: string) => shownOperatorLink(kind("website_url"), saved)?.site;
-    expect(site("https://www.ironforge.example/a")).toBe("ironforge.example");
+    expect(site("https://ironforge.example/a")).toBe("ironforge.example");
+    expect(site("https://www.example/a")).toBe("www.example");
     expect(site("https://ironforge.example:8443")).toBe("ironforge.example:8443");
     // Letters that only look like others are written out.
     expect(site("https://irоnforge.example")).toMatch(/^xn--/);
