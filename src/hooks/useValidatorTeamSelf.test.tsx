@@ -121,11 +121,21 @@ describe("leave", () => {
     expect(invalidated).toEqual([MY_TEAMS, MY_PAGES]);
   });
 
-  it("a team that changed under the viewer (409) refreshes the team read", async () => {
-    api.leave.mockRejectedValue(apiError("bcc_conflict", 409));
+  it.each([
+    ["a team that changed under the viewer (409)", apiError("bcc_conflict", 409)],
+    ["a leave that was saved but whose answer got lost", apiError("bcc_unavailable", 503, { reason: "result_unavailable", committed: true })],
+  ])("%s refreshes the team read, my teams and my pages", async (_what, error) => {
+    api.leave.mockRejectedValue(error);
     const { result } = renderHook(() => useLeaveValidatorTeam(40), { wrapper: setup() });
     await expect(result.current.mutateAsync()).rejects.toBeTruthy();
-    expect(invalidated).toEqual([TEAM_40]);
+    expect(invalidated).toEqual([TEAM_40, MY_TEAMS, MY_PAGES]);
+  });
+
+  it("a refused leave refreshes nothing", async () => {
+    api.leave.mockRejectedValue(apiError("bcc_forbidden", 403));
+    const { result } = renderHook(() => useLeaveValidatorTeam(40), { wrapper: setup() });
+    await expect(result.current.mutateAsync()).rejects.toBeTruthy();
+    expect(invalidated).toEqual([]);
   });
 });
 

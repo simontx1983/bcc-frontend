@@ -109,7 +109,7 @@ export function useMyValidatorTeams() {
   });
 }
 
-export function useMyTeamInvites(options: { enabled?: boolean; staleTime?: number } = {}) {
+export function useMyTeamInvites(options: { enabled?: boolean; staleTime?: number; gcTime?: number } = {}) {
   return useInfiniteQuery<MyTeamInvitesResponse, BccApiError, InfiniteData<MyTeamInvitesResponse>, QueryKey, string | null>({
     queryKey: MY_TEAM_INVITES_QUERY_KEY,
     initialPageParam: null,
@@ -117,6 +117,7 @@ export function useMyTeamInvites(options: { enabled?: boolean; staleTime?: numbe
     getNextPageParam: nextTeamCursor,
     enabled: options.enabled ?? true,
     staleTime: options.staleTime ?? 15_000,
+    ...(options.gcTime !== undefined ? { gcTime: options.gcTime } : {}),
     retry: retryTeamRead,
     retryDelay: rateLimitedRetryDelay,
   });
@@ -168,20 +169,25 @@ export function useDeclineTeamInvite() {
  * refused: the cached roster is dropped (never refetched) and "my teams"
  * refreshes, and with it the list of pages the member runs, where a team
  * seat is a row too; the screen says the viewer has left. A 409 means the team
- * changed, so it refreshes then.
+ * changed, and a saved leave can lose its answer: the seat may be gone then,
+ * so all three refresh.
  */
 export function useLeaveValidatorTeam(pageId: number) {
   const queryClient = useQueryClient();
+  const refreshSeats = () => {
+    void queryClient.invalidateQueries({ queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
+  };
   return useMutation<LeaveValidatorTeamResponse, BccApiError, void>({
     mutationFn: () => leaveValidatorTeam(pageId),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: teamPageKey(pageId) });
-      void queryClient.invalidateQueries({ queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
+      refreshSeats();
     },
     onError: (err) => {
       if (isCode(err, "bcc_conflict") || isCommittedValidatorResult(err)) {
         void queryClient.invalidateQueries({ queryKey: teamPageKey(pageId) });
+        refreshSeats();
       }
     },
   });

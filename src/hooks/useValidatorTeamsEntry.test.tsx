@@ -8,6 +8,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createQueryClient } from "@/app/providers";
 import { useAcceptTeamInvite, useLeaveValidatorTeam, useMyTeamInvites } from "@/hooks/useValidatorTeam";
 import { useValidatorTeamsEntry } from "@/hooks/useValidatorTeamsEntry";
 import { BccApiError } from "@/lib/api/types";
@@ -21,6 +22,7 @@ vi.mock("@/lib/api/validator-team-endpoints", () => ({
   acceptTeamInvite: () => Promise.resolve({ membership: {} }),
   leaveValidatorTeam: () => Promise.resolve({ left: true }),
 }));
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" }, serverEnv: {} }));
 vi.mock("@/lib/api/me-validator-pages-endpoints", () => ({ getMeValidatorPagesAsClient: (...a: unknown[]) => claims(...a) }));
 
 const INVITE = { membership_id: 301, page: { page_id: 40, title: "A validator", slug: "a" }, role: "representative" };
@@ -111,15 +113,18 @@ describe("who sees the entry", () => {
 });
 
 describe("opening the menu again", () => {
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  /** With the app's own cache and its timers: a closed menu's answers can be dropped as well as go stale. */
   const openAgainAfter = async (ms: number) => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers();
+    qc = createQueryClient();
     const first = ask();
-    await waitFor(() => expect(invites).toHaveBeenCalledTimes(1));
-    await settle();
+    await pass(50);
+    expect(invites).toHaveBeenCalledTimes(1);
     first.unmount();
-    vi.setSystemTime(Date.now() + ms);
+    await pass(ms);
     ask();
-    await settle();
+    await pass(50);
   };
 
   it("within five minutes asks nothing", async () => {
@@ -138,7 +143,8 @@ describe("opening the menu again", () => {
     await openAgainAfter(20_000);
     expect(invites).toHaveBeenCalledTimes(1);
     renderHook(() => useMyTeamInvites(), { wrapper });
-    await waitFor(() => expect(invites).toHaveBeenCalledTimes(2));
+    await pass(50);
+    expect(invites).toHaveBeenCalledTimes(2);
   });
 });
 

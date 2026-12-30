@@ -39,6 +39,8 @@ import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
 import { useMyTeamInvites } from "@/hooks/useValidatorTeam";
 
 const MENU_STALE_MS = 5 * 60_000;
+/** The avatar menu unmounts when it closes; the app's default would drop its answers after two minutes. */
+const MENU_KEPT_MS = MENU_STALE_MS;
 /** A stop for a server that keeps sending empty pages. */
 const MAX_EMPTY_PAGES = 10;
 
@@ -67,6 +69,7 @@ export function useMyValidatorClaims(enabled: boolean) {
     queryFn: ({ signal }) => getMeValidatorPagesAsClient(signal),
     enabled,
     staleTime: MENU_STALE_MS,
+    gcTime: MENU_KEPT_MS,
     retry: false,
   });
 }
@@ -75,7 +78,11 @@ export function useValidatorTeamsEntry(enabled: boolean): boolean {
   const claims = useMyValidatorClaims(enabled);
   const runsAPage = (claims.data?.items.length ?? 0) > 0;
   // `isFetched` is true after a failure too: then the invitations still count.
-  const invites = useMyTeamInvites({ enabled: enabled && claims.isFetched && !runsAPage, staleTime: MENU_STALE_MS });
+  const invites = useMyTeamInvites({
+    enabled: enabled && claims.isFetched && !runsAPage,
+    staleTime: MENU_STALE_MS,
+    gcTime: MENU_KEPT_MS,
+  });
   const shown = enabled && (runsAPage || hasRows(invites));
 
   useFollowEmptyPages(invites, enabled && claims.isFetched && !shown);
