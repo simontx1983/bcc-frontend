@@ -16,6 +16,7 @@
  */
 
 import { Eye, EyeOff } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
@@ -38,7 +39,9 @@ import {
 } from "@/lib/auth/password-policy";
 import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
+import { signInHref } from "@/lib/auth/sign-in-link";
 import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
+import { keepForEmailLink, rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_handle:  "Handle must be 3–20 chars, lowercase letters, digits, or hyphens, with no leading, trailing, or consecutive hyphens.",
@@ -77,8 +80,14 @@ const HANDLE_CODES = new Set(["bcc_invalid_handle", "bcc_handle_reserved"]);
 /** The form-level error message's id. */
 const ERROR_ID = "signup-error";
 
-/** `githubEnabled`: the server found both GitHub settings (lib/auth/github-signin). */
-export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: boolean }) {
+interface SignupPageClientProps {
+  /** The server found both GitHub settings (lib/auth/github-signin). */
+  githubEnabled?: boolean;
+  /** Where the visitor came from: onboarding ends there. Checked by the page (safeCallbackPath). */
+  returnTo?: Route | null;
+}
+
+export function SignupPageClient({ githubEnabled = false, returnTo = null }: SignupPageClientProps) {
   const router = useRouter();
 
   const [email, setEmail]             = useState("");
@@ -197,10 +206,19 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
       return;
     }
 
-    setSubmitting(false);
     stashPendingVerificationEmail(trimmedEmail);
+    rememberSignupReturnTo(returnTo);
+    await keepForEmailLink(returnTo, handle);
+    setSubmitting(false);
     router.replace("/verify-email");
   }
+
+  function startWithProvider(method: "google" | "x" | "github"): void {
+    captureAnalyticsEvent("signup_started", { method });
+    rememberSignupReturnTo(returnTo);
+  }
+  // Only a member who has an account already goes straight to it.
+  const providerTarget = returnTo ?? "/onboarding";
 
   return (
     <AuthCard
@@ -209,7 +227,7 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
       footer={
         <>
           Already on the floor?{" "}
-          <Link href="/login">Sign in</Link>
+          <Link href={signInHref(returnTo)}>Sign in</Link>
         </>
       }
     >
@@ -217,18 +235,21 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
       <SSOButton
         provider="google"
         mode="signup"
-        onStart={() => { captureAnalyticsEvent("signup_started", { method: "google" }); }}
+        callbackUrl={providerTarget}
+        onStart={() => startWithProvider("google")}
       />
       <SSOButton
         provider="twitter"
         mode="signup"
-        onStart={() => { captureAnalyticsEvent("signup_started", { method: "x" }); }}
+        callbackUrl={providerTarget}
+        onStart={() => startWithProvider("x")}
       />
       {githubEnabled && (
         <SSOButton
           provider="github"
           mode="signup"
-          onStart={() => { captureAnalyticsEvent("signup_started", { method: "github" }); }}
+          callbackUrl={providerTarget}
+          onStart={() => startWithProvider("github")}
         />
       )}
 
@@ -422,8 +443,10 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
             void (async () => {
               // Keyed to the NEW account, read from its session; only on
               // success, since a failed sign-up mailed nothing.
-              if (sentEmail !== "") {
-                writePendingRecoveryEmail(sentEmail, await newAccountScope());
+              if (sentEmail !== "" || returnTo !== null) {
+                const scope = await newAccountScope();
+                if (sentEmail !== "") writePendingRecoveryEmail(sentEmail, scope);
+                writeOnboardingReturnTo(returnTo, scope);
               }
               router.replace("/onboarding");
             })();
