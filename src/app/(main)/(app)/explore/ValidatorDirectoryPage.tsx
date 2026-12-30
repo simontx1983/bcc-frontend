@@ -188,7 +188,7 @@ function ActiveFiltersStrip({
     // (chips scroll horizontally, CLEAR ALL pinned) so the sticky band
     // stays short — a wrapping multi-row band would swallow the filter
     // panel's SEARCH field on short result sets.
-    <div className="sticky top-[var(--bcc-header-h)] z-10 mt-5 border-y border-dashed border-bcc-border bg-[var(--bcc-bg)]">
+    <div className="bcc-sticky-under-header sticky top-[var(--bcc-header-h)] z-10 mt-5 border-y border-dashed border-bcc-border bg-[var(--bcc-bg)]">
       <div className="mx-auto flex max-w-[1560px] items-center gap-3 px-4 py-2 sm:px-7">
         {/* Gives way on a phone, so one filter and its ✕ fit on the line. */}
         <span className="bcc-mono hidden shrink-0 text-bcc-text-secondary min-[400px]:inline">FILTER //</span>

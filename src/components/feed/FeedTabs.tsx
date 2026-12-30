@@ -197,7 +197,7 @@ export function FeedTabs({ active, onChange }: FeedTabsProps) {
   }, [activeIndex, expanded]);
 
   return (
-    <div ref={wrapperRef} className="sticky z-30 mt-4 mb-1" style={{ top: "var(--bcc-header-h)" }}>
+    <div ref={wrapperRef} className="bcc-sticky-under-header sticky z-30 mt-4 mb-1" style={{ top: "var(--bcc-header-h)" }}>
       {!expanded ? (
         <button
           type="button"
@@ -270,7 +270,7 @@ export function FeedTabs({ active, onChange }: FeedTabsProps) {
                 onKeyDown={(event) => onKeyDown(event, i)}
                 className={
                   "bcc-stencil relative z-10 flex min-h-[44px] flex-1 items-center justify-center gap-1.5 px-2 py-2 text-center text-[11px] transition-colors duration-150 sm:text-[12px] " +
-                  (isActive ? "text-[var(--bcc-text-inverse)]" : "text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)]")
+                  (isActive ? "text-bcc-on-accent" : "text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)]")
                 }
               >
                 <Icon size={14} />

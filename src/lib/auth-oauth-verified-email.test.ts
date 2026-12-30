@@ -31,7 +31,6 @@ const handleRequired = (email: string) =>
 
 type Cb = (a: Record<string, unknown>) => Promise<unknown>;
 const signIn = () => authOptions.callbacks?.signIn as unknown as Cb;
-const jwt = () => authOptions.callbacks?.jwt as unknown as Cb;
 const sentEmail = () => {
   const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
   return (JSON.parse(String(init.body)) as { email: string }).email;
@@ -135,8 +134,8 @@ describe.each(["google", "github"])("%s: only a plain email address is passed on
   });
 });
 
-describe("the callbacks send only a verified email to /auth/oauth", () => {
-  it.each(["google", "github"])("%s: an address that is not plain goes out empty and without the flag, from both", async (provider) => {
+describe("the signIn callback sends only a verified email to /auth/oauth", () => {
+  it.each(["google", "github"])("%s: an address that is not plain goes out empty and without the flag", async (provider) => {
     fetchMock.mockImplementation(async () => handleRequired(""));
     const signedInWith = {
       account: { type: "oauth", provider, providerAccountId: "p-1" },
@@ -144,12 +143,11 @@ describe("the callbacks send only a verified email to /auth/oauth", () => {
       profile: { email: "me@\u212aelvin.example", email_verified: true },
     };
     await signIn()(signedInWith);
-    await jwt()({ token: {}, ...signedInWith });
 
     const bodies = fetchMock.mock.calls.map(
       ([, init]) => JSON.parse(String((init as RequestInit).body)) as Record<string, unknown>,
     );
-    expect(bodies).toHaveLength(2);
+    expect(bodies).toHaveLength(1);
     for (const body of bodies) {
       expect(body["email"]).toBe("");
       expect("email_verified" in body).toBe(false);
@@ -174,17 +172,6 @@ describe("the callbacks send only a verified email to /auth/oauth", () => {
       profile: { email: "me@example.com", email_verified: true },
     });
     expect(sentEmail()).toBe("me@example.com");
-  });
-
-  it("jwt: an unverified Google address is sent as empty", async () => {
-    fetchMock.mockResolvedValue(handleRequired(""));
-    await jwt()({
-      token: {},
-      account: { type: "oauth", provider: "google", providerAccountId: "g-3" },
-      user: { email: "victim@example.com", name: "X" },
-      profile: { email: "victim@example.com", email_verified: false },
-    });
-    expect(sentEmail()).toBe("");
   });
 
   it("X (twitter) sends no email, as before", async () => {

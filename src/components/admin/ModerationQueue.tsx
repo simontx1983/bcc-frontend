@@ -230,6 +230,9 @@ export function ModerationQueue() {
     JSON.stringify([filters, page]),
   );
   const focusedItem = items.find((item) => item.id === markedId) ?? null;
+  // Under All a decided report stays in the list; under Dismissed too, since
+  // the one action offered there (restore) leaves it dismissed.
+  const decisionTakesOut = filters.status === "pending" || filters.status === "resolved";
 
   // Refs to row elements so J/K can scroll them into view. Keyed by
   // report id — stable across re-orderings.
@@ -461,7 +464,7 @@ export function ModerationQueue() {
               setActionDispatcher={setRowAction}
               setRef={setRowRef(item.id)}
               onResolveSuccess={(next) => {
-                markDecided(item.id);
+                if (decisionTakesOut) markDecided(item.id);
                 setLastUndoable(next);
               }}
             />

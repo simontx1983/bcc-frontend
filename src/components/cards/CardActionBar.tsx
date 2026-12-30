@@ -57,7 +57,8 @@ import type {
   CardKind,
 } from "@/lib/api/types";
 import { joinBoxHref } from "@/components/groups/nft-join";
-import { humanizeCode } from "@/lib/api/errors";
+import { VOUCH_REFUSAL_COPY, attestationHint } from "@/lib/api/attestation-refusal";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
 import { FOLLOW_COPY } from "@/lib/copy";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { resolveMemberMessageAction } from "@/lib/messages/member-message";
@@ -766,22 +767,24 @@ export function ActionBar({
 }
 
 /**
- * Card vouch-cast failure copy. Generic by default (the pill tooltip has
- * no room for detail), except a suspended account (the helper's own line),
- * a sign-in that is gone, and `bcc_not_found` on a PAGE target, which the server returns when the
- * page has no claimed operator to attest to. Member targets keep the
- * generic line for that one.
+ * Card vouch-cast failure copy. The server's own reason comes first (who
+ * may vouch is its rule), then the refusals a second try can't change, a
+ * suspended account (the helper's own line), a sign-in that is gone, and
+ * `bcc_not_found` on a PAGE target, which the server returns when the page
+ * has no claimed operator to attest to. Everything else, `bcc_not_found` on
+ * a member included, keeps the generic line.
  */
 function humanizeCardCastError(
   err: unknown,
   targetKind: AttestationTargetKind | undefined,
 ): string {
+  const hint = attestationHint(err);
+  if (hint !== null) return hint;
   const isPage = targetKind !== undefined && targetKind !== "user_profile";
+  const refusals = { ...SIGNED_OUT_COPY, ...VOUCH_REFUSAL_COPY };
   return humanizeCode(
     err,
-    isPage
-      ? { ...SIGNED_OUT_COPY, bcc_not_found: ATTESTATION_COPY.unclaimed_page_target }
-      : SIGNED_OUT_COPY,
+    isPage ? { ...refusals, bcc_not_found: ATTESTATION_COPY.unclaimed_page_target } : refusals,
     VOUCH_FAILED_COPY,
   );
 }
@@ -829,7 +832,7 @@ const JOIN_LOCKED_FALLBACK: Readonly<Record<string, string>> = {
   not_eligible: "You can't join this community.",
   // bcc-trust #908: every join door refuses a suspended account. The pill
   // keeps its "Join" label (locked); the reason is the server's hint.
-  suspended: "Your account is suspended.",
+  suspended: ACCOUNT_SUSPENDED_COPY,
   unavailable: JOIN_UNKNOWN_COPY,
 };
 
