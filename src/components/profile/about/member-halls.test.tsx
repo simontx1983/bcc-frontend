@@ -101,7 +101,7 @@ describe("About HALLS / GROUPS cards", () => {
       />,
     );
     const card = screen.getByTestId("about-card-groups");
-    expect(card.textContent).toContain("Communities · 1");
+    expect(within(card).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Communities · 1"]);
     expect(card.textContent).toContain("Group 2");
     expect(card.textContent).not.toContain("Group 1");
     expect(screen.getByRole("link", { name: /Group 2/ })).toHaveAttribute(
