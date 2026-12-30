@@ -198,6 +198,8 @@ describe("the link", () => {
   ])("%s: focus goes to the heading, so a screen reader says it", async (_l, answers) => {
     await openLink(...answers);
     expect(document.activeElement).toBe(screen.getByRole("heading"));
+    // Focused for screen readers only: no ring that makes it look like a button.
+    expect(screen.getByRole("heading")).toHaveClass("bcc-auth-heading", "outline-none");
   });
 
   it("focus stays put while the link is checked, and comes back after 'Try again' fails", async () => {
@@ -207,6 +209,7 @@ describe("the link", () => {
     await settle();
     expect(document.activeElement).toBe(document.body);
     expect(screen.getByRole("heading")).not.toHaveAttribute("tabindex");
+    expect(screen.getByRole("heading").className).toBe("bcc-auth-heading");
     cleanup();
 
     await openLink(dropped(), dropped());

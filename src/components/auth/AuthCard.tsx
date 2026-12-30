@@ -11,7 +11,10 @@ import { applyTheme, getStoredAccent, getStoredTheme, type Accent, type Theme } 
 interface AuthCardProps {
   heading: string;
   subheading?: string | undefined;
-  /** Lets the page move focus to the heading (hooks/useFocusRequest). */
+  /**
+   * Lets the page move focus to the heading (hooks/useFocusRequest), for
+   * screen readers. No ring: it isn't a control, and never a Tab stop.
+   */
   headingId?: string | undefined;
   children: React.ReactNode;
   footer?: React.ReactNode;
@@ -68,7 +71,11 @@ export function AuthCard({ heading, subheading, headingId, children, footer }: A
 
       {/* Heading */}
       <div className="bcc-auth-heading-group">
-        <h1 id={headingId} tabIndex={headingId === undefined ? undefined : -1} className="bcc-auth-heading">
+        <h1
+          id={headingId}
+          tabIndex={headingId === undefined ? undefined : -1}
+          className={headingId === undefined ? "bcc-auth-heading" : "bcc-auth-heading outline-none"}
+        >
           {heading}
         </h1>
         {subheading && <p className="bcc-auth-subheading">{subheading}</p>}
