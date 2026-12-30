@@ -13,9 +13,10 @@ import type * as WalletsModule from "@/hooks/useWallets";
 import type * as AccountEndpointsModule from "@/lib/api/account-endpoints";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+const wallets = vi.hoisted(() => ({ data: undefined as unknown, isLoading: false }));
 vi.mock("@/hooks/useWallets", async (importOriginal) => ({
   ...(await importOriginal<typeof WalletsModule>()),
-  useMyWallets: () => ({ data: undefined, isLoading: false }),
+  useMyWallets: () => wallets,
 }));
 const getMyAccountEmail = vi.fn();
 vi.mock("@/lib/api/account-endpoints", async (importOriginal) => ({
@@ -24,6 +25,7 @@ vi.mock("@/lib/api/account-endpoints", async (importOriginal) => ({
 }));
 
 import { AccountSection } from "@/components/settings/profile/AccountSection";
+import { DeleteAccountCard } from "@/components/settings/profile/DeleteAccountCard";
 import { ACCOUNT_EMAIL_QUERY_KEY } from "@/hooks/useAccount";
 import { BccApiError } from "@/lib/api/types";
 
@@ -55,6 +57,7 @@ async function leaveAndComeBack(afterMs: number) {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   getMyAccountEmail.mockReset().mockResolvedValue(answer(OWN, true));
+  wallets.data = undefined;
   client = new QueryClient({
     defaultOptions: { queries: { staleTime: 30_000, retry: false, refetchOnWindowFocus: false } },
   });
@@ -124,6 +127,60 @@ describe("the Confirm your email card", () => {
     mount();
     await waitFor(() => expect(field().value).toBe(OWN));
     expect(screen.queryByRole("heading", { name: "Confirm your email" })).toBeNull();
+  });
+});
+
+describe("no password and no wallet: the words that send the member to that card", () => {
+  const NOTE = /Your account has no password and no verified wallet to confirm with/;
+  const linksToCard = (root: HTMLElement) => root.querySelectorAll('a[href="#confirm-email"]').length;
+  beforeEach(() => {
+    wallets.data = {
+      items: [],
+      recovery: { has_password: false, has_recovery_email: false, verified_wallet_count: 0 },
+    };
+  });
+
+  it("appear together with the card, on one read of the address", async () => {
+    let arrive: (a: unknown) => void = () => {};
+    getMyAccountEmail.mockReturnValue(new Promise((r) => { arrive = r; }));
+    const { container } = mount();
+    expect(screen.getAllByText(NOTE)).toHaveLength(2);
+    expect(linksToCard(container)).toBe(0);
+
+    arrive(answer(OWN, false));
+    await waitFor(() => expect(linksToCard(container)).toBe(2));
+    expect(container.querySelector("#confirm-email")).toHaveTextContent(/^Confirm your email/);
+    expect(getMyAccountEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("have no link when the address couldn't be read, as the card isn't there", async () => {
+    getMyAccountEmail.mockRejectedValue(new BccApiError("bcc_unavailable", "RAW", 503, null));
+    const { container } = mount();
+    await settled();
+    expect(container.querySelector("#confirm-email")).toBeNull();
+    expect(linksToCard(container)).toBe(0);
+    expect(screen.getAllByText(NOTE)[0]).toHaveTextContent(/Set a password first, then come back\.$/);
+  });
+
+  it("never ask for the address themselves", async () => {
+    render(
+      <QueryClientProvider client={client}>
+        <DeleteAccountCard />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Delete my account/ }));
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+    await leaveAndComeBack(61_000);
+    expect(getMyAccountEmail).not.toHaveBeenCalled();
+  });
+
+  it("don't keep the address after the page is left", async () => {
+    getMyAccountEmail.mockResolvedValue(answer(OWN, false));
+    const view = mount();
+    await waitFor(() => expect(linksToCard(view.container)).toBe(2));
+    view.unmount();
+    await settled();
+    expect(client.getQueryCache().find({ queryKey: ACCOUNT_EMAIL_QUERY_KEY })).toBeUndefined();
   });
 });
 

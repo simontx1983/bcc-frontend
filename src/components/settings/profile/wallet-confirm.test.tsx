@@ -45,6 +45,7 @@ const mutation = (mutate: unknown) => ({ mutate, isPending: false, reset: vi.fn(
 vi.mock("@/hooks/useAccount", () => ({
   ACCOUNT_EMAIL_QUERY_KEY: ["me", "account-email"],
   useMyAccountEmail: () => own,
+  useConfirmEmailCardShown: () => own.data?.email_confirmed === false && Boolean(own.data.email),
   useChangeAccountEmail: (o: typeof handlers.email) => {
     handlers.email = o;
     return mutation(emailMutate);
@@ -165,20 +166,22 @@ describe("which confirmation each account gets", () => {
 
   describe("no password, no verified wallet, and the address isn't confirmed", () => {
     const NOTE = /Your account has no password and no verified wallet to confirm with/;
-    const posture = (over: Record<string, unknown>) => {
-      walletsWith(false, []);
-      Object.assign((wallets.data as { recovery: object }).recovery, over);
-    };
-
-    it("confirming the email comes first, and the link leads to that card", () => {
-      posture({ email_confirmed: false });
+    const UNCONFIRMED = { email: "a@x.io", email_confirmed: false };
+    const show = () => {
       const { container } = render(
         <>
-          <AccountSection currentEmail="a@x.io" />
+          <AccountSection />
           <DeleteAccountCard />
         </>,
       );
       fireEvent.click(screen.getByRole("button", { name: /Delete my account/ }));
+      return container;
+    };
+
+    it("confirming the email comes first, and the link leads to that card", () => {
+      walletsWith(false, []);
+      own.data = UNCONFIRMED;
+      const container = show();
       const notes = screen.getAllByText(NOTE);
       expect(notes).toHaveLength(3);
       for (const note of notes) {
@@ -195,14 +198,22 @@ describe("which confirmation each account gets", () => {
     });
 
     it.each([
-      ["confirmed", { email_confirmed: true }],
-      ["nothing to confirm", { email_confirmed: null }],
-      ["an older server", {}],
-      ["a recovery email is on file", { email_confirmed: false, has_recovery_email: true }],
-    ])("%s: the way to a password, as before", (_name, over) => {
-      posture(over);
-      render(<AccountSection currentEmail="a@x.io" />);
-      expect(screen.getAllByText(NOTE)[0]).toHaveTextContent(/Set a password first, then come back\.$/);
+      ["confirmed", { email: "a@x.io", email_confirmed: true }, false],
+      ["no address", { email: null, email_confirmed: null }, false],
+      ["the address couldn't be read", undefined, false],
+      ["the address is empty", { email: "", email_confirmed: false }, false],
+      ["a reset link reaches it already", UNCONFIRMED, true],
+    ])("%s: the way to a password, as before, and no link to a card", (_name, address, reachable) => {
+      walletsWith(false, []);
+      (wallets.data as { recovery: { has_recovery_email: boolean } }).recovery.has_recovery_email = reachable;
+      own.data = address;
+      show();
+      const notes = screen.getAllByText(NOTE);
+      expect(notes).toHaveLength(3);
+      for (const note of notes) {
+        expect(note).toHaveTextContent(/Set a password first, then come back\.$/);
+        expect(note.querySelector('a[href^="#"]')).toBeNull();
+      }
     });
   });
 });

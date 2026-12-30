@@ -22,6 +22,7 @@ import type { Route } from "next";
 import { useState } from "react";
 
 import { CONFIRM_EMAIL_ID } from "@/components/settings/profile/account-card-parts";
+import { useConfirmEmailCardShown } from "@/hooks/useAccount";
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
 import type { AccountCredential } from "@/lib/api/account-endpoints";
 import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended } from "@/lib/api/errors";
@@ -40,6 +41,7 @@ export type ConfirmMode = "password" | "wallet" | "no-wallet";
 export function useAccountConfirm(purpose: ConfirmPurpose) {
   const queryClient = useQueryClient();
   const wallets = useMyWallets();
+  const confirmCardShown = useConfirmEmailCardShown();
   const verified = (wallets.data?.items ?? []).filter((w) => w.verified && w.wallet_type === "user");
   const recovery = wallets.data?.recovery;
   const hasPassword = recovery?.has_password;
@@ -74,8 +76,8 @@ export function useAccountConfirm(purpose: ConfirmPurpose) {
 
   return {
     mode,
-    /** A real address on the account that was never confirmed. */
-    emailUnconfirmed: recovery?.email_confirmed === false && !recovery.has_recovery_email,
+    /** The address waits for its code, and the card to confirm it is on the page. */
+    emailUnconfirmed: confirmCardShown && recovery?.has_recovery_email === false,
     password,
     setPassword,
     wallets: verified,

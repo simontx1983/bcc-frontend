@@ -84,6 +84,22 @@ export function useMyAccountEmail() {
   });
 }
 
+/**
+ * Is the "Confirm your email" card on the page? It shows on this same answer.
+ * This never asks for the address: it looks at what the Account section
+ * already read, and gives back a yes or a no.
+ */
+export function useConfirmEmailCardShown(): boolean {
+  const { data } = useQuery<MyAccountEmail, BccApiError, boolean>({
+    queryKey: ACCOUNT_EMAIL_QUERY_KEY,
+    queryFn: ({ signal }) => getMyAccountEmail(signal),
+    enabled: false,
+    gcTime: 0,
+    select: ({ email, email_confirmed }) => email_confirmed === false && Boolean(email),
+  });
+  return data === true;
+}
+
 export function useChangeAccountEmail(
   options: Omit<
     UseMutationOptions<PatchAccountEmailResponse, BccApiError | Error, PatchAccountEmailBody>,
