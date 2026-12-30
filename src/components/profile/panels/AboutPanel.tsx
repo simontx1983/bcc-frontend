@@ -18,7 +18,7 @@ import { resolveProfileSections, type SectionPrefKey } from "@/lib/profile/profi
  * (project owner). `/u/[handle]/about` forwards here.
  *
  * Sections, in order, each hidden when it has nothing to show: ABOUT,
- * VERIFICATIONS, HALLS, OPERATOR / PROJECTS (groups only), ARTICLES, REVIEWS.
+ * VERIFICATIONS, HALLS, COMMUNITIES (every other group), ARTICLES, REVIEWS.
  * The profile is the page's own; only the Articles and Reviews cards, and the
  * owner's markers, read something, and only once this tab is open.
  *

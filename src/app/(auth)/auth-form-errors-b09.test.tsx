@@ -22,6 +22,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { rateLimited } from "@/test-support/rate-limited";
 
 // These tests are about sign-in / linking, not GET /chains: give the picker
 // the whole signing catalog, as it has before (or without) the server list.
@@ -173,7 +174,7 @@ describe("login", () => {
     fill();
     submit("Sign in");
     await waitFor(() => expect(focusedId()).toBe("login-error"));
-    expect(screen.getByRole("alert")).toHaveTextContent("Too many login attempts");
+    expect(screen.getByRole("alert")).toHaveTextContent("Too many sign-in attempts. Try again later.");
 
     submit("Sign in");
     expect(focusedId()).toBe(""); // the button, which has no id
@@ -254,6 +255,51 @@ describe("sign-up", () => {
     expect(screen.getByLabelText("Handle")).toHaveAttribute("aria-invalid", "true");
     expect(describedText(screen.getByLabelText("Handle"))).toMatch(/^That handle or email is already taken\./);
     expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("an email without a full domain is caught before anything is sent, on its field", async () => {
+    render(<SignupPageClient />);
+    fill();
+    const email = screen.getByLabelText("Email");
+    fireEvent.change(email, { target: { value: "jo@example" } });
+    submit("Create account");
+
+    await waitFor(() => expect(focusedId()).toBe("email"));
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(describedText(email)).toBe("Enter a full email address, like you@example.com.");
+    expect(h.signup).not.toHaveBeenCalled();
+
+    // Correcting it clears the message, and the form goes out.
+    fireEvent.change(email, { target: { value: "jo@example.com" } });
+    expect(email).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("alert")).toBeNull();
+    submit("Create account");
+    await waitFor(() => expect(h.signup).toHaveBeenCalledTimes(1));
+  });
+
+  it("an email the server refuses is shown on the email field, focused, with no form-level message", async () => {
+    h.signup.mockRejectedValue(api("bcc_invalid_request", 400));
+    render(<SignupPageClient />);
+    fill();
+    submit("Create account");
+
+    await waitFor(() => expect(focusedId()).toBe("email"));
+    expect(describedText(screen.getByLabelText("Email"))).toBe(
+      "We can't use that email address. Check it, or enter a different one.",
+    );
+    expect(document.getElementById("signup-error")).toBeNull();
+    expect(screen.getByLabelText("Handle")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it.each([
+    ["a minute", rateLimited(41), "Too many sign-ups right now. Try again in a minute."],
+    ["no time", api("bcc_rate_limited", 429), "Too many sign-ups right now. Try again later."],
+  ])("too many sign-ups names the wait (%s)", async (_name, refusal, words) => {
+    h.signup.mockRejectedValue(refusal);
+    render(<SignupPageClient />);
+    fill();
+    submit("Create account");
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
   });
 
   it("a dropped connection says so, and focus goes to the message", async () => {
