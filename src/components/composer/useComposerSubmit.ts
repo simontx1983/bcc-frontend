@@ -16,7 +16,7 @@ import {
 } from "@/hooks/useCreatePost";
 import { useSetPhotoAltMutation } from "@/hooks/useSetPhotoAlt";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
 import { exactPhotoId } from "@/lib/api/photo-id";
 import {
   BccApiError,
@@ -212,7 +212,7 @@ function capturePostPublished(
  * union so a new server reason is a compile-time hole here.
  */
 const RANKED_FEED_DENY_COPY: Record<RankedFeedDenyReason, string> = {
-  suspended: "Your account is suspended.",
+  suspended: ACCOUNT_SUSPENDED_COPY,
   new_member: "Reach Journeyman rank to post in the ranked feed.",
   below_journeyman: "Reach Journeyman rank to post in the ranked feed.",
   below_neutral:

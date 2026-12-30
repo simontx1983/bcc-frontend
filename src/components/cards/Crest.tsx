@@ -77,6 +77,8 @@ export function Crest({
     if (file === undefined) {
       return;
     }
+    // Only the newest action's failure is shown.
+    pageDelete.reset();
     pageUpload.mutate(file);
     // Reset so picking the same file twice re-triggers onChange.
     event.target.value = "";
@@ -101,6 +103,7 @@ export function Crest({
       return;
     }
     setConfirmingRemove(false);
+    pageUpload.reset();
     pageDelete.mutate();
   };
 

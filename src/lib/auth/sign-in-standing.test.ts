@@ -61,6 +61,18 @@ describe("the session says how the sign-in stands", () => {
     expect(session.bccSignIn).toBe(standing);
   });
 
+  it.each([
+    ["later", NOW - 7 * DAY - HOUR, NOW + 5 * DAY, "renew-now"],
+    ["earlier", NOW - HOUR, NOW - 2 * DAY, "live"],
+  ] as const)("a stored end %s than the token's own doesn't count", async (_n, made, end, standing) => {
+    const { session } = await readSession({
+      id: "1",
+      bccToken: makeToken(1, made),
+      bccTokenExpiresAt: end,
+    });
+    expect(session.bccSignIn).toBe(standing);
+  });
+
   it("an update keeps the token's own end, not the browser's reckoning", async () => {
     const { cookie } = await readSession(
       { id: "1", bccToken: makeToken(1, NOW - 2 * DAY), bccTokenExpiresAt: NOW + 5 * DAY },

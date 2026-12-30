@@ -19,8 +19,8 @@
  * the error; after a send, to the "Check your inbox" panel that replaced
  * the form.
  *
- * An already-authenticated visitor never reaches this component — page.tsx
- * (the server wrapper) redirects to / first.
+ * `signedIn`: a member who is signed in sets a password here, often their
+ * first. The answer about the address stays the same for everybody.
  */
 
 import { CheckCircle2 } from "lucide-react";
@@ -28,6 +28,7 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
+import { RECOVERY_EMAIL_SETTINGS_HREF } from "@/components/settings/RecoveryEmailNudge";
 import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { requestPasswordReset } from "@/lib/api/auth-endpoints";
 import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
@@ -35,7 +36,7 @@ import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/aut
 const ERROR_ID = "forgot-error";
 const SENT_ID = "forgot-sent";
 
-export function ForgotPasswordPageClient() {
+export function ForgotPasswordPageClient({ signedIn }: { signedIn: boolean }) {
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
@@ -68,10 +69,18 @@ export function ForgotPasswordPageClient() {
 
   return (
     <AuthCard
-      heading="Reset password"
-      {...(!sent && { subheading: "Enter your email and we'll send you a reset link." })}
+      heading={signedIn ? "Set a password" : "Reset password"}
+      {...(!sent && {
+        subheading: signedIn
+          ? "Enter your account's email address and we'll send you a link."
+          : "Enter your email and we'll send you a reset link.",
+      })}
       footer={
-        <Link href="/login">Back to sign in</Link>
+        signedIn ? (
+          <Link href={RECOVERY_EMAIL_SETTINGS_HREF}>Back to settings</Link>
+        ) : (
+          <Link href="/login">Back to sign in</Link>
+        )
       }
     >
       {sent ? (
@@ -84,6 +93,11 @@ export function ForgotPasswordPageClient() {
           <p className="bcc-auth-success-body">
             If an account exists for <strong>{email}</strong>, you&apos;ll receive a password reset link shortly.
           </p>
+          {signedIn && (
+            <p className="bcc-auth-success-body">
+              When you set the password, you&apos;ll be signed out on every device. Then sign in with your email and the new password.
+            </p>
+          )}
         </div>
       ) : (
         /* ── Form state ── */

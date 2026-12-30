@@ -24,11 +24,12 @@ import type { PageIntroductionProps } from "@/components/common/PageIntroduction
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { isGeneratedDescription } from "@/lib/communities/generated-description";
 import { nftCollectionName } from "@/lib/communities/nft-collection";
+import { formatDayInWords } from "@/lib/format";
 import { oneLine } from "@/lib/seo/meta-description";
 
 export interface NftIntroductionEntry {
   readonly groupId: number;
-  /** The page's address and the day its words last changed on the live site (YYYY-MM-DD), for the sitemap (lib/seo/text-dates). */
+  /** The page's address and the day its words last changed on the live site (YYYY-MM-DD), for the line under the text and the sitemap (lib/seo/text-dates). */
   readonly path: string;
   readonly changed: string;
   /** The chain's slug, as the server's `chain_tag` has it. */
@@ -45,9 +46,10 @@ export interface NftIntroductionEntry {
   readonly links: PageIntroductionProps["links"];
 }
 
-/** Shown under every introduction. */
-export const NFT_INTRODUCTION_BYLINE =
-  "Written by Blue Collar Crypto from public sources, 25 December 2026. The project didn't write or check it.";
+/** Shown under an introduction, with the day its own words last changed. */
+export function nftIntroductionByline({ changed }: Pick<NftIntroductionEntry, "changed">): string {
+  return `Written by Blue Collar Crypto from public sources, last changed ${formatDayInWords(changed)}. The project didn't write or check it.`;
+}
 
 export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   {

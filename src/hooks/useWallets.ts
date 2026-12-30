@@ -19,6 +19,7 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 
+import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
 import { refreshAfterWalletChange } from "@/hooks/refresh-after-wallet-change";
 import { linkWallet } from "@/lib/api/auth-endpoints";
 import { getMyWallets, unlinkWallet } from "@/lib/api/wallets-endpoints";
@@ -139,6 +140,8 @@ export function useUnlinkWallet(
     onSuccess: (data, walletId) => {
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
       refreshAfterWalletChange(queryClient);
+      // The server ended the claims that rested on this wallet.
+      void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
       callerOnSuccess?.(data, walletId);
     },
     ...rest,

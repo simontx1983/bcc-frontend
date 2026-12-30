@@ -9,7 +9,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -125,6 +125,34 @@ describe("CommunitiesList reads the auto-join preference alongside the list", ()
     expect(await screen.findByText("Auto-join is ON")).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Auto-join eligible communities" })).toBeTruthy();
     expect(api.getHolderGroupPreferences).toHaveBeenCalledTimes(1);
+  });
+
+  it("says neither ON nor OFF while the preference loads", async () => {
+    api.getMyHolderGroups.mockResolvedValue(LIST);
+    api.getHolderGroupPreferences.mockReturnValue(new Promise(() => {}));
+    withClient(<CommunitiesList />);
+
+    expect(await screen.findByText("Join eligible communities automatically")).toBeTruthy();
+    expect(screen.queryByText(/Auto-join is/)).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says so when the preference couldn't be read, and Retry reads it again", async () => {
+    api.getMyHolderGroups.mockResolvedValue(LIST);
+    api.getHolderGroupPreferences.mockRejectedValue(new Error("down"));
+    withClient(<CommunitiesList />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Couldn't load this preference. Try again in a moment.");
+    expect(screen.queryByText(/Auto-join is/)).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+    // The lists below are untouched.
+    expect(screen.getByText("Alpha")).toBeTruthy();
+
+    api.getHolderGroupPreferences.mockResolvedValue({ auto_join: true });
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(await screen.findByText("Auto-join is ON")).toBeTruthy();
   });
 
   it("does not re-render the lists when the preference changes", async () => {

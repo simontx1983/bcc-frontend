@@ -20,6 +20,7 @@
  */
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
@@ -34,6 +35,7 @@ import { MY_WALLETS_QUERY_KEY, useMyWallets, useUnlinkWallet } from "@/hooks/use
 import { linkWallet } from "@/lib/api/auth-endpoints";
 import { humanizeCode } from "@/lib/api/errors";
 import type { LinkedWallet } from "@/lib/api/types";
+import { sessionSuspended } from "@/lib/auth/auth-flags";
 import { formatShortDate } from "@/lib/format";
 import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, groupedWalletChains, resolveWalletChainSlug } from "@/lib/wallet/chain-catalog";
@@ -54,6 +56,7 @@ import { RefreshHoldingsControl } from "@/components/settings/RefreshHoldingsCon
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function WalletsSection() {
+  const { data: session } = useSession();
   const wallets = useMyWallets();
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -146,8 +149,9 @@ export function WalletsSection() {
 
   const verifiedWallets =
     wallets.data?.items.filter((w) => w.verified) ?? [];
+  // A suspended member may add neither an email nor a wallet.
   const showRecoveryBanner =
-    wallets.data?.recovery?.has_recovery_email === false;
+    wallets.data?.recovery?.has_recovery_email === false && !sessionSuspended(session);
   const verifiedWalletCount =
     wallets.data?.recovery?.verified_wallet_count ?? 0;
 

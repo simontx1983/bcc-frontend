@@ -59,6 +59,26 @@ import { clientEnv, serverEnv } from "@/lib/env";
 import type { ApiSuccess, AuthTokenResponse } from "@/lib/api/types";
 import type { OAuthHandleRequiredResponse } from "@/lib/api/auth-endpoints";
 
+/** The characters WordPress keeps in front of the "@" (sanitize_email). */
+const EMAIL_LOCAL_PART = /^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~.-]+$/;
+/** One part of the domain, between the dots. Hyphens at its ends are checked apart. */
+const EMAIL_DOMAIN_PART = /^[a-zA-Z0-9-]+$/;
+
+/**
+ * Is this a plain email address: one that WordPress's `sanitize_email()`
+ * leaves exactly as it is? Nothing is trimmed or converted here: an address
+ * passes as it stands, or it doesn't pass.
+ */
+function isPlainEmail(email: string): boolean {
+  const at = email.indexOf("@");
+  if (email.length < 6 || !EMAIL_LOCAL_PART.test(email.slice(0, Math.max(at, 0)))) return false;
+  const domainParts = email.slice(at + 1).split(".");
+  return (
+    domainParts.length >= 2 &&
+    domainParts.every((part) => EMAIL_DOMAIN_PART.test(part) && !part.startsWith("-") && !part.endsWith("-"))
+  );
+}
+
 /**
  * The email an OAuth sign-in may forward to the BCC bridge, or "".
  *
@@ -70,6 +90,8 @@ import type { OAuthHandleRequiredResponse } from "@/lib/api/auth-endpoints";
  *   - Google and GitHub: only when the profile says `email_verified: true`
  *     (GitHub sets it only for an address that is both primary and verified,
  *     lib/auth/github-signin.ts);
+ *   - only a plain address (isPlainEmail), and the same one in the provider's
+ *     profile. Capitals may differ: NextAuth hands `email` over in lower case;
  *   - every other provider (X returns no email): "", whatever the profile says.
  * An empty email is X's existing path: no email match, and
  * /signup/complete-profile collects a typed address that goes through
@@ -81,11 +103,11 @@ export function verifiedOAuthEmail(
   profile: unknown,
 ): string {
   if ((provider !== "google" && provider !== "github") || typeof email !== "string" || email === "") return "";
-  const verified =
-    typeof profile === "object" &&
-    profile !== null &&
-    (profile as { email_verified?: unknown }).email_verified === true;
-  return verified ? email : "";
+  if (typeof profile !== "object" || profile === null) return "";
+  const confirmed = profile as { email?: unknown; email_verified?: unknown };
+  if (confirmed.email_verified !== true || typeof confirmed.email !== "string") return "";
+  if (!isPlainEmail(email) || !isPlainEmail(confirmed.email)) return "";
+  return confirmed.email.toLowerCase() === email.toLowerCase() ? email : "";
 }
 
 /**
