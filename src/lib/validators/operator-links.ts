@@ -3,9 +3,11 @@
  * taken, which are shown, and the words around them.
  *
  * A name must not hide where a link goes. "X", "Discord" and "Telegram" only
- * lead to that service, so a stored address on another site isn't shown; the
- * website stands with its address beside the name. The server takes any
- * http(s) address, so this is checked when saving and again when showing.
+ * lead to a profile, a channel or an invite there: not to another site, and
+ * not to a page that changes something in the app or sends the reader on. A
+ * stored address of another kind isn't shown. The website stands with its
+ * address beside the name. The rules are the server's (`OperatorLinkRules` in
+ * bcc-trust); both are tested with the same `operator-link-cases.json`.
  */
 
 import type { CardOperatorProfile } from "@/lib/api/types";
@@ -20,34 +22,39 @@ interface LinkKind {
   field: OperatorLinkField;
   name: string;
   example: string;
-  /** The sites this link may lead to, each also with www. or m. in front. Null: any. */
-  sites: readonly string[] | null;
-  wrongSite: string;
+  /** What stands behind "https://", "www." or "m." aside. Null: any address. */
+  shape: string | null;
+  wrongShape: string;
 }
+
+/** What may follow: a slash, and what a Share button puts behind it. */
+const TAIL = String.raw`/?(?:[?#].*)?`;
 
 /** In the order they are shown. */
 export const OPERATOR_LINKS: readonly LinkKind[] = [
-  { field: "website_url", name: "Website", example: "https://example.com", sites: null, wrongSite: "" },
+  { field: "website_url", name: "Website", example: "https://example.com", shape: null, wrongShape: "" },
   {
     field: "x_url",
     name: "X",
     example: "https://x.com/yourname",
-    sites: ["x.com", "twitter.com"],
-    wrongSite: "Enter an address on x.com.",
+    shape:
+      String.raw`(?:x|twitter)\.com/(?:i/communities/\d+|(?!(?:home|login|logout|redirect|search|settings|share)(?:[/?#]|$))\w{1,15}(?:/status/\d+)?)` +
+      TAIL,
+    wrongShape: "Enter the address of a profile on X, such as https://x.com/yourname.",
   },
   {
     field: "discord_url",
     name: "Discord",
     example: "https://discord.gg/invite",
-    sites: ["discord.gg", "discord.com"],
-    wrongSite: "Enter an address on discord.gg or discord.com.",
+    shape: String.raw`discord\.(?:gg/[\w-]{2,}|com/(?:invite/[\w-]{2,}|servers/[\w-]+|users/\d+|channels/\d+(?:/\d+){0,2}))/?(?:\?event=\d+)?`,
+    wrongShape: "Enter an invite to your Discord server, such as https://discord.gg/invite.",
   },
   {
     field: "telegram_url",
     name: "Telegram",
     example: "https://t.me/yourname",
-    sites: ["t.me", "telegram.me"],
-    wrongSite: "Enter an address on t.me.",
+    shape: String.raw`(?:t|telegram)\.me/(?:\+[\w-]{16,}|joinchat/[\w-]{16,}|(?:s/)?(?!(?:addemoji|addlist|addstickers|addtheme|boost|confirmphone|contact|giftcode|invoice|joinchat|login|proxy|setlanguage|share|socks)(?:/|$))[a-z]\w{3,31}(?:/\d+){0,2})/?`,
+    wrongShape: "Enter the address of a Telegram channel, group or profile, such as https://t.me/yourname.",
   },
 ];
 
@@ -84,8 +91,8 @@ function parseAddress(raw: string): URL | null {
   return HOST.test(url.hostname) ? url : null;
 }
 
-const onAllowedSite = (kind: LinkKind, url: URL) =>
-  kind.sites === null || kind.sites.includes(url.host.replace(/^(?:www|m)\./, ""));
+const hasItsShape = ({ shape }: LinkKind, url: URL) =>
+  shape === null || new RegExp(`^https?://(?:(?:www|m)\\.)?${shape}$`, "i").test(url.href);
 
 /**
  * What saving would send for a typed address, or what is wrong with it. The
@@ -97,7 +104,7 @@ export function checkOperatorLink(kind: LinkKind, typed: string): { url: string 
   const url = parseAddress(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
   if (url === null) return { error: OPERATOR_LINKS_COPY.notAnAddress };
   if (url.protocol !== "https:") return { error: OPERATOR_LINKS_COPY.notHttps };
-  if (!onAllowedSite(kind, url)) return { error: kind.wrongSite };
+  if (!hasItsShape(kind, url)) return { error: kind.wrongShape };
   // One saved with a port is still shown; no new one is taken.
   if (url.port !== "" || !REST.test(url.href.slice(url.origin.length))) {
     return { error: OPERATOR_LINKS_COPY.notAnAddress };
@@ -121,12 +128,12 @@ export interface ShownOperatorLink {
  */
 export function shownOperatorLink(kind: LinkKind, saved: string): ShownOperatorLink | null {
   const url = parseAddress(saved);
-  if (url === null || !onAllowedSite(kind, url)) return null;
+  if (url === null || !hasItsShape(kind, url)) return null;
   return {
     name: kind.name,
     href: url.href,
     // All of it: also "www." can be part of the name somebody registered.
-    site: kind.sites === null ? url.host : null,
+    site: kind.shape === null ? url.host : null,
     // The owner's ruling: search engines follow an operator's website. The
     // rest carry what every link a member writes carries.
     rel: kind.field === "website_url" ? "noopener" : "ugc nofollow noopener noreferrer",

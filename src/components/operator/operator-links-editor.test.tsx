@@ -106,7 +106,7 @@ it("marks each mistake on Save, sends nothing, and goes to the first", async () 
   expect(screen.getByRole("alert")).toHaveTextContent(NOTHING_SAVED);
   expect(await box("X")).toHaveFocus();
   expect(await box("X")).toBeInvalid();
-  expect(await box("X")).toHaveAccessibleDescription("Enter an address on x.com.");
+  expect(await box("X")).toHaveAccessibleDescription("Enter the address of a profile on X, such as https://x.com/yourname.");
   expect(await box("Discord")).toHaveAccessibleDescription("Enter a full address, such as https://example.com.");
   expect(await box("Website")).toBeValid();
   expect(api).toHaveBeenCalledTimes(1);
@@ -122,14 +122,14 @@ it("marks each mistake on Save, sends nothing, and goes to the first", async () 
 it("a saved address the pages don't show says why, and doesn't stop the others", async () => {
   api
     .mockResolvedValueOnce(answer({ x_url: "https://elsewhere.example/mara" }))
-    .mockResolvedValueOnce(answer({ x_url: "https://elsewhere.example/mara", discord_url: "https://discord.gg/a" }));
+    .mockResolvedValueOnce(answer({ x_url: "https://elsewhere.example/mara", discord_url: "https://discord.gg/ab" }));
   show();
-  expect(await box("X")).toHaveAccessibleDescription("Enter an address on x.com.");
+  expect(await box("X")).toHaveAccessibleDescription("Enter the address of a profile on X, such as https://x.com/yourname.");
   expect(screen.queryByRole("alert")).toBeNull();
-  await type("Discord", "discord.gg/a");
+  await type("Discord", "discord.gg/ab");
   fireEvent.click(save());
   await screen.findByText(/^Saved\./);
-  expect(api).toHaveBeenLastCalledWith(...patch({ discord_url: "https://discord.gg/a" }));
+  expect(api).toHaveBeenLastCalledWith(...patch({ discord_url: "https://discord.gg/ab" }));
 });
 
 it("a saved http address is shown on the pages, so it isn't marked", async () => {
@@ -168,11 +168,11 @@ it.each([
 
 it.each([["saved", true], ["failed", false]])("a %s keyboard save returns focus to the box used last", async (_name, succeeds) => {
   api.mockResolvedValueOnce(answer());
-  if (succeeds) api.mockResolvedValueOnce(answer({ discord_url: "https://discord.gg/a" }));
+  if (succeeds) api.mockResolvedValueOnce(answer({ discord_url: "https://discord.gg/ab" }));
   else api.mockRejectedValueOnce(new BccApiError("bcc_unavailable", "", 503, null));
   show();
   (await box("Discord")).focus();
-  await type("Discord", "discord.gg/a");
+  await type("Discord", "discord.gg/ab");
   save().focus();
   fireEvent.click(save(), { detail: 0 });
   const field = await box("Discord");
@@ -250,10 +250,10 @@ it("brings unsaved links back, an emptied box too", async () => {
 });
 
 it("forgets a kept link that has been saved somewhere else since, and only that one", async () => {
-  keep({ x_url: "https://x.com/mara", discord_url: "discord.gg/a" });
+  keep({ x_url: "https://x.com/mara", discord_url: "discord.gg/ab" });
   api.mockResolvedValue(answer({ x_url: "https://x.com/mara" }));
   show();
-  await waitFor(() => expect(kept()).toEqual({ discord_url: "discord.gg/a" }));
+  await waitFor(() => expect(kept()).toEqual({ discord_url: "discord.gg/ab" }));
   expect(screen.getByText(BACK)).toBeInTheDocument();
 });
 

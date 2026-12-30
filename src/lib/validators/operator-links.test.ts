@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import CASES from "@/lib/validators/operator-link-cases.json";
 import {
   checkOperatorLink,
   OPERATOR_LINKS,
@@ -51,14 +52,14 @@ describe("what is sent for a typed address", () => {
   });
 
   it.each<[OperatorLinkField, string, string]>([
-    ["x_url", "https://t.me/mara", "Enter an address on x.com."],
-    ["x_url", "https://x.com.evil.example/mara", "Enter an address on x.com."],
-    ["x_url", "https://notx.com/mara", "Enter an address on x.com."],
-    ["x_url", "https://x.com:8443/mara", "Enter an address on x.com."],
-    ["x_url", "https://evil.example/x.com", "Enter an address on x.com."],
-    ["x_url", "https://help.x.com/mara", "Enter an address on x.com."],
-    ["discord_url", "https://discord.evil.example", "Enter an address on discord.gg or discord.com."],
-    ["telegram_url", "https://telegram.org", "Enter an address on t.me."],
+    ["x_url", "https://t.me/mara", "Enter the address of a profile on X, such as https://x.com/yourname."],
+    ["x_url", "https://x.com.evil.example/mara", "Enter the address of a profile on X, such as https://x.com/yourname."],
+    ["x_url", "https://notx.com/mara", "Enter the address of a profile on X, such as https://x.com/yourname."],
+    ["x_url", "https://x.com:8443/mara", "Enter the address of a profile on X, such as https://x.com/yourname."],
+    ["x_url", "https://evil.example/x.com", "Enter the address of a profile on X, such as https://x.com/yourname."],
+    ["x_url", "https://help.x.com/mara", "Enter the address of a profile on X, such as https://x.com/yourname."],
+    ["discord_url", "https://discord.evil.example", "Enter an invite to your Discord server, such as https://discord.gg/invite."],
+    ["telegram_url", "https://telegram.org", "Enter the address of a Telegram channel, group or profile, such as https://t.me/yourname."],
   ])("%s may not lead to %s", (field, typed, error) => {
     expect(check(field, typed)).toEqual({ error });
   });
@@ -80,6 +81,28 @@ describe("what is sent for a typed address", () => {
       expect(check("website_url", first.url)).toEqual(first);
       expect(shownOperatorLink(kind("website_url"), first.url)).not.toBeNull();
     }
+  });
+});
+
+describe("the addresses the server is tested with too", () => {
+  // YouTube comes with the server's part.
+  const cases = CASES.addresses.flatMap((row) => {
+    const found = OPERATOR_LINKS.find((k) => k.field === (row.field === "links" ? "website_url" : row.field));
+    return found === undefined ? [] : [{ ...row, kind: found }];
+  });
+
+  it("are all looked at", () => {
+    expect(cases.length + CASES.addresses.filter((row) => row.field === "youtube_url").length).toBe(CASES.addresses.length);
+    expect(cases.length).toBeGreaterThan(70);
+  });
+
+  it.each(cases)("$field, $why: $ok", ({ kind: of, url, ok }) => {
+    const result = checkOperatorLink(of, url);
+    // What is taken is sent as it stands.
+    if (ok) expect(result).toEqual({ url });
+    else expect(result).toHaveProperty("error");
+    // One for a service that isn't taken isn't shown either.
+    if (ok || of.shape !== null) expect(shownOperatorLink(of, url) !== null).toBe(ok);
   });
 });
 
