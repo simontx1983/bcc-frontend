@@ -44,7 +44,8 @@
  *
  *   - Only within one server instance. Two instances read twice.
  *   - Everyone who joined gets the same answer, a "gone" one or a failure
- *     included, with the read's own start as `fetchedAt`.
+ *     included, with the read's own start as `fetchedAt`. Several pages may
+ *     hold the same object, so nobody changes what they get.
  *   - A read is joined for its first `JOINABLE_MS` only. One that never
  *     ends (an instance paused in the middle of it) blocks its URL no
  *     longer than that; the next reader starts a new one.
@@ -56,7 +57,7 @@
  * every outcome carries `fetchedAt`, taken when its origin read STARTS (the
  * copy is at least that old), and a copy older than `MAX_AGE_WINDOWS` of
  * the caller's window is not served. That reader asks the origin directly
- * instead (`readNow`) and is served that answer, a "gone" one included.
+ * instead and is served that answer, a "gone" one included.
  * Next's own background refresh, already started by then, is the read it
  * waits for, and rewrites the entry for the readers after it.
  *
