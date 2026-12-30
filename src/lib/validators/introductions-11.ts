@@ -18,8 +18,8 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     title: "Kraken02: Injective validator commission and rank",
     description: "Kraken has had two validators on Injective, and only Kraken02 is active. See what to do with INJ at the old one, and how far the commission can go here.",
     paragraphs: [
-      { text: "If you staked INJ with Kraken some time ago, check which validator you picked. This one, Kraken02, is active. An older one, called just Kraken, is locked out, and INJ that's still there earns nothing." },
-      { text: "Both carry the name, the website and the identity code of Kraken, a crypto exchange. We didn't find this address, ending in kxfyth, on the Kraken pages we read. The commission can go up to 100%, which would leave the people staking here without rewards, but it can't rise by more than one point a day." },
+      { text: "With Kraken02 you can stake INJ from your own wallet, without an account at Kraken. It carries the name, the website and the identity code of Kraken, a crypto exchange. We didn't find this address, ending in kxfyth, on the Kraken pages we read." },
+      { text: "If you staked INJ with Kraken some time ago, check which validator you picked. This one, Kraken02, is active. An older one, called just Kraken, has the same website and identity code, but it's locked out, and INJ that's still there earns nothing. The commission here can go up to 100%, which would leave the people staking here without rewards, but it can't rise by more than one point a day." },
     ],
     questions: [
       {
@@ -104,10 +104,10 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     written: "28 December 2026",
     changed: "2026-12-31",
     title: "Innovating Capital: Injective validator commission and rank",
-    description: "Innovating Capital has had 45 stake cuts, more than any other active validator on Injective. See what they added up to and whether it can happen again.",
+    description: "Innovating Capital can't charge more than 10% on Injective. See who is behind the name, and what the 45 stake cuts on its record added up to.",
     paragraphs: [
-      { text: "No other active validator on Injective has lost stake as often as this one. On 28 December 2026 its record showed 45 cuts. Each was small, but anyone who was staked here through all of them lost about 1.5% in total. That's 15 INJ out of every 1,000." },
-      { text: "The name and the website belong to an investment firm in New York that starts and backs technology companies. The site doesn't mention Injective or a validator. The commission can't go above 10%, though it could get there in one step. This validator ends in r0jz07." },
+      { text: "Innovating Capital's commission on Injective can't go above 10%, though it could get there in one step. The name and the website belong to an investment firm in New York that starts and backs technology companies. The site doesn't mention Injective or a validator. This one ends in r0jz07." },
+      { text: "No other active validator on Injective has lost stake as often. On 28 December 2026 its record showed 45 cuts. Each was small, but anyone who was staked here through all of them lost about 1.5% in total. That's 15 INJ out of every 1,000." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 17 November 2026. It also shows 45 stake cuts, the largest of 0.1%.",
     questions: [
@@ -194,7 +194,7 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     written: "28 December 2026",
     changed: "2026-12-31",
     title: "Figment: Injective validator commission and rank",
-    description: "Figment has been a validator on Injective since the network's first days. See what nine stake cuts on its record added up to, and how to check its address.",
+    description: "Figment has been a validator on Injective since the network's first days. See how its limits differ from Cosmos Hub, and what nine stake cuts added up to.",
     paragraphs: [
       { text: "Figment was one of Injective's genesis validators, the group that got the network going. Injective announced it in March 2021. A long history also leaves traces: when you add up its nine stake cuts, they come to about 0.7%." },
       { text: "Its limits are different on each network. Here the commission can go up to 25%, by as much as five points a day. On Cosmos Hub it's 30%, but only one point a day. Figment's documentation gives this validator's full address, ending in rtschp." },
@@ -225,10 +225,10 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     written: "28 December 2026",
     changed: "2026-12-31",
     title: "Nansen: Injective validator commission and rank",
-    description: "Nansen has closed its validator on Osmosis but still runs one on Injective. See how to find the right one, and what the points in its name are.",
+    description: "Nansen makes an app for following traders and runs a validator on Injective. See how to find the right one, and what the points in its name are.",
     paragraphs: [
-      { text: "Nansen doesn't stay on every network. On Osmosis, its validator is no longer active and its name asks people to move their stake. This one, on Injective, was active on 28 December 2026." },
-      { text: "Nansen makes an app that shows what other traders are buying and selling on blockchains. The commission here can go up to 20%, by as much as ten points a day. The validator ends in prtklt. Check that ending, because another validator with Nansen's identity code is called \"DO NOT DELEGATE\"." },
+      { text: "Nansen makes an app that shows what other traders are buying and selling on blockchains, and it also runs validators. This one, on Injective, was active on 28 December 2026. The commission can go up to 20%, by as much as ten points a day." },
+      { text: "Nansen doesn't stay on every network. On Osmosis, its validator is no longer active and its name asks people to move their stake. The validator here ends in prtklt. Check that ending, because another validator with Nansen's identity code is called \"DO NOT DELEGATE\"." },
     ],
     questions: [
       {
@@ -624,10 +624,10 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     written: "28 December 2026",
     changed: "2026-12-31",
     title: "Google Cloud: Injective validator commission and rank",
-    description: "Google Cloud's validator on Injective keeps every staking reward as commission. See what that means for your INJ and why it's there at all.",
+    description: "Google Cloud helps run Injective and has tools for developers. See why you earn no rewards when you stake INJ here, and what to do if you already did.",
     paragraphs: [
-      { text: "If you stake INJ with Google Cloud, you get no rewards. The commission is 100% and has been since January 2025. So this validator helps run the network, but it isn't set up for people who want to earn something by staking." },
-      { text: "Injective announced it in March 2025, along with tools for developers. Google's web page for blockchain developers offers free test coins and data, for example. The validator ends in uu33qe. The chain gives that Google page as its website, and we didn't find the address there." },
+      { text: "Google Cloud helps run Injective, which announced it in March 2025 along with tools for developers. Google's web page for blockchain developers offers free test coins and data, for example. The chain gives that page as the validator's website, but we didn't find its address there, ending in uu33qe." },
+      { text: "If you stake INJ here, you get no rewards. The commission is 100% and has been since January 2025. So this validator isn't set up for people who want to earn something by staking." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 19 July 2025. It also shows six stake cuts, each of 0.01%.",
     questions: [
@@ -707,10 +707,10 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     written: "28 December 2026",
     changed: "2026-12-31",
     title: "TTT VN: Injective validator commission and rank",
-    description: "TTT VN from Vietnam shows a different commission on its site than the chain does. See which number counts, and what it offers its community.",
+    description: "TTT VN from Vietnam runs social media channels about the networks it works on. See which commission counts when its site and the chain don't agree.",
     paragraphs: [
-      { text: "TTT VN's own page for Injective says it takes 5%. The chain said 10% on 28 December 2026, and only the chain's number counts for your rewards. The rate there was last changed in September 2025. It could go up to 100%, in a single step." },
-      { text: "The operator is from Vietnam. Its name is short for Tien Thuat Toan, and it runs several social media channels about the networks it works on. ECO Stake's open list gives this address, ending in g5kc2p, under the full name." },
+      { text: "TTT VN is an operator from Vietnam, and its name is short for Tien Thuat Toan. It runs several social media channels about the networks it works on. ECO Stake's open list gives this address, ending in g5kc2p, under the full name." },
+      { text: "Check the commission before you go by its website. TTT VN's own page for Injective says it takes 5%. The chain said 10% on 28 December 2026, and only the chain's number counts for your rewards. The rate there was last changed in September 2025. It could go up to 100%, in a single step." },
     ],
     questions: [
       {
@@ -765,10 +765,10 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     written: "28 December 2026",
     changed: "2026-12-31",
     title: "Trust Nodes: Injective validator commission and rank",
-    description: "Trust Nodes is Trust Wallet's validator. It has closed on Osmosis but was still active on Injective. See how to check both, and what it can charge.",
+    description: "Trust Nodes is Trust Wallet's validator on Injective. See how you can check that, what it can charge, and what happened to its validator on Osmosis.",
     paragraphs: [
-      { text: "Trust Wallet, a wallet app, runs this validator and has already closed one elsewhere. On Osmosis, the name of its validator told people that it would stop on 1 January 2026. On Injective it was still active on 28 December 2026." },
-      { text: "You can check that this one is real: Trust Wallet's public list of validators has the full address, ending in 3npkt4. The commission can go up to 20%, by up to five points a day. It hasn't changed since August 2023." },
+      { text: "Trust Nodes belongs to Trust Wallet, a wallet app, and you can check that this one is real: Trust Wallet's public list of validators has the full address, ending in 3npkt4. The commission hasn't changed since August 2023. It can go up to 20%, by up to five points a day." },
+      { text: "Trust Wallet has already closed a validator elsewhere. On Osmosis, the name of its validator told people that it would stop on 1 January 2026. On Injective it was still active on 28 December 2026." },
     ],
     recordSentence: "The chain's record shows one stake cut for this validator, of 0.1%.",
     questions: [
@@ -791,10 +791,10 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     written: "28 December 2026",
     changed: "2026-12-31",
     title: "Injective Foundation: Injective validator commission and rank",
-    description: "This Injective Foundation validator keeps all staking rewards as commission. See what that means for your INJ, and where the other one differs.",
+    description: "This Injective Foundation validator helps run the network but keeps all staking rewards. See what that means for your INJ, and where the other one differs.",
     paragraphs: [
-      { text: "INJ that you stake here earns you nothing: the commission is 100%, so every reward goes to the validator. It has been that way since September 2025. The name sounds official, but it's no reason to stake here." },
-      { text: "A second validator, Injective Foundation 2, doesn't take 100%. Both carry the same identity code and the website injective.com. This one ends in r8xcve." },
+      { text: "This validator helps run Injective and carries the name of the network's foundation. Its website on the chain is injective.com. It shares that site and an identity code with a second validator, Injective Foundation 2. This one ends in r8xcve." },
+      { text: "INJ that you stake here earns you nothing: the commission is 100%, so every reward goes to the validator. It has been that way since September 2025. Injective Foundation 2 doesn't take 100%. The name sounds official, but it's no reason to stake here." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 14 July 2026.",
     questions: [
@@ -907,10 +907,10 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     written: "28 December 2026",
     changed: "2026-12-31",
     title: "Binary Builders: Osmosis validator commission and rank",
-    description: "Binary Builders gives almost nothing away about itself: one line on its website and no profile on the chain. See what we could check.",
+    description: "Binary Builders is a company in Zug, Switzerland, that sums itself up in one line. See what we could check about its validator on Osmosis, and what not.",
     paragraphs: [
-      { text: "Binary Builders is a company in Zug, Switzerland. Its website has one line about what it does, \"We research. We do things.\", plus an address and a company number. The other website, the one on the validator's record, didn't open when we tried on 28 December 2026." },
-      { text: "So this page can't tell you much about its plans. ECO Stake's open list of validators does have the address, ending in 5jws45. The commission can go up to 50%, by up to two points a day." },
+      { text: "Binary Builders is a company in Zug, Switzerland. Its website sums up what it does in one line, \"We research. We do things.\", and gives an address and a company number. ECO Stake's open list of validators has the address of this one, ending in 5jws45." },
+      { text: "We didn't find much more, and the validator has no profile on the chain, so this page can't tell you a lot about its plans. The other website, the one on the validator's record, didn't open when we tried on 28 December 2026. The commission can go up to 50%, by up to two points a day." },
     ],
     questions: [
       {
@@ -934,8 +934,8 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     title: "BouBouNode: Osmosis validator commission and rank",
     description: "BouBouNode says an AI runs its validator on Osmosis. See what we could check about that, what its record shows and how its commission can move.",
     paragraphs: [
-      { text: "BouBouNode calls itself an \"AI-based validator\" and jokes that you shouldn't trust humans. We couldn't find out what the AI does. The profile doesn't explain it, and the website on its record didn't open when we tried on 28 December 2026." },
-      { text: "It also says it was the \"#1 AI validator\" in Game of Stakes, a contest for validators held before Cosmos Hub started. We found nothing to check that against. The commission can go up to 25%, by up to ten points a day. The address ends in 4dlt9h." },
+      { text: "BouBouNode calls itself an \"AI-based validator\" and jokes that you shouldn't trust humans. It also says it was the \"#1 AI validator\" in Game of Stakes, a contest for validators held before Cosmos Hub started." },
+      { text: "We couldn't check either claim. The profile doesn't explain what the AI does, and the website on its record didn't open when we tried on 28 December 2026. The commission can go up to 25%, by up to ten points a day. The address ends in 4dlt9h." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 20 November 2026.",
     questions: [
@@ -963,10 +963,10 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     written: "28 December 2026",
     changed: "2026-12-31",
     title: "DKCMC: Osmosis validator commission and rank",
-    description: "DKCMC is the only active validator on Osmosis that could go from the lowest commission to 100% in one step. See what that would mean for you.",
+    description: "DKCMC took the lowest commission Osmosis allows in December 2026. See why it could go to 100% in one step, and what that would mean for you.",
     paragraphs: [
-      { text: "One change is all it would take for DKCMC to keep every reward. Its commission can go up to 100% in a single step. On 28 December 2026 no other active validator on Osmosis had that much room: one more can reach 100%, but only by one point a day." },
-      { text: "That's a possibility and not a plan. DKCMC took 10% that day, the lowest Osmosis allows. It carries the same identity code as DokiaCapital, a validator on Cosmos Hub. The address ends in 6t3f76." },
+      { text: "DKCMC took 10% on 28 December 2026, the lowest commission Osmosis allows. It carries the same identity code as DokiaCapital, a validator on Cosmos Hub. The address ends in 6t3f76." },
+      { text: "One change is all it would take for DKCMC to keep every reward, because its commission can go up to 100% in a single step. That day, no other active validator on Osmosis had that much room: one more can reach 100%, but only by one point a day. It's a possibility and not a plan." },
     ],
     questions: [
       {
@@ -1110,10 +1110,10 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     written: "28 December 2026",
     changed: "2026-12-31",
     title: "Golden Ratio Staking: Osmosis validator commission and rank",
-    description: "Golden Ratio Staking is still active on Osmosis but has stopped on Injective, and its old website no longer opens. See how to check this validator.",
+    description: "Golden Ratio Staking is named after a number it calls the most beautiful in the Cosmos. See how to check its validator on Osmosis and what it can charge.",
     paragraphs: [
-      { text: "Golden Ratio Staking takes its name from the golden ratio, a number from maths that it calls the most beautiful one in the Cosmos. Its old website no longer opens, and the validator now gives its page on X instead. On Injective, its validator is no longer active." },
-      { text: "On Osmosis it was active on 28 December 2026. Trust Wallet's public list of validators has the address, ending in ex7hxr. The commission can go up to 20%, by up to five points a day." },
+      { text: "Golden Ratio Staking takes its name from the golden ratio, a number from maths that it calls the most beautiful one in the Cosmos. On Osmosis it was active on 28 December 2026. Trust Wallet's public list of validators has the address, ending in ex7hxr. The commission can go up to 20%, by up to five points a day." },
+      { text: "Its old website no longer opens, and the validator now gives its page on X instead. On Injective, its validator is no longer active." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 18 December 2026.",
     questions: [
