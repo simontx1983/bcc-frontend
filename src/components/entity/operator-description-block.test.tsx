@@ -33,6 +33,19 @@ function page(bio: string | null, overrides: Partial<Card> = {}): Card {
   } as Card;
 }
 
+type Saved = { website?: string; x?: string; discord?: string; telegram?: string };
+const withLinks = (bio: string, saved: Saved, overrides: Partial<Card> = {}) =>
+  page(bio, {
+    operator_profile: {
+      brand_name: "",
+      bio,
+      website_url: saved.website ?? "",
+      socials: { x: saved.x ?? "", discord: saved.discord ?? "", telegram: saved.telegram ?? "" },
+      logo_url: null,
+    },
+    ...overrides,
+  });
+
 function show(card: Card, viewerAuthed = false) {
   const qc = new QueryClient();
   return render(
@@ -114,12 +127,83 @@ describe("a signed-in member", () => {
     expect(region()).not.toHaveTextContent(NOTE);
   });
 
+  it("who operates the page gets the way to the links too", async () => {
+    holds(40);
+    show(page("Our words."), true);
+    expect(await screen.findByRole("link", { name: "Add links" })).toHaveAttribute(
+      "href",
+      "/me/validator-pages#your-links",
+    );
+    cleanup();
+    show(withLinks("", { x: "https://x.com/mara" }), true);
+    expect(await screen.findByRole("link", { name: "Edit links" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add a description" })).toBeInTheDocument();
+    expect(region()).not.toHaveTextContent("Tell delegators");
+  });
+
   it("who operates some other page gets neither", async () => {
     holds(41);
     const { container } = show(page(null), true);
     await waitFor(() => expect(claims).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("the operator's links", () => {
+  const ALL = {
+    website: "https://www.ironforge.example/about",
+    x: "https://x.com/ironforge",
+    discord: "https://discord.gg/abc",
+    telegram: "https://t.me/ironforge",
+  };
+
+  it("stand in order, each says where it goes, and all are marked unchecked", () => {
+    show(withLinks("We run our own hardware.", ALL));
+    const links = screen.getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(Object.values(ALL));
+    expect(links.map((a) => a.textContent?.replace(/\s+/g, " "))).toEqual([
+      "Website ironforge.example (opens in a new tab)",
+      "X (opens in a new tab)",
+      "Discord (opens in a new tab)",
+      "Telegram (opens in a new tab)",
+    ]);
+    for (const link of links) expect(link).toHaveAttribute("target", "_blank");
+    expect(region()).toHaveTextContent(
+      "This text and these links come from this validator's operator. Blue Collar Crypto has not checked them.",
+    );
+    expect(region()).not.toHaveTextContent(NOTE);
+  });
+
+  it("only the website is followed by search engines", () => {
+    show(withLinks("", ALL));
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("rel"))).toEqual([
+      "noopener",
+      ...Array(3).fill("ugc nofollow noopener noreferrer"),
+    ]);
+  });
+
+  it("show without a description, with a line of their own", () => {
+    show(withLinks("", { discord: ALL.discord }));
+    expect(region()).toHaveTextContent(
+      "These links come from this validator's operator. Blue Collar Crypto has not checked them.",
+    );
+    expect(region()).not.toHaveTextContent("This text");
+  });
+
+  it("a saved address on another site isn't shown, and alone it makes no box", () => {
+    const { container } = show(withLinks("", { x: "https://x.com.evil.example/a", website: "javascript:alert(1)" }));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("never show on a page nobody has claimed", () => {
+    const { container } = show(withLinks("Text", ALL, { is_claimed: false }));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("a visitor gets no way to the forms", () => {
+    show(withLinks("Text", { x: ALL.x }));
+    expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 });
 

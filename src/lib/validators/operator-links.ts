@@ -1,0 +1,138 @@
+/**
+ * The links an operator adds to their validator pages: which addresses are
+ * taken, which are shown, and the words around them.
+ *
+ * A name must not hide where a link goes. "X", "Discord" and "Telegram" only
+ * lead to that service, so a stored address on another site isn't shown; the
+ * website stands with its address beside the name. The server takes any
+ * http(s) address, so this is checked when saving and again when showing.
+ */
+
+import type { CardOperatorProfile } from "@/lib/api/types";
+
+/** The server's limit, counted in characters. */
+export const OPERATOR_LINK_MAX = 255;
+
+export type OperatorLinkField = "website_url" | "x_url" | "discord_url" | "telegram_url";
+export type OperatorLinkValues = Record<OperatorLinkField, string>;
+
+interface LinkKind {
+  field: OperatorLinkField;
+  name: string;
+  example: string;
+  /** The sites this link may lead to, each also with www. or m. in front. Null: any. */
+  sites: readonly string[] | null;
+  wrongSite: string;
+}
+
+/** In the order they are shown. */
+export const OPERATOR_LINKS: readonly LinkKind[] = [
+  { field: "website_url", name: "Website", example: "https://example.com", sites: null, wrongSite: "" },
+  {
+    field: "x_url",
+    name: "X",
+    example: "https://x.com/yourname",
+    sites: ["x.com", "twitter.com"],
+    wrongSite: "Enter an address on x.com.",
+  },
+  {
+    field: "discord_url",
+    name: "Discord",
+    example: "https://discord.gg/invite",
+    sites: ["discord.gg", "discord.com"],
+    wrongSite: "Enter an address on discord.gg or discord.com.",
+  },
+  {
+    field: "telegram_url",
+    name: "Telegram",
+    example: "https://t.me/yourname",
+    sites: ["t.me", "telegram.me"],
+    wrongSite: "Enter an address on t.me.",
+  },
+];
+
+export const OPERATOR_LINKS_COPY = {
+  noteWithText: "This text and these links come from this validator's operator. Blue Collar Crypto has not checked them.",
+  noteLinksOnly: "These links come from this validator's operator. Blue Collar Crypto has not checked them.",
+  add: "Add links",
+  edit: "Edit links",
+  notAnAddress: "Enter a full address, such as https://example.com.",
+  notHttps: "Enter an address that starts with https://.",
+  tooLong: "This address is too long. Use up to 255 characters.",
+} as const;
+
+/** The form's place on the operator's dashboard. */
+export const OPERATOR_LINKS_ANCHOR = "your-links";
+export const OPERATOR_LINKS_HREF = `/me/validator-pages#${OPERATOR_LINKS_ANCHOR}`;
+
+/** An address on the public web, without a name or password in it. */
+function parseAddress(raw: string): URL | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.username !== "" || url.password !== "") return null;
+  // "ironforge" and "localhost" parse, and lead nowhere.
+  return /\.[^.]*[a-z][^.]*\.?$/i.test(url.hostname) ? url : null;
+}
+
+/** `host`, not `hostname`: a port is another server. */
+const siteOf = (url: URL) => url.host.replace(/^www\./, "");
+
+const onAllowedSite = (kind: LinkKind, url: URL) =>
+  kind.sites === null || kind.sites.includes(url.host.replace(/^(?:www|m)\./, ""));
+
+/**
+ * What saving would send for a typed address, or what is wrong with it. The
+ * browser's own reading of it is sent, so what was checked is what is kept.
+ */
+export function checkOperatorLink(kind: LinkKind, typed: string): { url: string } | { error: string } {
+  const text = typed.trim();
+  if (text === "") return { url: "" };
+  const url = parseAddress(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`);
+  if (url === null) return { error: OPERATOR_LINKS_COPY.notAnAddress };
+  if (url.protocol !== "https:") return { error: OPERATOR_LINKS_COPY.notHttps };
+  if (!onAllowedSite(kind, url)) return { error: kind.wrongSite };
+  // "https://example.com" stays as people write it.
+  const href = url.pathname === "/" && url.search === "" && url.hash === "" ? url.origin : url.href;
+  return [...href].length > OPERATOR_LINK_MAX ? { error: OPERATOR_LINKS_COPY.tooLong } : { url: href };
+}
+
+export interface ShownOperatorLink {
+  name: string;
+  href: string;
+  /** The site it leads to, where the name doesn't say it. */
+  site: string | null;
+  rel: string;
+}
+
+/**
+ * A saved address as the page shows it; null when it isn't shown. One saved
+ * with http is still shown.
+ */
+export function shownOperatorLink(kind: LinkKind, saved: string): ShownOperatorLink | null {
+  const url = parseAddress(saved);
+  if (url === null || !onAllowedSite(kind, url)) return null;
+  return {
+    name: kind.name,
+    href: url.href,
+    site: kind.sites === null ? siteOf(url) : null,
+    // The owner's ruling: search engines follow an operator's website. The
+    // rest carry what every link a member writes carries.
+    rel: kind.field === "website_url" ? "noopener" : "ugc nofollow noopener noreferrer",
+  };
+}
+
+export function shownOperatorLinks(profile: CardOperatorProfile | null | undefined): ShownOperatorLink[] {
+  if (profile === null || profile === undefined) return [];
+  const saved: OperatorLinkValues = {
+    website_url: profile.website_url,
+    x_url: profile.socials.x,
+    discord_url: profile.socials.discord,
+    telegram_url: profile.socials.telegram,
+  };
+  return OPERATOR_LINKS.flatMap((kind) => shownOperatorLink(kind, saved[kind.field]) ?? []);
+}
