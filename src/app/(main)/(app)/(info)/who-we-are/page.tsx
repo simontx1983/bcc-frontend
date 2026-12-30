@@ -102,8 +102,9 @@ const QUESTIONS = [
     answer: (
       <p>
         The Trust Score is Blue Collar Crypto&apos;s single reputation measure. It comes from what
-        members say in reviews, vouches and backs, and from claimed pages and the on-chain history of
-        linked wallets. A reaction to a post doesn&rsquo;t raise it by itself. A score is not an uptime rating or a guarantee. For example,{" "}
+        members say in reviews, vouches and backs, and from claimed pages and the on-chain history
+        of linked wallets. A reaction to a post doesn&rsquo;t raise it by itself. A score is not an
+        uptime rating or a guarantee. For example,{" "}
         <Link className={TEXT_LINK_CLASS} href="/explore/validators">
           validator pages
         </Link>{" "}
