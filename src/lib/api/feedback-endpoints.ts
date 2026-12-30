@@ -35,5 +35,9 @@ export const FEEDBACK_MESSAGE_MAX = 2000;
 export const FEEDBACK_FOLLOW_UP_MAX = 500;
 
 export function sendFeedback(request: SendFeedbackRequest): Promise<SendFeedbackResponse> {
-  return bccFetchAsClient<SendFeedbackResponse>("me/feedback", { method: "POST", body: request });
+  return bccFetchAsClient<SendFeedbackResponse>("me/feedback", {
+    method: "POST",
+    body: request,
+    onlyAsShownMember: true,
+  });
 }

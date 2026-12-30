@@ -39,6 +39,7 @@ import {
 } from "@/lib/api/announcement-endpoints";
 import { StaleViewerError } from "@/lib/api/client";
 import { createComment, setCommentStoke } from "@/lib/api/comment-endpoints";
+import { sendFeedback } from "@/lib/api/feedback-endpoints";
 import { updateMeOperatorBioAsClient } from "@/lib/api/me-operator-profile-endpoints";
 import { replyInConversation, startConversation } from "@/lib/api/messages-endpoints";
 import { createPlainGroup } from "@/lib/api/my-groups-endpoints";
@@ -90,6 +91,23 @@ afterEach(() => {
 });
 
 const ANNOUNCEMENT = { title: "T", summary: "S", body: "Hello", mode: "publish", comments_enabled: true } as const;
+const FEEDBACK = {
+  kind: "good",
+  message: "Hello",
+  follow_up: null,
+  may_message: false,
+  client_key: "key-1",
+  context: {
+    path: null,
+    device: null,
+    browser: null,
+    browser_version: null,
+    window_width: null,
+    window_height: null,
+    theme: null,
+    site_version: null,
+  },
+} as const;
 const photo = new File(["x"], "x.png", { type: "image/png" });
 
 describe.each<[string, () => Promise<unknown>]>([
@@ -113,6 +131,7 @@ describe.each<[string, () => Promise<unknown>]>([
   ["a new community", () => createPlainGroup({ name: "Hello", chain: "cosmos" })],
   ["a report about a post", () => createContentReport({ target_kind: "feed_item", target_id: 3, reason_code: "other", comment: "Hello" })],
   ["a report about a member", () => reportUser({ reported_user_id: 5, reason_key: "other", reason_detail: "Hello" })],
+  ["a message to the team", () => sendFeedback(FEEDBACK)],
   ["an announcement", () => createAnnouncement(3, ANNOUNCEMENT)],
   ["a changed announcement", () => updateAnnouncement(3, "4", { body: "Hello" })],
 ])("%s", (_name, send) => {
