@@ -19,21 +19,25 @@ const reg = vi.hoisted(() => ({
   dirty: false,
   saving: false,
 }));
+const saved = vi.hoisted(() => ({ refresh: vi.fn(), again: null as null | (() => void) }));
 const address = vi.hoisted(() => ({ listeners: new Set<() => void>(), shown: "", late: false }));
 
 vi.mock("next/navigation", async () => {
-  const { useSyncExternalStore } = await import("react");
+  const { useMemo, useSyncExternalStore } = await import("react");
+  const router = { refresh: saved.refresh };
   return {
-    useSearchParams: () =>
-      new URLSearchParams(
-        useSyncExternalStore(
-          (cb) => {
-            address.listeners.add(cb);
-            return () => address.listeners.delete(cb);
-          },
-          () => address.shown,
-        ),
-      ),
+    useRouter: () => router,
+    // The same object until the address changes, as Next's is.
+    useSearchParams: () => {
+      const shown = useSyncExternalStore(
+        (cb) => {
+          address.listeners.add(cb);
+          return () => address.listeners.delete(cb);
+        },
+        () => address.shown,
+      );
+      return useMemo(() => new URLSearchParams(shown), [shown]);
+    },
   };
 });
 vi.mock("next/dynamic", () => ({
@@ -65,6 +69,7 @@ vi.mock("./panels/WatchingPanel", () => ({ WatchingPanel: stub("panel-watching")
 vi.mock("./panels/ProfileEditPanel", () => ({
   ProfileEditPanel: () => {
     reg.use?.({ id: "details-form", label: "Details", isDirty: reg.dirty, isSaving: reg.saving });
+    saved.again = useProfilePageRefresh();
     return <div data-testid="panel-profile" />;
   },
 }));
@@ -72,14 +77,15 @@ vi.mock("./panels/ProfileEditPanel", () => ({
 const { useDirtyRegistration } = await import("@/hooks/useDirtyRegistration");
 reg.use = useDirtyRegistration;
 
+const { useProfilePageRefresh } = await import("@/components/profile/profile-page-refresh");
 const { ProfileTabs } = await import("@/components/profile/ProfileTabs");
 
 const PROFILE = { handle: "dana", display_name: "Dana", user_id: 42, bio: "" } as never;
 
-const page = (isOwner: boolean) => (
+const page = (isOwner: boolean, profile = PROFILE) => (
   <ProfileTabs
     handle="dana" displayName="Dana" isOwner={isOwner} targetUserId={42}
-    reputationScore={50} profile={PROFILE} reliability={undefined}
+    reputationScore={50} profile={profile} reliability={undefined}
     isSignedIn viewerHandle={isOwner ? "dana" : "someone-else"}
   />
 );
@@ -128,8 +134,31 @@ beforeEach(() => {
   reg.dirty = false;
   reg.saving = false;
   address.late = false;
+  saved.refresh.mockClear();
 });
 afterEach(cleanup);
+
+describe("a save in the Profile tab reads the page again", () => {
+  const newProfile = { handle: "dana", display_name: "New", user_id: 42, bio: "" } as never;
+  const save = () => act(() => saved.again?.());
+
+  it("and a click on a tab before the answer asks for it once more", () => {
+    open("/u/dana?tab=profile");
+    save();
+    expect(saved.refresh).toHaveBeenCalledTimes(1);
+    fireEvent.click(groupTab("Network"));
+    expect(saved.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("and once the new profile is there, clicks ask for nothing", () => {
+    const view = open("/u/dana?tab=profile");
+    save();
+    view.rerender(page(true, newProfile));
+    fireEvent.click(groupTab("Network"));
+    fireEvent.click(groupTab("About"));
+    expect(saved.refresh).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("a link to the page that is already open", () => {
   it("without a tab opens Activity", () => {

@@ -8,7 +8,7 @@
  * validator-page-stream, the member wall in paginated-panel-failure-states,
  * cold start in discover-panel-failure). This wall had no such test, and
  * it is the one with the most empty-state copy to fall back to: three
- * founder-chair headings, the non-member "Quiet inside", and the ranked
+ * founder-chair headings, the visitor's "No public posts yet", and the ranked
  * channel's own line.
  */
 
@@ -44,7 +44,7 @@ import { GroupFeedSection } from "@/components/groups/GroupFeedSection";
 
 const UNAVAILABLE = "This group's feed is temporarily unavailable. Try again shortly.";
 const EMPTY_COPY =
-  /Looking for its first shift|Empty room|First post lands here|Quiet inside|Nothing on the ranked feed yet/;
+  /Looking for its first shift|Empty room|First post lands here|No public posts yet|Nothing on the ranked feed yet/;
 
 function firstLoad503() {
   return {
