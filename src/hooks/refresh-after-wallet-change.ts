@@ -7,13 +7,15 @@ import {
 } from "@/hooks/useNftSelections";
 
 /**
- * A wallet was linked to, or removed from, the member's account: every list
- * the server builds from their wallets is out of date. Called by each way in
- * and out, so a wallet linked in Settings, in a claim or on a community page
- * shows the same everywhere.
+ * A wallet was linked to, or removed from, the member's account: their
+ * profile and what the server lists from the wallets' NFTs are out of date.
+ * Called by each way in and out, so a wallet linked in Settings, in a claim
+ * or on a community page shows the same everywhere.
  *
- * The member's wallet list itself is the caller's to refresh
- * (MY_WALLETS_QUERY_KEY in hooks/useWallets.ts).
+ * Not here: the member's wallet list itself, which is the caller's to refresh
+ * (MY_WALLETS_QUERY_KEY in hooks/useWallets.ts), and the lists of communities
+ * they can join, which are read again when they are next opened after 30
+ * seconds.
  */
 export function refreshAfterWalletChange(queryClient: QueryClient): void {
   for (const queryKey of [

@@ -42,6 +42,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
+import { nftListIsGone } from "@/components/onchain/nft-list-is-gone";
 import { useChains } from "@/hooks/useChains";
 import {
   NFT_PICKER_QUERY_KEY_ROOT,
@@ -50,7 +51,7 @@ import {
   useNftPicker,
   useSaveNftSelection,
 } from "@/hooks/useNftSelections";
-import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
+import { humanizeCode } from "@/lib/api/errors";
 import { getNftPicker } from "@/lib/api/nft-selections-endpoints";
 import {
   BccApiError,
@@ -89,13 +90,19 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
   const applyToggle = (item: NftPickerItem, isSelected: boolean): void => {
     const key = itemKey(item);
     toggledDuringRefresh.current.set(key, isSelected);
+    // One tile more or less is no new list: it stays as old as it was.
+    const before = queryClient.getQueryState(PICKER_LIST_KEY);
     queryClient.setQueryData<NftPickerResponse>(
       PICKER_LIST_KEY,
       (held) => held && withSelection(held, new Map([[key, isSelected]])),
+      before && { updatedAt: before.dataUpdatedAt },
     );
-    // A list read already on its way may be older than this toggle.
     if (queryClient.isFetching({ queryKey: NFT_PICKER_QUERY_KEY_ROOT }) > 0) {
+      // A list read already on its way may be older than this toggle.
       void queryClient.invalidateQueries({ queryKey: NFT_PICKER_QUERY_KEY_ROOT });
+    } else if (before?.isInvalidated === true || before?.status === "error") {
+      // It was due for a new read: still is, the next time the window opens.
+      void queryClient.invalidateQueries({ queryKey: NFT_PICKER_QUERY_KEY_ROOT, refetchType: "none" });
     }
     void queryClient.invalidateQueries({ queryKey: NFT_SELECTIONS_QUERY_KEY_ROOT });
   };
@@ -135,7 +142,13 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
 
     try {
       if (item.is_selected) {
-        await remove.mutateAsync(identity);
+        const { ok } = await remove.mutateAsync(identity);
+        if (!ok) {
+          // Nothing was removed, and the answer doesn't say why: ask what is saved.
+          void queryClient.invalidateQueries({ queryKey: NFT_PICKER_QUERY_KEY_ROOT });
+          void queryClient.invalidateQueries({ queryKey: NFT_SELECTIONS_QUERY_KEY_ROOT });
+          return;
+        }
       } else {
         await save.mutateAsync(identity);
       }
@@ -147,11 +160,7 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
     }
   };
 
-  // A failed RE-READ keeps the list the member is working in; only a first
-  // load that failed, or a "no" from the server, replaces it (the split
-  // CollectionStancePanel makes).
-  const listIsGone =
-    picker.isLoadingError || (picker.isRefetchError && isPermissionDenial(picker.error));
+  const listIsGone = nftListIsGone(picker);
 
   return (
     <Dialog

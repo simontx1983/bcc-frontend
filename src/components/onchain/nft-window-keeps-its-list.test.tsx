@@ -150,6 +150,24 @@ describe("ticking", () => {
     expect(screen.getAllByRole("checkbox")).toHaveLength(TILES);
   });
 
+  it("reads the lists again when the server removed nothing, and says nothing else until then", async () => {
+    await open([item(1, { is_selected: true }), item(2)]);
+    api.deleteNftSelection.mockResolvedValueOnce({ ok: false });
+    client.setQueryData(NFT_SELECTIONS_QUERY_KEY_ROOT, { items: [] });
+    let finish: (value: NftPickerResponse) => void = () => undefined;
+    api.getNftPicker.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+
+    fireEvent.click(tile(1));
+
+    await waitFor(() => expect(api.getNftPicker).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(tile(1)).toBeEnabled());
+    expect(tile(1)).toHaveAttribute("aria-checked", "true");
+    expect(client.getQueryState(NFT_SELECTIONS_QUERY_KEY_ROOT)?.isInvalidated).toBe(true);
+    // Somebody else's tab had removed it already.
+    await act(async () => finish(answer([item(1), item(2)])));
+    await waitFor(() => expect(tile(1)).toHaveAttribute("aria-checked", "false"));
+  });
+
   it("reads the saved showcase again, for the list behind the window", async () => {
     client.setQueryData(NFT_SELECTIONS_QUERY_KEY_ROOT, { items: [] });
     await open();
@@ -196,9 +214,9 @@ describe("a read that fails while the list is open", () => {
     expect(tile(5)).toHaveAttribute("aria-checked", "true");
   });
 
-  it("takes the list away when the server says no", async () => {
+  it.each(["rest_forbidden", "bcc_forbidden"])("takes the list away when the server says no (%s)", async (code) => {
     await open();
-    api.getNftPicker.mockRejectedValueOnce(new BccApiError("bcc_forbidden", "raw", 403, null));
+    api.getNftPicker.mockRejectedValueOnce(new BccApiError(code, "raw", 403, null));
 
     await act(async () => {
       await client.invalidateQueries({ queryKey: NFT_PICKER_QUERY_KEY_ROOT });
@@ -217,6 +235,35 @@ describe("a read that fails while the list is open", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Loading too fast");
     expect(screen.queryByText("No holdings detected.")).toBeNull();
+  });
+});
+
+describe("a tick doesn't make an old list new", () => {
+  const list = () => client.getQueryState([...NFT_PICKER_QUERY_KEY_ROOT, "cached"]);
+
+  it("keeps the time of the last read", async () => {
+    await open();
+    const readAt = Date.now() - 50_000;
+    client.setQueryData([...NFT_PICKER_QUERY_KEY_ROOT, "cached"], answer(twelve()), { updatedAt: readAt });
+
+    await tick(1);
+
+    expect(list()?.dataUpdatedAt).toBe(readAt);
+    expect(list()?.isInvalidated).toBe(false);
+  });
+
+  it("stays due for a new read when the last one was refused, without asking at once", async () => {
+    await open();
+    api.getNftPicker.mockRejectedValueOnce(TOO_FAST());
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: NFT_PICKER_QUERY_KEY_ROOT });
+    });
+
+    await tick(1);
+    await tick(2);
+
+    expect(list()?.isInvalidated).toBe(true);
+    expect(api.getNftPicker).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -291,6 +338,23 @@ describe("the two lines of small print", () => {
 });
 
 describe("the saved showcase behind the window", () => {
+  it("claims nothing about an empty showcase after a re-read that failed", async () => {
+    render(
+      <QueryClientProvider client={client}>
+        <NftShowcaseSettings />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("ON FLOOR // 0 ITEMS");
+
+    api.listNftSelections.mockRejectedValueOnce(TOO_FAST());
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: NFT_SELECTIONS_QUERY_KEY_ROOT });
+    });
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/ON FLOOR/)).toBeNull();
+  });
+
   const row = { id: 1, name: "Hammer 1", collection_name: "Tools", token_id: "1", chain_name: "Ethereum", image_url: null, explorer_url: null };
 
   it("keeps its tiles when a re-read fails", async () => {
