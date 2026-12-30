@@ -22,6 +22,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { rateLimited } from "@/test-support/rate-limited";
 
 // These tests are about sign-in / linking, not GET /chains: give the picker
 // the whole signing catalog, as it has before (or without) the server list.
@@ -170,7 +171,7 @@ describe("login", () => {
     fill();
     submit("Sign in");
     await waitFor(() => expect(focusedId()).toBe("login-error"));
-    expect(screen.getByRole("alert")).toHaveTextContent("Too many login attempts");
+    expect(screen.getByRole("alert")).toHaveTextContent("Too many sign-in attempts. Try again later.");
 
     submit("Sign in");
     expect(focusedId()).toBe(""); // the button, which has no id
@@ -253,6 +254,51 @@ describe("sign-up", () => {
     expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
   });
 
+  it("an email without a full domain is caught before anything is sent, on its field", async () => {
+    render(<SignupPageClient />);
+    fill();
+    const email = screen.getByLabelText("Email");
+    fireEvent.change(email, { target: { value: "jo@example" } });
+    submit("Create account");
+
+    await waitFor(() => expect(focusedId()).toBe("email"));
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(describedText(email)).toBe("Enter a full email address, like you@example.com.");
+    expect(h.signup).not.toHaveBeenCalled();
+
+    // Correcting it clears the message, and the form goes out.
+    fireEvent.change(email, { target: { value: "jo@example.com" } });
+    expect(email).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("alert")).toBeNull();
+    submit("Create account");
+    await waitFor(() => expect(h.signup).toHaveBeenCalledTimes(1));
+  });
+
+  it("an email the server refuses is shown on the email field, focused, with no form-level message", async () => {
+    h.signup.mockRejectedValue(api("bcc_invalid_request", 400));
+    render(<SignupPageClient />);
+    fill();
+    submit("Create account");
+
+    await waitFor(() => expect(focusedId()).toBe("email"));
+    expect(describedText(screen.getByLabelText("Email"))).toBe(
+      "We can't use that email address. Check it, or enter a different one.",
+    );
+    expect(document.getElementById("signup-error")).toBeNull();
+    expect(screen.getByLabelText("Handle")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it.each([
+    ["a minute", rateLimited(41), "Too many sign-ups right now. Try again in a minute."],
+    ["no time", api("bcc_rate_limited", 429), "Too many sign-ups right now. Try again later."],
+  ])("too many sign-ups names the wait (%s)", async (_name, refusal, words) => {
+    h.signup.mockRejectedValue(refusal);
+    render(<SignupPageClient />);
+    fill();
+    submit("Create account");
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+  });
+
   it("a dropped connection says so, and focus goes to the message", async () => {
     h.signup.mockRejectedValue(offline());
     render(<SignupPageClient />);
@@ -268,6 +314,26 @@ describe("sign-up", () => {
     const pw = screen.getByLabelText("Password");
     expect(pw).not.toHaveAttribute("aria-invalid");
     expect(describedText(pw)).toBe("8+ characters");
+  });
+
+  it("a password that is too short without the spaces around it is caught before the request", async () => {
+    h.signup.mockResolvedValue({});
+    render(<SignupPageClient />);
+    fill();
+    const pw = screen.getByLabelText("Password");
+    fireEvent.change(pw, { target: { value: " 7-chars " } });
+    expect(screen.getByText("Too short")).toBeInTheDocument();
+    submit("Create account");
+    await waitFor(() => expect(focusedId()).toBe("password"));
+    expect(pw).toHaveAttribute("aria-invalid", "true");
+    expect(describedText(pw)).toContain("Password must be at least 8 characters.");
+    expect(h.signup).not.toHaveBeenCalled();
+
+    // Long enough without them: sent as typed.
+    fireEvent.change(pw, { target: { value: " 8-chars! " } });
+    expect(pw).not.toHaveAttribute("aria-invalid");
+    submit("Create account");
+    await waitFor(() => expect(h.signup).toHaveBeenCalledWith(expect.objectContaining({ password: " 8-chars! " })));
   });
 });
 
@@ -348,6 +414,19 @@ describe("reset password", () => {
     await waitFor(() => expect(h.confirmPasswordReset).toHaveBeenCalled());
     await waitFor(() => expect(focusedId()).toBe("password"));
     expect(screen.getByLabelText("New password")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("spaces around the new password don't count, and it is sent as typed", async () => {
+    render(<ResetPasswordPage />);
+    fill(" 7-chars ");
+    submit("Set new password");
+    await waitFor(() => expect(focusedId()).toBe("password"));
+    expect(h.confirmPasswordReset).not.toHaveBeenCalled();
+
+    h.confirmPasswordReset.mockRejectedValue(offline());
+    fill(" 8-chars! ");
+    submit("Set new password");
+    await waitFor(() => expect(h.confirmPasswordReset).toHaveBeenCalledWith("k", "jo", " 8-chars! "));
   });
 
   it("an expired link or a dropped connection: the message is focused and no field is marked", async () => {
