@@ -7830,6 +7830,7 @@ export const BLOCKED_SENDER_PLACEHOLDER = "Message from someone you have blocked
 export interface MessageItem {
   id: number;
   author: MessageUserMini | null;
+  /** Plain text as it was typed. May hold a "<" or a whole tag: print it as text and take nothing out. */
   body: string;
   posted_at: string;
   is_inline_notice: boolean;
