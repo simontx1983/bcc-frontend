@@ -39,12 +39,11 @@ import {
 } from "@/lib/auth/two-factor-challenge";
 
 const ERROR_COPY: Record<string, string> = {
-  // The backend separates these two, so the copy does too. `..._code` means
-  // the code was wrong while the challenge is STILL VALID — hedging with
-  // "or expired" sent people off to resend a code that was fine, and left
-  // them unsure which of two different things had gone wrong. Expiry has
-  // its own code below, and its own terminal screen.
-  bcc_invalid_2fa_code:  "That code doesn't match. Check your email and try again.",
+  // `..._code`: the sign-in is still open, but the code is wrong or its five
+  // minutes are over. The server gives one answer for both, and a new code
+  // helps with either. `..._token`: the sign-in itself is over, with its own
+  // screen.
+  bcc_invalid_2fa_code:  "That code is wrong or has expired. Try again, or press Resend code.",
   bcc_invalid_2fa_token: "This session has expired. Please sign in again.",
   bcc_invalid_request:   "Something went wrong. Please sign in again.",
   bcc_rate_limited:      "Too many attempts. Wait a moment and try again.",

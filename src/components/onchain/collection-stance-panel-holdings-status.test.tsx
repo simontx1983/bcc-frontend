@@ -19,14 +19,15 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import contract from "@/lib/api/__contracts__/collection-stance-panel.contract.json";
-import type {
-  CollectionHoldingsStatus,
-  CollectionStancePanelItem,
-  CollectionStancePanelResponse,
+import {
+  BccApiError,
+  type CollectionHoldingsStatus,
+  type CollectionStancePanelItem,
+  type CollectionStancePanelResponse,
 } from "@/lib/api/types";
 
 vi.mock("@/lib/env", () => ({
@@ -46,6 +47,9 @@ vi.mock("@/hooks/useCollectionStances", () => ({
   useSetCollectionStance: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useClearCollectionStance: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+
+const joinHolderGroup = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api/holder-groups-endpoints", async (orig) => ({ ...(await orig<object>()), joinHolderGroup }));
 
 import { CollectionStancePanel } from "@/components/onchain/CollectionStancePanel";
 
@@ -194,6 +198,18 @@ describe("stance panel — holdings_status", () => {
     ]) {
       expect(text.toLowerCase()).not.toContain(forbidden.toLowerCase());
     }
+  });
+});
+
+describe("stance panel — joining", () => {
+  it("a community that isn't fully set up says so, not \"Try again\"", async () => {
+    joinHolderGroup.mockRejectedValue(new BccApiError("bcc_gate_not_configured", "raw", 503, null));
+    show([{ ...ROW, state: "live", group_id: 42 }], "complete");
+    fireEvent.click(screen.getByRole("button", { name: /JOIN THIS COMMUNITY/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This community isn't fully set up yet, so nobody can join it right now.",
+    );
+    expect(joinHolderGroup).toHaveBeenCalledTimes(1);
   });
 });
 

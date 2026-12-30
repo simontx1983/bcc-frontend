@@ -103,6 +103,7 @@ describe("1. the primitive", () => {
  */
 const HAND_ROLLED: Record<string, number> = {
   "src/components/admin/ModerationQueue.tsx": 3,
+  "src/components/admin/halls/AppointOwnerDialog.tsx": 1,
   "src/components/admin/halls/HallAdmin.tsx": 1,
   "src/components/admin/halls/HallField.tsx": 2,
   "src/components/admin/validators/AdminUserPicker.tsx": 1,

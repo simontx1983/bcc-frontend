@@ -64,7 +64,7 @@ const SURFACES: ReadonlyArray<readonly [string, string, string]> = [
   ["src/components/onboarding/reputation-demo/combos.ts", "most members sit while", "most operators sit while"],
   ["src/components/identity/RankInfoModal.tsx", 'label: "Elite"', 'label: "Proven"'],
   ["src/lib/tour/registry.ts", "validators, projects, and creators you watch", "operators, projects, and creators you watch"],
-  ["src/lib/tour/registry.ts", "that member's reputation", "that operator's reputation"],
+  ["src/lib/tour/registry.ts", "what the ranks and the trust colors mean", "that operator's reputation"],
   ["src/components/disputes/OpenDisputeModal.tsx", "Our team has been notified.", "An operator has been notified."],
   ["src/components/entity/ChainTabs.tsx", "Chains this validator runs on", "Chains this operator runs on"],
   ["src/app/(main)/(app)/explore/explore-tabs.ts", "Research validators, projects and NFT collections", "the pages operators vouch for"],

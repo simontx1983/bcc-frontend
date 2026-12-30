@@ -41,6 +41,10 @@ vi.mock("@/lib/api/admin-halls-endpoints", () => ({
   listAdminHalls: (...a: unknown[]) => api.list(...a),
   createAdminHall: (...a: unknown[]) => api.create(...a),
   updateAdminHall: (...a: unknown[]) => api.update(...a),
+  // Its own section and tests (ownerless-communities.test.tsx); quiet here.
+  listOwnerlessCommunities: () =>
+    Promise.resolve({ items: [], pagination: { has_more: false, next_cursor: null } }),
+  appointCommunityOwner: vi.fn(),
 }));
 
 import { HallAdmin } from "@/components/admin/halls/HallAdmin";
@@ -218,6 +222,29 @@ describe("Halls list — rows", () => {
 
     // hall_kind null (or anything unknown) is just "Hall".
     expect(within(row("Hall 3")).getByText("HALL")).toBeInTheDocument();
+  });
+
+  it("shows the owner; only an exact `none` reads as no owner", async () => {
+    const sam = { user_id: 31, handle: "sam", display_name: "Sam Weld", avatar_url: null };
+    api.list.mockResolvedValue(
+      listOf([
+        hall(1, { owner: { state: "ok", user: sam } }),
+        hall(2, { owner: { state: "none", user: null } }),
+        hall(3, { owner: { state: "unknown", user: null } }),
+        hall(4, { owner: { state: "ok", user: null } }),
+        hall(5),
+      ]),
+    );
+    renderScreen();
+    await screen.findByRole("heading", { name: "Hall 1" });
+    expect(row("Hall 1").textContent).toContain("Sam Weld");
+    expect(row("Hall 2").textContent).toContain(HALL_COPY.noOwner);
+    for (const name of ["Hall 3", "Hall 4"]) {
+      expect(row(name).textContent).toContain(HALL_COPY.ownerUnknown);
+      expect(row(name).textContent).not.toContain(HALL_COPY.noOwner);
+    }
+    // A server that doesn't send it yet: no field at all.
+    expect(row("Hall 5").textContent).not.toMatch(/owner/i);
   });
 
   it("an unknown hall_kind is labelled Hall", async () => {

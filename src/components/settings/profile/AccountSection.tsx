@@ -36,7 +36,13 @@ import {
 } from "@/hooks/useAccount";
 import { humanizeCode, isCode } from "@/lib/api/errors";
 import { BccApiError, type VerifyAccountEmailChangeErrorCode } from "@/lib/api/types";
-import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
+import {
+  isPasswordLongEnough,
+  PASSWORD_BREACHED_CODE,
+  PASSWORD_BREACHED_COPY,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_TOO_SHORT_COPY,
+} from "@/lib/auth/password-policy";
 import { endSession } from "@/lib/auth/session-boundary";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ConfirmEmailCard } from "@/components/settings/profile/ConfirmEmailCard";
@@ -628,7 +634,7 @@ function ChangePasswordCard() {
   });
 
   const matches = newPassword === confirmPassword;
-  const longEnough = newPassword.length >= 10;
+  const longEnough = isPasswordLongEnough(newPassword);
   const showLengthError = newPassword !== "" && !longEnough;
   const showMatchError = confirmPassword !== "" && !matches;
   const canSubmit =
@@ -681,8 +687,8 @@ function ChangePasswordCard() {
       </h3>
       <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
         {settingFirst
-          ? "Your account has no password yet. Set one to sign in with your email too. At least 10 characters."
-          : "At least 10 characters. Every other signed-in device is signed out; this one stays signed in."}
+          ? `Your account has no password yet. Set one to sign in with your email too. At least ${PASSWORD_MIN_LENGTH} characters.`
+          : `At least ${PASSWORD_MIN_LENGTH} characters. Every other signed-in device is signed out; this one stays signed in.`}
       </p>
 
       <form
@@ -734,7 +740,7 @@ function ChangePasswordCard() {
               .join(" ")}
             aria-invalid={showLengthError || breached}
             autoComplete="new-password"
-            minLength={10}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             className={fieldClass}
           />
@@ -748,7 +754,7 @@ function ChangePasswordCard() {
             aria-describedby={showMatchError ? matchId : undefined}
             aria-invalid={showMatchError}
             autoComplete="new-password"
-            minLength={10}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             className={fieldClass}
           />
@@ -756,7 +762,7 @@ function ChangePasswordCard() {
 
         {showLengthError && (
           <p id={lengthId} className="bcc-mono text-[10px] text-bcc-text-error">
-            Password must be at least 10 characters.
+            {PASSWORD_TOO_SHORT_COPY}
           </p>
         )}
         {breached && (
