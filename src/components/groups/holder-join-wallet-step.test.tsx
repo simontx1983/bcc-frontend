@@ -264,6 +264,19 @@ describe("joining an NFT collection's community (verify_on_join)", () => {
     expect(answer).toHaveFocus();
   });
 
+  it("a community that isn't fully set up: says so, with no button and no wallet asked for", async () => {
+    // The server's own sentence promises that staff were told; it never shows.
+    calls.join.mockRejectedValue(new BccApiError("bcc_gate_not_configured", "An administrator has been notified.", 503, null));
+    show();
+    press("JOIN");
+    const answer = await screen.findByRole("alert");
+    expect(answer.textContent).toBe("This community isn't fully set up yet, so nobody can join it right now.");
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(answer).toHaveFocus();
+    expect(calls.link).not.toHaveBeenCalled();
+    expect(calls.refresh).not.toHaveBeenCalled();
+  });
+
   it("a removal the page already knows is said without a button", () => {
     show({ permissions: DENIED("removed", "A moderator removed you from this community.") });
     expect(screen.getByText("A moderator removed you from this community.")).toBeInTheDocument();
