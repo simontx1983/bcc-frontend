@@ -20,9 +20,10 @@ interface Mark {
   /** The reports on screen, in their order. */
   ids: number[];
   id: number | null;
-  /** Without a marked report: the place it left, where J and K go on. */
+  /** Without a marked report: the place it left, where J and K go on. It moves
+   *  with the reports around it. */
   gap: number;
-  /** The marked report was decided here and is about to leave the list. */
+  /** The marked report was decided here and leaves the list because of it. */
   decided: boolean;
 }
 
@@ -39,6 +40,7 @@ export function useReportMark(ids: number[] | null, view: string) {
     );
   }, []);
 
+  /** Only for a decision that takes the report out of this list. */
   const markDecided = useCallback((id: number) => {
     setStored((prev) => (prev === null || prev.id !== id ? prev : { ...prev, decided: true }));
   }, []);
@@ -62,17 +64,17 @@ function follow(prev: Mark | null, ids: number[], view: string): Mark {
     return { view, ids, id: ids[0] ?? null, gap: 0, decided: false };
   }
   if (prev.ids.length === ids.length && prev.ids.every((id, i) => id === ids[i])) return prev;
-  if (prev.id === null || ids.includes(prev.id)) return { ...prev, ids };
+  if (prev.id === null) return { ...prev, ids, gap: placeNow(prev.ids, prev.gap, ids) };
+  if (ids.includes(prev.id)) return { ...prev, ids };
 
-  const gap = placeLeft(prev.ids, prev.id, ids);
+  const gap = placeNow(prev.ids, prev.ids.indexOf(prev.id), ids);
   const next = prev.decided ? (ids[gap] ?? ids[0] ?? null) : null;
   return { view, ids, id: next, gap, decided: false };
 }
 
-/** Where `gone` would stand in the new list, going by its old neighbours. */
-function placeLeft(before: number[], gone: number, now: number[]): number {
-  const at = before.indexOf(gone);
-  const below = before.slice(at + 1).find((id) => now.includes(id));
+/** Where the old list's place `at` is in the new one, going by its neighbours. */
+function placeNow(before: number[], at: number, now: number[]): number {
+  const below = before.slice(at).find((id) => now.includes(id));
   if (below !== undefined) return now.indexOf(below);
   const above = before.slice(0, at).reverse().find((id) => now.includes(id));
   return above !== undefined ? now.indexOf(above) + 1 : 0;

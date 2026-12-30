@@ -4,7 +4,8 @@
  * The saved draft of a new article's body, in the viewer's own storage.
  *
  * Saved every 5 seconds while the text changes, and once more when the page
- * is hidden or closed and when the editor goes away. The interval doesn't
+ * is hidden or closed, when the editor goes away, and when a post is about to
+ * be added to the draft (long-form-handoff). The interval doesn't
  * restart with the typing: a timer that did would save nothing until the
  * writer paused.
  *
@@ -19,6 +20,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { isPrivateRenderBlocked } from "@/lib/auth/session-boundary";
+import { SAVE_ARTICLE_DRAFT_EVENT } from "@/lib/blog/long-form-handoff";
 
 export const BODY_DRAFT_SAVE_MS = 5000;
 
@@ -72,9 +74,11 @@ export function useBodyDraft(autosaveKey: string | null, body: string): BodyDraf
       if (document.visibilityState === "hidden") save();
     };
     window.addEventListener("pagehide", save);
+    window.addEventListener(SAVE_ARTICLE_DRAFT_EVENT, save);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.removeEventListener("pagehide", save);
+      window.removeEventListener(SAVE_ARTICLE_DRAFT_EVENT, save);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       save();
     };

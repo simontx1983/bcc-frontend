@@ -1,5 +1,5 @@
 /**
- * The ninth list of validator introductions: forty more for Cosmos Hub,
+ * The ninth list of validator introductions: thirty-nine more for Cosmos Hub,
  * approved by the project owner (2026-12-28). The rules, and what each field
  * means, are in `introductions.ts`, which joins the lists. Import them from
  * there.
