@@ -96,6 +96,8 @@ export function checkOperatorLink(kind: LinkKind, typed: string): { url: string 
   if (url === null) return { error: OPERATOR_LINKS_COPY.notAnAddress };
   if (url.protocol !== "https:") return { error: OPERATOR_LINKS_COPY.notHttps };
   if (!onAllowedSite(kind, url)) return { error: kind.wrongSite };
+  // One saved with a port is still shown; no new one is taken.
+  if (url.port !== "") return { error: OPERATOR_LINKS_COPY.notAnAddress };
   // "https://example.com" stays as people write it.
   const href = url.pathname === "/" && url.search === "" && url.hash === "" ? url.origin : url.href;
   return [...href].length > OPERATOR_LINK_MAX ? { error: OPERATOR_LINKS_COPY.tooLong } : { url: href };

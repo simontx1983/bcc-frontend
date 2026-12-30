@@ -24,7 +24,8 @@ describe("what is sent for a typed address", () => {
     ["website_url", "ironforge.example", "https://ironforge.example"],
     ["website_url", " https://ironforge.example/ ", "https://ironforge.example"],
     ["website_url", "HTTPS://IronForge.example/About", "https://ironforge.example/About"],
-    ["website_url", "ironforge.example:8443/a?b=1#c", "https://ironforge.example:8443/a?b=1#c"],
+    ["website_url", "ironforge.example:443/a?b=1#c", "https://ironforge.example/a?b=1#c"],
+    ["website_url", "ironforge.example/ü", "https://ironforge.example/%C3%BC"],
     ["website_url", "https://bücher.example", "https://xn--bcher-kva.example"],
     ["x_url", "x.com/mara", "https://x.com/mara"],
     ["x_url", "https://www.twitter.com/mara", "https://www.twitter.com/mara"],
@@ -37,7 +38,7 @@ describe("what is sent for a typed address", () => {
     expect(check(field, typed)).toEqual({ url });
   });
 
-  it.each(["@mara", "ironforge", "localhost", "two words.example", "https://", "ftp://ironforge.example", "javascript:alert(1)", "mailto:a@ironforge.example", "https://mara:pw@ironforge.example", "https://127.0.0.1", "https://[::1]"])(
+  it.each(["@mara", "ironforge", "localhost", "two words.example", "https://", "ftp://ironforge.example", "javascript:alert(1)", "mailto:a@ironforge.example", "https://mara:pw@ironforge.example", "https://127.0.0.1", "ironforge.example:8443", "https://[::1]"])(
     "refuses %j as no address",
     (typed) => {
       expect(check("website_url", typed)).toEqual(FULL);
