@@ -59,6 +59,8 @@ vi.mock("@/hooks/useAccount", () => ({
     mutate: logoutMutate,
     isPending: logoutState.isPending,
   }),
+  ACCOUNT_EMAIL_QUERY_KEY: ["me", "account-email"],
+  useMyAccountEmail: () => ({ data: { email: "owner@example.com", email_confirmed: true } }),
   useChangeAccountEmail: (o: Record<string, unknown> = {}) => ({
     mutate: vi.fn(),
     isPending: false,
@@ -137,7 +139,7 @@ const EMPTY_COPY = /No security events recorded yet/i;
 describe("panel structure", () => {
   it("shows the six sections in the approved order", () => {
     activityState.data = { items: [], total: 0, total_pages: 0 };
-    renderWithClient(<AccountSettingsPanel currentEmail="owner@example.com" />);
+    renderWithClient(<AccountSettingsPanel />);
     const order = [
       "SIGN-IN",
       "VERIFIED ACCOUNTS",
@@ -158,7 +160,7 @@ describe("panel structure", () => {
 
   it("carries the private-settings introduction", () => {
     activityState.data = { items: [], total: 0, total_pages: 0 };
-    renderWithClient(<AccountSettingsPanel currentEmail="owner@example.com" />);
+    renderWithClient(<AccountSettingsPanel />);
     expect(
       screen.getByText(
         /Manage how you sign in and secure your account\. These settings are private\./,
@@ -166,9 +168,15 @@ describe("panel structure", () => {
     ).toBeDefined();
   });
 
+  it("names no password where it introduces the sign-in boxes: a member may confirm with a wallet", () => {
+    renderWithClient(<AccountSettingsPanel />);
+    expect(screen.getByText("Your email address and password. We ask you to confirm each change.")).toBeInTheDocument();
+    expect(screen.queryByText(/ask for your current password/)).toBeNull();
+  });
+
   it("puts deletion in DANGER ZONE and sign-out-everywhere outside it", () => {
     activityState.data = { items: [], total: 0, total_pages: 0 };
-    renderWithClient(<AccountSettingsPanel currentEmail="owner@example.com" />);
+    renderWithClient(<AccountSettingsPanel />);
     const body = document.body.textContent ?? "";
     const danger = body.indexOf("DANGER ZONE");
     const signOut = body.indexOf("SECURITY ACTIONS");
@@ -181,7 +189,7 @@ describe("panel structure", () => {
 
   it("renders no duplicate heading for the wallets section", () => {
     activityState.data = { items: [], total: 0, total_pages: 0 };
-    renderWithClient(<AccountSettingsPanel currentEmail="owner@example.com" />);
+    renderWithClient(<AccountSettingsPanel />);
     const body = document.body.textContent ?? "";
     expect(body.split("Linked wallets").length - 1).toBe(1);
   });

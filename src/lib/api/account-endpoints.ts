@@ -2,10 +2,11 @@
  * §V2 Phase 2.5 — typed wrappers for /me/account.
  *
  * Backend: MyAccountEndpoint @ /wp-json/bcc/v1. Standard BCC envelope.
- * Auth required. Every operation re-verifies the user's current password
+ * Auth required. Every change re-verifies the user's current password
  * — there is no session-elevation flag.
  *
  * Operations:
+ *   - getMyAccountEmail        → GET    /me/account/email (the caller's own)
  *   - patchAccountEmail        → PATCH  /me/account/email (stages; sends a code)
  *   - verifyAccountEmailChange → POST   /me/account/email/verify (applies)
  *   - patchAccountPassword     → PATCH  /me/account/password
@@ -27,6 +28,7 @@ import type {
   AccountEmailChangePending,
   AccountEmailChangeUnchanged,
   LogoutEverywhereResponse,
+  MyAccountEmail,
   RecoveryEmailRequestBody,
   RecoveryEmailRequestResponse,
   VerifyAccountEmailChangeBody,
@@ -101,6 +103,14 @@ export type DeleteAccountBody = AccountCredential & {
 export interface DeleteAccountResponse {
   deleted: true;
   logout_url: string;
+}
+
+/** GET /me/account/email — the signed-in member's own address (never cached). */
+export function getMyAccountEmail(signal?: AbortSignal): Promise<MyAccountEmail> {
+  return bccFetchAsClient<MyAccountEmail>("me/account/email", {
+    method: "GET",
+    ...(signal !== undefined ? { signal } : {}),
+  });
 }
 
 export function patchAccountEmail(

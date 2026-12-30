@@ -30,6 +30,7 @@ vi.mock("@/lib/env", () => ({
 const patchAccountPassword = vi.fn();
 vi.mock("@/lib/api/account-endpoints", async (importOriginal) => ({
   ...(await importOriginal<typeof AccountEndpointsModule>()),
+  getMyAccountEmail: () => Promise.resolve({ email: "a@example.test", email_confirmed: true }),
   patchAccountPassword: (body: unknown) => patchAccountPassword(body),
 }));
 
@@ -66,7 +67,7 @@ function mount() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <AccountSection currentEmail="a@example.test" />
+      <AccountSection />
     </QueryClientProvider>,
   );
   return qc;

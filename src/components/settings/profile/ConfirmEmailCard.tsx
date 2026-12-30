@@ -4,9 +4,9 @@
  * ConfirmEmailCard — "Confirm your email", on Settings → Account.
  *
  * Shown ONLY when the server says the address on the account was never
- * confirmed (`recovery.email_confirmed === false`). Such a member gets no
- * account notices. Nothing renders for `true`, `null` (a placeholder or no
- * address), an older server that sends no field, or while the read loads.
+ * confirmed (`email_confirmed === false` on the address read). Such a member
+ * gets no account notices. Nothing renders for `true`, `null` (no usable
+ * address), a failed read, or while the read loads.
  *
  * The code step is inline here, never a trip to /verify-email: that page
  * signs a visitor in again, counts a sign-up and starts onboarding, all
@@ -18,6 +18,7 @@
  * Errors are keyed on the code, never the server's message text.
  */
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -28,8 +29,12 @@ import {
   fieldClass,
   textButtonClass,
 } from "@/components/settings/profile/account-card-parts";
-import { useConfirmOwnEmail, useSendEmailConfirmCode } from "@/hooks/useAccount";
-import { useMyWallets } from "@/hooks/useWallets";
+import {
+  ACCOUNT_EMAIL_QUERY_KEY,
+  useConfirmOwnEmail,
+  useSendEmailConfirmCode,
+} from "@/hooks/useAccount";
+import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 import { humanizeCode, isCode } from "@/lib/api/errors";
 import { endSession } from "@/lib/auth/session-boundary";
 
@@ -51,10 +56,16 @@ const ALREADY_CONFIRMED_CODE = "bcc_already_verified";
 
 type Done = "confirmed" | "already" | "session-lost";
 
-export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
+interface ConfirmEmailCardProps {
+  currentEmail: string;
+  /** `email_confirmed` from the address read; undefined until it answers. */
+  confirmed: boolean | null | undefined;
+}
+
+export function ConfirmEmailCard({ currentEmail, confirmed }: ConfirmEmailCardProps) {
   const uid = useId();
   const helpId = `${uid}-confirm-help`;
-  const wallets = useMyWallets();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState<"intro" | "code">("intro");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +108,8 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
       setNotice(null);
       if (isCode(err, ALREADY_CONFIRMED_CODE)) {
         setDone("already");
-        void wallets.refetch();
+        void queryClient.invalidateQueries({ queryKey: ACCOUNT_EMAIL_QUERY_KEY });
+        void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
         return;
       }
       setError(humanizeCode(err, VERIFY_COPY, VERIFY_FAILED));
@@ -152,7 +164,7 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
     );
   }
 
-  if (wallets.data?.recovery.email_confirmed !== false || currentEmail === "") return null;
+  if (confirmed !== false || currentEmail === "") return null;
 
   if (step === "code") {
     return (

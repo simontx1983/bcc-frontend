@@ -32,11 +32,18 @@ import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import {
   useChangeAccountEmail,
   useChangeAccountPassword,
+  useMyAccountEmail,
   useVerifyAccountEmailChange,
 } from "@/hooks/useAccount";
 import { humanizeCode, isCode } from "@/lib/api/errors";
 import { BccApiError, type VerifyAccountEmailChangeErrorCode } from "@/lib/api/types";
-import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
+import {
+  isPasswordLongEnough,
+  PASSWORD_BREACHED_CODE,
+  PASSWORD_BREACHED_COPY,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_TOO_SHORT_COPY,
+} from "@/lib/auth/password-policy";
 import { endSession } from "@/lib/auth/session-boundary";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ConfirmEmailCard } from "@/components/settings/profile/ConfirmEmailCard";
@@ -125,16 +132,20 @@ function humanizePasswordError(err: BccApiError | Error, mode: ConfirmMode): str
   return humanizeError(err);
 }
 
-interface AccountSectionProps {
-  currentEmail: string;
-}
+/** Whatever the email card asks for now: "Set a password" sends a member without an email there. */
+const EMAIL_CARD_INPUT_ID = "account-email-input";
 
-export function AccountSection({ currentEmail }: AccountSectionProps) {
+export function AccountSection() {
+  // "" while it loads, when the read fails, and for an account without one.
+  const { data } = useMyAccountEmail();
+  const currentEmail = data?.email ?? "";
+  // Only the read's own null: a failed or older read counts as having one.
+  const noEmail = data !== undefined && data.email === null;
   return (
     <div className="flex flex-col gap-6">
-      <ConfirmEmailCard currentEmail={currentEmail} />
-      <ChangeEmailCard currentEmail={currentEmail} />
-      <ChangePasswordCard />
+      <ConfirmEmailCard currentEmail={currentEmail} confirmed={data?.email_confirmed} />
+      <ChangeEmailCard currentEmail={currentEmail} noEmail={noEmail} />
+      <ChangePasswordCard noEmail={noEmail} />
     </div>
   );
 }
@@ -143,22 +154,21 @@ export function AccountSection({ currentEmail }: AccountSectionProps) {
 // Email
 // ─────────────────────────────────────────────────────────────────────
 
-function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
+function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEmail: boolean }) {
   const uid = useId();
   const helpId = `${uid}-email-help`;
   const codeHelpId = `${uid}-email-code-help`;
-  const [email, setEmail] = useState(currentEmail);
-  // `currentEmail` is a server-component prop and does not update when the
-  // change succeeds, so it cannot serve as the baseline — comparing against
-  // it would leave the form permanently dirty after a successful save. This
-  // records what the server confirmed.
-  const [confirmedEmail, setConfirmedEmail] = useState(currentEmail);
+  // What the member typed; null until they do. So the account's address fills
+  // the field when it arrives, and never replaces typed text.
+  const [typed, setTyped] = useState<string | null>(null);
+  const email = typed ?? currentEmail;
   // The confirmation (current password, or a wallet signature for an
   // account with no password — F-253). A typed password is held for the
   // life of the form ONLY — React state, never storage — so "Resend code"
   // can repeat the PATCH, which re-verifies it; in wallet mode a resend
   // signs a fresh challenge. Cleared on a confirmed change and on Cancel.
   const confirm = useAccountConfirm("confirm_email_change");
+  const title = noEmail && confirm.mode === "wallet" ? "Add your email" : "Change email";
   // Step 1 (the address + password form) vs step 2 (code entry). Step 2
   // remembers the exact address the code was sent for, so a resend repeats
   // the same body even if the step-1 field is edited meanwhile.
@@ -239,8 +249,9 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
       setServerError(null);
       setCodeError(null);
       setNotice(null);
-      setEmail(outcome.email);
-      setConfirmedEmail(outcome.email);
+      // The hook has written the new address into the read behind
+      // `currentEmail`, so the untouched field shows it.
+      setTyped(null);
       setChangedTo(outcome.email);
       setSessionLost(!outcome.sessionRestored);
     },
@@ -263,7 +274,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
   });
 
   const busy = request.isPending || verify.isPending || confirm.signing;
-  const dirty = email.trim() !== confirmedEmail.trim();
+  const dirty = email.trim() !== currentEmail.trim();
   const canSubmit = dirty && email.trim() !== "" && confirm.ready && !busy;
   const canConfirm = code.length === CODE_LENGTH && !busy;
 
@@ -341,7 +352,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
     const minutes = Math.max(1, Math.round(step.expiresIn / 60));
     return (
       <section className="bcc-panel p-5">
-        <h3 className="bcc-stencil text-lg text-bcc-text">Change email</h3>
+        <h3 className="bcc-stencil text-lg text-bcc-text">{title}</h3>
         <p id={codeHelpId} className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
           We sent a code to {step.emailMasked}. Enter it to confirm the change.
           The code is valid for {minutes} minutes, and your email stays the same
@@ -361,6 +372,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
         >
           <Field label="Verification code">
             <input
+              id={EMAIL_CARD_INPUT_ID}
               value={code}
               onChange={(e) =>
                 setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, CODE_LENGTH))
@@ -420,7 +432,7 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
 
   return (
     <section className="bcc-panel p-5">
-      <h3 className="bcc-stencil text-lg text-bcc-text">Change email</h3>
+      <h3 className="bcc-stencil text-lg text-bcc-text">{title}</h3>
       <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
         {confirm.mode === "wallet" || confirm.mode === "no-wallet"
           ? "We'll need a signature from your wallet, then a code sent to the new address to confirm."
@@ -437,9 +449,10 @@ function ChangeEmailCard({ currentEmail }: { currentEmail: string }) {
       >
         <Field label="Email">
           <input
+            id={EMAIL_CARD_INPUT_ID}
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => setTyped(e.target.value)}
             disabled={busy}
             aria-describedby={helpId}
             required
@@ -544,7 +557,7 @@ function classifyVerifyError(err: BccApiError | Error): {
 // Password
 // ─────────────────────────────────────────────────────────────────────
 
-function ChangePasswordCard() {
+function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
   const uid = useId();
   const helpId = `${uid}-pw-help`;
   const lengthId = `${uid}-pw-length`;
@@ -553,6 +566,9 @@ function ChangePasswordCard() {
   // Current password, or (an account with no password, F-253) a wallet
   // signature — which is how a wallet-only member sets a first password.
   const confirm = useAccountConfirm("confirm_password_change");
+  // Every password sign-in sends a code by email, so a first password would
+  // be of no use to a member who signs in by wallet and has no email yet.
+  const needsEmail = noEmail && confirm.mode === "wallet";
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -623,12 +639,12 @@ function ChangePasswordCard() {
     id: "account.password",
     label: "your password",
     isDirty:
-      confirm.password !== "" || newPassword !== "" || confirmPassword !== "",
+      !needsEmail && (confirm.password !== "" || newPassword !== "" || confirmPassword !== ""),
     isSaving: mutation.isPending || confirm.signing,
   });
 
   const matches = newPassword === confirmPassword;
-  const longEnough = newPassword.length >= 10;
+  const longEnough = isPasswordLongEnough(newPassword);
   const showLengthError = newPassword !== "" && !longEnough;
   const showMatchError = confirmPassword !== "" && !matches;
   const canSubmit =
@@ -674,6 +690,25 @@ function ChangePasswordCard() {
     );
   }
 
+  if (needsEmail) {
+    return (
+      <section className="bcc-panel p-5">
+        <h3 className="bcc-stencil text-lg text-bcc-text">Set a password</h3>
+        <p className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
+          You sign in with your wallet. To use a password too, first add your
+          email and confirm it: every password sign-in sends a code there.
+        </p>
+        <button
+          type="button"
+          onClick={() => document.getElementById(EMAIL_CARD_INPUT_ID)?.focus()}
+          className={`${BUTTON_ROLE.secondary} mt-4`}
+        >
+          Add your email
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section className="bcc-panel p-5">
       <h3 className="bcc-stencil text-lg text-bcc-text">
@@ -681,8 +716,8 @@ function ChangePasswordCard() {
       </h3>
       <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
         {settingFirst
-          ? "Your account has no password yet. Set one to sign in with your email too. At least 10 characters."
-          : "At least 10 characters. Every other signed-in device is signed out; this one stays signed in."}
+          ? `Your account has no password yet. Set one to sign in with your email too. At least ${PASSWORD_MIN_LENGTH} characters.`
+          : `At least ${PASSWORD_MIN_LENGTH} characters. Every other signed-in device is signed out; this one stays signed in.`}
       </p>
 
       <form
@@ -734,7 +769,7 @@ function ChangePasswordCard() {
               .join(" ")}
             aria-invalid={showLengthError || breached}
             autoComplete="new-password"
-            minLength={10}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             className={fieldClass}
           />
@@ -748,7 +783,7 @@ function ChangePasswordCard() {
             aria-describedby={showMatchError ? matchId : undefined}
             aria-invalid={showMatchError}
             autoComplete="new-password"
-            minLength={10}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             className={fieldClass}
           />
@@ -756,7 +791,7 @@ function ChangePasswordCard() {
 
         {showLengthError && (
           <p id={lengthId} className="bcc-mono text-[10px] text-bcc-text-error">
-            Password must be at least 10 characters.
+            {PASSWORD_TOO_SHORT_COPY}
           </p>
         )}
         {breached && (

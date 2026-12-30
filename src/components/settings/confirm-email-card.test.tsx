@@ -1,7 +1,7 @@
 /**
  * "Confirm your email" (Settings → Account).
  *
- * Shown only for `recovery.email_confirmed === false`. The code step is
+ * Shown only when the address read says `email_confirmed: false`. The code step is
  * inline: the code goes out through the resend route, is checked by the
  * verify route, and the replacement bearer that comes back is swapped into
  * the session — no trip to /verify-email, which would sign the member in
@@ -14,28 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as AuthEndpointsModule from "@/lib/api/auth-endpoints";
 import type * as SessionBoundaryModule from "@/lib/auth/session-boundary";
-import type * as WalletsModule from "@/hooks/useWallets";
 
-let emailConfirmed: boolean | null | undefined = false;
-let walletsLoaded = true;
-const refetch = vi.fn();
-vi.mock("@/hooks/useWallets", async (importOriginal) => ({
-  ...(await importOriginal<typeof WalletsModule>()),
-  useMyWallets: () => ({
-    data: walletsLoaded
-      ? {
-          items: [],
-          recovery: {
-            has_recovery_email: false,
-            verified_wallet_count: 0,
-            ...(emailConfirmed !== undefined ? { email_confirmed: emailConfirmed } : {}),
-          },
-        }
-      : undefined,
-    isLoading: !walletsLoaded,
-    refetch,
-  }),
-}));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
 const resendVerification = vi.fn();
@@ -60,6 +39,7 @@ vi.mock("@/lib/auth/session-boundary", async (importOriginal) => ({
 }));
 
 import { ConfirmEmailCard } from "@/components/settings/profile/ConfirmEmailCard";
+import { ACCOUNT_EMAIL_QUERY_KEY } from "@/hooks/useAccount";
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 import { BccApiError } from "@/lib/api/types";
 
@@ -75,14 +55,18 @@ const VERIFIED = {
 const apiError = (code: string, status: number) =>
   new BccApiError(code, "RAW SERVER DETAIL", status, null);
 
-function mount(email = EMAIL) {
+function mount(
+  { email = EMAIL, confirmed }: { email?: string; confirmed: boolean | null | undefined } = {
+    confirmed: false,
+  },
+) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const invalidate = vi.spyOn(qc, "invalidateQueries");
   const view = render(
     <QueryClientProvider client={qc}>
-      <ConfirmEmailCard currentEmail={email} />
+      <ConfirmEmailCard currentEmail={email} confirmed={confirmed} />
     </QueryClientProvider>,
   );
   return { invalidate, view };
@@ -98,8 +82,6 @@ function enterCode(code: string) {
 }
 
 beforeEach(() => {
-  emailConfirmed = false;
-  walletsLoaded = true;
   resendVerification.mockResolvedValue(undefined);
   verifyEmail.mockResolvedValue(VERIFIED);
   updateSessionBearer.mockResolvedValue(true);
@@ -114,21 +96,14 @@ describe("when the card shows", () => {
   it.each([
     ["confirmed (true)", true],
     ["nothing to confirm (null)", null],
-    ["an older server (no field)", undefined],
+    ["a read that has not answered (undefined)", undefined],
   ] as const)("renders nothing for %s", (_label, value) => {
-    emailConfirmed = value;
-    const { view } = mount();
-    expect(view.container).toBeEmptyDOMElement();
-  });
-
-  it("renders nothing while the wallets read has not answered", () => {
-    walletsLoaded = false;
-    const { view } = mount();
+    const { view } = mount({ confirmed: value });
     expect(view.container).toBeEmptyDOMElement();
   });
 
   it("renders nothing without an address, even when the field says false", () => {
-    const { view } = mount("");
+    const { view } = mount({ email: "", confirmed: false });
     expect(view.container).toBeEmptyDOMElement();
   });
 
@@ -175,7 +150,7 @@ describe("sending the code", () => {
 });
 
 describe("confirming", () => {
-  it("verifies the address and code, swaps the bearer, then refreshes the wallets read", async () => {
+  it("verifies the address and code, swaps the bearer, then refreshes the address and wallets reads", async () => {
     const { invalidate } = mount();
     await openCodeStep();
     enterCode("123456");
@@ -189,6 +164,7 @@ describe("confirming", () => {
       token: "replacement-bearer-jwt",
       expiresIn: 604800,
     });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ACCOUNT_EMAIL_QUERY_KEY });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: MY_WALLETS_QUERY_KEY });
     // The write happened first, so the refetch carries the new bearer.
     expect(updateSessionBearer.mock.invocationCallOrder[0]).toBeLessThan(
@@ -203,11 +179,10 @@ describe("confirming", () => {
     enterCode("123456");
     fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
     await screen.findByText(/Your email is confirmed\./);
-    emailConfirmed = true;
     act(() => {
       view.rerender(
         <QueryClientProvider client={new QueryClient()}>
-          <ConfirmEmailCard currentEmail={EMAIL} />
+          <ConfirmEmailCard currentEmail={EMAIL} confirmed />
         </QueryClientProvider>,
       );
     });
@@ -252,12 +227,13 @@ describe("confirming", () => {
 
   it("an address that is already confirmed says so and asks for a fresh read", async () => {
     verifyEmail.mockRejectedValue(apiError("bcc_already_verified", 409));
-    mount();
+    const { invalidate } = mount();
     await openCodeStep();
     enterCode("123456");
     fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
     await screen.findByText("This email is already confirmed.");
-    expect(refetch).toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ACCOUNT_EMAIL_QUERY_KEY });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: MY_WALLETS_QUERY_KEY });
     expect(updateSessionBearer).not.toHaveBeenCalled();
   });
 });

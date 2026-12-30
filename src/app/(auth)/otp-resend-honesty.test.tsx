@@ -19,6 +19,7 @@ import {
   clearPendingVerificationEmail,
   stashPendingVerificationEmail,
 } from "@/lib/auth/pending-verification-email";
+import { clearChallengeToken, stashChallengeToken } from "@/lib/auth/two-factor-challenge";
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
@@ -26,11 +27,12 @@ vi.mock("@/lib/env", () => ({
 
 const resendVerification = vi.fn();
 const resend2faCode = vi.fn();
+const verify2fa = vi.fn();
 vi.mock("@/lib/api/auth-endpoints", () => ({
   resendVerification: (...a: unknown[]) => resendVerification(...a),
   resend2faCode: (...a: unknown[]) => resend2faCode(...a),
   verifyEmail: vi.fn(),
-  verify2fa: vi.fn(),
+  verify2fa: (...a: unknown[]) => verify2fa(...a),
 }));
 
 vi.mock("next-auth/react", () => ({ signIn: vi.fn() }));
@@ -67,6 +69,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   clearPendingVerificationEmail();
+  clearChallengeToken();
 });
 
 // ─────────────────────────────────────────────────────────────────────
@@ -282,22 +285,33 @@ describe("two-factor resend", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────
-// Wrong code vs expired code — the backend distinguishes them here.
+// A refused code vs a sign-in that is over: two answers, two outcomes.
 // ─────────────────────────────────────────────────────────────────────
 
-describe("two-factor wrong-code copy", () => {
-  it("stops hedging 'or expired' on a code the challenge still accepts", async () => {
-    const src = (await import("node:fs")).readFileSync(
-      (await import("node:path")).resolve(
-        process.cwd(),
-        "src/app/(auth)/login/two-factor/page.tsx",
-      ),
-      "utf-8",
+describe("two-factor refused code", () => {
+  async function confirmWith(refusal: string) {
+    stashChallengeToken("challenge");
+    verify2fa.mockRejectedValueOnce(new BccApiError(refusal, "RAW_LEAK", 401, null));
+    render(<TwoFactorPage />);
+    fireEvent.change(await screen.findByLabelText("Verification code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm sign-in" }));
+    await waitFor(() => expect(verify2fa).toHaveBeenCalledWith("challenge", "123456"));
+  }
+
+  // The code lasts five minutes, the sign-in longer, and the server has one
+  // answer for a wrong code and an expired one.
+  it("names both reasons and the button that helps, which is there", async () => {
+    await confirmWith("bcc_invalid_2fa_code");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That code is wrong or has expired. Try again, or press Resend code.",
     );
-    const line = /bcc_invalid_2fa_code:\s*"([^"]+)"/.exec(src)?.[1] ?? "";
-    expect(line).not.toMatch(/expired/i);
-    expect(line).toMatch(/doesn't match|does not match/i);
-    // Expiry keeps its own distinct message.
-    expect(src).toMatch(/bcc_invalid_2fa_token:\s*"[^"]*expired/i);
+    expect(screen.getByRole("button", { name: "Resend code" })).toBeEnabled();
+    expect(screen.getByLabelText("Verification code")).toBeInTheDocument();
+  });
+
+  it("a sign-in that is over goes to its own screen", async () => {
+    await confirmWith("bcc_invalid_2fa_token");
+    expect(await screen.findByText("Session expired")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resend code" })).toBeNull();
   });
 });

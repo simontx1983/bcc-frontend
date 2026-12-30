@@ -10,7 +10,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,12 +20,14 @@ import type * as ConfirmFlow from "@/lib/wallet/confirmFlow";
 const DECOY = "SERVER MESSAGE THAT MUST NEVER RENDER";
 
 const wallets = vi.hoisted(() => ({ data: undefined as unknown, isLoading: false }));
+const own = vi.hoisted(() => ({ data: undefined as { email: string | null; email_confirmed: boolean | null } | undefined }));
+const dirty = vi.hoisted(() => vi.fn());
 const sign = vi.hoisted(() => vi.fn());
 const emailMutate = vi.hoisted(() => vi.fn());
 const passwordMutate = vi.hoisted(() => vi.fn());
 const deleteMutate = vi.hoisted(() => vi.fn());
 const handlers = vi.hoisted(() => ({
-  email: {} as { onError?: (e: unknown) => void },
+  email: {} as { onError?: (e: unknown) => void; onSuccess?: (answer: unknown, body: unknown) => void },
   password: {} as { onError?: (e: unknown) => void },
   del: {} as { onError?: (e: unknown) => void },
 }));
@@ -33,7 +35,7 @@ const handlers = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
-vi.mock("@/hooks/useDirtyRegistration", () => ({ useDirtyRegistration: () => {} }));
+vi.mock("@/hooks/useDirtyRegistration", () => ({ useDirtyRegistration: (r: unknown) => dirty(r) }));
 vi.mock("@/hooks/useWallets", () => ({ MY_WALLETS_QUERY_KEY: ["me", "wallets"], useMyWallets: () => wallets }));
 vi.mock("@/lib/wallet/confirmFlow", async (orig) => ({
   ...(await orig<typeof ConfirmFlow>()),
@@ -41,7 +43,9 @@ vi.mock("@/lib/wallet/confirmFlow", async (orig) => ({
 }));
 const mutation = (mutate: unknown) => ({ mutate, isPending: false, reset: vi.fn() });
 vi.mock("@/hooks/useAccount", () => ({
-  useChangeAccountEmail: (o: { onError?: (e: unknown) => void }) => {
+  ACCOUNT_EMAIL_QUERY_KEY: ["me", "account-email"],
+  useMyAccountEmail: () => own,
+  useChangeAccountEmail: (o: typeof handlers.email) => {
     handlers.email = o;
     return mutation(emailMutate);
   },
@@ -105,6 +109,8 @@ beforeAll(() => {
   })) as unknown as typeof window.matchMedia;
 });
 beforeEach(() => {
+  own.data = { email: "a@x.io", email_confirmed: true };
+  dirty.mockReset();
   sign.mockReset().mockResolvedValue(SIGNED);
   emailMutate.mockReset();
   passwordMutate.mockReset();
@@ -123,7 +129,7 @@ describe("which confirmation each account gets", () => {
     ["field absent (older backend)", undefined],
   ])("%s → the current-password field, sent as current_password", (_l, hp) => {
     walletsWith(hp as boolean | null | undefined);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     expect(screen.getAllByLabelText(/current password/i)).toHaveLength(2);
 
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
@@ -135,7 +141,7 @@ describe("which confirmation each account gets", () => {
 
   it("has_password false → no password field; the email change signs with the wallet", async () => {
     walletsWith(false);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     expect(screen.queryByLabelText(/current password/i)).toBeNull();
     expect(screen.getAllByText(/Confirm with Cosmos Hub/).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Set a password" })).toBeInTheDocument();
@@ -150,7 +156,7 @@ describe("which confirmation each account gets", () => {
 
   it("has_password false with no verified wallet → a forgot-password pointer, nothing to submit", () => {
     walletsWith(false, []);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     const links = screen.getAllByRole("link", { name: "Set a password" });
     expect(links[0]).toHaveAttribute("href", "/forgot-password");
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
@@ -204,7 +210,7 @@ describe("which confirmation each account gets", () => {
 describe("wallet-path errors, by code", () => {
   async function failEmail(err: unknown) {
     walletsWith(false);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
     await waitFor(() => expect(emailMutate).toHaveBeenCalled());
@@ -251,7 +257,7 @@ describe("wallet-path errors, by code", () => {
 
   it("a suspended account says so in password mode too", async () => {
     walletsWith(true);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
     fireEvent.change(screen.getAllByLabelText(/current password/i)[0] as HTMLElement, { target: { value: "pw" } });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
@@ -272,7 +278,7 @@ describe("wallet-path errors, by code", () => {
   it("the wrong wallet account in the extension is caught before any request", async () => {
     walletsWith(false);
     sign.mockRejectedValue(new WrongWalletError(KEPLR.wallet_address));
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
     expect(await screen.findByText(/Switch it to cosmos…v7xu/)).toBeInTheDocument();
@@ -280,10 +286,47 @@ describe("wallet-path errors, by code", () => {
   });
 });
 
+describe("the length of a new password", () => {
+  const TOO_SHORT = "Password must be at least 8 characters.";
+  function fill(hasPassword: boolean, password: string) {
+    walletsWith(hasPassword);
+    render(<AccountSection />);
+    const field = screen.getByLabelText(/^new password$/i);
+    if (hasPassword) fireEvent.change(screen.getAllByLabelText(/current password/i)[1] as HTMLElement, { target: { value: "pw" } });
+    fireEvent.change(field, { target: { value: password } });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: password } });
+    return field;
+  }
+
+  it.each([
+    [true, "At least 8 characters. Every other signed-in device is signed out; this one stays signed in."],
+    [false, "Your account has no password yet. Set one to sign in with your email too. At least 8 characters."],
+  ])("the form says 8 characters (has a password: %s)", (hasPassword, sentence) => {
+    const field = fill(hasPassword, "");
+    expect(field).toHaveAccessibleDescription(sentence);
+    expect(field).toHaveAttribute("minLength", "8");
+    expect(screen.getByLabelText(/confirm new password/i)).toHaveAttribute("minLength", "8");
+  });
+
+  it.each(["8-chars!", "  8-chars!  "])("'%s' is long enough and sent as typed", (password) => {
+    fill(true, password);
+    expect(screen.queryByText(TOO_SHORT)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    expect(passwordMutate).toHaveBeenCalledWith({ current_password: "pw", password });
+  });
+
+  it.each(["7-chars", " 7-chars ", "          "])("'%s' is too short: spaces at the start and end don't count", (password) => {
+    const field = fill(true, password);
+    expect(field).toHaveAccessibleDescription(new RegExp(TOO_SHORT));
+    expect(field).toBeInvalid();
+    expect(screen.getByRole("button", { name: "Save password" })).toBeDisabled();
+  });
+});
+
 describe("set a password and delete, wallet path", () => {
   it("a wallet-only account sets its first password by signing (confirm_password_change)", async () => {
     walletsWith(false);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
     fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));
@@ -293,7 +336,7 @@ describe("set a password and delete, wallet path", () => {
 
   it("a 503 on the password change says the password wasn't changed, with a wallet too", async () => {
     walletsWith(false);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
     fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));
@@ -308,7 +351,7 @@ describe("set a password and delete, wallet path", () => {
     ["a wallet that can't confirm", new BccApiError("bcc_forbidden", DECOY, 403, null), /This wallet can't confirm this\./],
   ])("the password form names %s", async (_case, refusal, sentence) => {
     walletsWith(false);
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
     fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));
@@ -320,7 +363,7 @@ describe("set a password and delete, wallet path", () => {
   it("the password form names the account the wallet should be on, before any request", async () => {
     walletsWith(false);
     sign.mockRejectedValue(new WrongWalletError(KEPLR.wallet_address));
-    render(<AccountSection currentEmail="a@x.io" />);
+    render(<AccountSection />);
     fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
     fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));
@@ -337,5 +380,77 @@ describe("set a password and delete, wallet path", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete forever" }));
     await waitFor(() => expect(deleteMutate).toHaveBeenCalledWith({ ...SIGNED, confirm: "DELETE" }));
     expect(sign).toHaveBeenCalledWith("confirm_account_delete", expect.anything());
+  });
+});
+
+describe("a first password needs an email first", () => {
+  const NONE = { email: null, email_confirmed: null };
+  const SENTENCE =
+    "You sign in with your wallet. To use a password too, first add your email and confirm it: every password sign-in sends a code there.";
+  const addYourEmail = () => screen.getByRole("button", { name: "Add your email" });
+
+  it("a wallet member without an email is asked for it, and gets no password fields", () => {
+    walletsWith(false);
+    own.data = NONE;
+    render(<AccountSection />);
+    expect(screen.getByText(SENTENCE)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Set a password" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Add your email" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Change email" })).toBeNull();
+    expect(screen.queryByLabelText(/new password/i)).toBeNull();
+
+    fireEvent.click(addYourEmail());
+    expect(document.activeElement).toBe(emailField());
+  });
+
+  it("while a code is on its way, the button leads to the code", () => {
+    walletsWith(false);
+    own.data = NONE;
+    render(<AccountSection />);
+    act(() =>
+      handlers.email.onSuccess?.({ pending: true, email_masked: "b***@x.io", expires_in: 600 }, { email: "b@x.io" }),
+    );
+    expect(screen.getByRole("heading", { name: "Add your email" })).toBeInTheDocument();
+    fireEvent.click(addYourEmail());
+    expect(document.activeElement).toBe(screen.getByLabelText(/verification code/i));
+  });
+
+  it("the password fields come as soon as the address is there", () => {
+    walletsWith(false);
+    own.data = NONE;
+    const view = render(<AccountSection />);
+    own.data = { email: "b@x.io", email_confirmed: true };
+    view.rerender(<QueryClientProvider client={qc}><AccountSection /></QueryClientProvider>);
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+    expect(screen.getByLabelText(/^new password$/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Change email" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["has an address", false, [KEPLR], { email: "a@x.io", email_confirmed: true }],
+    ["has an address that waits for its code", false, [KEPLR], { email: "a@x.io", email_confirmed: false }],
+    ["has a password already", true, [KEPLR], NONE],
+    ["may have a password (not known)", null, [KEPLR], NONE],
+    ["has no wallet to sign in with", false, [], NONE],
+    ["gets no answer about the address", false, [KEPLR], undefined],
+  ])("a member who %s sees both boxes as they were", (_who, hasPassword, items, address) => {
+    walletsWith(hasPassword, items);
+    own.data = address;
+    render(<AccountSection />);
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+    expect(screen.getByRole("heading", { name: "Change email" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^new password$/i)).toBeInTheDocument();
+  });
+
+  it("a password typed before the answer came isn't held against leaving the page", () => {
+    walletsWith(false);
+    own.data = undefined;
+    const view = render(<AccountSection />);
+    fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "typed-early" } });
+    const last = () => dirty.mock.calls.map(([r]) => r as { id: string; isDirty: boolean }).filter((r) => r.id === "account.password").at(-1);
+    expect(last()?.isDirty).toBe(true);
+    own.data = NONE;
+    view.rerender(<QueryClientProvider client={qc}><AccountSection /></QueryClientProvider>);
+    expect(last()?.isDirty).toBe(false);
   });
 });
