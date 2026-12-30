@@ -19,7 +19,7 @@ const limited = (seconds?: number) =>
       ? null
       : {
           error: { code: "bcc_rate_limited", message: "RAW SERVER TEXT", status: 429, data: { retry_after_seconds: seconds } },
-          _meta: { version: "1", fetched_at: "2026-12-29T00:00:00Z" },
+          _meta: { version: "1" },
         },
   );
 

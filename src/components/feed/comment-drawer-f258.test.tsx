@@ -301,7 +301,7 @@ describe("M4: a failed comment or attachment is announced", () => {
       cb.onError?.(
         new BccApiError("bcc_rate_limited", "RAW SERVER TEXT", 429, {
           error: { code: "bcc_rate_limited", message: "RAW SERVER TEXT", status: 429, data: { retry_after_seconds: 240 } },
-          _meta: { version: "1", fetched_at: "2026-12-29T00:00:00Z" },
+          _meta: { version: "1" },
         }),
       ),
     );
