@@ -1,6 +1,7 @@
 /**
  * A GIF search that fails can be tried again, in the post composer and in the
- * comment box. Both said "Try again" with nothing to press.
+ * comment box. Both said "Try again" with nothing to press. And Enter in the
+ * search doesn't send the post or comment around it.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -67,5 +68,17 @@ describe.each([
     fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
     expect(await screen.findByText(/No GIFs match/)).toHaveTextContent("weld");
     expect(giphy.search.mock.calls.map(([words]) => words)).toEqual(["weld", "weld"]);
+  });
+
+  it("Enter in the search doesn't send what is being written", async () => {
+    giphy.trending.mockResolvedValue([gif]);
+    open();
+    // Its own scroll box: the room focus leaves for the page's bars is off here.
+    expect(await screen.findByRole("button", { name: "Hammer" })).toHaveClass("scroll-my-0");
+    const box = screen.getByRole("searchbox");
+    // False = the browser's own answer to the key, sending the form, is off.
+    expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(false);
+    // Any other key does what it always did.
+    expect(fireEvent.keyDown(box, { key: "w" })).toBe(true);
   });
 });
