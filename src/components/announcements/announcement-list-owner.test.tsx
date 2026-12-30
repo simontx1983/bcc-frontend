@@ -120,8 +120,11 @@ describe.each([
     expect(listOwnerAnnouncements).not.toHaveBeenCalled();
   });
 
-  it("a failed pin says so under its own row only, and the next try clears it", async () => {
-    setAnnouncementPin.mockRejectedValueOnce(new BccApiError("bcc_unavailable", "RAW", 503, null));
+  it.each([
+    ["the server is busy", "bcc_unavailable", 503],
+    ["another pin change is running", "bcc_conflict", 409],
+  ])("a failed pin says so under its own row only, and the next try clears it: %s", async (_why, code, status) => {
+    setAnnouncementPin.mockRejectedValueOnce(new BccApiError(code, "RAW", status, null));
     rows();
     fireEvent.click(await screen.findByTestId(`announcement-pin-${SECOND.id}`));
 

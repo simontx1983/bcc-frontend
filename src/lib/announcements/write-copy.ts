@@ -12,6 +12,10 @@ import { parseServerTime } from "@/lib/format";
 
 export type AnnouncementWrite = "save" | "publish" | "pin" | "archive";
 
+/** What to look at after a refused text. Only a box with a date field names the date. */
+export const CHECK_TEXT = "Check the title, summary and body.";
+export const CHECK_TEXT_AND_TIME = "Check the title, summary, body and publication time.";
+
 const FAILED: Record<AnnouncementWrite, string> = {
   save: "Couldn't save your changes. Try again in a moment.",
   publish: "Couldn't publish this announcement. Try again in a moment.",
@@ -32,13 +36,15 @@ const TAKEN_DOWN: Partial<Record<AnnouncementWrite, string>> = {
   pin: "A moderator hid this announcement, so it can't be pinned.",
 };
 
-export function announcementWriteFailure(write: AnnouncementWrite, error: unknown): string {
+export function announcementWriteFailure(write: AnnouncementWrite, error: unknown, checkWhat = CHECK_TEXT): string {
   const takenDown = TAKEN_DOWN[write];
   return humanizeCode(
     error,
     {
       ...REFUSED,
-      ...(write === "save" ? { bcc_invalid_request: "Check the title, summary, body and publication time." } : {}),
+      ...(write === "save" ? { bcc_invalid_request: checkWhat } : {}),
+      // Two presses at the same moment: the second one may work.
+      ...(write === "pin" ? { bcc_conflict: FAILED.pin } : {}),
       ...(takenDown !== undefined ? { bcc_announcement_moderation_hidden: takenDown } : {}),
     },
     FAILED[write],

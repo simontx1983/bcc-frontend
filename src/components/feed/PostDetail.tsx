@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ArticleHeading, ArticleReading } from "@/components/blog/ArticleReading";
 import {
+  AnnouncementBody,
   GifBody,
   PhotoBody,
   ReviewBody,
@@ -181,6 +182,10 @@ export function PostDetail({
       {isReview && <ReviewBody body={item.body} />}
 
       {isBlog && <ArticleReading item={item} />}
+
+      {/* An old link to the card's post page: the text and the discussion are
+          on the announcement's own page. */}
+      {item.post_kind === "announcement" && <AnnouncementBody item={item} />}
 
       {isPhoto && <PhotoBody item={item} />}
 

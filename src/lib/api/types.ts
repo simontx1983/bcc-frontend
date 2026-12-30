@@ -1447,7 +1447,8 @@ export interface HelpfulMarkResponse {
  *       Floor context  → { title, excerpt, full_text: null, author_handle, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
  *       Blog tab ctx   → { title, excerpt, full_text: string, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
  *       Article page   → as the blog tab, plus updated_at?; full_text is empty when the reader may only have the summary
- *     Frontend reads `full_text` to decide whether to render the full
+ *   - announcement → { title, summary, published_at }; `links.self` is its own page (§4.32.8)
+ *     For an article the frontend reads `full_text` to decide whether to render the full
  *     text (blog tab, article page) or the excerpt with a "Read article"
  *     link (Floor) — see §D6 / FeedItemNormalizer. The new
  *     post-PR-A fields (title, category, tags, chain_tags, disclosure,
