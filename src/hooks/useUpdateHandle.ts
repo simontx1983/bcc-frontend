@@ -15,14 +15,15 @@
  *     a handle. `sessionRefreshed` reports whether the echo carries the
  *     new handle, so the UI can be honest if it didn't;
  *   - user and profile queries are invalidated, and the route is refreshed
- *     so server-rendered owner state is recomputed.
+ *     so server-rendered owner state is recomputed. A click on a tab right
+ *     after the save does not lose that refresh.
  * A no-op (same handle) touches nothing.
  */
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
 
+import { useProfilePageRefresh } from "@/components/profile/profile-page-refresh";
 import { PROFILE_PREFS_QUERY_KEY } from "@/hooks/useProfilePrefs";
 import { updateHandle } from "@/lib/api/onboarding-endpoints";
 import type { BccApiError, HandleUpdateResponse } from "@/lib/api/types";
@@ -38,7 +39,7 @@ export interface HandleUpdateResult extends HandleUpdateResponse {
 export function useUpdateHandle() {
   const queryClient = useQueryClient();
   const { update } = useSession();
-  const router = useRouter();
+  const refreshPage = useProfilePageRefresh();
 
   return useMutation<HandleUpdateResult, BccApiError, string>({
     mutationFn: async (handle) => {
@@ -64,7 +65,7 @@ export function useUpdateHandle() {
       void queryClient.invalidateQueries({ queryKey: ["user-profile"] });
       // Carries handle_next_change_at (the cooldown the rename just armed).
       void queryClient.invalidateQueries({ queryKey: PROFILE_PREFS_QUERY_KEY });
-      router.refresh();
+      refreshPage();
     },
   });
 }

@@ -33,20 +33,22 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
 import { useDeletePostMutation } from "@/hooks/useDeletePost";
 import { useMenuButton } from "@/hooks/useMenuButton";
-import { humanizeCode } from "@/lib/api/errors";
+import { humanizeCode, retryAfterSeconds } from "@/lib/api/errors";
 import type { FeedItem } from "@/lib/api/types";
 import { deletingEndsDispute, DISPUTED_REVIEW_COPY } from "@/lib/copy/disputed-review";
 import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
+import { formatWaitDuration } from "@/lib/format";
 
 /** §γ — keyed on err.code, never err.message. */
 function humanizeDeletePostError(err: unknown): string {
+  const wait = retryAfterSeconds(err);
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in again to delete this post.",
       bcc_forbidden: "You can only delete your own posts.",
       bcc_not_found: "This post was already deleted.",
-      bcc_rate_limited: "Too fast — wait a moment and try again.",
+      bcc_rate_limited: `This post wasn't deleted. Try again in ${wait === null ? "a few minutes" : formatWaitDuration(wait)}.`,
     },
     "Couldn't delete this post. Try again.",
   );

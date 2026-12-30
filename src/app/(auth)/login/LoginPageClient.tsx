@@ -42,9 +42,10 @@ import { resendInLabel } from "@/lib/auth/code-copy";
 import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
 import { loginCaptchaChallenge, type LoginCaptchaChallenge } from "@/lib/auth/login-captcha";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
-import { safeCallbackPath } from "@/lib/auth/safe-callback";
+import { safeCallbackPath, safeCallbackPathOn } from "@/lib/auth/safe-callback";
 import { signInErrorCopy } from "@/lib/auth/sign-in-errors";
-import { writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
+import { signUpHref } from "@/lib/auth/sign-in-link";
+import { rememberInTab, rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { stashChallengeToken } from "@/lib/auth/two-factor-challenge";
 
 const ERROR_COPY: Record<string, string> = {
@@ -106,7 +107,14 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
   // Only ever follow a same-origin internal path — blocks open-redirect phishing.
-  const safeCallback = safeCallbackPath(callbackUrl);
+  // After a failed Google, X or GitHub sign-in NextAuth writes it as a full
+  // address on our origin, which the server doesn't know: only the link to
+  // sign-up is drawn there, and gets that page once the page runs.
+  const safeCallback = typeof window === "undefined"
+    ? safeCallbackPath(callbackUrl)
+    : safeCallbackPathOn(window.location.origin, callbackUrl);
+  const [signUpTarget, setSignUpTarget] = useState(() => safeCallbackPath(callbackUrl));
+  useEffect(() => setSignUpTarget(safeCallback), [safeCallback]);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -166,6 +174,11 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   /** Another way of signing in was started: the old reason goes, the form's own errors stay. */
   function clearProviderReason(): void {
     setError((shown) => (shown === providerReason ? null : shown));
+  }
+  /** With Google, X or GitHub, which may turn out to be a sign-up: that one keeps the page too. */
+  function startWithProvider(): void {
+    clearProviderReason();
+    rememberSignupReturnTo(safeCallback);
   }
 
   function targetAfterLogin(): Route {
@@ -265,6 +278,8 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
         focusAfterRender(ERROR_ID);
       }
       if (code === "bcc_email_not_verified") {
+        // Confirming the email signs them in, on another page.
+        if (safeCallback !== null) rememberInTab(safeCallback);
         // An address has something before its "@"; "@anvil" is a handle
         // (the resend endpoint ignores one leading "@").
         const typed = identifier.trim();
@@ -290,16 +305,17 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
         footer={
           <>
             New to BCC?{" "}
-            <Link href="/signup">Create an account</Link>
+            <Link href={signUpHref(signUpTarget)}>Create an account</Link>
           </>
         }
       >
         {/* SSO — returning login lands on the Floor; new SSO users still
-            reach onboarding via complete-profile's own redirect. */}
-        <SSOButton provider="google"  mode="login" callbackUrl={safeCallback ?? "/"} onStart={clearProviderReason} />
-        <SSOButton provider="twitter" mode="login" callbackUrl={safeCallback ?? "/"} onStart={clearProviderReason} />
+            reach onboarding via complete-profile's own redirect, and get to
+            the page they came from when it finishes. */}
+        <SSOButton provider="google"  mode="login" callbackUrl={safeCallback ?? "/"} onStart={startWithProvider} />
+        <SSOButton provider="twitter" mode="login" callbackUrl={safeCallback ?? "/"} onStart={startWithProvider} />
         {githubEnabled && (
-          <SSOButton provider="github" mode="login" callbackUrl={safeCallback ?? "/"} onStart={clearProviderReason} />
+          <SSOButton provider="github" mode="login" callbackUrl={safeCallback ?? "/"} onStart={startWithProvider} />
         )}
 
         <AuthDivider />

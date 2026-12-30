@@ -187,6 +187,13 @@ describe("leaving your primary Hall confirms in the app's dialog, not window.con
   });
 });
 
+it("no sentence says that a Hall changes your feed: the home feed doesn't ask which Halls you are in", () => {
+  render(wrap(controls(MEMBER)));
+  const hint = button("SET AS PRIMARY").getAttribute("title");
+  expect(hint).toBe("Make this your primary Hall. It shows on your card, and you get a notification when somebody posts here.");
+  expect(`${HALL_CONFIRM_COPY.leave.body} ${HALL_CONFIRM_COPY.clear.body}`).not.toMatch(/feed/i);
+});
+
 describe("clearing your primary Hall confirms first", () => {
   it("★ PRIMARY · CLEAR opens the dialog and sends nothing yet", () => {
     render(wrap(controls(PRIMARY)));

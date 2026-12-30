@@ -23,8 +23,8 @@
  * atomic primary-pointer cleanup (§E3 single-graph rule), but UX-wise
  * the viewer confirms first, so they know their primary designation is
  * also disappearing. Clearing the primary confirms too (F-317 M-gr4): it
- * drops the Hall from their card and their feed, and it sat one tap away
- * with nothing in between. Both use the shared ConfirmDialog (focus trap,
+ * drops the Hall from their card and ends its notifications, and it sat
+ * one tap away with nothing in between. Both use the shared ConfirmDialog (focus trap,
  * focus return, Escape), not the browser's native confirm.
  *
  * No cache surgery — the surrounding page is a server component. We
@@ -58,13 +58,13 @@ interface HallMembershipControlsProps {
 export const HALL_CONFIRM_COPY = {
   leave: {
     title: "Leave this Hall?",
-    body: "It's your primary Hall, so leaving also clears it from your card and your feed. You can join again any time.",
+    body: "It's your primary Hall, so leaving also takes it off your card. You can join again any time.",
     confirm: "LEAVE",
     cancel: "STAY",
   },
   clear: {
     title: "Clear your primary Hall?",
-    body: "It stops showing on your card and stops shaping your feed. You stay a member.",
+    body: "It stops showing on your card, and you stop getting notifications about new posts here. You stay a member.",
     confirm: "CLEAR",
     cancel: "KEEP IT",
   },
@@ -255,7 +255,7 @@ export function HallMembershipControls({
           tooltip={
             state.isPrimary
               ? "This is your primary Hall. Click to clear."
-              : "Set this as your primary Hall — it'll show on your card and bias your feed."
+              : "Make this your primary Hall. It shows on your card, and you get a notification when somebody posts here."
           }
           onClick={handleSetClear}
           pending={setPrimMut.isPending || clearMut.isPending}

@@ -45,7 +45,7 @@ export const REPUTATION_DEMO_COMBOS: readonly ReputationDemoCombo[] = [
     tierLabel: "Elite",
     borderColor: "var(--bcc-trust-proven)",
     caption:
-      "The highest trust band on the floor — backed by people who've actually worked with them, not a badge you can buy or rush. The Veteran tag underneath is just time served; the violet is the part others had to give them.",
+      "The highest trust tier on the floor. It takes support from several different members, and months rather than days. The Veteran tag underneath is a separate thing, earned over time by taking part and helping others. The violet is the part other members had to give them.",
     stokeCount: 412,
     commentCount: 58,
     shareCount: 21,
@@ -57,7 +57,7 @@ export const REPUTATION_DEMO_COMBOS: readonly ReputationDemoCombo[] = [
     tierLabel: "Trusted",
     borderColor: null,
     caption:
-      "New to the floor, but already vouched for by people with a track record of their own. Trust isn't locked to seniority — a newcomer can earn it fast if the work holds up.",
+      "New to the floor, but already vouched for by people with a track record of their own. Trust isn't locked to seniority. A newcomer can earn it when established members vouch for them.",
     stokeCount: 34,
     commentCount: 6,
     shareCount: 2,
@@ -69,7 +69,7 @@ export const REPUTATION_DEMO_COMBOS: readonly ReputationDemoCombo[] = [
     tierLabel: "Risky",
     borderColor: "var(--bcc-trust-risky)",
     caption:
-      "Rank and trust measure different things. Rank is time and activity — this member has plenty of both. Trust is what other people say about them, and recent disputes have pulled theirs down. Long-standing is not the same as reliable.",
+      "Rank and trust measure different things. Rank is earned by taking part and helping others over time, and this member has done plenty of both. Trust comes mainly from what other members say about them, and recent reviews have pulled theirs down. Long-standing is not the same as reliable.",
     stokeCount: 19,
     commentCount: 47,
     shareCount: 3,

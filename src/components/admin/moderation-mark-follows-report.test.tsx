@@ -26,6 +26,8 @@ const server = vi.hoisted(() => ({
   decided: [] as string[],
   /** What the server does to its list when a decision arrives. */
   onDecision: (() => {}) as (id: number) => void,
+  /** An answer to a decision waits for this. */
+  gate: Promise.resolve(),
   answerUndo: [] as Array<{ ok: () => void; refuse: (code: string) => void }>,
 }));
 
@@ -43,7 +45,7 @@ vi.mock("@/lib/api/admin-reports-endpoints", () => ({
   resolveAdminReport: (id: number, action: ModerationAction) => {
     server.decided.push(`${action} ${id}`);
     server.onDecision(id);
-    return Promise.resolve({
+    return server.gate.then(() => ({
       ok: true,
       report_id: id,
       action,
@@ -52,7 +54,7 @@ vi.mock("@/lib/api/admin-reports-endpoints", () => ({
         expires_at: new Date(Date.now() + UNDO_SECONDS * 1000).toISOString(),
         ttl_seconds: UNDO_SECONDS,
       },
-    });
+    }));
   },
   undoAdminReport: () =>
     new Promise((resolve, reject) => {
@@ -119,6 +121,20 @@ const takeOut = (...also: number[]) => (id: number) => {
   server.pages = server.pages.map((page) => page.filter((n) => n !== id && !also.includes(n)));
 };
 
+/** Answers to decisions wait until the returned function is called. */
+function holdAnswers(): () => void {
+  let open = () => {};
+  server.gate = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return () => open();
+}
+
+const chooseStatus = (label: string) =>
+  fireEvent.change(screen.getByRole("combobox", { name: /status/i }), {
+    target: { value: label.toLowerCase() },
+  });
+
 const marked = () =>
   screen
     .queryAllByRole("listitem")
@@ -134,6 +150,7 @@ beforeEach(() => {
   server.decided = [];
   server.answerUndo = [];
   server.onDecision = takeOut();
+  server.gate = Promise.resolve();
 });
 
 afterEach(() => {
@@ -208,6 +225,40 @@ describe("the marked report is gone because someone else dealt with it", () => {
     expect(marked()).toEqual([30]);
   });
 
+  it("J goes to the report below the gap, also when new ones arrived above in the meantime", async () => {
+    await openQueue([40, 30, 20, 10]);
+    await press("j");
+    await readAgain([40, 20, 10]);
+    await readAgain([60, 50, 40, 20, 10]);
+    expect(marked()).toEqual([]);
+    await press("j");
+    expect(marked()).toEqual([20]);
+  });
+
+  it("also when it had been chosen with J while the decision before it was on its way", async () => {
+    await openQueue([40, 30, 20, 10]);
+    const answer = holdAnswers();
+    await press("h");
+    await press("j");
+    expect(marked()).toEqual([30]);
+    answer();
+    await pass(1);
+    expect(marked()).toEqual([30]);
+
+    await readAgain([20, 10]);
+    expect(marked()).toEqual([]);
+    expect(server.decided).toEqual(["hide 40"]);
+  });
+
+  it("also when it had been decided here, and another report was chosen before it left", async () => {
+    await openQueue([40, 30, 20, 10]);
+    server.onDecision = () => {}; // the next list still holds it
+    await press("h");
+    await press("j");
+    await readAgain([20, 10]);
+    expect(marked()).toEqual([]);
+  });
+
   it("a list read once more in between changes nothing", async () => {
     await openQueue([30, 20, 10]);
     await press("j");
@@ -262,6 +313,32 @@ describe("after one's own decision", () => {
     await press("d");
     expect(marked()).toEqual([30]);
   });
+});
+
+it.each(["All", "Dismissed"])(
+  "under %s a decided report stays, so its later leaving marks nothing",
+  async (status) => {
+    server.hidden = new Set([20]);
+    server.onDecision = () => {};
+    await openQueue([20, 10]);
+    chooseStatus(status);
+    await pass(1);
+    await press("r");
+    expect(server.decided).toEqual(["restore 20"]);
+    expect(marked()).toEqual([20]);
+
+    await readAgain([40, 30]);
+    expect(marked()).toEqual([]);
+  },
+);
+
+it("under Resolved a restored report leaves, and the mark goes to the next one", async () => {
+  server.hidden = new Set([20]);
+  await openQueue([20, 10]);
+  chooseStatus("Resolved");
+  await pass(1);
+  await press("r");
+  expect(marked()).toEqual([10]);
 });
 
 it("another page starts on its first report", async () => {

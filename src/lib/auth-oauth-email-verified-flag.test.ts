@@ -19,10 +19,13 @@ const { authOptions, oauthBridgeEmail } = await import("@/lib/auth");
 const fetchMock = vi.fn();
 beforeEach(() => {
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue(
-    new Response(
-      JSON.stringify({ data: { status: "handle_required", provider_token: "pt", email: "" }, _meta: { version: "v1" } }),
-      { status: 200 },
+  // A new Response for every call: a body can be read only once.
+  fetchMock.mockImplementation(() =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({ data: { status: "handle_required", provider_token: "pt", email: "" }, _meta: { version: "v1" } }),
+        { status: 200 },
+      ),
     ),
   );
   vi.stubGlobal("fetch", fetchMock);
@@ -31,7 +34,6 @@ afterEach(() => vi.unstubAllGlobals());
 
 type Cb = (a: Record<string, unknown>) => Promise<unknown>;
 const signIn = () => authOptions.callbacks?.signIn as unknown as Cb;
-const jwt = () => authOptions.callbacks?.jwt as unknown as Cb;
 const sent = () => {
   const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
   return { raw: String(init.body), headers: init.headers as Record<string, string> };
@@ -57,12 +59,11 @@ describe("the provider's own name for the person", () => {
     profile: { email: "me@example.com", email_verified: true, name: "Given Family" },
   });
 
-  it.each(["google", "twitter", "github"])("%s: neither callback sends it", async (provider) => {
+  it.each(["google", "twitter", "github"])("%s: not sent", async (provider) => {
     await signIn()(signedInWith(provider));
-    await jwt()({ token: {}, ...signedInWith(provider) });
 
     const bodies = fetchMock.mock.calls.map(([, init]) => String((init as RequestInit).body));
-    expect(bodies).toHaveLength(2);
+    expect(bodies).toHaveLength(1);
     for (const body of bodies) {
       const sentBody = JSON.parse(body) as { provider_id?: unknown };
       expect(sentBody.provider_id).toBe("p-1");
@@ -72,7 +73,7 @@ describe("the provider's own name for the person", () => {
   });
 });
 
-describe("the bridge body sent by the callbacks", () => {
+describe("the bridge body sent by the signIn callback", () => {
   const verifiedGoogle = {
     account: { type: "oauth", provider: "google", providerAccountId: "g-1" },
     user: { email: "me@example.com", name: "Me" },
@@ -86,15 +87,8 @@ describe("the bridge body sent by the callbacks", () => {
     expect(body.email_verified).toBe(true);
   });
 
-  it("jwt: a verified Google email is sent with email_verified: true", async () => {
-    await jwt()({ token: {}, ...verifiedGoogle });
-    const body = JSON.parse(sent().raw) as { email?: unknown; email_verified?: unknown };
-    expect(body.email).toBe("me@example.com");
-    expect(body.email_verified).toBe(true);
-  });
-
-  it("jwt: an unverified Google email is sent empty, with no email_verified key", async () => {
-    await jwt()({ ...verifiedGoogle, token: {}, profile: { email: "me@example.com", email_verified: false } });
+  it("signIn: an unverified Google email is sent empty, with no email_verified key", async () => {
+    await signIn()({ ...verifiedGoogle, profile: { email: "me@example.com", email_verified: false } });
     const body = JSON.parse(sent().raw) as { email?: unknown; email_verified?: unknown };
     expect(body.email).toBe("");
     expect("email_verified" in body).toBe(false);
