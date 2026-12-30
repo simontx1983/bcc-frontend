@@ -33,6 +33,7 @@ import {
   useUpdateHolderGroupPreferences,
 } from "@/hooks/useHolderGroups";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { GroupActionButton } from "@/components/groups/GroupActionButton";
 import { HolderLeaveConfirm } from "@/components/groups/HolderLeaveConfirm";
@@ -147,8 +148,8 @@ function AutoJoinPreference() {
   const updateMutation = useUpdateHolderGroupPreferences();
   const [reconciledHint, setReconciledHint] = useState<string | null>(null);
 
-  const value = prefsQuery.data?.auto_join ?? false;
-  const pending = prefsQuery.isPending || updateMutation.isPending;
+  // undefined until it was read: "OFF" would be a guess.
+  const value = prefsQuery.data?.auto_join;
 
   const handleToggle = (next: boolean) => {
     setReconciledHint(null);
@@ -175,20 +176,35 @@ function AutoJoinPreference() {
         title="Join eligible communities automatically"
         blurb="When on, we add you to any community whose NFT you hold. We check once a day, and right away when you turn it on."
       />
-      <div className="bcc-panel mt-4 flex items-center justify-between gap-4 px-5 py-4">
-        <div className="min-w-0">
-          <p className="bcc-stencil text-bcc-text">Auto-join is {value ? "ON" : "OFF"}</p>
-          <p className="bcc-mono mt-1 text-[11px] text-bcc-text-secondary">
-            Default is OFF — we suggest, you decide.
-          </p>
+      {value !== undefined ? (
+        <div className="bcc-panel mt-4 flex items-center justify-between gap-4 px-5 py-4">
+          <div className="min-w-0">
+            <p className="bcc-stencil text-bcc-text">Auto-join is {value ? "ON" : "OFF"}</p>
+            <p className="bcc-mono mt-1 text-[11px] text-bcc-text-secondary">
+              Default is OFF — we suggest, you decide.
+            </p>
+          </div>
+          <ToggleSwitch
+            label="Auto-join eligible communities"
+            value={value}
+            pending={updateMutation.isPending}
+            onChange={handleToggle}
+          />
         </div>
-        <ToggleSwitch
-          label="Auto-join eligible communities"
-          value={value}
-          pending={pending}
-          onChange={handleToggle}
-        />
-      </div>
+      ) : prefsQuery.isError ? (
+        <div className="bcc-panel mt-4 px-5 py-4">
+          <LoadFailure
+            message={humanizeCode(
+              prefsQuery.error,
+              { bcc_rate_limited: "Loading too fast — give it a moment and try again." },
+              "Couldn't load this preference. Try again in a moment.",
+            )}
+            onRetry={() => void prefsQuery.refetch()}
+          />
+        </div>
+      ) : (
+        <Skeleton className="mt-4 h-20" />
+      )}
 
       {reconciledHint !== null && (
         <p

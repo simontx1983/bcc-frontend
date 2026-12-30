@@ -152,7 +152,7 @@ export function publicDisplayNameOrEmpty(name: string | null | undefined): strin
 export const PRESENTATION_NAME_MAX = 32;
 
 /** Characters as a reader counts them, so a cut never splits an emoji or a flag. */
-function graphemes(text: string): string[] {
+export function graphemes(text: string): string[] {
   if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
     return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment);
   }

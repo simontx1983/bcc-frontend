@@ -11,6 +11,12 @@
  * the matching entry in `fields[]` rather than invalidating, so the form
  * stays editable without a refetch flicker.
  *
+ * What the merge can't do is count: `stats` ("n / m fields filled") is the
+ * server's. So the list is also read again, in the background, once the last
+ * save under way has ended (`rereadAfterSaves`). Not earlier, and a save that
+ * starts stops a read under way: an answer from before that save would put
+ * the old value or visibility back.
+ *
  * ## Why each mutation merges ONE property and not the response object
  *
  * A row can save its value and its visibility at the same time — two
@@ -37,6 +43,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseMutationOptions,
   type UseQueryOptions,
 } from "@tanstack/react-query";
@@ -67,6 +74,20 @@ export function useProfileFields(
   });
 }
 
+const SAVE_KEY = [...PROFILE_FIELDS_QUERY_KEY, "save"] as const;
+
+/** Before a save: a read under way may answer from before it. */
+function stopReading(queryClient: QueryClient): Promise<void> {
+  return queryClient.cancelQueries({ queryKey: PROFILE_FIELDS_QUERY_KEY });
+}
+
+/** After a save: read the list again, unless another save is still under way. */
+function rereadAfterSaves(queryClient: QueryClient): void {
+  // The save that calls this still counts as under way.
+  if (queryClient.isMutating({ mutationKey: SAVE_KEY }) > 1) return;
+  void queryClient.invalidateQueries({ queryKey: PROFILE_FIELDS_QUERY_KEY });
+}
+
 interface ValueMutationVars {
   key: string;
   value: string | string[];
@@ -84,7 +105,12 @@ export function useUpdateProfileFieldValue(
   const { onSuccess: callerOnSuccess, ...rest } = options;
 
   return useMutation<ProfileField, BccApiError | Error, ValueMutationVars>({
-    mutationFn: ({ key, value }) => patchProfileFieldValue(key, value),
+    mutationKey: SAVE_KEY,
+    mutationFn: async ({ key, value }) => {
+      await stopReading(queryClient);
+      return patchProfileFieldValue(key, value);
+    },
+    onSettled: () => rereadAfterSaves(queryClient),
     onSuccess: (data) => {
       // `value` only. `data.visibility` is this request's own snapshot and
       // may predate a concurrent visibility save.
@@ -112,7 +138,12 @@ export function useUpdateProfileFieldVisibility(
   const { onSuccess: callerOnSuccess, ...rest } = options;
 
   return useMutation<ProfileField, BccApiError | Error, VisibilityMutationVars>({
-    mutationFn: ({ key, visibility }) => patchProfileFieldVisibility(key, visibility),
+    mutationKey: SAVE_KEY,
+    mutationFn: async ({ key, visibility }) => {
+      await stopReading(queryClient);
+      return patchProfileFieldVisibility(key, visibility);
+    },
+    onSettled: () => rereadAfterSaves(queryClient),
     onSuccess: (data) => {
       // `visibility` only — mirror of the value hook above.
       mergeFieldProperty(queryClient, data.key, "visibility", data.visibility);
