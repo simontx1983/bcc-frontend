@@ -644,6 +644,7 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
       { links: [{ href: "/explore/validators?chain=injective", text: "All Injective validators" }] },
       { links: [{ href: "/staking/injective", text: "Staking on Injective" }] },
     ],
+    onlyAtFullCommission: true,
   },
   {
     path: "/v/gate-earn-injective-hnzq2m",
@@ -812,6 +813,7 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
       { links: [{ href: "/explore/validators?chain=injective", text: "All Injective validators" }] },
       { links: [{ href: "/staking/injective", text: "Staking on Injective" }] },
     ],
+    onlyAtFullCommission: true,
   },
   {
     path: "/v/decentrio-labs-injective-8tqfs4",
