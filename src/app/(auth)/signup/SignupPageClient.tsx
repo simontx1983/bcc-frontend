@@ -26,6 +26,7 @@ import { WalletAuthButton } from "@/components/auth/WalletAuthButton";
 import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { captureAnalyticsEvent, noteSignupCompleted } from "@/lib/analytics/posthog";
 import { signup } from "@/lib/api/auth-endpoints";
+import { tryAgain } from "@/lib/api/errors";
 import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
 import {
@@ -40,11 +41,9 @@ import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-e
 import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
 
 const ERROR_COPY: Record<string, string> = {
-  bcc_invalid_request: "Email, password, and handle are all required.",
   bcc_invalid_handle:  "Handle must be 3–20 chars, lowercase letters, digits, or hyphens, with no leading, trailing, or consecutive hyphens.",
   bcc_handle_reserved: "That handle is reserved.",
   bcc_conflict:        "That handle or email is already taken.",
-  bcc_rate_limited:    "Too many signups from this network. Wait a minute.",
   bcc_internal_error:  "Server error. Try again.",
   bcc_unknown:         "Sign-up failed. Try again, or contact support if the issue persists.",
   // UI audit B-09: the request never reached the server.
@@ -64,6 +63,10 @@ function isMalformedEmail(input: HTMLInputElement): boolean {
   const domain = value.slice(value.lastIndexOf("@") + 1);
   return !domain.includes(".");
 }
+
+/** The email's own messages, on its field. */
+const EMAIL_INCOMPLETE_COPY = "Enter a full email address, like you@example.com.";
+const EMAIL_REFUSED_COPY = "We can't use that email address. Check it, or enter a different one.";
 
 /** Why the wallet button is held: shown above it, and read out on leaving the email field. */
 const WALLET_EMAIL_HOLD_COPY = "Fix the email above, or clear it, to sign up with a wallet.";
@@ -98,6 +101,8 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
   const [handle, setHandle]           = useState("");
   const [displayName, setDisplayName] = useState("");
   const [error, setError]             = useState<string | null>(null);
+  /** A refusal of the email alone, shown on its field. */
+  const [emailError, setEmailError] = useState<string | null>(null);
   /** A refusal of the password alone (F-294), shown on its field. */
   const [passwordError, setPasswordError] = useState<string | null>(null);
   /** The server's refusal of the handle alone, shown on its field (B-09). */
@@ -126,9 +131,16 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setEmailError(null);
     setPasswordError(null);
     setHandleError(null);
     setConflict(false);
+    // The browser accepts "you@example"; the server doesn't.
+    if (emailMalformed) {
+      setEmailError(EMAIL_INCOMPLETE_COPY);
+      focusAfterRender("email");
+      return;
+    }
     // The browser counts spaces at the start and end, the server doesn't.
     if (!isPasswordLongEnough(password)) {
       setPasswordError(PASSWORD_TOO_SHORT_COPY);
@@ -161,12 +173,20 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
       if (code === PASSWORD_BREACHED_CODE) {
         setPasswordError(PASSWORD_BREACHED_COPY);
         focusAfterRender("password");
+      } else if (code === "bcc_invalid_request") {
+        // The form has checked everything else this code can mean.
+        setEmailError(EMAIL_REFUSED_COPY);
+        focusAfterRender("email");
       } else if (HANDLE_CODES.has(code)) {
         setHandleError(ERROR_COPY[code] ?? null);
         focusAfterRender("handle");
       } else {
         // §γ — unmapped codes fall back to generic copy, never err.message.
-        setError(ERROR_COPY[code] ?? "Sign-up failed. Try again.");
+        setError(
+          code === "bcc_rate_limited"
+            ? `Too many sign-ups right now. ${tryAgain(err, "Try again")}.`
+            : (ERROR_COPY[code] ?? "Sign-up failed. Try again."),
+        );
         if (code === "bcc_conflict") {
           setConflict(true);
           focusAfterRender("email");
@@ -232,13 +252,19 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
               setEmail(e.target.value);
               setEmailMalformed(isMalformedEmail(e.target));
               setEmailAnnouncement("");
+              setEmailError(null);
               setConflict(false);
             }}
             onBlur={() => { setEmailAnnouncement(emailMalformed ? WALLET_EMAIL_HOLD_COPY : ""); }}
-            aria-invalid={conflict || undefined}
-            aria-describedby={conflict ? ERROR_ID : undefined}
+            aria-invalid={emailError !== null || conflict || undefined}
+            aria-describedby={emailError !== null ? "email-error" : conflict ? ERROR_ID : undefined}
             className="bcc-auth-input"
           />
+          {emailError !== null && (
+            <span id="email-error" role="alert" className="bcc-auth-hint bcc-auth-hint--error">
+              {emailError}
+            </span>
+          )}
           <span role="status" className="sr-only">{emailAnnouncement}</span>
         </div>
 
