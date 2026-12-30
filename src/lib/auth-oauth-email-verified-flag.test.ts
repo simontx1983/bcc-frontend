@@ -19,10 +19,13 @@ const { authOptions, oauthBridgeEmail } = await import("@/lib/auth");
 const fetchMock = vi.fn();
 beforeEach(() => {
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue(
-    new Response(
-      JSON.stringify({ data: { status: "handle_required", provider_token: "pt", email: "" }, _meta: { version: "v1" } }),
-      { status: 200 },
+  // A new Response for every call: a body can be read only once.
+  fetchMock.mockImplementation(() =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({ data: { status: "handle_required", provider_token: "pt", email: "" }, _meta: { version: "v1" } }),
+        { status: 200 },
+      ),
     ),
   );
   vi.stubGlobal("fetch", fetchMock);

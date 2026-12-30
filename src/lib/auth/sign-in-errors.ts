@@ -10,6 +10,14 @@
  * only ever picks one of these sentences and is never shown itself.
  */
 
+/**
+ * Our own two codes, sent to /auth-error by the `signIn` callback
+ * (lib/auth) when the account was never looked at. Fixed words, so nothing
+ * about the account or from the server's answer reaches the address bar.
+ */
+export const SIGN_IN_NO_ANSWER = "NoAnswer";
+export const SIGN_IN_TOO_MANY = "TooManySignIns";
+
 export interface SignInErrorCopy {
   heading: string;
   subheading: string;
@@ -24,6 +32,14 @@ const ERROR_COPY: ReadonlyMap<string, SignInErrorCopy> = new Map([
   ["AccessDenied", {
     heading: "Access denied",
     subheading: "We couldn't sign you in with that account. Please try again, or use a different sign-in method.",
+  }],
+  [SIGN_IN_NO_ANSWER, {
+    heading: "We couldn't sign you in just now",
+    subheading: "We couldn't reach BCC, so your account wasn't checked. Try again in a moment.",
+  }],
+  [SIGN_IN_TOO_MANY, {
+    heading: "Too many sign-ins just now",
+    subheading: "Wait a minute, then try again.",
   }],
   ["OAuthSignin", {
     heading: "Sign-in error",
