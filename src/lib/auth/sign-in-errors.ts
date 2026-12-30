@@ -34,11 +34,11 @@ const ERROR_COPY: ReadonlyMap<string, SignInErrorCopy> = new Map([
     subheading: "We couldn't sign you in with that account. Please try again, or use a different sign-in method.",
   }],
   [SIGN_IN_NO_ANSWER, {
-    heading: "We couldn't sign you in just now",
+    heading: "We couldn't sign you in",
     subheading: "We couldn't reach BCC, so your account wasn't checked. Try again in a moment.",
   }],
   [SIGN_IN_TOO_MANY, {
-    heading: "Too many sign-ins just now",
+    heading: "Too many sign-ins",
     subheading: "Wait a minute, then try again.",
   }],
   ["OAuthSignin", {

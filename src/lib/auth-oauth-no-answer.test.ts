@@ -107,11 +107,11 @@ describe("the server refused the account, or we can't tell", () => {
 describe("what the page then says", () => {
   it("names no account in either sentence", () => {
     expect(signInErrorCopy("NoAnswer")).toEqual({
-      heading: "We couldn't sign you in just now",
+      heading: "We couldn't sign you in",
       subheading: "We couldn't reach BCC, so your account wasn't checked. Try again in a moment.",
     });
     expect(signInErrorCopy("TooManySignIns")).toEqual({
-      heading: "Too many sign-ins just now",
+      heading: "Too many sign-ins",
       subheading: "Wait a minute, then try again.",
     });
   });
