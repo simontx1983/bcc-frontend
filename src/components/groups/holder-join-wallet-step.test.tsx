@@ -149,8 +149,9 @@ describe("joining an NFT collection's community (verify_on_join)", () => {
     calls.link.mockRejectedValue(new Error("cancelled"));
     show();
     press("CONNECT WALLET & JOIN");
-    await waitFor(() => expect(calls.link).toHaveBeenCalled());
-    await Promise.resolve();
+    // The cancel has arrived when it is said; a join would have started by then.
+    expect(await screen.findByRole("alert")).toHaveTextContent("link failed");
+    expect(calls.link).toHaveBeenCalledTimes(1);
     expect(calls.join).not.toHaveBeenCalled();
     expect(calls.refresh).not.toHaveBeenCalled();
   });
@@ -214,7 +215,7 @@ describe("joining an NFT collection's community (verify_on_join)", () => {
     await waitFor(() => expect(calls.refresh).toHaveBeenCalledTimes(1));
     expect(calls.link).toHaveBeenCalledExactlyOnceWith({ chainSlug: "cosmos", chainType: "cosmos" });
     expect(calls.join).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole("alert")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
   it("cancelling the second wallet keeps the answer and the way to try it", async () => {
@@ -224,10 +225,11 @@ describe("joining an NFT collection's community (verify_on_join)", () => {
     press("JOIN");
     await screen.findByRole("alert");
     press("CONNECT ANOTHER WALLET");
-    await waitFor(() => expect(calls.link).toHaveBeenCalled());
-    await Promise.resolve();
+    // Until the cancel arrives the button says "WAITING FOR WALLET…".
+    await waitFor(() => expect(buttons()).toEqual(["CONNECT ANOTHER WALLET"]));
+    expect(screen.getByText("link failed")).toBeInTheDocument();
+    expect(calls.link).toHaveBeenCalledTimes(1);
     expect(screen.getByText(NOT_FOUND)).toBeInTheDocument();
-    expect(buttons()).toEqual(["CONNECT ANOTHER WALLET"]);
   });
 
   it("a collection that asks for more than one says how many", async () => {
@@ -260,8 +262,8 @@ describe("joining an NFT collection's community (verify_on_join)", () => {
     const answer = await screen.findByRole("alert");
     expect(answer).toHaveTextContent("A moderator removed you from this community.");
     expect(screen.queryAllByRole("button")).toEqual([]);
-    // The pressed button is gone: the sentence takes its focus.
-    expect(answer).toHaveFocus();
+    // The pressed button is gone: the sentence takes its focus, a moment after it shows.
+    await waitFor(() => expect(answer).toHaveFocus());
   });
 
   it("a removal the page already knows is said without a button", () => {
@@ -329,7 +331,7 @@ describe("arriving from a card whose check found nothing (?wallet=another)", () 
     const button = pressAnother();
     const answer = await screen.findByRole("alert");
     if (where === "button") expect(button).toHaveFocus();
-    else expect(answer).toHaveFocus();
+    else await waitFor(() => expect(answer).toHaveFocus());
   });
 
   it("not twice: with no wallet on the chain there is only the first one to connect", () => {
