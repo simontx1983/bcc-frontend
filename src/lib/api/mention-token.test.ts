@@ -7,6 +7,7 @@ const SERVER_TOKEN_RE = /@peepso_user_([a-z]*\d+)(?:\(([^)]+)\))?/gi;
 
 describe("buildMentionToken", () => {
   it.each([
+    ["jane-doe_7", "jane-doe_7"],
     ["Jane Doe", "Jane Doe"],
     ["Jane (CEO) Doe", "Jane CEO Doe"],
     ["Jane(CEO)Doe", "Jane CEO Doe"],
@@ -17,8 +18,8 @@ describe("buildMentionToken", () => {
     ["()", "member-42"],
     [" ( ) ", "member-42"],
     ["", "member-42"],
-  ])("%j is read back whole, as %j", (displayName, name) => {
-    const text = `Thanks ${buildMentionToken(42, displayName)} and see you (soon).`;
+  ])("%j is read back whole, as %j", (handle, name) => {
+    const text = `Thanks ${buildMentionToken(42, handle)} and see you (soon).`;
 
     for (const pattern of [MENTION_TOKEN_RE, SERVER_TOKEN_RE]) {
       expect([...text.matchAll(pattern)].map((match) => [match[1], match[2]])).toEqual([["42", name]]);
