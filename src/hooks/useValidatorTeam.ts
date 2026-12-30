@@ -12,7 +12,8 @@
  * Writes (the member's own side): accept and decline an invite, leave a
  * team, and set the public-visibility choice. An accept refreshes the
  * invites, that page's team and "my teams"; a decline refreshes the
- * invites; leaving marks the team and "my teams" stale. A 409 or 404 on
+ * invites; leaving marks the team, "my teams" and
+ * the pages the member runs stale. A 409 or 404 on
  * an invite means it changed under the viewer, so the invites refresh then.
  *
  * Retry: a permission boundary, a route the server doesn't have yet and
@@ -57,6 +58,7 @@ import {
   leaveValidatorTeam,
   setValidatorTeamVisibility,
 } from "@/lib/api/validator-team-endpoints";
+import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
 
 const TEAM_ROOT = ["me", "validator-team"] as const;
 const MY_VALIDATOR_TEAMS_QUERY_KEY = ["me", "validator-teams"] as const;
@@ -164,7 +166,8 @@ export function useDeclineTeamInvite() {
 /**
  * Leave. The viewer is no longer on the team, so its read would now be
  * refused: the cached roster is dropped (never refetched) and "my teams"
- * refreshes; the screen says the viewer has left. A 409 means the team
+ * refreshes, and with it the list of pages the member runs, where a team
+ * seat is a row too; the screen says the viewer has left. A 409 means the team
  * changed, so it refreshes then.
  */
 export function useLeaveValidatorTeam(pageId: number) {
@@ -174,6 +177,7 @@ export function useLeaveValidatorTeam(pageId: number) {
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: teamPageKey(pageId) });
       void queryClient.invalidateQueries({ queryKey: MY_VALIDATOR_TEAMS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
     },
     onError: (err) => {
       if (isCode(err, "bcc_conflict") || isCommittedValidatorResult(err)) {
