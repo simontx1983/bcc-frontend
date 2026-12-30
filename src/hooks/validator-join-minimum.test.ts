@@ -38,7 +38,7 @@ describe("joinMinimum", () => {
     expect(joinMinimum(refusal({ reason_code: "not_eligible", min_stake_display: "" }))).toBeNull();
   });
 
-  it("is null on the cooldown refusal, which shares code and status", () => {
+  it("is null on a moderator's removal, which shares code and status", () => {
     expect(joinMinimum(refusal({ reason_code: "opt_out_active", min_stake_display: "5 ATOM" }))).toBeNull();
   });
 
@@ -75,9 +75,8 @@ describe("humanizeValidatorJoinError", () => {
     expect(copy).toBe("You don't delegate enough to this validator from a linked wallet.");
   });
 
-  it("still reads differently for the cooldown", () => {
+  it("names a moderator's removal, and nothing the member did", () => {
     const copy = humanizeValidatorJoinError(refusal({ reason_code: "opt_out_active" }));
-    expect(copy).toContain("rejoin");
-    expect(copy).not.toContain("delegate enough");
+    expect(copy).toBe("A moderator removed you from this community.");
   });
 });

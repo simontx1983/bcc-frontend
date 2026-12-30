@@ -42,7 +42,7 @@ export function memberTitle(member: MemberProfile): string {
 }
 
 export function memberDescription(member: MemberProfile): string {
-  const bio = oneLine(member.bio);
+  const bio = oneLine(member.bio ?? "");
   if (bio.length >= OWN_WORDS_MIN) return metaDescription(bio);
 
   const name = presentationTitle(member);

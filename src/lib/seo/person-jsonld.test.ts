@@ -38,6 +38,12 @@ describe("buildPersonGraph — shape", () => {
     expect(person["url"]).toBe(BASE.canonicalUrl);
   });
 
+  it("a bio the member keeps to themselves is left out, exactly like none", () => {
+    const hidden = buildPersonGraph({ ...BASE, bio: null });
+    expect(hidden).toEqual(buildPersonGraph({ ...BASE, bio: "" }));
+    expect(hidden["mainEntity"]).not.toHaveProperty("description");
+  });
+
   it("includes image only when present", () => {
     const without = buildPersonGraph(BASE)["mainEntity"] as Record<string, unknown>;
     expect(without).not.toHaveProperty("image");

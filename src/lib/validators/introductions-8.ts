@@ -779,12 +779,12 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "NO! Fee to 2025 💸 | melea.xyz",
     shortName: "melea.xyz",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2026-12-29",
     title: "melea.xyz: Cosmos Hub validator commission and rank",
     description: "The name of this validator still promises no fee, but Cosmos Hub no longer allows that. See since when, and how far its commission can go now.",
     paragraphs: [
       { text: "Don't go by the name of this validator. It says \"NO! Fee to 2025\", but on 28 December 2026 it took 5% of your rewards. That isn't a trick: Cosmos Hub itself set a minimum of 5% in March 2024, so no validator here can work for free anymore." },
-      { text: "melea says it has been running validators since 2017. Its page for ATOM is old, and one of the wallets it explains, Lunie, was around in the early days of Cosmos. The commission can go up to 50%, by one point a day at most. The website gives the address, ending in 6la9wc." },
+      { text: "melea says it has been running validators since 2017. The website in its name, melea.xyz, gives the address, ending in 6la9wc. The validator's record on the chain still names an older one, meleatrust.com. That web address was registered again in August 2026, and we can't tell who has it now. The commission can go up to 50%, by one point a day at most." },
     ],
     questions: [
       {

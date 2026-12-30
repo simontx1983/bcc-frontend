@@ -237,6 +237,43 @@ describe("wallet-path errors, by code", () => {
   });
 });
 
+describe("the length of a new password", () => {
+  const TOO_SHORT = "Password must be at least 8 characters.";
+  function fill(hasPassword: boolean, password: string) {
+    walletsWith(hasPassword);
+    render(<AccountSection currentEmail="a@x.io" />);
+    const field = screen.getByLabelText(/^new password$/i);
+    if (hasPassword) fireEvent.change(screen.getAllByLabelText(/current password/i)[1] as HTMLElement, { target: { value: "pw" } });
+    fireEvent.change(field, { target: { value: password } });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: password } });
+    return field;
+  }
+
+  it.each([
+    [true, "At least 8 characters. Every other signed-in device is signed out; this one stays signed in."],
+    [false, "Your account has no password yet. Set one to sign in with your email too. At least 8 characters."],
+  ])("the form says 8 characters (has a password: %s)", (hasPassword, sentence) => {
+    const field = fill(hasPassword, "");
+    expect(field).toHaveAccessibleDescription(sentence);
+    expect(field).toHaveAttribute("minLength", "8");
+    expect(screen.getByLabelText(/confirm new password/i)).toHaveAttribute("minLength", "8");
+  });
+
+  it.each(["8-chars!", "  8-chars!  "])("'%s' is long enough and sent as typed", (password) => {
+    fill(true, password);
+    expect(screen.queryByText(TOO_SHORT)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    expect(passwordMutate).toHaveBeenCalledWith({ current_password: "pw", password });
+  });
+
+  it.each(["7-chars", " 7-chars ", "          "])("'%s' is too short: spaces at the start and end don't count", (password) => {
+    const field = fill(true, password);
+    expect(field).toHaveAccessibleDescription(new RegExp(TOO_SHORT));
+    expect(field).toBeInvalid();
+    expect(screen.getByRole("button", { name: "Save password" })).toBeDisabled();
+  });
+});
+
 describe("set a password and delete, wallet path", () => {
   it("a wallet-only account sets its first password by signing (confirm_password_change)", async () => {
     walletsWith(false);

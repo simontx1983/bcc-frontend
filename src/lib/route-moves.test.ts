@@ -113,6 +113,11 @@ describe("Kujira Hall, now Rujira Hall", () => {
     expect(forward(to)).toBeNull();
   });
 
+  it("the bare address meets a row that can't add a slash", () => {
+    const first = ROUTE_MOVES.find((move) => getPathMatch(move.source)("/communities/kujira-hall") !== false);
+    expect(first?.destination).toBe(HALL);
+  });
+
   it("keeps what follows the address, and touches no other Hall", () => {
     expect(forward("/communities/kujira-hall", { utm: "x" })).toMatchObject({ pathname: HALL });
     expect(forward("/halls/akash-hall")).toMatchObject({ pathname: "/communities/akash-hall" });
