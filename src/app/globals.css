@@ -2540,7 +2540,7 @@
   font-family: var(--font-mono), monospace;
   font-size: 11px;
   letter-spacing: 0.03em;
-  color: var(--bcc-color-error, #f87171);
+  color: var(--bcc-text-error);
   text-align: center;
   padding: 8px 10px;
   border-radius: var(--bcc-radius-md);
@@ -2638,7 +2638,7 @@
   margin-top: 4px;
 }
 .bcc-auth-hint--error {
-  color: var(--bcc-error, #f87171);
+  color: var(--bcc-text-error);
 }
 
 /* Optional label suffix */
