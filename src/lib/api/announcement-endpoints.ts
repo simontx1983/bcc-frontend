@@ -20,12 +20,12 @@
 import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
 import { BccApiError } from "@/lib/api/types";
 import type {
-  Announcement,
   AnnouncementCommentsResponse,
   AnnouncementDetail,
   AnnouncementListResponse,
   AnnouncementListState,
   AnnouncementStatus,
+  AnnouncementWriteResult,
   OwnerAnnouncementListResponse,
   CreateAnnouncementCommentRequest,
   CreateAnnouncementRequest,
@@ -205,7 +205,7 @@ export async function getAnnouncementAsClient(
 export function createAnnouncement(
   pageId: number,
   request: CreateAnnouncementRequest,
-): Promise<AnnouncementDetail> {
+): Promise<AnnouncementWriteResult> {
   const body: {
     title: string;
     summary: string;
@@ -223,7 +223,7 @@ export function createAnnouncement(
   if (request.mode === "schedule" && request.publish_at !== undefined) {
     body.publish_at = request.publish_at;
   }
-  return bccFetchAsClient<AnnouncementDetail>(announcementsRoot(pageId), {
+  return bccFetchAsClient<AnnouncementWriteResult>(announcementsRoot(pageId), {
     method: "POST",
     body,
     onlyAsShownMember: true,
@@ -235,8 +235,8 @@ export async function updateAnnouncement(
   pageId: number,
   announcementId: string,
   request: UpdateAnnouncementRequest,
-): Promise<AnnouncementDetail> {
-  return bccFetchAsClient<AnnouncementDetail>(
+): Promise<AnnouncementWriteResult> {
+  return bccFetchAsClient<AnnouncementWriteResult>(
     `${announcementsRoot(pageId)}/${pathId(announcementId, "announcement")}`,
     { method: "PATCH", body: request, onlyAsShownMember: true },
   );
@@ -265,8 +265,8 @@ export async function updateAnnouncement(
 export async function publishAnnouncement(
   pageId: number,
   announcementId: string,
-): Promise<Announcement> {
-  return bccFetchAsClient<Announcement>(
+): Promise<AnnouncementWriteResult> {
+  return bccFetchAsClient<AnnouncementWriteResult>(
     `${announcementsRoot(pageId)}/${pathId(announcementId, "announcement")}/publish`,
     { method: "POST" },
   );
@@ -282,8 +282,8 @@ export async function publishAnnouncement(
 export async function archiveAnnouncement(
   pageId: number,
   announcementId: string,
-): Promise<AnnouncementDetail> {
-  return bccFetchAsClient<AnnouncementDetail>(
+): Promise<AnnouncementWriteResult> {
+  return bccFetchAsClient<AnnouncementWriteResult>(
     `${announcementsRoot(pageId)}/${pathId(announcementId, "announcement")}/archive`,
     { method: "POST" },
   );
@@ -315,8 +315,8 @@ export async function setAnnouncementPin(
   pageId: number,
   announcementId: string,
   pinned: boolean,
-): Promise<Announcement> {
-  return bccFetchAsClient<Announcement>(
+): Promise<AnnouncementWriteResult> {
+  return bccFetchAsClient<AnnouncementWriteResult>(
     // Both corrections apply: the BARE NUMERIC id from this branch, and
     // the direction-in-the-body from F1. Either alone still fails.
     `${announcementsRoot(pageId)}/${pathId(announcementId, "announcement")}/pin`,
