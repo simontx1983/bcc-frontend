@@ -10,6 +10,8 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { filledNotice } from "./pill-notice.testing";
+
 vi.mock("@/hooks/useWatch", () => ({
   useWatchMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useUnwatchMutation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -267,5 +269,54 @@ describe("card vouch-cast failure copy", () => {
       "title",
       "Couldn't update your vouch. Try again.",
     );
+  });
+
+  // "Try again" is untrue for these: the same press is refused again.
+  const refused = (code: string, status: number, data: Record<string, unknown> = {}) =>
+    new BccApiError(code, "RAW SERVER TEXT", status, { error: { code, message: "RAW SERVER TEXT", status, data }, _meta: {} } as never);
+
+  it.each(["project", "member"])("shows the server's own reason on a %s card, in the pill and under it", async (kind) => {
+    renderBar(validatorCard({ card_kind: kind, messaging: undefined }));
+    const reason = "Reach Neutral standing to vouch.";
+    act(() => castOptions.current?.onError?.(refused("bcc_attestation_ineligible", 403, { unlock_hint: reason })));
+    expect(vouchPill()).toHaveAttribute("title", reason);
+    expect(await filledNotice("alert")).toHaveTextContent(reason);
+  });
+
+  it("a standing the server couldn't check says so, and the pill isn't pressed", () => {
+    renderBar(validatorCard({ card_kind: "member", messaging: undefined }));
+    const reason = "Your standing could not be checked right now. Please try again.";
+    act(() => castOptions.current?.onError?.(refused("bcc_unavailable", 503, { unlock_hint: reason })));
+    expect(vouchPill()).toHaveAttribute("title", reason);
+    expect(screen.queryByText("Vouched")).toBeNull();
+    expect(screen.queryByRole("button", { name: /withdraw/i })).toBeNull();
+    cleanup();
+
+    renderBar(validatorCard({ card_kind: "member", messaging: undefined }));
+    act(() => castOptions.current?.onError?.(refused("bcc_unavailable", 503)));
+    expect(vouchPill()).toHaveAttribute("title", "Couldn't update your vouch. Try again.");
+  });
+
+  it.each([undefined, null, "", "  ", 7])("a refusal without a readable reason (%s) keeps the generic line", (hint) => {
+    renderBar(validatorCard({ card_kind: "member", messaging: undefined }));
+    act(() => castOptions.current?.onError?.(refused("bcc_attestation_ineligible", 403, { unlock_hint: hint })));
+    expect(vouchPill()).toHaveAttribute("title", "Couldn't update your vouch. Try again.");
+  });
+
+  it("reads a hint only from the refusal it belongs to", () => {
+    renderBar(validatorCard({ card_kind: "member", messaging: undefined }));
+    act(() => castOptions.current?.onError?.(refused("bcc_internal_error", 500, { unlock_hint: "not this one" })));
+    expect(vouchPill()).toHaveAttribute("title", "Couldn't update your vouch. Try again.");
+  });
+
+  it.each([
+    ["bcc_rate_limited", 429, "Too many actions just now. Wait a moment."],
+    ["bcc_attestation_self", 403, "You can't vouch for yourself."],
+    ["bcc_attestation_fraud_blocked", 403, "Your account is temporarily restricted from vouching."],
+    ["bcc_unauthorized", 401, "Sign in first."],
+  ])("%s says what is wrong", (code, status, copy) => {
+    renderBar(validatorCard({ card_kind: "member", messaging: undefined }));
+    act(() => castOptions.current?.onError?.(refused(code, status)));
+    expect(vouchPill()).toHaveAttribute("title", copy);
   });
 });
