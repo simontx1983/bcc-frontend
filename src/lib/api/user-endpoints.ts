@@ -25,11 +25,9 @@ import type { MemberProfile } from "@/lib/api/types";
  *
  * The server caches per-viewer for 30s (no-store when viewer == self).
  * Server renders call it per request; an anonymous read may be shared
- * through the Data Cache (`revalidate`). Two of them hand their read of
- * the signed-in viewer's OWN profile to the browser's React Query cache
- * under `userQueryKey` (`SeedUserQuery`): the feed, and the viewer's own
- * profile page. The header and side menu start from that copy instead of
- * reading it again, and `useUser` reads it through `getUserAsClient` below
+ * through the Data Cache (`revalidate`). The viewer's OWN profile page hands
+ * its read to the browser's React Query cache under `userQueryKey`
+ * (`SeedUserQuery`), and `useUser` reads it through `getUserAsClient` below
  * once that copy is stale.
  */
 export function getUser(

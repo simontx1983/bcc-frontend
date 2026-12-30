@@ -26,7 +26,7 @@ vi.mock("next/image", () => ({ default: () => null }));
 vi.mock("@/hooks/useNotifications", () => ({ useUnreadCount: () => ({ data: { unread_count: 0 } }) }));
 vi.mock("@/hooks/useUnreadMessageCount", () => ({ useUnreadMessageCount: () => 0 }));
 vi.mock("@/hooks/useOpenCaseCount", () => ({ useOpenCaseCount: () => null }));
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useViewerCard", () => ({ useViewerCard: () => null }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 vi.mock("@/components/messages/ConversationsPanel", () => ({ ConversationsPanel: () => null }));
 vi.mock("@/components/notifications/NotificationsPanel", () => ({ NotificationsPanel: () => null }));

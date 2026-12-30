@@ -8021,6 +8021,33 @@ export interface BadgesOpenThreadHint {
   posted_at: string;
 }
 
+/**
+ * The signed-in member's own card: the same object on GET /me/badges and
+ * GET /me/greeting, for the member themselves only (their real name, also
+ * when they hide it from others).
+ */
+export interface ViewerCard {
+  user_id: number;
+  handle: string;
+  display_name: string;
+  /** Absolute URL, or "" without a picture. */
+  avatar_url: string;
+  /** Null when it could not be read: never show a tier then. */
+  reputation_tier: ReputationTier | null;
+  reputation_tier_label: string | null;
+  /** Null when it could not be read. "New Member" before the first rank. */
+  rank_label: string | null;
+}
+
+/** GET /me/greeting: Home's own read. */
+export interface MeGreetingResponse {
+  /** Null when the server could not build it. */
+  me: ViewerCard | null;
+  /** As on the member's own `living`; null when it could not be read. */
+  today: MemberLiving["today"] | null;
+  comparison: MemberLiving["comparison"];
+}
+
 export interface BadgesResponse {
   messages_unread: number;
   notifications_unread: number;
@@ -8038,6 +8065,12 @@ export interface BadgesResponse {
    * Absent on a backend from before the field: treat as null.
    */
   celebration?: Celebration | null;
+  /**
+   * The viewer's own picture, name, tier and rank. Null when the server could
+   * not build it; absent on a backend from before the field. Read it through
+   * useViewerCard.
+   */
+  me?: ViewerCard | null;
   /** Server timestamp (ISO 8601 UTC). Useful for staleness debugging. */
   polled_at: string;
 }

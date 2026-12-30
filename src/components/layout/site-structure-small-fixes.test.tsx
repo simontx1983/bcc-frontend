@@ -29,7 +29,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => search.params,
 }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useViewerCard", () => ({ useViewerCard: () => null }));
 vi.mock("@/hooks/useOpenCaseCount", () => ({ useOpenCaseCount: () => null }));
 vi.mock("@/lib/auth/session-boundary", () => ({ endSession: vi.fn() }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));

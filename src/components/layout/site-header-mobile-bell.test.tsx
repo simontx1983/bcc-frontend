@@ -25,7 +25,7 @@ vi.mock("@/hooks/useNotifications", () => ({ useUnreadCount: () => ({ data: { un
 vi.mock("@/hooks/useUnreadMessageCount", () => ({ useUnreadMessageCount: () => 0 }));
 // MainOffcanvas / SiteHeader read the open-case count from /me/badges.
 vi.mock("@/hooks/useOpenCaseCount", () => ({ useOpenCaseCount: () => null }));
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useViewerCard", () => ({ useViewerCard: () => null }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 vi.mock("@/components/messages/ConversationsPanel", () => ({ ConversationsPanel: () => null }));
 vi.mock("@/components/notifications/NotificationsPanel", () => ({
