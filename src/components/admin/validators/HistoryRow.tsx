@@ -24,10 +24,9 @@ import type {
   ValidatorRelationshipHistoryItem,
   ValidatorRelationshipSnapshot,
 } from "@/lib/api/types";
+import { DELETED_ACCOUNT_COPY } from "@/lib/copy";
 import { formatAbsoluteDateTime } from "@/lib/format";
 
-/** The subject's account no longer exists (e.g. after `account_deleted`). */
-export const DELETED_ACCOUNT_COPY = "Deleted account";
 /** No person acted: the re-verify sweep, an expired step-up or invite, a wallet-proof supersede. */
 export const SYSTEM_ACTOR_COPY = "System";
 
