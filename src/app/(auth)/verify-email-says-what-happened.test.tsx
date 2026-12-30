@@ -271,6 +271,26 @@ describe("the code", () => {
     expect(button("Resend code")).toBeEnabled();
   });
 
+  it("the host refused the first try and the server the next: may be used up, not wrong", async () => {
+    await openForm();
+    await send("123456", api("bcc_invalid_response", 403));
+    expect(h.verifyEmail).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert").textContent).toBe("Couldn't reach BCC. Check your connection and try again.");
+    await send("123456", api("bcc_invalid_otp", 400));
+    expect(screen.getByRole("alert").textContent).toBe(MAYBE);
+  });
+
+  it("no second try of a code once the page is gone", async () => {
+    await openForm();
+    h.verifyEmail.mockRejectedValue(dropped());
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "123456" } });
+    fireEvent.click(button("Verify email")!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    cleanup();
+    await settle();
+    expect(h.verifyEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("another code after that is judged on its own", async () => {
     await openForm();
     await send("123456", dropped(), errorPage());

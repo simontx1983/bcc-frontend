@@ -326,11 +326,15 @@ function refusedSignIn(err: unknown): false | string {
   return false;
 }
 
+/** As long as the GitHub sign-in waits for GitHub (lib/auth/github-signin). */
+const OAUTH_ANSWER_TIMEOUT_MS = 8_000;
+
 /**
  * POST /auth/oauth — look up or provision a BCC user for an OAuth sign-in.
  * One try; `callBccOauth` above is what the callbacks use.
  *
- * Throws what `fetch` throws when the connection fails, else a BccApiError.
+ * Throws what `fetch` throws when the connection fails or the time is up
+ * (a DOMException, which `askOnceMore` doesn't try again), else a BccApiError.
  *
  * Called from the `signIn` and `jwt` callbacks. Returns AuthTokenResponse
  * for existing users or OAuthHandleRequiredResponse for new users.
@@ -368,10 +372,15 @@ async function askBccOauth(body: OauthBridgeBody): Promise<AuthTokenResponse | O
         "X-Bcc-Oauth-Signature": signature,
       },
       body: rawBody,
+      // A server that hangs must not keep the visitor until the host gives up.
+      signal: AbortSignal.timeout(OAUTH_ANSWER_TIMEOUT_MS),
     }
   );
 
-  const parsed = (await response.json().catch(() => null)) as
+  const parsed = (await response.json().catch((err: unknown) => {
+    if (err instanceof DOMException) throw err; // the time is up
+    return null;
+  })) as
     | ApiSuccess<AuthTokenResponse | OAuthHandleRequiredResponse>
     | { error?: { code?: string } }
     | null;

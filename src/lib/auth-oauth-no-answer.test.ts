@@ -63,6 +63,35 @@ describe("the account was never looked at", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ["before any answer", () => Promise.reject(new DOMException("timed out", "TimeoutError"))],
+    ["in the middle of the answer", () => Promise.resolve({
+      ok: true, status: 200, json: () => Promise.reject(new DOMException("timed out", "TimeoutError")),
+    })],
+  ])("the time is up %s: one try, then the page that says so", async (_l, answer) => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    fetchMock.mockImplementation(answer);
+    expect(await comeBack()).toBe("/auth-error?error=NoAnswer");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(8_000);
+    expect((fetchMock.mock.calls[0]?.[1] as RequestInit).signal).toBe(timeout.mock.results[0]?.value);
+    timeout.mockRestore();
+  });
+
+  it("the question that fetches the session is asked once more too", async () => {
+    fetchMock.mockImplementationOnce(dropped).mockImplementationOnce(member);
+    const jwt = authOptions.callbacks?.jwt as unknown as (a: Record<string, unknown>) => Promise<Record<string, unknown>>;
+    const outcome = jwt({
+      token: {},
+      account: { type: "oauth", provider: "google", providerAccountId: "p-secret-1" },
+      user: { email: "jo@example.com" },
+      profile: { email: "jo@example.com", email_verified: true },
+    });
+    await vi.runAllTimersAsync();
+    expect(await outcome).toMatchObject({ id: "7", handle: "jo", bccToken: "t" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("the second try signs a member in, and is signed anew", async () => {
     fetchMock.mockImplementationOnce(dropped).mockImplementationOnce(member);
     expect(await comeBack()).toBe(true);
