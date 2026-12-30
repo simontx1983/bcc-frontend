@@ -5,7 +5,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import type { Session } from "next-auth";
 import { SessionProvider } from "next-auth/react";
 import dynamic from "next/dynamic";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { AnalyticsConsentBanner } from "@/components/analytics/AnalyticsConsentBanner";
 import { AnalyticsPageview } from "@/components/analytics/AnalyticsPageview";
@@ -18,6 +18,7 @@ import { FingerprintReporter } from "@/components/system/FingerprintReporter";
 import { BadgesProvider } from "@/hooks/useBadges";
 import { retryTransientRead, transientRetryDelay } from "@/lib/api/errors";
 import { ArrivalWindowPending } from "@/lib/arrival-window";
+import { tidySignupReturnTo } from "@/lib/onboarding/return-to";
 
 // Code-split — the modal renders null for most sessions (only fires on
 // the post-auth eligible-communities activation moment), so its chunk
@@ -81,6 +82,8 @@ export function Providers({
   session: Session | null;
 }) {
   const [queryClient] = useState(createQueryClient);
+  const signedIn = session !== null;
+  useEffect(() => tidySignupReturnTo(signedIn), [signedIn]);
 
   return (
     <SessionProvider session={session}>

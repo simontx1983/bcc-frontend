@@ -67,6 +67,7 @@ vi.mock("@/hooks/useCompleteOnboarding", () => ({
 
 const { DopamineStep } = await import("@/components/onboarding/DopamineStep");
 const { BccApiError } = await import("@/lib/api/types");
+const { writeOnboardingReturnTo } = await import("@/lib/onboarding/return-to");
 const { __resetSessionIdentityForTests, noteEstablishedViewer } = await import(
   "@/lib/auth/session-identity"
 );
@@ -222,7 +223,7 @@ describe("success", () => {
   // #288 review (F-332): a wallet signup from /login keeps the deep link it
   // came from; the send-off uses it once, else the Floor.
   it("goes to the saved deep link when onboarding finishes", async () => {
-    window.sessionStorage.setItem("bcc:onboarding-return-to::4242", "/v/atlas?tab=reviews");
+    writeOnboardingReturnTo("/v/atlas?tab=reviews", "4242");
     renderSendOff();
     pending.shift()?.resolve({ completed: true, home_chain: null, rank_label: null });
     await waitFor(() => expect(replaceSpy).toHaveBeenCalledWith("/v/atlas?tab=reviews"), { timeout: 5000 });
@@ -230,7 +231,7 @@ describe("success", () => {
   });
 
   it("does not follow another member's saved deep link", async () => {
-    window.sessionStorage.setItem("bcc:onboarding-return-to::9999", "/v/atlas?tab=reviews");
+    writeOnboardingReturnTo("/v/atlas?tab=reviews", "9999");
     renderSendOff();
     pending.shift()?.resolve({ completed: true, home_chain: null, rank_label: null });
     await waitFor(() => expect(replaceSpy).toHaveBeenCalledWith("/"), { timeout: 5000 });
@@ -469,7 +470,7 @@ describe("a save that neither succeeds nor fails", () => {
   });
 
   it("whoever pressed Continue goes to the Floor, also when the save finishes in between", async () => {
-    window.sessionStorage.setItem("bcc:onboarding-return-to::4242", "/v/atlas?tab=reviews");
+    writeOnboardingReturnTo("/v/atlas?tab=reviews", "4242");
     renderSendOff();
     await wait(12_000);
     fireEvent.click(btn(/continue to the floor/i));
