@@ -258,16 +258,14 @@ function EligibleCommunitiesModalInner({
     onDismiss();
   };
 
-  // From `quiet` on, because `open` follows a moment after it. And by `open`,
-  // because the window stays, with its JOINED rows, when nothing is left to
-  // join and `quiet` ends.
-  useReportArrivalWindow(items.length > 0 && (quiet || open));
+  // It stays, with its JOINED rows, when nothing is left to join.
+  const onScreen = open && items.length > 0;
+  useReportArrivalWindow(onScreen);
 
   // ESC dismissal is handled by <Dialog> (onClose → handleDismiss), which
   // matches the click-outside / Skip path.
 
-  if (!open) return null;
-  if (items.length === 0) return null;
+  if (!onScreen) return null;
 
   return (
     <Dialog title="Communities you qualify for" onClose={handleDismiss} animateIn>
