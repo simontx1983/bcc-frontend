@@ -10,7 +10,8 @@
  * tinted by chain or kind any more.
  *
  * A mild saturation/contrast trim survives on the photo so portraits
- * read as ID shots rather than Instagram crops.
+ * read as ID shots rather than Instagram crops. A network's logo on its
+ * Hall keeps its own colours.
  *
  * Fallback: stencil initials in the monogram color when image_url is
  * null (server returns null for pages with no PeepSo photo and members
@@ -22,6 +23,8 @@ import Image from "next/image";
 
 import { useUploadPageAvatar, useDeletePageAvatar } from "@/hooks/usePageAvatar";
 import { FallbackImg } from "@/components/ui/FallbackImg";
+import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended } from "@/lib/api/errors";
+import { isHallLogo } from "@/lib/communities/hall-logos";
 import { isWpMediaUrl } from "@/lib/media";
 import type { Card } from "@/lib/api/types";
 
@@ -147,9 +150,18 @@ export function Crest({
   );
 
   // Inline error surface: under the circle when the upload OR remove
-  // mutation fails.
+  // mutation fails. A suspended account gets the sentence every form gives;
+  // it is wider than the circle, so it wraps.
+  const failure = pageDelete.error ?? pageUpload.error;
   const errorLine =
-    editable && (pageUpload.isError || pageDelete.isError) ? (
+    editable && isAccountSuspended(failure) ? (
+      <span
+        role="alert"
+        className="bcc-mono max-w-[22ch] text-center text-[11px] leading-snug text-bcc-text-error"
+      >
+        {ACCOUNT_SUSPENDED_COPY}
+      </span>
+    ) : editable && (pageUpload.isError || pageDelete.isError) ? (
       <span
         role="alert"
         className="bcc-mono whitespace-nowrap"
@@ -207,7 +219,7 @@ export function Crest({
               loading="lazy"
               decoding="async"
               className="h-full w-full object-cover"
-              style={{ filter: "saturate(0.92) contrast(1.02)" }}
+              style={isHallLogo(imageUrl) ? undefined : { filter: "saturate(0.92) contrast(1.02)" }}
               placeholder={
                 <span
                   className="bcc-stencil flex h-full w-full items-center justify-center"

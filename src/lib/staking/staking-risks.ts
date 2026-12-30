@@ -43,6 +43,7 @@ export const STAKING_RISKS: LongPage = {
   intro: [
     "Yes, on some chains. If your validator, the operator you stake with, breaks the rules there, the chain can take part of your stake. This is called slashing. On other chains, that can't happen to you today. But penalties aren't the only way to lose coins.",
   ],
+  introMore: [["New to staking? See ", { label: "what staking is and how it works", href: "/what-is-staking" }, "."]],
   sections: [
     {
       heading: "What each chain can take from you",
@@ -90,7 +91,7 @@ export const STAKING_RISKS: LongPage = {
           items: [
             [
               { strong: "Stake cuts:" },
-              " 131 of the 484 active validators had at least one on record. The largest was 0.1%. All 131 are on Akash, Cosmos Hub, Injective, Jackal and Juno.",
+              " 131 of the 484 active validators had at least one on record. The largest single cut was 0.1%, but cuts can add up. All 131 are on Akash, Cosmos Hub, Injective, Jackal and Juno.",
             ],
             [
               { strong: "Shut out for good:" },

@@ -31,6 +31,10 @@ const sessionState = vi.hoisted(() => ({
   status: "loading" as "loading" | "authenticated" | "unauthenticated",
 }));
 
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));

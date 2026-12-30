@@ -1,4 +1,4 @@
-/** The About page's Articles card: its words, and where "See all" goes. */
+/** The About tab's Articles card: its words, and where "See all" goes. */
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";

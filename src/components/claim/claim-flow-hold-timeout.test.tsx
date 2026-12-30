@@ -17,6 +17,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/env", () => ({
+  clientEnv: { BCC_API_URL: "https://wp.example" },
+  serverEnv: {},
+}));
+
 import type * as KeplrModule from "@/lib/wallet/keplr";
 
 const refresh = vi.fn();
@@ -237,6 +242,25 @@ describe("refusals a re-sign cannot fix", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Your account is suspended");
     expect(screen.queryByRole("button", { name: "USE A DIFFERENT WALLET" })).toBeNull();
     expect(screen.getByRole("button", { name: "CLOSE" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["linking the wallet", linkWallet],
+    ["claiming the page", claimPage],
+  ])("the server's refusal of a suspended account while %s is final", async (_step, call) => {
+    call.mockRejectedValue(
+      new BccApiError("bcc_forbidden", "x", 403, {
+        error: { code: "bcc_forbidden", message: "x", data: { reason_code: "account_suspended" } },
+      } as never),
+    );
+    fireEvent.click(await toSignStep());
+    await flush();
+    await flush();
+    expect(screen.getByRole("alert")).toHaveTextContent("Your account is suspended, so you can't do this.");
+    expect(screen.queryByRole("button", { name: /DIFFERENT WALLET|RETRY SIGNATURE/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "CLOSE" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it.each([

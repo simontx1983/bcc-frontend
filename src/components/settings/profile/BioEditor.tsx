@@ -32,13 +32,15 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { useProfilePageRefresh } from "@/components/profile/profile-page-refresh";
 import {
   SettingsSaveStatus,
   saveStatusFrom,
 } from "@/components/settings/SettingsSaveStatus";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import { useUpdateBio } from "@/hooks/useUpdateProfile";
-import { BccApiError, type MemberProfile } from "@/lib/api/types";
+import { humanizeCode } from "@/lib/api/errors";
+import type { BccApiError, MemberProfile } from "@/lib/api/types";
 import { CARD_BIO_HINT } from "@/lib/copy/card";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
@@ -50,7 +52,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
  */
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Your bio is too long. Shorten it and try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
   bcc_internal_error:  "Server error. Try again.",
 };
 
@@ -60,10 +62,7 @@ export function humanizeBioError(err: BccApiError | Error): string {
 }
 
 function humanizeError(err: BccApiError | Error): string {
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Couldn't save your bio. Try again.";
-  }
-  return "Couldn't save your bio. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Couldn't save your bio. Try again.");
 }
 
 export interface BioEditorProps {
@@ -82,6 +81,7 @@ export function BioEditor({ profile }: BioEditorProps) {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const refreshPage = useProfilePageRefresh();
   const searchParams = useSearchParams();
   const focusRequested = searchParams?.get("focus") === "bio";
   const focusHandled = useRef(false);
@@ -95,6 +95,9 @@ export function BioEditor({ profile }: BioEditorProps) {
       setSavedBio(data.bio);
       setDraft(data.bio);
       setServerError(null);
+      // About and a reopened editor read the profile the server rendered
+      // with the page, so have it rendered again.
+      refreshPage();
     },
     onError: (err: BccApiError | Error) => {
       // Draft and baseline both untouched, so the row stays dirty and the

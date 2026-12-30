@@ -1,7 +1,8 @@
+import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
 
 /**
  * Vitest config for the bcc-frontend test harness.
@@ -25,8 +26,18 @@ import { defineConfig } from "vitest/config";
  */
 Object.assign(process.env, { NODE_ENV: "test" });
 
+/** A picture file imported in code is an object in Next.js (`StaticImageData`), a plain address in Vite. */
+const nextStaticImage: Plugin = {
+  name: "next-static-image",
+  enforce: "pre",
+  load(id) {
+    if (!id.endsWith(".png")) return undefined;
+    return `export default ${JSON.stringify({ src: `/_next/static/media/${basename(id)}`, width: 256, height: 256 })}`;
+  },
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [nextStaticImage, react()],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

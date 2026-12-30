@@ -26,7 +26,9 @@ export const WHAT_IS_A_VALIDATOR: LongPage = {
   crumb: "What is a validator?",
   heading: "What is a validator in crypto?",
   intro: [
-    "A validator is an operator that helps run a blockchain. Its computers check transactions, and together with other validators it decides what goes on the record. When you stake, you put your coins behind one or more of them.",
+    "A validator is an operator that helps run a blockchain. Its computers check transactions, and together with other validators it decides what goes on the record. When you stake, you put your coins behind one or more of them. See ",
+    { label: "what staking is and how it works", href: "/what-is-staking" },
+    ".",
   ],
   sections: [
     {
