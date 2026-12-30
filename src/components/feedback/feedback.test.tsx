@@ -138,6 +138,41 @@ describe("what is sent", () => {
 });
 
 describe("the same message is not sent as two", () => {
+  it("sends one for two presses in the same instant, and can send again after a failure", async () => {
+    api.mockRejectedValueOnce(refusal("bcc_unavailable", 503));
+    openWindow();
+    pick(/^The good/);
+    type("Words");
+    const button = screen.getByRole("button", { name: /^Send/ });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await screen.findByRole("alert");
+    expect(api).toHaveBeenCalledTimes(1);
+    press();
+    await screen.findByText("We got your feedback.");
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(sent(1)["client_key"]).toBe(sent(0)["client_key"]);
+  });
+
+  it("the next member can send while the last member's message is still on its way", async () => {
+    api.mockReturnValueOnce(new Promise(() => {}));
+    const view = openWindow();
+    pick(/^The good/);
+    type("Mine");
+    press();
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(1));
+    viewer.scope = "8";
+    view.again();
+    await waitFor(() => expect(box()).toHaveValue(""));
+    pick(/^The bad/);
+    type("Theirs");
+    press();
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+    expect(sent(1)).toMatchObject({ kind: "bad", message: "Theirs" });
+  });
+
   it("keeps its key while nothing changes, also after closing, and takes a new one after a change", async () => {
     api.mockRejectedValue(refusal("bcc_unavailable", 503));
     const first = openWindow();

@@ -61,6 +61,9 @@ export function FeedbackForm({ intro, done, readPath, onSendingChange }: Feedbac
   const [showsSaved, setShowsSaved] = useState(false);
   const kindsRef = useRef<HTMLFieldSetElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  // `send.isPending` is as old as the last render, so two presses in the same
+  // instant both pass it; this stops the second one.
+  const inFlight = useRef(false);
   const id = useId();
 
   const send = useMutation({
@@ -68,6 +71,9 @@ export function FeedbackForm({ intro, done, readPath, onSendingChange }: Feedbac
     onSuccess: (_answer, sent) => {
       // They may have left the page and written something else since.
       if (readKeptFeedback(scope)?.clientKey === sent.client_key) keepFeedback(scope, null);
+    },
+    onSettled: () => {
+      inFlight.current = false;
     },
   });
   const { reset } = send;
@@ -82,6 +88,7 @@ export function FeedbackForm({ intro, done, readPath, onSendingChange }: Feedbac
     // Another account's text never stays in the form.
     setDraft(kept ?? EMPTY_FEEDBACK);
     setMissing(null);
+    inFlight.current = false;
     reset();
   }, [scope, reset]);
 
@@ -102,7 +109,7 @@ export function FeedbackForm({ intro, done, readPath, onSendingChange }: Feedbac
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (send.isPending) return;
+    if (send.isPending || inFlight.current) return;
     const { kind, mayMessage } = draft;
     const message = draft.message.trim();
     if (kind === null) {
@@ -117,6 +124,7 @@ export function FeedbackForm({ intro, done, readPath, onSendingChange }: Feedbac
     }
     const clientKey = draft.clientKey ?? crypto.randomUUID();
     store({ ...draft, clientKey });
+    inFlight.current = true;
     send.mutate({
       kind,
       message,
