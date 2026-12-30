@@ -272,7 +272,8 @@ export function Crest({
         {/* Owner upload affordance — covers the whole circle. Default
             state is invisible (pointer events stay enabled so the click
             target is still live); hover/focus reveals a scrim + UPDATE
-            label. A touch screen has no hover, so there it always shows. The hidden file input is anchored next to the button so
+            label. A touch screen has no hover, so there the label always
+            shows. The hidden file input is anchored next to the button so
             the picker opens from the crest itself, without a separate
             modal. Only a page's detail-header crest is an editor. */}
         {editable && (
@@ -300,8 +301,9 @@ export function Crest({
             {/* Hover/focus label — solid strip pinned to the BOTTOM of
                 the circle so the text always reads cleanly regardless of
                 what the avatar photo looks like. Default state is
-                invisible under a mouse; pointer-events on the button stay active so
-                the click target is the whole circle, not just the strip. */}
+                invisible under a mouse; pointer-events on the button stay
+                active so the click target is the whole circle, not just the
+                strip. */}
             <span
               aria-hidden
               className="absolute inset-x-0 bottom-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-disabled:opacity-100 [@media(hover:none)]:opacity-100"
