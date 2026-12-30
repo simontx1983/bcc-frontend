@@ -140,7 +140,7 @@ export function ForValidators() {
 
         {/* ── Hero ─────────────────────────────────────────────────── */}
         <h1 className={PAGE_HEADING_CLASS} style={PAGE_HEADING_STYLE}>
-          Your validator already has a page here.
+          Your validator probably already has a page here.
         </h1>
         <p className={`mt-4 ${MEASURE_CLASS} text-lg leading-relaxed text-bcc-text-secondary`}>
           We build these from public chain data. You don&rsquo;t need to do

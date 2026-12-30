@@ -16,6 +16,10 @@ const api = vi.hoisted(() => ({
   getGitHubAuthUrl: vi.fn(),
 }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+const signIn = vi.hoisted(() => ({ suspended: undefined as boolean | undefined }));
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ data: { user: { suspended: signIn.suspended } }, status: "authenticated" }),
+}));
 vi.mock("@/lib/api/oauth-endpoints", () => ({
   ...api,
   refreshGitHub: vi.fn(),
@@ -42,6 +46,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
+  signIn.suspended = undefined;
   api.getXStatus.mockResolvedValue({ connected: false });
   api.getGitHubStatus.mockResolvedValue({ connected: false });
 });
@@ -144,4 +149,31 @@ it.each([
   );
   fireEvent.click(await screen.findByRole("button", { name: `Connect ${name}` }));
   expect(await screen.findByText(sentence)).toBeInTheDocument();
+});
+
+// The refusal itself gives no reason here, so the sign-in's own flag does.
+describe.each([
+  ["X", api.getXAuthUrl],
+  ["GitHub", api.getGitHubAuthUrl],
+] as const)("Connect %s and a suspended account", (name, connect) => {
+  const SUSPENDED = "Your account is suspended, so you can't do this.";
+  const RETRY = `${name} request failed. Try again.`;
+  it.each([
+    ["suspended, refused", true, "rest_forbidden", 403, SUSPENDED],
+    ["not suspended, refused", false, "rest_forbidden", 403, RETRY],
+    ["not known, refused", undefined, "rest_forbidden", 403, RETRY],
+    ["suspended, status unreadable", true, "bcc_unavailable", 503, RETRY],
+    ["suspended, another refusal", true, "bcc_forbidden", 403, RETRY],
+    ["suspended, signed out by now", true, "rest_forbidden", 401, "Sign in first."],
+  ] as const)("%s", async (_case, suspended, code, status, sentence) => {
+    signIn.suspended = suspended;
+    connect.mockRejectedValue(new BccApiError(code, "raw server words", status, null));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+        <ConnectionsSection />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: `Connect ${name}` }));
+    expect((await screen.findByRole("alert")).textContent).toBe(sentence);
+  });
 });

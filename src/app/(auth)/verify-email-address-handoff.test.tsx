@@ -140,7 +140,7 @@ describe("/verify-email takes the address from sessionStorage", () => {
     const spy = vi.spyOn(window.history, "replaceState");
     render(<VerifyEmailPage />);
 
-    expect(await screen.findByText(new RegExp(`sent a 6-digit code to ${ADDRESS}`))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`6-digit code from our email to ${ADDRESS}`))).toBeInTheDocument();
     expect(screen.queryByLabelText("Email")).toBeNull();
     enterCode();
     fireEvent.click(verifyButton());
@@ -346,7 +346,7 @@ describe("legacy ?email= (earlier redirects, and the emailed link until the back
     arriveAt("/verify-email?email=jo%40example.com");
     render(<VerifyEmailPage />);
 
-    expect(await screen.findByText(new RegExp(`code to ${ADDRESS}`))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`from our email to ${ADDRESS}`))).toBeInTheDocument();
     expect(readPendingVerificationEmail()).toBe(ADDRESS);
   });
 

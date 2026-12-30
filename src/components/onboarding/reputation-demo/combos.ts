@@ -57,7 +57,7 @@ export const REPUTATION_DEMO_COMBOS: readonly ReputationDemoCombo[] = [
     tierLabel: "Trusted",
     borderColor: null,
     caption:
-      "New to the floor, but already vouched for by people with a track record of their own. Trust isn't locked to seniority — a newcomer can earn it fast if the work holds up.",
+      "New to the floor, but already vouched for by people with a track record of their own. Trust isn't locked to seniority. A newcomer can earn it when established members vouch for them.",
     stokeCount: 34,
     commentCount: 6,
     shareCount: 2,

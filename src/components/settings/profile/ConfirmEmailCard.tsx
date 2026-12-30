@@ -18,7 +18,7 @@
  * Errors are keyed on the code, never the server's message text.
  */
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import {
@@ -28,19 +28,24 @@ import {
   textButtonClass,
 } from "@/components/settings/profile/account-card-parts";
 import { useConfirmOwnEmail, useSendEmailConfirmCode } from "@/hooks/useAccount";
+import { useRest } from "@/hooks/useRest";
 import { useMyWallets } from "@/hooks/useWallets";
-import { humanizeCode, isCode } from "@/lib/api/errors";
+import { humanizeCode, isCode, retryAfterSeconds } from "@/lib/api/errors";
+import {
+  codeMailLimitCopy,
+  codeTriesLimitCopy,
+  resendInLabel,
+  WRONG_OR_OLD_CODE,
+} from "@/lib/auth/code-copy";
 import { endSession } from "@/lib/auth/session-boundary";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-const SEND_RATE_LIMITED = "Too many code requests. Wait a few minutes, then try again.";
 const SEND_FAILED = "Couldn't send a code just now. Check your connection and try again.";
 
 const VERIFY_COPY: Record<string, string> = {
-  bcc_invalid_otp: "Incorrect or expired code. Check the email and try again.",
+  bcc_invalid_otp: WRONG_OR_OLD_CODE,
   bcc_otp_exhausted: "Too many attempts. Request a new code.",
-  bcc_rate_limited: "Too many attempts. Wait a moment and try again.",
   bcc_conflict:
     "Another account has this email now, so it can't be confirmed here. Change it below.",
 };
@@ -58,18 +63,12 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(0);
+  const rest = useRest();
   const [done, setDone] = useState<Done | null>(null);
   const resending = useRef(false);
   // `canConfirm` is derived during render, so two clicks in one commit both
   // pass it; this fences the second.
   const inFlight = useRef(false);
-
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((n) => n - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
 
   const send = useSendEmailConfirmCode({
     onSuccess: () => {
@@ -77,11 +76,13 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
       setCode("");
       setStep("code");
       setNotice(resending.current ? `A new code is on its way to ${currentEmail}.` : null);
-      setCooldown(RESEND_COOLDOWN_SECONDS);
+      rest.start(RESEND_COOLDOWN_SECONDS);
     },
     onError: (err) => {
       setNotice(null);
-      setError(humanizeCode(err, { bcc_rate_limited: SEND_RATE_LIMITED }, SEND_FAILED));
+      // A refusal by the limit rests the button too: a press counts.
+      rest.start(retryAfterSeconds(err));
+      setError(humanizeCode(err, { bcc_rate_limited: codeMailLimitCopy(err) }, SEND_FAILED));
     },
   });
 
@@ -99,7 +100,9 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
         void wallets.refetch();
         return;
       }
-      setError(humanizeCode(err, VERIFY_COPY, VERIFY_FAILED));
+      setError(
+        humanizeCode(err, { ...VERIFY_COPY, bcc_rate_limited: codeTriesLimitCopy(err) }, VERIFY_FAILED),
+      );
     },
     onSettled: () => {
       inFlight.current = false;
@@ -110,7 +113,7 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
   const canConfirm = code.length === CODE_LENGTH && !busy;
 
   function sendCode(isResend: boolean) {
-    if (busy || (isResend && cooldown > 0)) return;
+    if (busy || rest.secondsLeft > 0) return;
     resending.current = isResend;
     setError(null);
     send.mutate(currentEmail);
@@ -203,13 +206,13 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
             <button
               type="button"
               onClick={() => sendCode(true)}
-              disabled={busy || cooldown > 0}
+              disabled={busy || rest.secondsLeft > 0}
               className={textButtonClass}
             >
               {send.isPending
                 ? "Sending…"
-                : cooldown > 0
-                  ? `Resend in ${String(cooldown)}s`
+                : rest.secondsLeft > 0
+                  ? resendInLabel(rest.secondsLeft)
                   : "Resend code"}
             </button>
             <button type="submit" disabled={!canConfirm} className={BUTTON_ROLE.primary}>
@@ -241,7 +244,7 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
         <button
           type="button"
           onClick={() => sendCode(false)}
-          disabled={busy}
+          disabled={busy || rest.secondsLeft > 0}
           aria-describedby={helpId}
           className={BUTTON_ROLE.secondary}
         >

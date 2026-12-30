@@ -6,9 +6,9 @@
  * composer navigates so BlogComposer can never mount ahead of them:
  *
  *   - the post text goes into the blog body draft
- *     (`bcc.blog.draft::<viewer>`), REPLACING any existing draft. That is
- *     the key BlogComposer already autosaves to and restores from, so no
- *     second body channel exists;
+ *     (`bcc.blog.draft::<viewer>`), at the END of a draft that is already
+ *     there: nothing here ever replaces one. BlogComposer already autosaves
+ *     to that key and restores from it, so no second body channel exists;
  *   - the cover and the notice go into a one-shot handoff record
  *     (`bcc.blog.handoff::<viewer>`). BlogComposer reads it once, applies
  *     it, and deletes it. The family is registered in
@@ -35,13 +35,54 @@ export const LONG_FORM_HANDOFF_KEY_BASE = "bcc.blog.handoff";
  */
 export type LongFormHandoffNotice = "none" | "photo_failed" | "gif_dropped";
 
+/**
+ * Where the post's text went.
+ *   - `moved`  there was no draft; the text is the draft now
+ *   - `added`  it is at the end of the draft that was there
+ *   - `none`   the post had no text, only a photo or a GIF
+ */
+export type LongFormHandoffText = "moved" | "added" | "none";
+
 export interface LongFormHandoff {
   cover: BlogCoverImageUploadResponse | null;
   notice: LongFormHandoffNotice;
+  text: LongFormHandoffText;
 }
 
 /**
- * Write the body draft and the handoff record for `scope`.
+ * The post composer opens over any page, the article editor included. An
+ * editor that is already open holds text it hasn't saved yet, and would write
+ * its own text over an addition it doesn't know of. So it is asked to save
+ * first, and told afterwards.
+ */
+export const SAVE_ARTICLE_DRAFT_EVENT = "bcc:save-article-draft";
+export const ARTICLE_HANDOFF_EVENT = "bcc:article-handoff";
+
+/** Whether an editor that is open right now takes the handoff in (it cancels the event). */
+export function openEditorTakesHandoff(): boolean {
+  return !window.dispatchEvent(new Event(ARTICLE_HANDOFF_EVENT, { cancelable: true }));
+}
+
+/** The draft as the writer sees it. Throws when storage can't be read. */
+function readArticleDraft(key: string): string {
+  window.dispatchEvent(new Event(SAVE_ARTICLE_DRAFT_EVENT));
+  return window.localStorage.getItem(key) ?? "";
+}
+
+/** Whether `scope` has an article draft with text in it. */
+export function hasArticleDraft(scope: ViewerScope): boolean {
+  const key = scopedKey(BLOG_DRAFT_KEY_BASE, scope);
+  if (key === null) return false;
+  try {
+    return readArticleDraft(key).trim() !== "";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Write the body draft and the handoff record for `scope`. A post without
+ * text (a photo only) leaves the draft alone.
  *
  * @returns `false` when the scope is unknown or storage threw — the
  *          caller must not clear the post or navigate, because nothing
@@ -50,14 +91,19 @@ export interface LongFormHandoff {
 export function writeLongFormHandoff(
   scope: ViewerScope,
   body: string,
-  handoff: LongFormHandoff,
+  handoff: Pick<LongFormHandoff, "cover" | "notice">,
 ): boolean {
   const draftKey = scopedKey(BLOG_DRAFT_KEY_BASE, scope);
   const handoffKey = scopedKey(LONG_FORM_HANDOFF_KEY_BASE, scope);
   if (draftKey === null || handoffKey === null) return false;
   try {
-    window.localStorage.setItem(draftKey, body);
-    window.localStorage.setItem(handoffKey, JSON.stringify(handoff));
+    let text: LongFormHandoffText = "none";
+    if (body.trim() !== "") {
+      const draft = readArticleDraft(draftKey);
+      text = draft.trim() === "" ? "moved" : "added";
+      window.localStorage.setItem(draftKey, text === "moved" ? body : `${draft.trimEnd()}\n\n${body}`);
+    }
+    window.localStorage.setItem(handoffKey, JSON.stringify({ ...handoff, text }));
     return true;
   } catch {
     return false;
@@ -93,7 +139,13 @@ function parseHandoff(value: unknown): LongFormHandoff | null {
   if (notice !== "none" && notice !== "photo_failed" && notice !== "gif_dropped") {
     return null;
   }
-  return { cover: parseCover(record["cover"]), notice };
+  const text = record["text"];
+  return {
+    cover: parseCover(record["cover"]),
+    notice,
+    // A record from before this field always carried the text.
+    text: text === "added" || text === "none" ? text : "moved",
+  };
 }
 
 function parseCover(value: unknown): BlogCoverImageUploadResponse | null {

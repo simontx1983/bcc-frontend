@@ -16,9 +16,9 @@
  * on `/?authNotice=standing` while signed out showed no notice and did not
  * even scrub the param, because nothing was mounted to read it.
  *
- * The pre-existing slugs hid this. `login`, `signup` and `forgot-password`
- * are bounces that only an ALREADY-AUTHENTICATED visitor can trigger, and
- * they land in (app) — so AppShell was always mounted for them.
+ * The pre-existing slugs hid this. `login` and `signup` are bounces
+ * that only an ALREADY-AUTHENTICATED visitor can trigger, and they land in
+ * (app) — so AppShell was always mounted for them.
  *
  * Here it is mounted exactly once for (app), (detail) and (marketing)
  * alike. It is `fixed`-positioned and self-wraps in Suspense, so it needs

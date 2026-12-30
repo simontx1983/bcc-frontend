@@ -31,7 +31,7 @@ import {
   useCreateDelegatorGroupMutation,
   useUpdateDelegatorGroupMutation,
 } from "@/hooks/useValidatorGroups";
-import { humanizeCode, isCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode, isCode } from "@/lib/api/errors";
 import type {
   BccApiError,
   DelegatorGroup,
@@ -49,11 +49,14 @@ const ACTION_STYLE = { minHeight: "44px", fontSize: "12px" } as const;
 const INVALID_MIN_STAKE_COPY =
   "Enter the minimum as a plain positive number: up to 6 decimal places, no more than 1,000,000,000.";
 
-/** Only the authority refusal carries a reason code; a suspension has none. */
+/**
+ * A 403 `humanizeCode` didn't already recognise as a suspension: the
+ * authority refusal carries a reason code, an older suspension answer none.
+ */
 function forbiddenCopy(error: BccApiError | null): string {
   return error?.data?.["reason_code"] !== undefined
     ? "You're not the verified operator of this validator any more."
-    : "Your account is suspended, so you can't make this change.";
+    : ACCOUNT_SUSPENDED_COPY;
 }
 
 export function DelegatorGroupPanel({

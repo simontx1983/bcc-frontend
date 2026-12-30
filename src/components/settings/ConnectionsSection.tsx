@@ -24,6 +24,7 @@
  * in flight → button shows "Opening…". Disconnect → "Disconnecting…".
  */
 
+import { useSession } from "next-auth/react";
 import { useId, useRef, useState } from "react";
 
 import {
@@ -36,11 +37,13 @@ import {
 } from "@/hooks/useOAuthConnections";
 import { useXStatus } from "@/hooks/useOAuthConnections";
 import { useFocusRequest } from "@/hooks/useFocusRequest";
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
+import { sessionSuspended } from "@/lib/auth/auth-flags";
 import { formatShortDate, pluralize } from "@/lib/format";
-import type {
-  GitHubStatusResponse,
-  XStatusResponse,
+import {
+  BccApiError,
+  type GitHubStatusResponse,
+  type XStatusResponse,
 } from "@/lib/api/types";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -60,6 +63,7 @@ export function ConnectionsSection() {
 
 function XConnectionCard() {
   const status = useXStatus();
+  const { data: session } = useSession();
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const startConnect = useStartXConnect({
@@ -68,7 +72,7 @@ function XConnectionCard() {
       window.location.href = data.auth_url;
     },
     onError: (err) => {
-      setErrorText(humanizeOAuthError(err, "X"));
+      setErrorText(humanizeConnectError(err, "X", sessionSuspended(session)));
     },
   });
 
@@ -124,6 +128,7 @@ function XConnectionCard() {
 
 function GitHubConnectionCard() {
   const status = useGitHubStatus();
+  const { data: session } = useSession();
   const [errorText, setErrorText] = useState<string | null>(null);
   const [noticeText, setNoticeText] = useState<string | null>(null);
   // `isPending` lags a render; the latch keeps a double press to one request.
@@ -134,7 +139,7 @@ function GitHubConnectionCard() {
       window.location.href = data.auth_url;
     },
     onError: (err) => {
-      setErrorText(humanizeOAuthError(err, "GitHub"));
+      setErrorText(humanizeConnectError(err, "GitHub", sessionSuspended(session)));
     },
   });
 
@@ -404,6 +409,17 @@ function humanizeGitHubRefreshError(err: unknown): string {
     },
     "We couldn't refresh your GitHub details. Try again.",
   );
+}
+
+/**
+ * Starting a connection is refused by WordPress itself: a bare
+ * `rest_forbidden`, without the reason other refusals carry. With a 403 it
+ * means "suspended" or "the status couldn't be read", so the sign-in's own
+ * flag decides whether to say the first.
+ */
+function humanizeConnectError(err: unknown, providerLabel: string, suspended: boolean): string {
+  const refused = err instanceof BccApiError && err.code === "rest_forbidden" && err.status === 403;
+  return refused && suspended ? ACCOUNT_SUSPENDED_COPY : humanizeOAuthError(err, providerLabel);
 }
 
 function humanizeOAuthError(err: unknown, providerLabel: string): string {
