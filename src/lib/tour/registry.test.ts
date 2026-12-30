@@ -10,22 +10,26 @@ import { describe, expect, it } from "vitest";
 import { REPUTATION_DEMO_COMBOS } from "@/components/onboarding/reputation-demo/combos";
 import { tourRegistry } from "@/lib/tour/registry";
 
-function stepAt(target: string): string | undefined {
+function stepAt(target: string) {
   return tourRegistry["home-feed"]?.steps.find(
     (step) => "target" in step && step.target === `[data-bcc-tour="${target}"]`,
-  )?.body;
+  );
 }
 
 describe("the welcome tour", () => {
   it.each([
-    ["feed.item", "Reviews, vouches, disputes, and posts all land here."],
+    ["feed.item", "Reviews, articles, and posts all land here."],
     ["rankchip.trigger", "Tap any rank chip to see what the ranks and the trust colors mean."],
     [
       "composer.box",
       "Post an update from here. To review somebody, open their page. Your record starts with your first move.",
     ],
   ])("%s", (target, words) => {
-    expect(stepAt(target)).toBe(words);
+    expect(stepAt(target)?.body).toBe(words);
+  });
+
+  it("names the feed by what members share there, not as a permanent record", () => {
+    expect(stepAt("feed.item")?.title).toBe("This is what members share.");
   });
 });
 
