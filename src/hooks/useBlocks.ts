@@ -12,6 +12,8 @@
  *      the member from it)
  *   4. The conversations, open and in the inbox: who is named there, whether
  *      a reply is possible and which messages are covered all follow a block.
+ *      A block covers that member's messages at once (withBlocked), not only
+ *      when the fresh read is back.
  *
  * Audit M15 (F-261): after a block the person still showed as
  * "Watching". The server severs watches in BOTH directions on a new block
@@ -43,6 +45,7 @@ import {
 import type {
   BccApiError,
   BlockUserResponse,
+  ConversationThreadResponse,
   MyBlocksResponse,
   UnblockUserResponse,
 } from "@/lib/api/types";
@@ -54,6 +57,7 @@ import { tellWatchButtonsBlocked } from "@/hooks/useViewerWatch";
 import { patchViewerWatchInCache } from "@/hooks/useWatch";
 import { WATCHING_QUERY_KEY_ROOT } from "@/hooks/useWatching";
 import { askOtherWindowsToEmptyFeeds } from "@/lib/feed-lists-channel";
+import { withBlocked } from "@/lib/messages/reader-blocks";
 
 const DEFAULT_PER_PAGE = 20;
 
@@ -102,6 +106,10 @@ export function useBlockUser(
       tellWatchButtonsBlocked(userId);
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: SUGGESTED_MEMBERS_QUERY_KEY });
+      queryClient.setQueriesData<ConversationThreadResponse>(
+        { queryKey: CONVERSATION_QUERY_KEY_ROOT },
+        (thread) => thread && withBlocked(thread, userId),
+      );
       void queryClient.invalidateQueries({ queryKey: CONVERSATION_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY_ROOT });
       callerOnSuccess?.(data, userId);

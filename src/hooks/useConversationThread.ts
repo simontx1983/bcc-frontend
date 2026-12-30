@@ -16,6 +16,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { CONVERSATION_QUERY_KEY_ROOT, useConversation } from "@/hooks/useConversation";
 import { getConversation } from "@/lib/api/messages-endpoints";
 import type { ConversationThreadResponse } from "@/lib/api/types";
+import { blocksChanged } from "@/lib/messages/reader-blocks";
 import { forgetRead, isRefusedRead } from "@/lib/messages/refused-read";
 import {
   foldEarlier,
@@ -41,7 +42,11 @@ export function useConversationThread(id: number | null, options: { enabled?: bo
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   let current = loaded;
   if (id !== null && latest !== undefined && (loaded?.latest !== latest || loaded.id !== id)) {
-    const before = loaded !== null && loaded.id === id ? loaded.history : null;
+    // Older messages read under other blocks go; they can be loaded again.
+    const before =
+      loaded !== null && loaded.id === id && !blocksChanged(loaded.history.items, loaded.latest, latest)
+        ? loaded.history
+        : null;
     current = { id, latest, history: foldLatest(before, latest) };
     setLoaded(current);
   }
@@ -62,11 +67,23 @@ export function useConversationThread(id: number | null, options: { enabled?: bo
     // Older messages live in this component only, not in the mutation cache.
     gcTime: 0,
     mutationFn: async (from: { id: number; history: ThreadHistory }) => {
-      const page = await readEarlier(from.history, (window) => getConversation(from.id, window));
+      const reads: ConversationThreadResponse[] = [];
+      const page = await readEarlier(from.history, async (window) => {
+        const read = await getConversation(from.id, window);
+        reads.push(read);
+        return read;
+      });
+      const now = onScreenRef.current?.id === from.id ? onScreenRef.current : null;
+      // The reader blocked or unblocked somebody meanwhile, here or in
+      // another tab. Whichever of the two reads is the older one, they don't
+      // go together: have the newest messages read again.
+      if (now !== null && reads.some((read) => blocksChanged(read.items, read, now.latest))) {
+        void queryClient.invalidateQueries({ queryKey: [...CONVERSATION_QUERY_KEY_ROOT, from.id] });
+        throw new Error("The older messages were read under other blocks.");
+      }
       // More than a page may have arrived meanwhile, and the list started
       // again from the newest. Then this page has no place in it any more.
-      const now = onScreenRef.current?.id === from.id ? onScreenRef.current.history : from.history;
-      if (foldEarlier(now, page) === null) {
+      if (foldEarlier(now?.history ?? from.history, page) === null) {
         throw new Error("The older messages no longer reach the ones on screen.");
       }
       return page;
