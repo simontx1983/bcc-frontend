@@ -72,6 +72,7 @@ import { linkOrConfirmOwnWallet, signLinkChallenge } from "@/lib/wallet/linkFlow
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { Dialog } from "@/components/ui/Dialog";
 import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
+import { refreshAfterWalletChange } from "@/hooks/refresh-after-wallet-change";
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 
 /**
@@ -288,13 +289,12 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       // linked to ANOTHER account surfaces as bcc_conflict here.
       await linkOrConfirmOwnWallet(target.chain_slug, linked);
       // The wallet is on the account now, whatever the claim does next:
-      // refresh the wallet list and the profile's wallet badges (the same
-      // keys useLinkWalletMutation invalidates). Done even for a run that
+      // refresh the wallet list and what is built from the wallets (as
+      // useLinkWalletMutation does). Done even for a run that
       // was closed meanwhile — the link landed, so the cache should say so.
       landedRef.current = true;
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: ["user"] });
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      refreshAfterWalletChange(queryClient);
       // Closed or superseded while linking: never go on to claim.
       if (run !== runRef.current) return;
 
