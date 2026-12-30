@@ -197,7 +197,7 @@ export function FeedTabs({ active, onChange }: FeedTabsProps) {
   }, [activeIndex, expanded]);
 
   return (
-    <div ref={wrapperRef} className="sticky z-30 mt-4 mb-1" style={{ top: "var(--bcc-header-h)" }}>
+    <div ref={wrapperRef} className="bcc-sticky-under-header sticky z-30 mt-4 mb-1" style={{ top: "var(--bcc-header-h)" }}>
       {!expanded ? (
         <button
           type="button"
