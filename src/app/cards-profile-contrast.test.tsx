@@ -240,7 +240,7 @@ describe("E3 — readable profile prose", () => {
   const PROSE = [
     ["StandingFileBody requirement", STANDING, "{row.requirement}"],
     ["StandingFileBody window explainer", STANDING, "Days at {w.min_tier.toUpperCase()}+"],
-    ["StandingFileBody vesting explainer", STANDING, "Vesting runs on its own clock"],
+    ["StandingFileBody vesting explainer", STANDING, "This grows by itself from the day you signed up"],
     ["FindingsSection on-file date", FINDINGS, "On file {finding.created_at} (UTC)"],
     ["ActivityPanel end of wall", ACTIVITY, "End of the wall."],
   ] as const;
