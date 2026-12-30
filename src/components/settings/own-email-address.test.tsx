@@ -153,8 +153,12 @@ describe("no password and no wallet: the words that send the member to that card
     expect(getMyAccountEmail).toHaveBeenCalledTimes(1);
   });
 
-  it("have no link when the address couldn't be read, as the card isn't there", async () => {
-    getMyAccountEmail.mockRejectedValue(new BccApiError("bcc_unavailable", "RAW", 503, null));
+  it.each([
+    ["the address couldn't be read", () => Promise.reject(new BccApiError("bcc_unavailable", "RAW", 503, null))],
+    ["the server can't tell", () => Promise.resolve(answer(OWN, null))],
+    ["there is no address to name", () => Promise.resolve(answer("", false))],
+  ])("have no link when %s, as the card isn't there", async (_l, read) => {
+    getMyAccountEmail.mockImplementation(read);
     const { container } = mount();
     await settled();
     expect(container.querySelector("#confirm-email")).toBeNull();
