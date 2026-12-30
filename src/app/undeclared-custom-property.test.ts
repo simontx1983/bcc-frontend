@@ -110,18 +110,30 @@ interface VarRef {
   hasFallback: boolean;
 }
 
+/**
+ * How a colour written out begins: `#`, a colour function, or one word alone
+ * (`crimson`). Any lone word counts, except these, which name no colour. A
+ * new word that isn't a colour is added here.
+ */
+const FIXED_COLOUR =
+  /^\s*(?:#|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(|(?!(?:none|auto|normal|inherit|initial|unset|revert|transparent|currentcolor|ease|linear|serif|monospace)\s*\))[a-z]+\s*\))/i;
+
 function varRefs(path: string, code: string): VarRef[] {
   const out: VarRef[] = [];
-  code.split(/\r?\n/).forEach((line, i) => {
-    for (const m of line.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*([,)])(\s*(?:#|rgb|hsl))?/g)) {
-      out.push({
-        name: m[1] ?? "",
-        site: `${path}:${i + 1}`,
-        hasFallback: m[2] === ",",
-        fixedColour: m[2] === "," && m[3] !== undefined,
-      });
-    }
-  });
+  let line = 1;
+  let from = 0;
+  // Over the whole text, not line by line: a fallback may stand on the next line.
+  for (const m of code.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)\s*([,)])/g)) {
+    line += code.slice(from, m.index).split("\n").length - 1;
+    from = m.index;
+    const end = m.index + m[0].length;
+    out.push({
+      name: m[1] ?? "",
+      site: `${path}:${line}`,
+      hasFallback: m[2] === ",",
+      fixedColour: m[2] === "," && FIXED_COLOUR.test(code.slice(end, end + 200)),
+    });
+  }
   return out;
 }
 
@@ -256,9 +268,13 @@ describe("every var() in the component layer resolves", () => {
   it.each([
     ["a hex colour", "color: var(--nope, #f87171)", 1],
     ["an rgb colour", "color: var(--nope, rgba(0, 0, 0, 0.5))", 1],
+    ["capitals", "color: var(--nope, RGB(0 0 0))", 1],
+    ["a colour by name", "color: var(--nope, crimson)", 1],
+    ["a fallback on the next line", "color: var(\n  --nope,\n  #f87171\n)", 1],
     ["a declared name", "color: var(--bcc-danger, #f87171)", 0],
     ["a declared fallback", "color: var(--nope, var(--bcc-danger))", 0],
     ["a length", "height: var(--nope, 0px)", 0],
+    ["a word that names no colour", "color: var(--nope, currentColor)", 0],
   ])("the fixed-colour check, %s: %i", (_label, code, count) => {
     expect(alwaysFixedColour([{ path: "x.css", code, isCode: false }], DECLARED)).toHaveLength(count);
   });
