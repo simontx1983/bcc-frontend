@@ -100,5 +100,10 @@ describe("Read more", () => {
     expect(button).toHaveAccessibleName("Read more");
     expect(button).toHaveFocus();
     expect(folded()).toHaveClass("hidden");
+
+    // Opening again scrolls nothing.
+    fireEvent.click(button);
+    expect(button).toHaveAccessibleName("Show less");
+    expect(column).toHaveBeenCalledTimes(1);
   });
 });
