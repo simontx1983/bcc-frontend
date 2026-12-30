@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { MemberHall, MemberProfile } from "@/lib/api/types";
@@ -9,7 +9,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { AboutGroupsCard, AboutHallsCard } from "./AboutSections";
+import { AboutGroupsCard, AboutHallsCard, MembershipRows } from "./AboutSections";
 import { memberHallHref, splitMemberHalls } from "./member-halls";
 
 afterEach(cleanup);
@@ -108,6 +108,51 @@ describe("About HALLS / GROUPS cards", () => {
       "href",
       "/communities/group-2",
     );
+  });
+});
+
+describe("long lists: five rows, then Show all", () => {
+  const many = (n: number, extra: Partial<MemberHall>) => Array.from({ length: n }, (_, i) => row(i + 1, extra));
+  const names = (root: HTMLElement) => within(root).getAllByRole("link").map((a) => (a.textContent ?? "").replace("→", ""));
+  const first = (n: number) => Array.from({ length: n }, (_, i) => `Group ${i + 1}`);
+
+  it.each([
+    { card: "Halls", Card: AboutHallsCard, testId: "about-card-halls", type: "hall" as const, heading: "Halls · 21", button: "Show all 21 Halls" },
+    { card: "communities", Card: AboutGroupsCard, testId: "about-card-groups", type: "user" as const, heading: "Communities · 21", button: "Show all 21 communities" },
+    { card: "communities, no type sent", Card: AboutGroupsCard, testId: "about-card-groups", type: undefined, heading: "Communities · 21", button: "Show all 21 communities" },
+  ])("$card: the heading counts all, the button opens the rest and hands over the focus", ({ Card, testId, type, heading, button }) => {
+    render(<Card profile={withHalls(many(21, type === undefined ? {} : { type }))} />);
+    const card = screen.getByTestId(testId);
+    expect(card.textContent).toContain(heading);
+    expect(names(card)).toEqual(first(5));
+
+    fireEvent.click(within(card).getByRole("button", { name: button }));
+    expect(names(card)).toEqual(first(21));
+    expect(within(card).queryByRole("button")).toBeNull();
+    expect(within(card).getAllByRole("listitem")[5]).toHaveFocus();
+  });
+
+  it("five rows need no button, six do", () => {
+    const { rerender } = render(<AboutHallsCard profile={withHalls(many(5, { type: "hall" }))} />);
+    expect(screen.getAllByRole("link")).toHaveLength(5);
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(<AboutHallsCard profile={withHalls(many(6, { type: "hall" }))} />);
+    expect(screen.getAllByRole("link")).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "Show all 6 Halls" })).toBeInTheDocument();
+  });
+
+  it("the main Hall comes first, the others keep the server's order", () => {
+    const halls = many(7, { type: "hall" }).map((hall) => ({ ...hall, is_primary: hall.id === 7 }));
+    render(<AboutHallsCard profile={withHalls(halls)} />);
+    expect(names(screen.getByTestId("about-card-halls"))).toEqual(["Group 7", ...first(4)]);
+    fireEvent.click(screen.getByRole("button"));
+    expect(names(screen.getByTestId("about-card-halls"))).toEqual(["Group 7", ...first(6)]);
+  });
+
+  it("the plain list, which Edit About uses, stays complete", () => {
+    render(<MembershipRows rows={many(21, { type: "hall" })} layout="inline" />);
+    expect(screen.getAllByRole("link")).toHaveLength(21);
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
 
