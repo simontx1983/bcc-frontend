@@ -28,7 +28,13 @@ import { captureAnalyticsEvent, noteSignupCompleted } from "@/lib/analytics/post
 import { signup } from "@/lib/api/auth-endpoints";
 import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
-import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
+import {
+  isPasswordLongEnough,
+  PASSWORD_BREACHED_CODE,
+  PASSWORD_BREACHED_COPY,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_TOO_SHORT_COPY,
+} from "@/lib/auth/password-policy";
 import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
 import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
@@ -123,6 +129,12 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
     setPasswordError(null);
     setHandleError(null);
     setConflict(false);
+    // The browser counts spaces at the start and end, the server doesn't.
+    if (!isPasswordLongEnough(password)) {
+      setPasswordError(PASSWORD_TOO_SHORT_COPY);
+      focusAfterRender("password");
+      return;
+    }
     // The button stays enabled (B-09): a disabled one couldn't say why. A
     // handle the browser's own checks let through (required, 3–20) but the
     // local rule refuses is caught here, before the request and its event.
@@ -237,7 +249,7 @@ export function SignupPageClient({ githubEnabled = false }: { githubEnabled?: bo
               id="password"
               type={showPassword ? "text" : "password"}
               required
-              minLength={8}
+              minLength={PASSWORD_MIN_LENGTH}
               autoComplete="new-password"
               placeholder="········"
               value={password}
