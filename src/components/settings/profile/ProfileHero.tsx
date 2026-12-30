@@ -53,6 +53,7 @@
 
 import Image from "next/image";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { isPeepSoPlaceholder } from "@/components/identity/Avatar";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -184,7 +185,10 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
 
   const hasCover =
     confirmed.cover_photo_url !== null && confirmed.cover_photo_url !== "";
-  const hasAvatar = confirmed.avatar_url !== "";
+  // The server sends a grey stand-in figure for a member without a photo,
+  // never an empty address: that isn't a photo to show or to remove.
+  const hasAvatar =
+    confirmed.avatar_url !== "" && !isPeepSoPlaceholder(confirmed.avatar_url);
 
   // ── local UI state ─────────────────────────────────────────────────
   const [media, setMedia] = useState<MediaStatus>(IDLE_MEDIA);

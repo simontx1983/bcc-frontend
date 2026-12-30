@@ -9,6 +9,8 @@
  * hint so a user isn't surprised by that error after submitting.
  */
 
+import { countedPassword, isPasswordLongEnough } from "@/lib/auth/password-policy";
+
 export type PasswordStrength = 0 | 1 | 2 | 3 | 4;
 
 const LABELS: Record<PasswordStrength, string> = {
@@ -34,8 +36,9 @@ const COLORS: Record<PasswordStrength, string> = {
  */
 const LABEL_COLORS: Record<PasswordStrength, string> = { ...COLORS, 3: "var(--bcc-accent-text)" };
 
-export function scorePasswordStrength(password: string): PasswordStrength {
-  if (password.length < 8) return 0;
+export function scorePasswordStrength(typed: string): PasswordStrength {
+  if (!isPasswordLongEnough(typed)) return 0;
+  const password = countedPassword(typed);
   let points = 1; // meets the 8-char minimum
   if (password.length >= 12) points++;
   if (/[a-z]/.test(password) && /[A-Z]/.test(password)) points++;

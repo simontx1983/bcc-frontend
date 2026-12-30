@@ -32,19 +32,20 @@ export function ownToJoin(stats: Pick<CollectionStats, "min_balance_display"> | 
 
 /** Not "nothing changed": a wallet may have been linked just before. */
 export const CHECK_FAILED = "We couldn’t check your wallets just now. Try again.";
-export const REMOVED_BY_MODERATOR = "A moderator removed you from this community.";
 
 /**
  * Why a join was refused, as far as it changes what comes next:
  *   - not_found: another wallet may help;
  *   - removed: nothing on this page helps;
+ *   - not_set_up: the community can't check anybody yet, so nothing helps;
  *   - check_failed: the same press may work in a moment;
  *   - other: the shared membership words (rate limit, suspension, conflict).
  */
-export type JoinRefusal = "not_found" | "removed" | "check_failed" | "other";
+export type JoinRefusal = "not_found" | "removed" | "not_set_up" | "check_failed" | "other";
 
 export function joinRefusal(err: BccApiError): JoinRefusal {
   if (err.code === "bcc_upstream_unavailable") return "check_failed";
+  if (err.code === "bcc_gate_not_configured") return "not_set_up";
   if (err.code !== "bcc_permission_denied") return "other";
   return err.data?.["reason_code"] === "opt_out_active" ? "removed" : "not_found";
 }
