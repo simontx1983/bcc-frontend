@@ -438,7 +438,7 @@ describe("with the landing peek still cached", () => {
   it("a deleted post leaves the lists; the peek is left as it is", async () => {
     const { qc, peek } = clientWithPeek();
 
-    await runMutation(qc, () => useDeletePostMutation(), "f1");
+    await runMutation(qc, () => useDeletePostMutation(), { feedId: "f1" });
 
     expect(api.deleteFeedItem).toHaveBeenCalledTimes(1);
     expect(itemIn(qc, HOT_FEED_QUERY_KEY, "f1")).toBeUndefined();
@@ -535,10 +535,10 @@ describe("with the Discover panel's cold-start entry cached", () => {
   it("deleting your own post removes its card; a post not on the panel leaves it as it is", async () => {
     const { qc, entry } = clientWithColdStart();
 
-    await runMutation(qc, () => useDeletePostMutation(), "f9");
+    await runMutation(qc, () => useDeletePostMutation(), { feedId: "f9" });
     expect(qc.getQueryData(COLD_START_QUERY_KEY)).toBe(entry);
 
-    await runMutation(qc, () => useDeletePostMutation(), "f1");
+    await runMutation(qc, () => useDeletePostMutation(), { feedId: "f1" });
     expect(api.deleteFeedItem).toHaveBeenCalledTimes(2);
     expect(card(qc, "f1")).toBeUndefined();
     expect(card(qc, "f2")).toEqual(entry.hot_posts[1]);

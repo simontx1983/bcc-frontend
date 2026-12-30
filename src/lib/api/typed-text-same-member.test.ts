@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Text a member typed is sent only as that member. The browser can be signed
+ * Text a member typed is sent only as that member, and so is the removal of
+ * their review, whose address names the page and not the review. The browser can be signed
  * in as somebody else before this tab is told; then nothing goes out. The
  * functions that send typed text are in the table. The real API client; only
  * `fetch` and the session are stand-ins.
@@ -50,6 +51,7 @@ import {
   createPost,
   createReview,
   createReviewReply,
+  removeReview,
   setPhotoAlt,
   updateBlog,
   updateReviewReply,
@@ -101,6 +103,8 @@ describe.each<[string, () => Promise<unknown>]>([
   ["a post with a photo", () => createPhotoPost({ file: photo, caption: "Hello" })],
   ["a post with a GIF", () => createGifPost({ url: "https://gif.test/1.gif", caption: "Hello" })],
   ["a review", () => createReview({ target_page_id: 3, grade: "trust", content: "Hello" })],
+  ["the removal of a review", () => removeReview(3)],
+  ["the removal of a disputed review", () => removeReview(3, { endDispute: true })],
   ["an answer to a review", () => createReviewReply(3, { body: "Hello" })],
   ["a changed answer to a review", () => updateReviewReply(3, { body: "Hello" })],
   ["an article", () => createBlog({ title: "T", excerpt: "E", content: "Hello" })],
@@ -129,7 +133,7 @@ describe.each<[string, () => Promise<unknown>]>([
   });
 });
 
-describe("the check compares the member, and only for typed text", () => {
+describe("the check compares the member, and only where it is asked for", () => {
   const send = () => createPost({ content: "Hello" });
 
   it("sends after the sign-in of the same member was renewed", async () => {

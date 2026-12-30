@@ -25,9 +25,15 @@
  * member, and it doesn't say "try again", which never helps here. No other
  * target answers with this code: a page that can't be reviewed is
  * `bcc_forbidden`.
+ *
+ * A dispute's refusals are `bcc_forbidden` with `data.reason`
+ * (lib/copy/disputed-review). They reach this form only from a page opened
+ * before: WRITE A REVIEW is locked with the same sentence.
  */
 
 import { humanizeCode, retryAfterSeconds } from "@/lib/api/errors";
+import { BccApiError } from "@/lib/api/types";
+import { disputedReviewLock } from "@/lib/copy/disputed-review";
 import { formatWaitDuration } from "@/lib/format";
 
 export const REVIEW_LIMIT_FALLBACK_COPY = "You've hit a review limit. Try again later.";
@@ -41,12 +47,15 @@ export function reviewLimitCopy(err: unknown): string {
 }
 
 export function humanizeReviewError(err: unknown): string {
+  const dispute =
+    err instanceof BccApiError ? disputedReviewLock(err.data?.["reason"], err.data?.["next_action_at"]) : null;
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in to post a review.",
       bcc_invalid_request: "That review can't be sent — check the grade and body.",
       bcc_forbidden:
+        dispute ??
         "This review can't be posted right now. New accounts have extra checks. Caution reviews also need Trusted or Elite standing and a linked wallet or GitHub.",
       bcc_not_found: "You can't review this member.",
       bcc_rate_limited: reviewLimitCopy(err),

@@ -13,7 +13,7 @@ import {
 } from "@/components/composer/review-error-copy";
 import { retryAfterSeconds } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
-import { formatWaitDuration } from "@/lib/format";
+import { formatAbsoluteDateTime, formatWaitDuration } from "@/lib/format";
 
 const limited = (seconds?: unknown) =>
   new BccApiError(
@@ -66,6 +66,36 @@ describe("a member who can't be reviewed (bcc-trust #1080)", () => {
     expect(humanizeReviewError(new BccApiError("bcc_internal_error", "x", 500, null))).toBe(
       "Couldn't post your review. Try again.",
     );
+  });
+});
+
+describe("a review that a dispute stands in the way of", () => {
+  const refused = (data: Record<string, unknown>) =>
+    new BccApiError("bcc_forbidden", "RAW SERVER TEXT", 403, {
+      error: { code: "bcc_forbidden", message: "x", status: 403, data },
+      _meta: {},
+    } as never);
+  const GENERAL = humanizeReviewError(new BccApiError("bcc_forbidden", "x", 403, null));
+
+  it("still disputed", () => {
+    expect(humanizeReviewError(refused({ reason: "review_disputed", next_action_at: null }))).toBe(
+      "This review is disputed, so it can't be changed until the dispute ends.",
+    );
+  });
+
+  it("deleted while disputed: from when a new one can be written, in the reader's own time", () => {
+    const at = "2027-01-28T15:00:00Z";
+    expect(humanizeReviewError(refused({ reason: "review_wait", next_action_at: at }))).toBe(
+      `You deleted a disputed review here. You can write a new one from ${formatAbsoluteDateTime(at)}.`,
+    );
+  });
+
+  it.each([
+    ["no date", { reason: "review_wait", next_action_at: null }],
+    ["an unreadable date", { reason: "review_wait", next_action_at: "soon" }],
+    ["another reason", { reason: "tier_too_low", next_action_at: "2027-01-28T15:00:00Z" }],
+  ])("%s: the general line", (_name, data) => {
+    expect(humanizeReviewError(refused(data))).toBe(GENERAL);
   });
 });
 

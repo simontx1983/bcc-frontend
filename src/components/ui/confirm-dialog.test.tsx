@@ -173,6 +173,45 @@ describe("after a failure", () => {
   });
 });
 
+describe("a warning", () => {
+  const WARNING = "The dispute ends.";
+  const onConfirm = vi.fn();
+  const at = (warning?: string, pending = false) => (
+    <ConfirmDialog title="T" body="B" warning={warning} confirmLabel="Remove photo" cancelLabel="Keep photo"
+      pending={pending} onConfirm={onConfirm} onCancel={() => {}} />
+  );
+  const press = (detail = 1) => fireEvent.click(screen.getByRole("button", { name: "Remove photo" }), { detail });
+  beforeEach(() => onConfirm.mockReset());
+
+  it("stands above the body from the start, clear of the close ×, and isn't an alert", () => {
+    render(at(WARNING));
+    expect(screen.getByText(WARNING)).toHaveClass("pr-10");
+    expect(screen.getByText(WARNING).nextElementSibling).toBe(screen.getByText("B"));
+    expect(screen.getByText("B")).not.toHaveClass("pr-10");
+    expect(screen.queryByRole("alert")).toBeNull();
+    press();
+    press();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("that arrives as the answer to a press is read out, and only a new press counts", () => {
+    const { rerender } = render(at());
+    press();
+    rerender(at(undefined, true));
+    rerender(at(WARNING, true));
+    fireEvent.click(screen.getByRole("button", { name: "Working…" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    rerender(at(WARNING));
+    expect(screen.getByRole("alert")).toHaveTextContent(WARNING);
+    // The second half of a double click that began before it.
+    press(2);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    press();
+    press();
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+  });
+});
+
 /**
  * The latch re-arms when a failed request has ended (F-317 C1 review,
  * E-283). It needs no edge on `errorMessage`: a caller that leaves the old

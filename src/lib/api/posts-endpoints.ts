@@ -280,13 +280,24 @@ export function createGifPost(
  *   - bcc_unauthorized    — no session
  *   - bcc_invalid_request — bad page id
  *   - bcc_unavailable     — vote service rejected the removal
+ *   - bcc_conflict        — reason `review_disputed`: deleting it would end
+ *                           the dispute, and nothing was deleted
+ *
+ * `endDispute` only after the member has read that sentence. The address
+ * names the page, not the review, so it goes out only as the member this tab
+ * shows.
  */
 export function removeReview(
-  pageId: number
+  pageId: number,
+  { endDispute = false }: { endDispute?: boolean } = {}
 ): Promise<{ ok: true; page_id: number }> {
   return bccFetchAsClient<{ ok: true; page_id: number }>(
     `me/reviews/${pageId}`,
-    { method: "DELETE" }
+    {
+      method: "DELETE",
+      ...(endDispute ? { body: { end_dispute: true } } : {}),
+      onlyAsShownMember: true,
+    }
   );
 }
 
