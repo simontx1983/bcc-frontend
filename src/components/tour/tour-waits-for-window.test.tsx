@@ -1,7 +1,8 @@
 /**
- * Two things open by themselves after a page load: the "You already qualify"
- * window and a page's explainer. The window goes first, and the explainer is
- * for the next visit to its page. They are never on screen together.
+ * Two things open by themselves after a page load: a page's explainer, and a
+ * few seconds later the "You already qualify" window. The explainer isn't
+ * held up. The window waits until it is closed, and no explainer starts over
+ * the window. They are never on screen together.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -26,10 +27,9 @@ vi.mock("@/lib/api/holder-groups-endpoints", async (original) => ({
   getMyHolderGroups: server.getMyHolderGroups,
 }));
 
-const { EligibleCommunitiesModal } = await import("@/components/auth/EligibleCommunitiesModal");
+const { ASK_AFTER_MS, EligibleCommunitiesModal } = await import("@/components/auth/EligibleCommunitiesModal");
 const { TourProvider } = await import("@/components/tour/TourProvider");
 const { TourAutoStart } = await import("@/components/tour/TourAutoStart");
-const { ArrivalWindowPending } = await import("@/lib/arrival-window");
 const { requestTour, SHOW_ME_AROUND_TOUR } = await import("@/lib/tour/replay");
 const { tourRegistry } = await import("@/lib/tour/registry");
 const { __resetSessionIdentityForTests } = await import("@/lib/auth/session-identity");
@@ -43,16 +43,14 @@ const community = {
   activity: { posts_last_7d: 9, last_activity_at: null, heat: "hot", heat_label: "Hot" },
 };
 const QUALIFIES = { joined: [], eligible_to_join: [community] };
-const NOTHING = { joined: [], eligible_to_join: [] };
 
 const floor = <TourAutoStart tourId="home-feed" />;
 const plain = <p>Another page</p>;
 let qc: QueryClient;
-/** `loaded`: the window's own code has arrived. Until then providers.tsx draws the stand-in. */
-const site = (page: React.ReactNode, loaded = true) => (
+const site = (page: React.ReactNode) => (
   <QueryClientProvider client={qc}>
     <TourProvider>{page}</TourProvider>
-    {loaded ? <EligibleCommunitiesModal /> : <ArrivalWindowPending />}
+    <EligibleCommunitiesModal />
   </QueryClientProvider>
 );
 const pass = (ms = 300) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -61,7 +59,6 @@ const explainer = (step = 0) => screen.queryByText(FLOOR[step]!);
 
 /** The server's answer about communities, given when the test says so. */
 let answer: (value: unknown) => void;
-let refuse: (reason: unknown) => void;
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
@@ -81,7 +78,7 @@ beforeEach(() => {
   server.getToursSeen.mockReset().mockResolvedValue({ seen: [] });
   server.markTourSeen.mockReset().mockResolvedValue({ seen: [] });
   server.getMyHolderGroups.mockReset().mockReturnValue(
-    new Promise((resolve, reject) => { answer = resolve; refuse = reject; }),
+    new Promise((resolve) => { answer = resolve; }),
   );
   qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
@@ -90,21 +87,57 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("a member who qualifies for a community", () => {
-  it("sees the window first, and the explainer on the next visit to its page", async () => {
-    const view = render(site(floor));
-    await pass(1500);
-    expect(explainer()).toBeNull();
+/** Never both. Asked after every step of a test. */
+const onScreen = () => {
+  const shown = [qualifyWindow() !== null && "window", FLOOR.some((title) => screen.queryByText(title) !== null) && "explainer"].filter(Boolean);
+  expect(shown.length).toBeLessThan(2);
+  return shown[0] ?? "neither";
+};
 
+describe("the explainer", () => {
+  it("starts with the page, before anybody has asked about communities", async () => {
+    render(site(floor));
+    await pass();
+    expect(onScreen()).toBe("explainer");
+    expect(server.getMyHolderGroups).not.toHaveBeenCalled();
+  });
+
+  it("keeps its place, also at its next steps: the window comes once it is closed", async () => {
+    render(site(floor));
+    await pass(ASK_AFTER_MS);
+    await act(async () => answer(QUALIFIES));
+    await pass(6000);
+    expect(onScreen()).toBe("explainer");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await pass(6000);
+    expect(explainer(1)).toBeInTheDocument();
+    expect(onScreen()).toBe("explainer");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    await pass(1000);
+    expect(onScreen()).toBe("window");
+    expect(qualifyWindow()).toContainElement(document.activeElement as HTMLElement);
+  });
+});
+
+describe("the window, once it is open", () => {
+  async function openWindow(page: React.ReactNode) {
+    const view = render(site(page));
+    await pass(ASK_AFTER_MS);
     await act(async () => answer(QUALIFIES));
     await pass();
-    expect(qualifyWindow()).toBeInTheDocument();
-    expect(explainer()).toBeNull();
+    expect(onScreen()).toBe("window");
+    return view;
+  }
 
+  it("has no explainer start over it; that is for the next visit to its page", async () => {
+    const view = await openWindow(plain);
+    view.rerender(site(floor));
+    await pass(6000);
+    expect(onScreen()).toBe("window");
     fireEvent.click(screen.getByRole("button", { name: "MAYBE LATER" }));
     await pass(6000);
-    expect(qualifyWindow()).toBeNull();
-    expect(explainer()).toBeNull();
+    expect(onScreen()).toBe("neither");
     expect(server.markTourSeen).not.toHaveBeenCalled();
     // It never began, not even for a moment behind the window.
     expect(Object.keys(window.sessionStorage).filter((key) => key.includes("tour"))).toEqual([]);
@@ -112,38 +145,25 @@ describe("a member who qualifies for a community", () => {
     view.rerender(site(plain));
     view.rerender(site(floor));
     await pass();
-    expect(explainer()).toBeInTheDocument();
+    expect(onScreen()).toBe("explainer");
   });
 
-  it("sees the window first too when its code loads late", async () => {
-    const view = render(site(floor, false));
-    await pass(1500);
-    expect(explainer()).toBeNull();
-    view.rerender(site(floor));
-    await pass(1000);
-    expect(explainer()).toBeNull();
-    await act(async () => answer(QUALIFIES));
-    await pass();
-    expect(qualifyWindow()).toBeInTheDocument();
-    expect(Object.keys(window.sessionStorage).filter((key) => key.includes("tour"))).toEqual([]);
-  });
-
-  it("sees the explainer step aside when a slow answer opens the window over it, and finds it at the same step", async () => {
+  it("has none that was left halfway go on over it; it goes on at the same step on the next visit", async () => {
     const view = render(site(floor));
-    await pass(4300);
-    expect(explainer()).toBeInTheDocument();
+    await pass();
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(explainer(1)).toBeInTheDocument();
-
+    view.rerender(site(plain));
+    await pass(ASK_AFTER_MS);
     await act(async () => answer(QUALIFIES));
     await pass();
-    expect(screen.getAllByRole("dialog")).toEqual([qualifyWindow()]);
-    expect(qualifyWindow()).toContainElement(document.activeElement as HTMLElement);
+    expect(onScreen()).toBe("window");
 
+    view.rerender(site(floor));
+    await pass();
+    expect(onScreen()).toBe("window");
     fireEvent.click(screen.getByRole("button", { name: "MAYBE LATER" }));
-    await pass(6000);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(server.markTourSeen).not.toHaveBeenCalled();
+    await pass(1000);
+    expect(onScreen()).toBe("neither");
 
     view.rerender(site(plain));
     view.rerender(site(floor));
@@ -151,52 +171,14 @@ describe("a member who qualifies for a community", () => {
     expect(explainer(1)).toBeInTheDocument();
   });
 
-  it("gets the explainer at once when they ask for it after closing the window", async () => {
-    render(site(floor));
-    await pass(4300);
-    await act(async () => answer(QUALIFIES));
+  it("closed, doesn't stand in the way of an explainer the member asks for", async () => {
+    const view = await openWindow(plain);
+    view.rerender(site(floor));
     await pass();
     fireEvent.click(screen.getByRole("button", { name: "MAYBE LATER" }));
     await pass();
-    expect(explainer()).toBeNull();
+    expect(onScreen()).toBe("neither");
     act(() => requestTour(SHOW_ME_AROUND_TOUR));
-    expect(explainer()).toBeInTheDocument();
-  });
-});
-
-describe("a member without that window", () => {
-  it.each([
-    ["qualifies for nothing", () => answer(NOTHING)],
-    ["can't be checked", () => refuse(new Error("network"))],
-  ])("gets the explainer as soon as the server has answered: %s", async (_case, reply) => {
-    render(site(floor));
-    await pass(1500);
-    expect(explainer()).toBeNull();
-    await act(async () => reply());
-    await pass();
-    expect(explainer()).toBeInTheDocument();
-    expect(qualifyWindow()).toBeNull();
-  });
-
-  it("gets it after a few seconds when the window's code never loads", async () => {
-    render(site(floor, false));
-    await pass(3500);
-    expect(explainer()).toBeNull();
-    await pass(1000);
-    expect(explainer()).toBeInTheDocument();
-  });
-
-  it("gets it without a wait when the window was closed earlier in this session", async () => {
-    const view = render(site(plain));
-    await act(async () => answer(QUALIFIES));
-    await pass();
-    fireEvent.click(screen.getByRole("button", { name: "MAYBE LATER" }));
-    view.unmount();
-
-    server.getMyHolderGroups.mockClear();
-    render(site(floor));
-    await pass();
-    expect(explainer()).toBeInTheDocument();
-    expect(server.getMyHolderGroups).not.toHaveBeenCalled();
+    expect(onScreen()).toBe("explainer");
   });
 });

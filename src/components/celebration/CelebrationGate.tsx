@@ -1,111 +1,84 @@
 "use client";
 
 /**
- * CelebrationGate — orchestrates §O1.2 Heavy celebration delivery.
+ * CelebrationGate: decides when a §O1.2 Heavy celebration is shown.
  *
- * Responsibilities:
- *   1. Poll /me/celebrations/pending on a slow cadence + window focus
- *      so a celebration that lands while the tab is open eventually
- *      surfaces. The endpoint is cheap (single user-meta read).
- *   2. When the response carries a celebration, render <CelebrationToast>.
- *   3. After the toast's animation completes, fire /me/celebrations/consume
- *      to clear the stash, then invalidate the pending query so a fresh
- *      fetch reflects "nothing pending."
+ * The waiting celebration travels with GET /me/badges (useBadges), which the
+ * header polls anyway, so this makes no read of its own.
  *
- * Lifecycle separation rationale:
- *   - The toast is presentation-only: it gets `celebration` + `onComplete`.
- *   - The gate owns "is anything pending right now?" + "have we shown it?"
- *   - This keeps the toast trivially testable in isolation without
- *     mocking React Query.
+ * Each celebration is shown once:
+ *   1. Its id is written down (lib/celebrations/shown) BEFORE the animation
+ *      starts. Another tab, or an older badges answer still in memory, then
+ *      doesn't show it again. A tab that crashes in mid-animation counts as
+ *      shown.
+ *   2. After the animation the server is told which one was shown. Naming it
+ *      keeps a newer celebration that arrived in the meantime.
+ *   3. If a later answer still carries a shown one, telling the server didn't
+ *      work: tell it again, and don't show it again.
  *
- * Auth gating: the component only mounts the query / toast when a
- * NextAuth session exists. Anonymous viewers never have pending
- * celebrations — calling /me/celebrations/pending without a session
- * returns 401, which would otherwise trigger the auto-signOut branch
- * of bccFetchAsClient and create a bad UX.
- *
- * Cadence: 60s poll. Heavy moments (rank-up, tier-upgrade)
- * are rare events — once per user per major progression milestone.
- * A faster poll would burn requests for nothing; a slower poll would
- * make the celebration feel laggy after the activity that triggered
- * it. 60s + window-focus refetch hits the right spot.
+ * Only the tab on screen shows one. Anonymous viewers have none, and the
+ * badges query doesn't run for them.
  */
 
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CelebrationToast } from "@/components/celebration/CelebrationToast";
-import {
-  consumeCelebration,
-  getPendingCelebration,
-} from "@/lib/api/celebrations-endpoints";
-import type {
-  Celebration,
-  PendingCelebrationResponse,
-} from "@/lib/api/types";
-
-const PENDING_QUERY_KEY = ["me", "celebrations", "pending"] as const;
-const POLL_INTERVAL_MS = 60_000;
+import { useBadges } from "@/hooks/useBadges";
+import { usePageVisible } from "@/hooks/usePageVisible";
+import { useViewerScope } from "@/hooks/useViewerScope";
+import { consumeCelebration } from "@/lib/api/celebrations-endpoints";
+import type { BadgesResponse, Celebration } from "@/lib/api/types";
+import type { ViewerScope } from "@/lib/auth/viewer-scope";
+import { markCelebrationShown, wasCelebrationShown } from "@/lib/celebrations/shown";
 
 export function CelebrationGate() {
   const { status } = useSession();
-  const isAuthed = status === "authenticated";
-
-  const queryClient = useQueryClient();
-
-  // Tracks the currently-displaying celebration. Decoupled from the
-  // query data so we don't re-render the toast if the query refetches
-  // mid-animation.
-  const [active, setActive] = useState<Celebration | null>(null);
-
-  const query = useQuery<PendingCelebrationResponse>({
-    queryKey: PENDING_QUERY_KEY,
-    queryFn: ({ signal }) => getPendingCelebration(signal),
-    enabled: isAuthed,
-    staleTime: POLL_INTERVAL_MS / 2,
-    refetchInterval: POLL_INTERVAL_MS,
-    refetchOnWindowFocus: true,
-  });
-
-  const consumeMutation = useMutation({
-    mutationFn: consumeCelebration,
-    onSettled: () => {
-      // Whether the consume succeeded or not, refresh the pending
-      // query — on failure the next fetch will re-deliver the same
-      // celebration; on success it'll come back null.
-      void queryClient.invalidateQueries({ queryKey: PENDING_QUERY_KEY });
-    },
-  });
-
-  // Promote a freshly-fetched celebration into the active slot. Only
-  // fires when there's no active celebration AND something is pending —
-  // that prevents a refetch from interrupting an animation in flight.
-  useEffect(() => {
-    if (!isAuthed || active !== null) {
-      return;
-    }
-    const incoming = query.data?.celebration ?? null;
-    if (incoming !== null) {
-      setActive(incoming);
-    }
-  }, [isAuthed, active, query.data]);
-
-  if (!isAuthed || active === null) {
+  const scope = useViewerScope();
+  if (status !== "authenticated" || scope === null) {
     return null;
   }
+  // Keyed: one member's celebration never stays on screen for the next.
+  return <SignedInCelebrationGate key={scope} scope={scope} />;
+}
 
-  return (
-    <CelebrationToast
-      celebration={active}
-      onComplete={() => {
-        setActive(null);
-        consumeMutation.mutate();
-      }}
-    />
-  );
+function SignedInCelebrationGate({ scope }: { scope: ViewerScope }) {
+  const { data } = useBadges();
+  const visible = usePageVisible();
+  const { mutate: consume } = useMutation({ mutationFn: consumeCelebration });
+
+  // Apart from the badges answer, so a poll in mid-animation changes nothing.
+  const [active, setActive] = useState<Celebration | null>(null);
+
+  // The answer for which the server has been told, so one answer sends one
+  // request and only a newer answer sends another.
+  const toldFor = useRef<BadgesResponse | undefined>(undefined);
+  const latest = useRef(data);
+
+  useEffect(() => {
+    latest.current = data;
+    const incoming = data?.celebration ?? null;
+    if (incoming === null || active !== null || !visible) {
+      return;
+    }
+    if (!wasCelebrationShown(scope, incoming.id)) {
+      markCelebrationShown(scope, incoming.id);
+      setActive(incoming);
+    } else if (toldFor.current !== data) {
+      toldFor.current = data;
+      consume(incoming.id);
+    }
+  }, [data, active, visible, scope, consume]);
+
+  // Stable: the toast starts its timer again when this changes.
+  const activeId = active?.id;
+  const handleComplete = useCallback(() => {
+    if (activeId === undefined) return;
+    toldFor.current = latest.current;
+    consume(activeId);
+    setActive(null);
+  }, [activeId, consume]);
+
+  return active === null ? null : <CelebrationToast celebration={active} onComplete={handleComplete} />;
 }
