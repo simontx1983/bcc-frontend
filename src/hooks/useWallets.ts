@@ -19,6 +19,7 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 
+import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
 import { linkWallet } from "@/lib/api/auth-endpoints";
 import { getMyWallets, unlinkWallet } from "@/lib/api/wallets-endpoints";
 import { updateSessionBearer } from "@/lib/auth/session-update";
@@ -146,6 +147,8 @@ export function useUnlinkWallet(
       // ["users", …] is the per-profile panel namespace, kept as well.
       void queryClient.invalidateQueries({ queryKey: ["user"] });
       void queryClient.invalidateQueries({ queryKey: ["users"] });
+      // The server ended the claims that rested on this wallet.
+      void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
       callerOnSuccess?.(data, walletId);
     },
     ...rest,

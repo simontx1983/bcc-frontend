@@ -83,7 +83,7 @@ describe("a Hall's introduction", () => {
     expect(within(box).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(AKASH.questions.map((q) => q.question));
     expect(within(box).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(AKASH.links.flatMap((row) => row.links.map((link) => link.href)));
     expect(
-      within(box).getByText("Written by Blue Collar Crypto from public sources, 26 December 2026. This is information, not advice."),
+      within(box).getByText("Written by Blue Collar Crypto from public sources, last changed 27 December 2026. This is information, not advice."),
     ).toBeInTheDocument();
     // The short block beside the posts would say less than the text above.
     expect(sideAbout()).toBeNull();

@@ -100,6 +100,9 @@ const STRUCTURE_A_MOVES: RouteMove[] = [
  *     and its team went on as Rujira.
  */
 const RENAMED_HALL_MOVES: RouteMove[] = [
+  // The bare address has a row of its own: on the live site the row below adds
+  // a slash to it, and taking the slash off again is a second hop.
+  { source: "/communities/kujira-hall", destination: "/communities/rujira-hall", permanent: true },
   { source: "/communities/kujira-hall/:path*", destination: "/communities/rujira-hall/:path*", permanent: true },
   { source: "/halls/kujira-hall/:path*", destination: "/communities/rujira-hall", permanent: true },
   { source: "/groups/kujira-hall/:path*", destination: "/communities/rujira-hall", permanent: true },

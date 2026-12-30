@@ -18,6 +18,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }));
+
 const ResetPasswordPage = (await import("@/app/(auth)/reset-password/page")).default;
 const { BccApiError } = await import("@/lib/api/types");
 
@@ -79,7 +81,7 @@ describe("/reset-password and the address bar", () => {
   it("a link with half the pair is refused, and what it had is removed too", async () => {
     arriveAt("/reset-password?key=k-1");
     render(<ResetPasswordPage />);
-    expect(screen.getByText("Invalid reset link")).toBeInTheDocument();
+    expect(screen.getByText("Open the link in your email again")).toBeInTheDocument();
     await waitFor(() => expect(window.location.search).toBe(""));
   });
 
