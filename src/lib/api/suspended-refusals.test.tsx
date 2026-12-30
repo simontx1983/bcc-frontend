@@ -318,6 +318,7 @@ const WITHOUT_THE_HELPER: Readonly<Record<string, string>> = {
   "src/components/validator-team/MyTeamInvites.tsx": SHARED,
   "src/components/validator-team/TeamSelfSection.tsx": SHARED,
   "src/components/cards/Crest.tsx": "asks isAccountSuspended, tested above",
+  "src/components/announcements/AnnouncementPageOwnerControls.tsx": "its sentences come from lib/announcements/write-copy.ts, which asks the shared helper",
   "src/components/oauth/ConnectReturn.tsx": "asks isAccountSuspended, tested in connect-return.test.tsx",
 };
 
