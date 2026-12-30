@@ -22,6 +22,7 @@
 import { useEffect } from "react";
 
 import type { Celebration } from "@/lib/api/types";
+import { useReportCelebration } from "@/lib/arrival-window";
 
 interface CelebrationToastProps {
   celebration: Celebration;
@@ -37,6 +38,8 @@ interface CelebrationToastProps {
 const ANIMATION_MS = 1500;
 
 export function CelebrationToast({ celebration, onComplete }: CelebrationToastProps) {
+  // An explainer that starts by itself waits until this is gone.
+  useReportCelebration(true);
   useEffect(() => {
     const t = window.setTimeout(onComplete, ANIMATION_MS);
     return () => window.clearTimeout(t);

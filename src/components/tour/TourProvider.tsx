@@ -16,6 +16,7 @@
  *     tour that is on screen is closed. A tour whose page is reached while
  *     that window is open (the browser's Back) steps aside, without counting
  *     as seen, and goes on at the same step on the next visit to its page.
+ *   - While a celebration is on screen a tour waits, and comes right after it.
  *   - "skip" and "finish" both mark the tour SEEN (a user who dismisses a
  *     tour doesn't want it back) — the only difference is intent/telemetry.
  *   - The engine never derives feature logic; it renders whatever the
@@ -30,7 +31,7 @@ import { TourLayer } from "@/components/tour/TourLayer";
 import { TourContext, type TourContextValue } from "@/components/tour/tour-context";
 import { useToursSeen } from "@/hooks/useToursSeen";
 import { useViewerScope } from "@/hooks/useViewerScope";
-import { useArrivalWindowOpen } from "@/lib/arrival-window";
+import { useArrivalWindowOpen, useCelebrationOnScreen } from "@/lib/arrival-window";
 import { tourRegistry } from "@/lib/tour/registry";
 import { TOUR_REQUEST_EVENT } from "@/lib/tour/replay";
 import { addSessionDismissed, clearLocalSeen, clearProgress, getProgress, setProgress } from "@/lib/tour/storage";
@@ -91,7 +92,8 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const windowOpen = useArrivalWindowOpen();
   if (onItsPage && windowOpen && !setAside) setSetAside(true);
   if (!onItsPage && setAside) setSetAside(false);
-  const definition = onItsPage && !setAside ? tourRegistry[activeTourId] ?? null : null;
+  const celebrating = useCelebrationOnScreen();
+  const definition = onItsPage && !setAside && !celebrating ? tourRegistry[activeTourId] ?? null : null;
   const stepDef =
     definition !== null ? definition.steps[stepIndex] ?? null : null;
   const totalSteps = definition?.steps.length ?? 0;

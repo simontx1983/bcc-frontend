@@ -18,7 +18,8 @@
  * It isn't part of a page load: the server is asked ASK_AFTER_MS later, so
  * the page itself goes first. And it takes nothing away from somebody who is
  * busy by then: while the member is in a text field or a form, or another
- * window or an explainer is open, it waits (useQuietMoment).
+ * window, an explainer or a celebration is on screen, it waits
+ * (useQuietMoment).
  *
  * "Nothing to offer" is remembered too, so a hard load doesn't re-ask: an
  * empty eligible bucket writes `none:<time>` to the same scoped key, and a

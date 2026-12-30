@@ -2,7 +2,8 @@
  * Two things open by themselves after a page load: a page's explainer, and a
  * few seconds later the "You already qualify" window. The explainer isn't
  * held up. The window waits until it is closed, and no explainer starts over
- * the window. They are never on screen together.
+ * the window. They are never on screen together. Neither covers a
+ * celebration, which is there for a moment and is shown once.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -28,6 +29,7 @@ vi.mock("@/lib/api/holder-groups-endpoints", async (original) => ({
 }));
 
 const { ASK_AFTER_MS, EligibleCommunitiesModal } = await import("@/components/auth/EligibleCommunitiesModal");
+const { CelebrationToast } = await import("@/components/celebration/CelebrationToast");
 const { TourProvider } = await import("@/components/tour/TourProvider");
 const { TourAutoStart } = await import("@/components/tour/TourAutoStart");
 const { requestTour, SHOW_ME_AROUND_TOUR } = await import("@/lib/tour/replay");
@@ -47,10 +49,12 @@ const QUALIFIES = { joined: [], eligible_to_join: [community] };
 const floor = <TourAutoStart tourId="home-feed" />;
 const plain = <p>Another page</p>;
 let qc: QueryClient;
-const site = (page: React.ReactNode) => (
+const rankUp = { id: "c-1", kind: "rank_up" as const, label: "You're a Journeyman", icon: "rank" };
+const site = (page: React.ReactNode, celebrates = false) => (
   <QueryClientProvider client={qc}>
     <TourProvider>{page}</TourProvider>
     <EligibleCommunitiesModal />
+    {celebrates && <CelebrationToast celebration={rankUp} onComplete={() => {}} />}
   </QueryClientProvider>
 );
 const pass = (ms = 300) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -117,6 +121,45 @@ describe("the explainer", () => {
     await pass(1000);
     expect(onScreen()).toBe("window");
     expect(qualifyWindow()).toContainElement(document.activeElement as HTMLElement);
+  });
+});
+
+describe("a celebration", () => {
+  const celebration = () => screen.queryByRole("heading", { name: rankUp.label });
+
+  it("isn't covered by an explainer, which comes right after it", async () => {
+    const view = render(site(floor, true));
+    await pass(1400);
+    expect(celebration()).toBeInTheDocument();
+    expect(onScreen()).toBe("neither");
+
+    view.rerender(site(floor));
+    await pass();
+    expect(onScreen()).toBe("explainer");
+    expect(explainer(0)).toBeInTheDocument();
+  });
+
+  it("that starts in the same moment as an explainer has the screen to itself", async () => {
+    const view = render(site(floor));
+    await pass();
+    expect(onScreen()).toBe("explainer");
+    view.rerender(site(floor, true));
+    expect(onScreen()).toBe("neither");
+    view.rerender(site(floor));
+    expect(onScreen()).toBe("explainer");
+    expect(server.markTourSeen).not.toHaveBeenCalled();
+  });
+
+  it("isn't covered by the window, which comes right after it", async () => {
+    const view = render(site(plain, true));
+    await pass(ASK_AFTER_MS);
+    await act(async () => answer(QUALIFIES));
+    await pass(1000);
+    expect(onScreen()).toBe("neither");
+
+    view.rerender(site(plain));
+    await pass(600);
+    expect(onScreen()).toBe("window");
   });
 });
 
