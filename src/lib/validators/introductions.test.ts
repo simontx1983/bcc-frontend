@@ -79,7 +79,9 @@ describe("the record", () => {
       expect(ENTRIES.map((e) => shown(e.path, status))).toEqual([
         ...Array<string>(19).fill(on("16 December 2026")),
         ...Array<string>(20).fill(on("25 December 2026")),
-        ...Array<string | undefined>(20).fill(status === "active" ? on("25 December 2026") : undefined),
+        ...Array<string | undefined>(4).fill(status === "active" ? on("25 December 2026") : undefined),
+        status === "active" ? on("30 December 2026") : undefined, // Everstake, read again for its new page
+        ...Array<string | undefined>(15).fill(status === "active" ? on("25 December 2026") : undefined),
         ...Array<string | undefined>(11).fill(status === "active" ? on("25 December 2026") : undefined),
         ...Array<string>(9).fill(on("25 December 2026")),
         ...Array<string>(29).fill(on("27 December 2026")),

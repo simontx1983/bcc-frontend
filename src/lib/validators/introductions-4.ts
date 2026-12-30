@@ -179,7 +179,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
       },
     ],
     links: [
-      { lead: "Also listed under this name: Everstake on ", links: [{ href: "/v/everstake-cosmos-6eete3", text: "Cosmos Hub" }, { href: "/v/evnrmn-qdo4-solana-jxqdo4", text: "Solana" }, { href: "/v/everstake-injective-lgpp24", text: "Injective" }] },
+      { lead: "Also listed under this name: Everstake on ", links: [{ href: "/v/everstake-cosmos-6eete3", text: "Cosmos Hub" }, { href: "/v/everp5-tldt-solana-fztldt", text: "Solana" }, { href: "/v/everstake-injective-lgpp24", text: "Injective" }] },
       { links: [{ href: "/explore/validators?chain=near", text: "All NEAR validators" }] },
       { links: [{ href: "/staking/near", text: "Staking on NEAR, and how long unstaking takes" }] },
     ],
