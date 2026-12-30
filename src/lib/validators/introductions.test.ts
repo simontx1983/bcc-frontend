@@ -56,10 +56,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 290 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(290);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(290);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(290);
+  it("has 329 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(329);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(329);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(329);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -76,6 +76,8 @@ describe("the record", () => {
         ...Array<string>(29).fill(on("27 December 2026")),
         ...Array<string | undefined>(7).fill(status === "active" ? on("27 December 2026") : undefined),
         ...Array<string>(175).fill(on("28 December 2026")),
+        ...Array<string>(38).fill(on("29 December 2026")),
+        on("30 December 2026"),
       ]);
     }
   });
@@ -207,7 +209,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on one hundred and ten pages only, and never in the replacement text", () => {
+  it("says something about the record on one hundred and twenty-four pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -320,6 +322,20 @@ describe("what depends on a figure", () => {
       "Chiter in Cosmos",
       "Golden Ratio Staking",
       "jabbey",
+      "POSTHUMAN",
+      "Cosmos Spaces",
+      "NodesHub",
+      "The Chicken Coop",
+      "Astrovault",
+      "GOAT V",
+      "Apollo",
+      "Kalia Network",
+      "Oldcat",
+      "BreskulPeak",
+      "CryptoDungeon",
+      "BIERFORGE",
+      "CroutonDigital",
+      "CryptoDungeon",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");
