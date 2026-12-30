@@ -55,6 +55,7 @@ describe("the account was never looked at", () => {
     ["the connection failed", dropped],
     ["the host's database error page", errorPage(500)],
     ["a 502", errorPage(502)],
+    ["an answer that isn't ours", () => Promise.resolve(new Response('{"hello":1}'))],
     ["the server says it is unavailable", refusal("bcc_unavailable", 503)],
   ])("%s, twice: two tries, then the page that says so", async (_l, answer) => {
     fetchMock.mockImplementation(answer);

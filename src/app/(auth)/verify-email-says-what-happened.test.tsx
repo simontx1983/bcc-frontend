@@ -128,6 +128,18 @@ describe("the link", () => {
     expect(heading()).toBe("Try signing in");
   });
 
+  it("too many tries first, then 'Try again' loses its answer, then used: still offers Sign in", async () => {
+    await openLink(api("bcc_rate_limited", 429));
+    h.verifyEmail.mockRejectedValueOnce(dropped());
+    fireEvent.click(button("Try again")!);
+    await settle();
+    expect(heading()).toBe("We couldn't check your link");
+    h.verifyEmail.mockRejectedValueOnce(usedOrOld());
+    fireEvent.click(button("Try again")!);
+    await settle();
+    expect(heading()).toBe("Try signing in");
+  });
+
   it("a link that is simply old stays 'Link expired', after one try, said once", async () => {
     await openLink(usedOrOld());
     expect(h.verifyEmail).toHaveBeenCalledTimes(1);
