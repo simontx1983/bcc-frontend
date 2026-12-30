@@ -97,6 +97,19 @@ export function formatShortDate(input: string): string {
 }
 
 /**
+ * A calendar day (YYYY-MM-DD) in words, as our own texts write it: "28
+ * December 2026". The same in every time zone and language setting.
+ */
+export function formatDayInWords(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/**
  * Format a §3.1 ISO 8601 join timestamp as "MON YYYY". UTC-based so
  * server-side render and client-side render don't drift across
  * timezones. Returns "—" for empty / unparseable values.

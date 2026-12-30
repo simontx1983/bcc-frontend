@@ -18,6 +18,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import type { TurnstileApi } from "@/components/auth/TurnstileWidget";
 import type { ApiErrorBody } from "@/lib/api/types";
+import { rateLimited } from "@/test-support/rate-limited";
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
@@ -142,12 +143,12 @@ describe("a normal sign-in never sees it", () => {
     expect(h.login).toHaveBeenCalledWith("jo", "correct-horse", undefined);
   });
 
-  it("the ordinary 429 keeps its copy and shows no widget", async () => {
-    h.login.mockRejectedValue(new BccApiError("bcc_rate_limited", "x", 429, null));
+  it("the ordinary 429 names the wait and shows no widget", async () => {
+    h.login.mockRejectedValue(rateLimited(700));
     render(<LoginPageClient />);
     submit();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Too many login attempts. Try again in a minute.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many sign-in attempts. Try again in 12 minutes.");
     expect(ts.render).not.toHaveBeenCalled();
   });
 });

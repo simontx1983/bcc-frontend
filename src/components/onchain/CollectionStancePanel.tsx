@@ -31,6 +31,7 @@ import {
 } from "@/hooks/useCollectionStances";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { CollectionStancePanelItem } from "@/lib/api/types";
+import { COMMUNITY_NOT_SET_UP } from "@/lib/copy/community-join";
 
 import { NOT_YET_ACTIVE_LABEL } from "./NotYetActiveBadge";
 
@@ -310,6 +311,7 @@ function humanizeStanceError(err: unknown): string {
       bcc_unavailable: "Couldn't verify your holdings right now. Try again shortly.",
       bcc_rate_limited: "Easy on the clicks — give it a beat and try again.",
       bcc_permission_denied: "You can't join this community right now.",
+      bcc_gate_not_configured: COMMUNITY_NOT_SET_UP,
     },
     "Couldn't save that. Try again.",
   );
