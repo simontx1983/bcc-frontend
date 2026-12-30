@@ -100,8 +100,8 @@ export function NftPickerModal({ onClose }: NftPickerModalProps) {
     if (queryClient.isFetching({ queryKey: NFT_PICKER_QUERY_KEY_ROOT }) > 0) {
       // A list read already on its way may be older than this toggle.
       void queryClient.invalidateQueries({ queryKey: NFT_PICKER_QUERY_KEY_ROOT });
-    } else if (before?.isInvalidated === true || before?.status === "error") {
-      // It was due for a new read: still is, the next time the window opens.
+    } else if (before?.isInvalidated === true) {
+      // It was due for a new read (a failed one marks it too): still is, the next time the window opens.
       void queryClient.invalidateQueries({ queryKey: NFT_PICKER_QUERY_KEY_ROOT, refetchType: "none" });
     }
     void queryClient.invalidateQueries({ queryKey: NFT_SELECTIONS_QUERY_KEY_ROOT });
