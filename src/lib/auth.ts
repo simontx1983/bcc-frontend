@@ -316,6 +316,30 @@ function callBccOauth(body: OauthBridgeBody): Promise<AuthTokenResponse | OAuthH
 }
 
 /**
+ * The answer the `signIn` callback got, for the `jwt` callback of the same
+ * request: one sign-in, one question.
+ *
+ * The key is the `account` object NextAuth makes for that request and hands
+ * to both. Another request has another object, even for the same person, so
+ * it can't find this answer. The answer stays in this server's memory, and
+ * goes with the request. Not written onto `account` itself: NextAuth passes
+ * that one on to its logger.
+ */
+const oauthAnswers = new WeakMap<object, AuthTokenResponse>();
+
+/**
+ * Taken once. Without an answer there is nothing to make a session of, and
+ * one without a token would sign the member out again at once: NextAuth takes
+ * the throw to the sign-in page (`?error=Callback`) and sets no session.
+ */
+function takeOauthAnswer(account: object): AuthTokenResponse {
+  const answer = oauthAnswers.get(account);
+  oauthAnswers.delete(account);
+  if (answer === undefined) throw new Error("bcc_oauth_answer_missing");
+  return answer;
+}
+
+/**
  * Where a sign-in goes that /auth/oauth didn't let through. `false` is
  * NextAuth's "Access denied". When the account was never looked at, the page
  * says that instead. Only one of two fixed words travels in the URL.
@@ -336,8 +360,8 @@ const OAUTH_ANSWER_TIMEOUT_MS = 8_000;
  * Throws what `fetch` throws when the connection fails or the time is up
  * (a DOMException, which `askOnceMore` doesn't try again), else a BccApiError.
  *
- * Called from the `signIn` and `jwt` callbacks. Returns AuthTokenResponse
- * for existing users or OAuthHandleRequiredResponse for new users.
+ * Called from the `signIn` callback. Returns AuthTokenResponse for existing
+ * users or OAuthHandleRequiredResponse for new users.
  *
  * The provider's own name for the person is not sent: a member's name here
  * is the one they type at sign-up, or their handle.
@@ -608,7 +632,8 @@ export const authOptions: NextAuthOptions = {
      *
      * For credentials providers this is a no-op (authorize() is the
      * gate there). For OAuth, we call /auth/oauth:
-     *   - Existing BCC user → return true (jwt callback mints the BCC session).
+     *   - Existing BCC user → return true, and keep the answer for the jwt
+     *     callback, which makes the session of it.
      *   - New user → return the /signup/complete-profile URL so NextAuth
      *     redirects there and we collect a handle before creating the account.
      *   - Refused → return false ("Access denied").
@@ -642,36 +667,27 @@ export const authOptions: NextAuthOptions = {
           return completeProfileUrl(account.provider);
         }
 
+        if ("token" in result && result.token) oauthAnswers.set(account, result);
         return true;
       } catch {
         return false;
       }
     },
 
-    async jwt({ token, user, account, profile, trigger, session }) {
-      // OAuth first sign-in — get the BCC JWT from the backend.
+    async jwt({ token, user, account, trigger, session }) {
+      // OAuth first sign-in — the BCC JWT is in the signIn callback's answer.
       // `account` is only non-null on the very first call after sign-in.
       if (account?.type === "oauth" && user) {
-        try {
-          const result = await callBccOauth({
-            provider:     account.provider,
-            provider_id:  account.providerAccountId,
-            ...oauthBridgeEmail(account.provider, user.email, profile),
-          });
-          if (!("status" in result)) {
-            token.id              = String(result.user_id);
-            token.handle          = result.handle;
-            token.bccToken        = result.token;
-            token.bccTokenExpiresAt = Date.now() + result.expires_in * 1000;
-            token.inGoodStanding  = result.in_good_standing;
-            const canModerate: unknown = result.can_moderate;
-            if (typeof canModerate === "boolean") token.canModerate = canModerate;
-            const suspended: unknown = result.suspended;
-            if (typeof suspended === "boolean") token.suspended = suspended;
-          }
-        } catch {
-          // OAuth→BCC bridge failed — token stays empty; protected routes will 401.
-        }
+        const result = takeOauthAnswer(account);
+        token.id              = String(result.user_id);
+        token.handle          = result.handle;
+        token.bccToken        = result.token;
+        token.bccTokenExpiresAt = Date.now() + result.expires_in * 1000;
+        token.inGoodStanding  = result.in_good_standing;
+        const canModerate: unknown = result.can_moderate;
+        if (typeof canModerate === "boolean") token.canModerate = canModerate;
+        const suspended: unknown = result.suspended;
+        if (typeof suspended === "boolean") token.suspended = suspended;
         return token;
       }
 

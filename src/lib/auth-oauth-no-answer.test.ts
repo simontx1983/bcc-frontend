@@ -78,20 +78,6 @@ describe("the account was never looked at", () => {
     timeout.mockRestore();
   });
 
-  it("the question that fetches the session is asked once more too", async () => {
-    fetchMock.mockImplementationOnce(dropped).mockImplementationOnce(member);
-    const jwt = authOptions.callbacks?.jwt as unknown as (a: Record<string, unknown>) => Promise<Record<string, unknown>>;
-    const outcome = jwt({
-      token: {},
-      account: { type: "oauth", provider: "google", providerAccountId: "p-secret-1" },
-      user: { email: "jo@example.com" },
-      profile: { email: "jo@example.com", email_verified: true },
-    });
-    await vi.runAllTimersAsync();
-    expect(await outcome).toMatchObject({ id: "7", handle: "jo", bccToken: "t" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
   it("the second try signs a member in, and is signed anew", async () => {
     fetchMock.mockImplementationOnce(dropped).mockImplementationOnce(member);
     expect(await comeBack()).toBe(true);
