@@ -164,6 +164,26 @@ describe("which confirmation each account gets", () => {
   });
 });
 
+describe("the line above each form asks only for what the member has", () => {
+  it.each([
+    ["a password", true, [KEPLR], "We'll need your current password, then a code sent to the new address to confirm.", "This is permanent. To confirm, type DELETE below and enter your current password."],
+    ["a wallet", false, [KEPLR], "We'll need a signature from your wallet, then a code sent to the new address to confirm.", "This is permanent. To confirm, type DELETE below and sign with your wallet."],
+    ["neither", false, [], "We'll send a code to the new address to confirm.", "This is permanent. To confirm, type DELETE below."],
+  ] as const)("%s", (_has, hasPassword, items, email, del) => {
+    walletsWith(hasPassword, [...items]);
+    render(
+      <>
+        <AccountSection />
+        <DeleteAccountCard />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Delete my account/ }));
+    const lines = [...document.querySelectorAll("section > p")].map((p) => p.textContent);
+    expect(lines).toContain(email);
+    expect(lines).toContain(del);
+  });
+});
+
 describe("wallet-path errors, by code", () => {
   async function failEmail(err: unknown) {
     walletsWith(false);

@@ -434,9 +434,11 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
     <section className="bcc-panel p-5">
       <h3 className="bcc-stencil text-lg text-bcc-text">{title}</h3>
       <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
-        {confirm.mode === "wallet" || confirm.mode === "no-wallet"
+        {confirm.mode === "wallet"
           ? "We'll need a signature from your wallet, then a code sent to the new address to confirm."
-          : "We'll need your current password, then a code sent to the new address to confirm."}
+          : confirm.mode === "no-wallet"
+            ? "We'll send a code to the new address to confirm."
+            : "We'll need your current password, then a code sent to the new address to confirm."}
       </p>
 
       <form
