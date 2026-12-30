@@ -56,10 +56,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 248 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(248);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(248);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(248);
+  it("has 290 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(290);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(290);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(290);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -75,7 +75,7 @@ describe("the record", () => {
         ...Array<string>(9).fill(on("25 December 2026")),
         ...Array<string>(29).fill(on("27 December 2026")),
         ...Array<string | undefined>(7).fill(status === "active" ? on("27 December 2026") : undefined),
-        ...Array<string>(133).fill(on("28 December 2026")),
+        ...Array<string>(175).fill(on("28 December 2026")),
       ]);
     }
   });
@@ -207,7 +207,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on ninety-two pages only, and never in the replacement text", () => {
+  it("says something about the record on one hundred and ten pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -302,6 +302,24 @@ describe("what depends on a figure", () => {
       "CrowdControl",
       "DPOSelect",
       "Endorphine Stake",
+      "Injective Foundation 2",
+      "Innovating Capital",
+      "SCV-Security",
+      "Cointelegraph",
+      "Figment",
+      "polkachu.com",
+      "B-Harvest",
+      "Helios Staking",
+      "Allnodes",
+      "Google Cloud",
+      "Deutsche Telekom",
+      "Trust Nodes",
+      "Injective Foundation",
+      "BouBouNode",
+      "DSRV",
+      "Chiter in Cosmos",
+      "Golden Ratio Staking",
+      "jabbey",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");
