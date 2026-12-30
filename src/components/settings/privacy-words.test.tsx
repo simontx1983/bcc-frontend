@@ -56,7 +56,9 @@ describe("what a profile hides", () => {
     expect(container).toHaveTextContent("Others can't open the two watch lists on your profile.");
     expect(container).toHaveTextContent("They stay public on the pages you reviewed, with your name");
     expect(container).toHaveTextContent("A page with an open dispute still says it's under review.");
-    expect(container).toHaveTextContent("The list itself stays open unless you hide your watchlist too.");
+    expect(container).toHaveTextContent(
+      "Others see 0 watchers on your profile and card. Pages you own show no number. The names stay listed. “Hide my watchlist” takes them off your profile, but not off your pages.",
+    );
     expect(container).toHaveTextContent("BCC administrators can still see your name.");
   });
 });

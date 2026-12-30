@@ -56,7 +56,7 @@ const signIn = (provider: "google" | "twitter") =>
   (authOptions.callbacks?.signIn as unknown as Cb)({
     account: { type: "oauth", provider, providerAccountId: `${provider}-1` },
     user: { email: provider === "google" ? "me@example.com" : null, name: "Me" },
-    profile: provider === "google" ? { email_verified: true } : {},
+    profile: provider === "google" ? { email: "me@example.com", email_verified: true } : {},
   });
 
 // {"pt":"pt-secret+/=","collect_email":false|true}, URI-encoded by Next.

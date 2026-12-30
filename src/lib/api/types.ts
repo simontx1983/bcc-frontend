@@ -6641,7 +6641,8 @@ export interface MemberProfile {
    */
   indexable?: boolean;
   /** Plain string. Server-sanitized. §3.1 contract. */
-  bio: string;
+  /** `null` when the member keeps it off their profile and the reader is somebody else. */
+  bio: string | null;
   /**
    * Pre-shaped bio for the rich profile components — paragraphs,
    * signature line, and viewer-aware edit flag. Server reshapes
@@ -8442,7 +8443,8 @@ export type AnnouncementComment =
       id: string;
       is_removed: false;
       body: string;
-      author: { id: number; handle: string; display_name: string; avatar_url: string | null };
+      /** Handle and name are `null` once the account is deleted; the comment stays. */
+      author: { id: number; handle: string | null; display_name: string | null; avatar_url: string | null };
       posted_at: string;
       permissions: { can_remove: CardPermissionEntry };
     }

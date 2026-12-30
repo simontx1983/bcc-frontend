@@ -36,5 +36,6 @@ export function updateMeOperatorBioAsClient(bio: string): Promise<MeOperatorProf
   return bccFetchAsClient<MeOperatorProfileResponse>("me/operator-profile", {
     method: "PATCH",
     body: { bio },
+    onlyAsShownMember: true,
   });
 }
