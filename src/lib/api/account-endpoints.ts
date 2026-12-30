@@ -20,7 +20,7 @@
  * this browser still holds its own sign-in: end it with `endSession()`.
  */
 
-import { bccFetchAsClient } from "@/lib/api/client";
+import { bccFetch, bccFetchAsClient, bearerForRequest } from "@/lib/api/client";
 import type {
   AccountActivityResponse,
   AccountEmailChangePending,
@@ -139,12 +139,22 @@ export function patchAccountPassword(
   });
 }
 
-export function deleteAccount(
+/**
+ * The server ends the account's sign-ins before it answers, so another
+ * request of this page can be refused meanwhile and start the sign-out.
+ * `bccFetchAsClient` would then drop this answer as a former member's, and
+ * nobody would say that the account is gone. `bccFetch` hands it over
+ * whatever has happened since. The price: a refused sign-in (401) isn't
+ * renewed and sent again here; nothing was deleted then.
+ */
+export async function deleteAccount(
   body: DeleteAccountBody,
 ): Promise<DeleteAccountResponse> {
-  return bccFetchAsClient<DeleteAccountResponse>("me/account", {
+  const { token } = await bearerForRequest();
+  return bccFetch<DeleteAccountResponse>("me/account", {
     method: "DELETE",
     body,
+    token,
   });
 }
 

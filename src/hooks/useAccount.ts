@@ -294,7 +294,15 @@ export function useDeleteAccount(
   > = {},
 ) {
   return useMutation<DeleteAccountResponse, BccApiError | Error, DeleteAccountBody>({
-    mutationFn: (body) => deleteAccount(body),
+    mutationFn: async (body) => {
+      const res = await deleteAccount(body);
+      // Parked on the server's yes and nowhere else: another request that was
+      // refused meanwhile may already be ending the sign-in, with the general
+      // sentence. Never before the yes, or a sign-in that ends for another
+      // reason would announce a deletion that didn't happen.
+      setPendingAuthNotice("account-deleted", PENDING_NOTICE_TTL_MS);
+      return res;
+    },
     ...options,
   });
 }

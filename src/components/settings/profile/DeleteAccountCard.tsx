@@ -58,7 +58,7 @@ import {
 import { useDeleteAccount } from "@/hooks/useAccount";
 import { humanizeCode } from "@/lib/api/errors";
 import type { BccApiError } from "@/lib/api/types";
-import { endSession, PENDING_NOTICE_TTL_MS, setPendingAuthNotice } from "@/lib/auth/session-boundary";
+import { endSession } from "@/lib/auth/session-boundary";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Check the values and try again.",
@@ -101,10 +101,9 @@ export function DeleteAccountCard() {
       // The account is gone, but this browser still holds its sign-in, its
       // cached pages and drafts, and so does every other open tab. The
       // ordinary sign-out hides and clears them before the front page loads
-      // and tells the other tabs. The notice is parked, not passed: when the
-      // sign-out can't finish at once, "Almost signed out" offers a second
-      // try, and that one reads the parked notice too.
-      setPendingAuthNotice("account-deleted", PENDING_NOTICE_TTL_MS);
+      // and tells the other tabs. The notice is already parked
+      // (useDeleteAccount), not passed: when the sign-out can't finish at
+      // once, "Almost signed out" offers a second try, which reads it too.
       void endSession("user");
     },
     onError: (err) => {

@@ -27,6 +27,7 @@
 import type { Route } from "next";
 import { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { BottomSlot } from "@/components/ui/BottomSlot";
@@ -49,7 +50,8 @@ const COPY: Record<string, string> = {
   // wins the race (see setPendingAuthNotice in lib/auth/session-boundary).
   "password-changed":
     "Your password was changed. We couldn't keep this device signed in, so sign in again using your NEW password.",
-  // After a member deleted their account; the server has confirmed it.
+  // After a member deleted their account; the server has confirmed it. Said
+  // only while nobody is signed in.
   "account-deleted": "Your account has been deleted, and you've been signed out.",
   // After /reset-password succeeds; it lands on /login with this slug (B-09).
   "password-reset": "Your password has been reset. Sign in with your new password.",
@@ -74,6 +76,7 @@ function AuthRedirectNoticeInner() {
   // be able to accompany ANY reason, and while both competed for the
   // single `authNotice` slug an explicit notice silently dropped it.
   const pushCaveat = searchParams.get("authNoticePush") === "1";
+  const signedOut = useSession().status === "unauthenticated";
 
   const [message] = useState<string | null>(() => {
     // `Object.hasOwn`, not a bare index: `COPY["__proto__"]` resolves to
@@ -84,7 +87,9 @@ function AuthRedirectNoticeInner() {
     // — and this component is mounted in the shared layouts, which
     // includes the ANONYMOUS site root.
     const base =
-      source !== null && Object.hasOwn(COPY, source) ? COPY[source]! : null;
+      source !== null && Object.hasOwn(COPY, source) && (source !== "account-deleted" || signedOut)
+        ? COPY[source]!
+        : null;
     if (!pushCaveat) {
       return base;
     }

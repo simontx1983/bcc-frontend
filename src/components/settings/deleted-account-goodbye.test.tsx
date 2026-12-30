@@ -16,6 +16,7 @@ const seams = vi.hoisted(() => ({
   deleteAccount: vi.fn(),
   signOut: vi.fn(),
   search: "",
+  status: "authenticated",
 }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" }, serverEnv: {} }));
 vi.mock("next/navigation", () => ({
@@ -27,7 +28,7 @@ vi.mock("next-auth/react", () => {
   const data = { user: { id: "7" } };
   return {
     signOut: seams.signOut,
-    useSession: () => ({ data, status: "authenticated" }),
+    useSession: () => ({ data: seams.status === "authenticated" ? data : null, status: seams.status }),
     getSession: async () => data,
   };
 });
@@ -56,6 +57,7 @@ let client: QueryClient;
 beforeEach(() => {
   __resetSessionBoundaryForTests();
   seams.search = "";
+  seams.status = "authenticated";
   seams.deleteAccount.mockReset();
   seams.signOut.mockReset();
   window.localStorage.setItem(SEARCHES, '["my node"]');
@@ -122,8 +124,20 @@ it("once it is deleted, the private data is gone before the front page loads, wh
 
   cleanup();
   seams.search = "authNotice=account-deleted";
+  seams.status = "unauthenticated";
   render(<AuthRedirectNotice />);
   expect(screen.getByRole("status")).toHaveTextContent(WORDS);
+});
+
+it("the goodbye is only for somebody who is signed out", () => {
+  seams.search = "authNotice=account-deleted";
+  render(<AuthRedirectNotice />);
+  expect(screen.queryByRole("status")).toBeNull();
+  // Control: the other notices don't change for a signed-in member.
+  cleanup();
+  seams.search = "authNotice=login";
+  render(<AuthRedirectNotice />);
+  expect(screen.getByRole("status")).toHaveTextContent("You're already signed in");
 });
 
 it.each([
