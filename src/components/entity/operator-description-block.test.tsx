@@ -1,14 +1,16 @@
 /**
- * The operator's own words on a validator page: who sees what, and that the
- * text stays text.
+ * The operator's own words and links in the About tab of a validator page:
+ * who has that tab, when it opens first, and that the text stays text.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OperatorDescription } from "@/components/entity/OperatorDescription";
+import { PageTabs, SideAbout } from "@/components/entity/PageTabs";
 import type { Card } from "@/lib/api/types";
+import { operatorAbout } from "@/lib/validators/operator-about";
 
 const claims = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -46,13 +48,31 @@ const withLinks = (bio: string, saved: Saved, overrides: Partial<Card> = {}) =>
     ...overrides,
   });
 
-function show(card: Card, viewerAuthed = false) {
-  const qc = new QueryClient();
-  return render(
-    <QueryClientProvider client={qc}>
-      <OperatorDescription card={card} viewerAuthed={viewerAuthed} />
-    </QueryClientProvider>,
+function tree(card: Card, viewerAuthed: boolean) {
+  const shared = { pageId: card.id, about: operatorAbout(card), viewerAuthed };
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <PageTabs
+        {...shared}
+        backingPanel={<p>vouches body</p>}
+        reviewsPanel={<p>reviews body</p>}
+        activityPanel={<p>activity body</p>}
+        watchersPanel={<p>watchers body</p>}
+      />
+      <SideAbout {...shared} text={(card.bio ?? "").trim()} />
+    </QueryClientProvider>
   );
+}
+const show = (card: Card, viewerAuthed = false) => render(tree(card, viewerAuthed));
+
+const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+const openTab = () => screen.getByRole("tab", { selected: true }).textContent;
+const PLAIN = ["Vouches", "Reviews", "Activity", "Watchers"];
+/** Four plain tabs, Vouches open, nothing of the operator's anywhere. */
+function expectNoAbout() {
+  expect(tabs()).toEqual(PLAIN);
+  expect(openTab()).toBe("Vouches");
+  expect(region()).toBeNull();
 }
 
 const region = () => screen.queryByRole("region", { name: "From the operator" });
@@ -60,6 +80,8 @@ const holds = (pageId: number) => claims.mockResolvedValue({ items: [{ page_id: 
 
 afterEach(cleanup);
 beforeEach(() => {
+  // jsdom has no matchMedia; the tabs ask it about reduced motion.
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
   claims.mockReset();
   claims.mockResolvedValue({ items: [], total: 0 });
 });
@@ -86,8 +108,8 @@ describe("a visitor", () => {
     ["an unclaimed page", page("Text", { is_claimed: false })],
     ["a page that is not a validator", page("Text", { card_kind: "project" })],
   ])("sees nothing: %s", (_name, card) => {
-    const { container } = show(card);
-    expect(container).toBeEmptyDOMElement();
+    show(card);
+    expectNoAbout();
   });
 });
 
@@ -122,7 +144,8 @@ describe("a signed-in member", () => {
   it("who operates a page with nothing written is prompted", async () => {
     holds(40);
     show(page(null), true);
-    expect(await screen.findByRole("link", { name: "Add a description" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("tab", { name: "About" }));
+    expect(screen.getByRole("link", { name: "Add a description" })).toBeInTheDocument();
     expect(region()).toHaveTextContent("Tell delegators who you are");
     expect(region()).not.toHaveTextContent(NOTE);
   });
@@ -143,10 +166,10 @@ describe("a signed-in member", () => {
 
   it("who operates some other page gets neither", async () => {
     holds(41);
-    const { container } = show(page(null), true);
+    show(page(null), true);
     await waitFor(() => expect(claims).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(container).toBeEmptyDOMElement();
+    expectNoAbout();
   });
 });
 
@@ -191,14 +214,14 @@ describe("the operator's links", () => {
     expect(region()).not.toHaveTextContent("This text");
   });
 
-  it("a saved address on another site isn't shown, and alone it makes no box", () => {
-    const { container } = show(withLinks("", { x: "https://x.com.evil.example/a", website: "javascript:alert(1)" }));
-    expect(container).toBeEmptyDOMElement();
+  it("a saved address on another site isn't shown, and alone it makes no tab", () => {
+    show(withLinks("", { x: "https://x.com.evil.example/a", website: "javascript:alert(1)" }));
+    expectNoAbout();
   });
 
   it("never show on a page nobody has claimed", () => {
-    const { container } = show(withLinks("Text", ALL, { is_claimed: false }));
-    expect(container).toBeEmptyDOMElement();
+    show(withLinks("Text", ALL, { is_claimed: false }));
+    expectNoAbout();
   });
 
   it("a visitor gets no way to the forms", () => {
@@ -207,21 +230,82 @@ describe("the operator's links", () => {
   });
 });
 
-describe("a long description", () => {
-  it("can be opened and folded again, and is all in the page", () => {
+describe("the About tab", () => {
+  it("is first and open, and its text is in what the server sends", () => {
+    const html = renderToString(tree(page("Our words."), false));
+    expect(html).toContain("Our words.");
+    expect(html).not.toContain("vouches body");
+    show(page("Our words."));
+    expect(tabs()).toEqual(["About", ...PLAIN]);
+    expect(openTab()).toBe("About");
+  });
+
+  it("stays in the page while another tab is open, and nobody can reach it there", () => {
+    show(withLinks("Our words.", { x: "https://x.com/mara" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Reviews" }));
+    expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
+    expect(screen.getByRole("tabpanel")).toHaveTextContent("reviews body");
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText("Our words.")).not.toBeVisible();
+    const about = screen.getByRole("tab", { name: "About" });
+    const panel = document.getElementById(about.getAttribute("aria-controls") ?? "");
+    expect(panel).toHaveAttribute("role", "tabpanel");
+    expect(panel).toHaveAttribute("aria-labelledby", about.id);
+    fireEvent.click(about);
+    expect(region()).toBeVisible();
+    expect(screen.queryByText("reviews body")).toBeNull();
+  });
+
+  it("shows a long text whole", () => {
     const long = "line\n".repeat(12).trim();
     show(page(long));
     const text = screen.getByText((_t, el) => el?.textContent === long && el.tagName === "P");
-    const button = screen.getByRole("button", { name: "Show all" });
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(text.className).toContain("line-clamp-6");
-    fireEvent.click(button);
-    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
-    expect(text.className).not.toContain("line-clamp-6");
+    expect(text.className).not.toContain("line-clamp");
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("has no button when it is short", () => {
-    show(page("Short."));
-    expect(screen.queryByRole("button")).toBeNull();
+  it("holds the prompt for the operator of an empty page, and Vouches stays open", async () => {
+    holds(40);
+    show(page(null), true);
+    const about = await screen.findByRole("tab", { name: "About" });
+    expect(tabs()).toEqual(["About", ...PLAIN]);
+    expect(openTab()).toBe("Vouches");
+    expect(region()).toBeNull();
+    fireEvent.click(about);
+    expect(region()).toHaveTextContent("Tell delegators who you are");
+  });
+
+  it("goes when the text and links are removed, and Vouches opens", () => {
+    const { rerender } = show(page("Our words."));
+    rerender(tree(page(""), false));
+    expectNoAbout();
+    expect(screen.getByText("vouches body")).toBeInTheDocument();
+  });
+});
+
+describe("the page's own stored text beside the tabs", () => {
+  const side = () => screen.queryByRole("region", { name: "About" });
+
+  it("stays where there is no About tab", () => {
+    show(page(null, { is_claimed: false, bio: "Stored text." }));
+    expect(side()).toHaveTextContent("Stored text.");
+    cleanup();
+    show(page(null, { bio: "Stored text." }));
+    expect(side()).toHaveTextContent("Stored text.");
+  });
+
+  it("stands back where there is one", async () => {
+    show(page("Our words.", { bio: "Stored text." }));
+    expect(side()).toBeNull();
+    cleanup();
+    holds(40);
+    show(page(null, { bio: "Stored text." }), true);
+    await screen.findByRole("tab", { name: "About" });
+    expect(side()).toBeNull();
+  });
+
+  it("makes no block without a text", () => {
+    show(page(null, { bio: "  " }));
+    expect(side()).toBeNull();
   });
 });
