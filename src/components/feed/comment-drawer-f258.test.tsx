@@ -283,14 +283,29 @@ describe("M4: a failed comment or attachment is announced", () => {
     await answer((cb) => cb.onError?.(apiErr("bcc_rate_limited", 429)));
 
     const region = assertiveRegion();
-    expect(region.textContent).toBe("Commenting too fast — slow down.");
+    expect(region.textContent).toBe("Your comment wasn't sent. Try again in a few minutes.");
     expect(region.textContent).not.toMatch(/RAW SERVER TEXT/);
     const first = region.firstElementChild;
 
     submit();
     await answer((cb) => cb.onError?.(apiErr("bcc_rate_limited", 429)));
-    expect(assertiveRegion().textContent).toBe("Commenting too fast — slow down.");
+    expect(assertiveRegion().textContent).toBe("Your comment wasn't sent. Try again in a few minutes.");
     expect(assertiveRegion().firstElementChild).not.toBe(first);
+  });
+
+  it("a refusal by the limit names the wait the server sent", async () => {
+    drawer();
+    fireEvent.change(textbox(), { target: { value: "one more" } });
+    submit();
+    await answer((cb) =>
+      cb.onError?.(
+        new BccApiError("bcc_rate_limited", "RAW SERVER TEXT", 429, {
+          error: { code: "bcc_rate_limited", message: "RAW SERVER TEXT", status: 429, data: { retry_after_seconds: 240 } },
+          _meta: { version: "1", fetched_at: "2026-12-29T00:00:00Z" },
+        }),
+      ),
+    );
+    expect(assertiveRegion().textContent).toBe("Your comment wasn't sent. You can comment again in 4 minutes.");
   });
 
   it("a failed attachment is announced too", async () => {
