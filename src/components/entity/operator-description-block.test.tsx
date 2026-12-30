@@ -49,7 +49,7 @@ const withLinks = (bio: string, saved: Saved, overrides: Partial<Card> = {}) =>
   });
 
 function tree(card: Card, viewerAuthed: boolean) {
-  const shared = { pageId: card.id, about: operatorAbout(card), viewerAuthed };
+  const shared = { pageId: card.id, pageName: "Iron Forge", about: operatorAbout(card), viewerAuthed };
   return (
     <QueryClientProvider client={new QueryClient()}>
       <PageTabs
@@ -281,6 +281,51 @@ describe("the About tab", () => {
     rerender(tree(page(""), false));
     expectNoAbout();
     expect(screen.getByText("vouches body")).toBeInTheDocument();
+  });
+});
+
+describe("Report", () => {
+  const report = () => screen.queryByRole("button", { name: "Report this page" });
+  const settled = async () => {
+    await waitFor(() => expect(claims).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+
+  it.each([
+    ["a text", page("Our words.")],
+    ["links only", withLinks("", { x: "https://x.com/mara" })],
+  ])("is there for a signed-in member on a page with %s", async (_name, card) => {
+    show(card, true);
+    expect(await screen.findByRole("button", { name: "Report this page" })).toHaveTextContent("Report");
+  });
+
+  it("is there when it can't be told who runs the page: the server decides", async () => {
+    claims.mockRejectedValue(new Error("down"));
+    show(page("Our words."), true);
+    expect(await screen.findByRole("button", { name: "Report this page" })).toBeInTheDocument();
+  });
+
+  it("isn't there for a visitor who is signed out", () => {
+    show(page("Our words."));
+    expect(report()).toBeNull();
+  });
+
+  it("isn't there before it is known who runs the page, nor for the operator", async () => {
+    let answer: (rows: unknown) => void = () => {};
+    claims.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    show(page("Our words."), true);
+    await settled();
+    expect(report()).toBeNull();
+    answer({ items: [{ page_id: 40 }], total: 1 });
+    await screen.findByRole("link", { name: "Edit description" });
+    expect(report()).toBeNull();
+  });
+
+  it("opens the window about this page", async () => {
+    show(page("Our words."), true);
+    fireEvent.click(await screen.findByRole("button", { name: "Report this page" }));
+    const box = await screen.findByRole("dialog", { name: "Report this page" });
+    expect(box).toHaveTextContent("You report what the operator of Iron Forge put on this page.");
   });
 });
 

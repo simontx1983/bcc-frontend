@@ -3,7 +3,10 @@
 /**
  * ReportMemberModal — member-report dialog wired to POST /report-user
  * (api-contract §4.27). Opened from the REPORT action in
- * the "more" menu of a member page (MemberMoreActions, `/u/[handle]`).
+ * the "more" menu of a member page (MemberMoreActions, `/u/[handle]`), and
+ * from "Report" in the operator's box on a validator page
+ * (OperatorDescription). There it sends the page's id and names the page,
+ * never a member: who runs a page can be a private matter.
  *
  * Mirrors the content-report ReportModal (components/feed/ReportButton.tsx)
  * with three differences driven by the §4.27 contract:
@@ -39,10 +42,10 @@ import {
   type UserReportReason,
 } from "@/lib/api/types";
 
-interface ReportMemberModalProps {
-  reportedUserId: number;
-  onClose: () => void;
-}
+type ReportMemberModalProps = { onClose: () => void } & (
+  | { reportedUserId: number; page?: never }
+  | { page: { id: number; name: string }; reportedUserId?: never }
+);
 
 interface ReasonOption {
   code: UserReportReason;
@@ -62,7 +65,8 @@ const REASONS: ReasonOption[] = [
   { code: "other",          label: "Other",          blurb: "Tell us what happened in the description.",        requiresDetail: true  },
 ];
 
-export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModalProps) {
+export function ReportMemberModal({ reportedUserId, page, onClose }: ReportMemberModalProps) {
+  const title = page === undefined ? "Report this member" : "Report this page";
   const [reason, setReason] = useState<UserReportReason | null>(null);
   const [detail, setDetail] = useState("");
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -81,7 +85,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
         setSubmittedState("existing");
         return;
       }
-      setErrorText(humanizeError(err));
+      setErrorText(humanizeError(err, page !== undefined));
     },
   });
 
@@ -109,7 +113,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
     if (!canSubmit || reason === null) return;
     setErrorText(null);
     mutation.mutate({
-      reported_user_id: reportedUserId,
+      ...(page === undefined ? { reported_user_id: reportedUserId } : { page_id: page.id }),
       reason_key: reason,
       ...(trimmedDetail !== "" ? { reason_detail: trimmedDetail } : {}),
     });
@@ -121,7 +125,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
     // Backdrop tint is pinned to the original bg-ink/70 with no blur —
     // Dialog's default adds backdrop-blur-sm, which this surface never had.
     <Dialog
-      title="Report this member"
+      title={title}
       onClose={requestClose}
       center
       bare
@@ -133,9 +137,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <header className="flex items-baseline justify-between gap-3">
-            <h2 className="bcc-stencil text-xl text-bcc-text">
-              Report this member
-            </h2>
+            <h2 className="bcc-stencil text-xl text-bcc-text">{title}</h2>
             <button
               type="button"
               onClick={requestClose}
@@ -145,6 +147,17 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
               CLOSE
             </button>
           </header>
+
+          {page !== undefined && (
+            <div className="flex flex-col gap-1 font-serif text-sm text-bcc-text">
+              <p className="break-words">
+                You report what the operator of <strong className="font-semibold">{page.name}</strong> put on this page.
+              </p>
+              <p className="text-bcc-text-secondary">
+                Staff look at it. The operator isn&apos;t told who reported it.
+              </p>
+            </div>
+          )}
 
           <fieldset className="flex flex-col gap-2">
             <legend className="bcc-mono mb-1 text-[10px] tracking-[0.24em] text-bcc-text-secondary">
@@ -195,7 +208,9 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
               maxLength={USER_REPORT_DETAIL_MAX_LENGTH + 100}
               placeholder={
                 detailRequired
-                  ? "What did this member do?"
+                  ? page === undefined
+                    ? "What did this member do?"
+                    : "What is wrong with this page?"
                   : "Add context if it helps."
               }
               className="bcc-mono w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
@@ -240,7 +255,7 @@ export function ReportMemberModal({ reportedUserId, onClose }: ReportMemberModal
   );
 }
 
-function humanizeError(err: unknown): string {
+function humanizeError(err: unknown, aboutPage: boolean): string {
   return humanizeCode(
     err,
     {
@@ -250,7 +265,12 @@ function humanizeError(err: unknown): string {
       // with the dispute routes); without this the member saw "Try again".
       rate_limited: "Too many reports just now. Wait a moment, then retry.",
       report_limit_reached: "You've hit today's report limit. Try again later.",
-      target_report_limit: "This member already has reports under review.",
+      target_report_limit: aboutPage
+        ? "This page already has reports under review."
+        : "This member already has reports under review.",
+      // One answer for every reason a page can't be reported, so it says
+      // nothing about who runs it.
+      page_not_reportable: "This page can't be reported right now.",
       cannot_self_report: "You can't report yourself.",
       user_not_found: "That member no longer exists.",
       detail_required: "Add a short description for this report.",

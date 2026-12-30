@@ -3,13 +3,15 @@
 /**
  * The operator's own words and links, in the About tab of their validator
  * page (`PageTabs` decides who has that tab). The operator also gets a way
- * to the forms, and a prompt while there is nothing.
+ * to the forms, and a prompt while there is nothing. Any other signed-in
+ * member can report what stands here.
  */
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { Route } from "next";
 import { useSession } from "next-auth/react";
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import type { OperatorAbout } from "@/lib/validators/operator-about";
@@ -22,6 +24,12 @@ import {
   OPERATOR_LINKS_HREF,
   type ShownOperatorLink,
 } from "@/lib/validators/operator-links";
+
+// Code-split: the report window's chunk loads behind the "Report" press.
+const ReportMemberModal = dynamic(
+  () => import("@/components/profile/ReportMemberModal").then((m) => m.ReportMemberModal),
+  { ssr: false },
+);
 
 /** A 44px tap area around the line, not a 44px box, so the panel's padding stays even below it. */
 const LINK_CLASS = `${HIT_AREA_44} inline-block text-[15px] text-bcc-text underline underline-offset-4`;
@@ -67,7 +75,33 @@ function Links({ links }: { links: ShownOperatorLink[] }) {
   );
 }
 
-export function OperatorDescription({ about, operates }: { about: OperatorAbout; operates: boolean }) {
+function Report({ page }: { page: { id: number; name: string } }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Report this page"
+        onClick={() => setOpen(true)}
+        className={`${HIT_AREA_44} text-[13px] text-bcc-text-secondary underline underline-offset-4`}
+      >
+        Report
+      </button>
+      {open && <ReportMemberModal page={page} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+export function OperatorDescription({
+  about,
+  operates,
+  reports,
+}: {
+  about: OperatorAbout;
+  operates: boolean;
+  /** The page a visitor can report; null for whoever can't. */
+  reports: { id: number; name: string } | null;
+}) {
   const headingId = useId();
   const { text, links, empty } = about;
 
@@ -86,13 +120,16 @@ export function OperatorDescription({ about, operates }: { about: OperatorAbout;
       )}
       {links.length > 0 && <Links links={links} />}
       {!empty && (
-        <p className="mt-3 text-[13px] italic text-bcc-text-secondary">
-          {links.length === 0
-            ? COPY.note
-            : text === ""
-              ? OPERATOR_LINKS_COPY.noteLinksOnly
-              : OPERATOR_LINKS_COPY.noteWithText}
-        </p>
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-3">
+          <p className="text-[13px] italic text-bcc-text-secondary">
+            {links.length === 0
+              ? COPY.note
+              : text === ""
+                ? OPERATOR_LINKS_COPY.noteLinksOnly
+                : OPERATOR_LINKS_COPY.noteWithText}
+          </p>
+          {reports !== null && <Report page={reports} />}
+        </div>
       )}
       {operates && (
         <>
