@@ -1,5 +1,5 @@
 /**
- * Introductions for 249 validator pages, written by Blue Collar Crypto
+ * Introductions for 248 validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
@@ -9,7 +9,7 @@
  * 2026-12-25), twenty for five other chains in `introductions-5.ts`,
  * sixteen for Polkadot, Jackal, Dungeon Chain and Juno in
  * `introductions-6.ts` (facts read 2026-12-27), eighteen for Akash,
- * Cronos POS, Osmosis and Injective in `introductions-7.ts` and 116 for
+ * Cronos POS, Osmosis and Injective in `introductions-7.ts` and 115 for
  * Cosmos Hub in `introductions-8.ts`, `introductions-9.ts` and
  * `introductions-10.ts` (facts read 2026-12-28).
  *
