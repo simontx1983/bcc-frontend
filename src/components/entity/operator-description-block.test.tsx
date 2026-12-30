@@ -13,6 +13,8 @@ import type { Card } from "@/lib/api/types";
 import { operatorAbout } from "@/lib/validators/operator-about";
 
 const claims = vi.hoisted(() => vi.fn());
+const report = vi.hoisted(() => vi.fn(() => new Promise(() => {})));
+vi.mock("@/lib/api/report-user-endpoints", () => ({ reportUser: report }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/lib/api/me-validator-pages-endpoints", () => ({
   getMeValidatorPagesAsClient: (...a: unknown[]) => claims(...a),
@@ -285,7 +287,7 @@ describe("the About tab", () => {
 });
 
 describe("Report", () => {
-  const report = () => screen.queryByRole("button", { name: "Report this page" });
+  const link = () => screen.queryByRole("button", { name: "Report this page" });
   const settled = async () => {
     await waitFor(() => expect(claims).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -307,7 +309,7 @@ describe("Report", () => {
 
   it("isn't there for a visitor who is signed out", () => {
     show(page("Our words."));
-    expect(report()).toBeNull();
+    expect(link()).toBeNull();
   });
 
   it("isn't there before it is known who runs the page, nor for the operator", async () => {
@@ -315,17 +317,21 @@ describe("Report", () => {
     claims.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     show(page("Our words."), true);
     await settled();
-    expect(report()).toBeNull();
+    expect(link()).toBeNull();
     answer({ items: [{ page_id: 40 }], total: 1 });
     await screen.findByRole("link", { name: "Edit description" });
-    expect(report()).toBeNull();
+    expect(link()).toBeNull();
   });
 
-  it("opens the window about this page", async () => {
+  it("opens the window about this page, and sends this page's id", async () => {
     show(page("Our words."), true);
     fireEvent.click(await screen.findByRole("button", { name: "Report this page" }));
     const box = await screen.findByRole("dialog", { name: "Report this page" });
     expect(box).toHaveTextContent("You report what the operator of Iron Forge put on this page.");
+    fireEvent.click(screen.getByRole("radio", { name: /spam/i }));
+    fireEvent.click(screen.getByRole("button", { name: /submit report/i }));
+    await waitFor(() => expect(report).toHaveBeenCalled());
+    expect(report.mock.calls[0]).toEqual([{ page_id: 40, reason_key: "spam" }]);
   });
 });
 
@@ -348,6 +354,13 @@ describe("the page's own stored text beside the tabs", () => {
     show(page(null, { bio: "Stored text." }), true);
     await screen.findByRole("tab", { name: "About" });
     expect(side()).toBeNull();
+  });
+
+  it("stays while it isn't known yet who runs the page", async () => {
+    claims.mockReturnValue(new Promise(() => {}));
+    show(page(null, { bio: "Stored text." }), true);
+    await waitFor(() => expect(claims).toHaveBeenCalled());
+    expect(side()).toHaveTextContent("Stored text.");
   });
 
   it("makes no block without a text", () => {
