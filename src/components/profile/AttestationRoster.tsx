@@ -64,6 +64,8 @@
  * Heuristic #9 elevated to risk-mitigation status.
  */
 
+import { Suspense, use } from "react";
+
 import { Avatar } from "@/components/identity/Avatar";
 import {
   ENDORSEMENTS_LOAD_FAILED_COPY,
@@ -76,6 +78,7 @@ import {
 } from "@/components/profile/ProfilePrivateNotice";
 import { RELIABILITY_LABEL } from "@/components/reliability/ReliabilityStandingBadge";
 import { PanelTitle } from "@/components/ui/PanelParts";
+import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
 import { PROFILE_ROSTER_PARAMS } from "@/lib/api/attestations-endpoints";
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
@@ -121,11 +124,39 @@ interface AttestationRosterProps {
    */
   emptyState: { body: string };
   /**
-   * Anonymous server-rendered first page, seeded into React Query so a
-   * crawler sees real rows instead of the empty state. Anonymous viewers
-   * only — see the profile page for why.
+   * The visitors' copy of the first page, seeded into React Query so a
+   * crawler sees real rows instead of the empty state. A signed-in member
+   * gets one only through `member-roster-seed`.
    */
   seed?: RosterSeed | undefined;
+}
+
+/** A seed the page waited for, or a promise it did not wait for. */
+export type StreamedRosterSeed = RosterSeed | Promise<RosterSeed | undefined>;
+
+/**
+ * The roster from a seed that may still be on its way: the usual loading box
+ * until it arrives. A seed that resolves to nothing or rejects leaves the
+ * roster reading in the browser, as with no seed.
+ */
+export function StreamedAttestationRoster({
+  seed,
+  ...roster
+}: Omit<AttestationRosterProps, "items" | "seed"> & { seed?: StreamedRosterSeed | undefined }) {
+  return (
+    <SeedFailOpen fallback={<AttestationRoster {...roster} />}>
+      <Suspense fallback={<EmptyState />}>
+        <ArrivedRoster {...roster} seed={seed} />
+      </Suspense>
+    </SeedFailOpen>
+  );
+}
+
+function ArrivedRoster({
+  seed,
+  ...roster
+}: Omit<AttestationRosterProps, "items" | "seed"> & { seed: StreamedRosterSeed | undefined }) {
+  return <AttestationRoster {...roster} seed={seed !== undefined && "then" in seed ? use(seed) : seed} />;
 }
 
 export function AttestationRoster({
@@ -219,11 +250,6 @@ export function AttestationRoster({
 // editorial-copy level; the page passes the right target-specific
 // invitation. NEVER renders "0 attestations" or a numeric zero.
 // ─────────────────────────────────────────────────────────────────────
-
-/** The roster's loading box, for a parent that waits before mounting it. */
-export function AttestationRosterLoading() {
-  return <EmptyState />;
-}
 
 function EmptyState({ body }: { body?: string }) {
   return (
