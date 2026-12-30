@@ -74,6 +74,7 @@ vi.mock("@/hooks/useRecoveryEmail", () => ({
 
 const { WalletsSection } = await import("@/components/settings/WalletsSection");
 const { BccApiError } = await import("@/lib/api/types");
+const { rateLimited } = await import("@/test-support/rate-limited");
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
@@ -128,5 +129,14 @@ describe("recovery-email confirm — wrong code", () => {
   it("five wrong codes points at a new code", () => {
     const alert = confirmWith(new BccApiError("bcc_otp_exhausted", "x", 429, null));
     expect(alert).toHaveTextContent("Too many attempts. Start over to get a new code.");
+  });
+
+  it("the limit names the server's waiting time", () => {
+    expect(confirmWith(rateLimited(720)).textContent).toBe("Too many attempts. Try again in 12 minutes.");
+  });
+
+  it("the limit without a waiting time says later", () => {
+    const err = new BccApiError("bcc_rate_limited", "x", 429, null);
+    expect(confirmWith(err).textContent).toBe("Too many attempts. Try again later.");
   });
 });

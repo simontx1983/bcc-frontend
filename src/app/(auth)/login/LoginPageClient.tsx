@@ -32,14 +32,17 @@ import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { WalletAuthButton } from "@/components/auth/WalletAuthButton";
 import { WalletSignupPrompt } from "@/components/auth/WalletSignupPrompt";
 import { useFocusRequest } from "@/hooks/useFocusRequest";
+import { useRest } from "@/hooks/useRest";
 import { loginWithIdentifier, resendVerification } from "@/lib/api/auth-endpoints";
+import { retryAfterSeconds, tryAgain } from "@/lib/api/errors";
 import { BccApiError, type AuthTokenResponse } from "@/lib/api/types";
 import { suspendedCredential } from "@/lib/auth/auth-flags";
 import { canModerateCredential } from "@/lib/auth/can-moderate";
+import { resendInLabel } from "@/lib/auth/code-copy";
 import { authErrorCode, NETWORK_ERROR_CODE, NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
 import { loginCaptchaChallenge, type LoginCaptchaChallenge } from "@/lib/auth/login-captcha";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
-import { safeCallbackPath } from "@/lib/auth/safe-callback";
+import { safeCallbackPath, safeCallbackPathOn } from "@/lib/auth/safe-callback";
 import { signInErrorCopy } from "@/lib/auth/sign-in-errors";
 import { signUpHref } from "@/lib/auth/sign-in-link";
 import { rememberInTab, rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
@@ -48,7 +51,6 @@ import { stashChallengeToken } from "@/lib/auth/two-factor-challenge";
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_credentials:  "Invalid email/handle or password.",
   bcc_invalid_request:      "Email/handle and password are required.",
-  bcc_rate_limited:         "Too many login attempts. Try again in a minute.",
   bcc_invalid_state:        "This account is missing a handle. Contact support.",
   bcc_unknown:              "Sign-in failed. Try again, or contact support if the issue persists.",
   // Email verification gate — set by /auth/login when _bcc_email_verified = '0'.
@@ -75,12 +77,11 @@ const RESEND_BY_HANDLE_COPY = {
   sending:     "Sending…",
   sent:        "Email sent",
   success:     "If this account is waiting on verification, a new email is on its way. Open the link in it to verify, then sign in.",
-  rateLimited: "Too many requests. Wait a few minutes, then try again.",
   failed:      "Couldn't send a new email just now. Check your connection and try again.",
 } as const;
 
-/** After a real send, the button rests this long (verify-email's 60 s). */
-const RESEND_COOLDOWN_MS = 60_000;
+/** After a real send, the button rests this long (as on verify-email). */
+const RESEND_COOLDOWN_SECONDS = 60;
 
 /** The captcha step-up (v1.161) — copy keyed on what just happened. */
 const CAPTCHA_COPY = {
@@ -106,7 +107,11 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
   // Only ever follow a same-origin internal path — blocks open-redirect phishing.
-  const safeCallback = safeCallbackPath(callbackUrl);
+  // After a failed Google, X or GitHub sign-in NextAuth writes it as a full
+  // address on our origin. (Not known on the server, where nothing uses it.)
+  const safeCallback = typeof window === "undefined"
+    ? safeCallbackPath(callbackUrl)
+    : safeCallbackPathOn(window.location.origin, callbackUrl);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -258,7 +263,11 @@ function LoginPageContent({ githubEnabled }: { githubEnabled: boolean }) {
       }
       // §γ — an unrenderable step-up falls to ERROR_COPY like any code.
       const code = authErrorCode(err);
-      setError(ERROR_COPY[code] ?? "Sign-in failed. Try again.");
+      setError(
+        code === "bcc_rate_limited"
+          ? `Too many sign-in attempts. ${tryAgain(err, "Try again")}.`
+          : (ERROR_COPY[code] ?? "Sign-in failed. Try again."),
+      );
       if (code === "bcc_invalid_credentials") {
         setCredentialsRefused(true);
         focusAfterRender("identifier");
@@ -464,31 +473,35 @@ export function LoginPageClient({ githubEnabled = false }: { githubEnabled?: boo
  */
 function ResendByHandle({ handle }: { handle: string }) {
   const [sending, setSending] = useState(false);
-  const [coolingDown, setCoolingDown] = useState(false);
+  const rest = useRest();
+  /** The last press sent an email: the resting button says so. */
+  const [sent, setSent] = useState(false);
   const [notice, setNotice] = useState("");
   /** Synchronous duplicate guard: `sending` disables only after a render. */
   const inFlight = useRef(false);
 
-  useEffect(() => {
-    if (!coolingDown) return;
-    const timer = window.setTimeout(() => setCoolingDown(false), RESEND_COOLDOWN_MS);
-    return () => window.clearTimeout(timer);
-  }, [coolingDown]);
-
   async function resend() {
-    if (inFlight.current || coolingDown) return;
+    if (inFlight.current || rest.secondsLeft > 0) return;
     inFlight.current = true;
     setSending(true);
     setNotice("");
     try {
       await resendVerification({ identifier: handle });
       setNotice(RESEND_BY_HANDLE_COPY.success);
-      // Only a real send rests the button: a failure must stay retryable.
-      setCoolingDown(true);
+      setSent(true);
+      rest.start(RESEND_COOLDOWN_SECONDS);
     } catch (err) {
       // §γ — copy keyed on err.code, never err.message.
       const code = err instanceof BccApiError ? err.code : "";
-      setNotice(code === "bcc_rate_limited" ? RESEND_BY_HANDLE_COPY.rateLimited : RESEND_BY_HANDLE_COPY.failed);
+      setSent(false);
+      // A refusal by the limit rests the button too: a press counts. Any
+      // other failure can be tried again at once.
+      rest.start(retryAfterSeconds(err));
+      setNotice(
+        code === "bcc_rate_limited"
+          ? `We can't send another email yet. Check your spam folder, or ${tryAgain(err)}.`
+          : RESEND_BY_HANDLE_COPY.failed,
+      );
     } finally {
       inFlight.current = false;
       setSending(false);
@@ -500,15 +513,17 @@ function ResendByHandle({ handle }: { handle: string }) {
       <button
         type="button"
         onClick={() => { void resend(); }}
-        disabled={sending || coolingDown}
+        disabled={sending || rest.secondsLeft > 0}
         className="bcc-auth-submit bcc-auth-submit--outline min-h-[44px]"
         style={{ fontSize: "14px" }}
       >
         {sending
           ? RESEND_BY_HANDLE_COPY.sending
-          : coolingDown
-            ? RESEND_BY_HANDLE_COPY.sent
-            : RESEND_BY_HANDLE_COPY.idle}
+          : rest.secondsLeft === 0
+            ? RESEND_BY_HANDLE_COPY.idle
+            : sent
+              ? RESEND_BY_HANDLE_COPY.sent
+              : resendInLabel(rest.secondsLeft)}
       </button>
       <p role="status" aria-live="polite" className="bcc-auth-hint" style={{ marginTop: "8px" }}>
         {notice}

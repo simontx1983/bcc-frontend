@@ -45,13 +45,14 @@ export function AboutCard({
   );
 }
 
-/** "SEE ALL N ARTICLES →" — a ≥44px mono link at the foot of a card. */
+/** The ≥44px mono line at the foot of a card: AboutSeeAll, and the button that opens a list in place. */
+export const ABOUT_SEE_ALL_CLASS =
+  "bcc-mono mt-2 flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4";
+
+/** "SEE ALL N ARTICLES →" — a link to the full list. */
 export function AboutSeeAll({ href, children }: { href: Route; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className="bcc-mono mt-2 flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4"
-    >
+    <Link href={href} className={ABOUT_SEE_ALL_CLASS}>
       {children}
     </Link>
   );

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { asNftCollectionGroup } from "@/lib/communities/nft-collection";
-import { NFT_INTRODUCTIONS, nftIntroduction, type NftIntroductionEntry } from "@/lib/communities/nft-introductions";
+import { NFT_INTRODUCTIONS, nftIntroduction, nftIntroductionByline, type NftIntroductionEntry } from "@/lib/communities/nft-introductions";
 import { META_DESCRIPTION_MAX } from "@/lib/seo/meta-description";
 
 const BAD_KIDS = NFT_INTRODUCTIONS.find((e) => e.name === "Bad Kids")!;
@@ -59,9 +59,23 @@ describe("the record", () => {
     }
   });
 
+  // The address no longer belongs to the project's site (28 December 2026).
+  it("does not link to the old address of the IBC Frens project", () => {
+    expect(JSON.stringify(NFT_INTRODUCTIONS)).not.toMatch(/ibcnfts\.com/iu);
+  });
+
   it("names no price, and calls nothing safe, best or official", () => {
     const words = JSON.stringify(NFT_INTRODUCTIONS.map(({ title, description, paragraphs, questions }) => [title, description, paragraphs, questions]));
     expect(words).not.toMatch(/\b(floor|price|worth|invest\w*|market cap|best|safest|trusted|recommend\w*|guarantee\w*|official(ly)?)\b/iu);
+  });
+});
+
+describe("the line under a text", () => {
+  it("gives the day that text last changed, not one day for all", () => {
+    expect(nftIntroductionByline({ changed: "2026-12-28" })).toBe(
+      "Written by Blue Collar Crypto from public sources, last changed 28 December 2026. The project didn't write or check it.",
+    );
+    expect(nftIntroductionByline({ changed: "2027-01-03" })).toContain("last changed 3 January 2027.");
   });
 });
 

@@ -12,13 +12,15 @@
  * the SUCCESS copy still refuses to confirm whether the address exists.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   clearPendingVerificationEmail,
   stashPendingVerificationEmail,
 } from "@/lib/auth/pending-verification-email";
+import { clearChallengeToken, stashChallengeToken } from "@/lib/auth/two-factor-challenge";
+import { rateLimited } from "@/test-support/rate-limited";
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
@@ -26,11 +28,12 @@ vi.mock("@/lib/env", () => ({
 
 const resendVerification = vi.fn();
 const resend2faCode = vi.fn();
+const verify2fa = vi.fn();
 vi.mock("@/lib/api/auth-endpoints", () => ({
   resendVerification: (...a: unknown[]) => resendVerification(...a),
   resend2faCode: (...a: unknown[]) => resend2faCode(...a),
   verifyEmail: vi.fn(),
-  verify2fa: vi.fn(),
+  verify2fa: (...a: unknown[]) => verify2fa(...a),
 }));
 
 vi.mock("next-auth/react", () => ({ signIn: vi.fn() }));
@@ -67,6 +70,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   clearPendingVerificationEmail();
+  clearChallengeToken();
 });
 
 // ─────────────────────────────────────────────────────────────────────
@@ -110,7 +114,59 @@ describe("verify-email resend", () => {
     expect(has(/on its way/i)).toBe(false);
   });
 
-  it("surfaces the rate limit instead of hiding it behind a cooldown", async () => {
+  it("a refusal by the limit names the wait, and the button rests until it is over", async () => {
+    vi.useFakeTimers();
+    try {
+      resendVerification.mockRejectedValueOnce(rateLimited(700));
+      renderPage();
+      fireEvent.click(resendBtn());
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.getByRole("alert").textContent).toBe(
+        "We can't send another code yet. Check your spam folder, or try again in 12 minutes.",
+      );
+      expect(resendBtn().textContent).toBe("Resend in 12 minutes");
+      expect(resendBtn().disabled).toBe(true);
+      act(() => { vi.advanceTimersByTime(655_000); });
+      expect(resendBtn().textContent).toBe("Resend in 45s");
+      act(() => { vi.advanceTimersByTime(45_000); });
+      expect(resendBtn().textContent).toBe("Resend code");
+      expect(resendBtn().disabled).toBe(false);
+      expect(resendVerification).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a browser that slows the page's timers doesn't make the rest longer", async () => {
+    vi.useFakeTimers();
+    try {
+      resendVerification.mockResolvedValueOnce(undefined);
+      renderPage();
+      fireEvent.click(resendBtn());
+      await act(async () => { await Promise.resolve(); });
+      expect(resendBtn().textContent).toBe("Resend in 60s");
+      // A tab in the background: a minute passes, the timer runs once.
+      vi.setSystemTime(Date.now() + 60_000);
+      act(() => { vi.advanceTimersByTime(1_000); });
+      expect(resendBtn().disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("another typed address ends the rest: it was about the one before", async () => {
+    resendVerification.mockRejectedValueOnce(rateLimited(700));
+    render(<VerifyEmailPage />);
+    const field = await screen.findByLabelText("Email");
+    fireEvent.change(field, { target: { value: "wrong@example.com" } });
+    fireEvent.click(resendBtn());
+    await waitFor(() => expect(resendBtn().textContent).toBe("Resend in 12 minutes"));
+    fireEvent.change(field, { target: { value: "right@example.com" } });
+    expect(resendBtn().textContent).toBe("Resend code");
+    expect(resendBtn().disabled).toBe(false);
+  });
+
+  it("without a time the refusal says later, and the button stays usable", async () => {
     resendVerification.mockRejectedValueOnce(
       new BccApiError("bcc_rate_limited", "RAW_LEAK", 429, null),
     );
@@ -118,8 +174,9 @@ describe("verify-email resend", () => {
     fireEvent.click(resendBtn());
 
     await waitFor(() => {
-      expect(has(/too many code requests/i)).toBe(true);
+      expect(has(/or try again later\./i)).toBe(true);
     });
+    expect(resendBtn().disabled).toBe(false);
     expect(has(/RAW_LEAK/)).toBe(false);
   });
 
@@ -282,22 +339,33 @@ describe("two-factor resend", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────
-// Wrong code vs expired code — the backend distinguishes them here.
+// A refused code vs a sign-in that is over: two answers, two outcomes.
 // ─────────────────────────────────────────────────────────────────────
 
-describe("two-factor wrong-code copy", () => {
-  it("stops hedging 'or expired' on a code the challenge still accepts", async () => {
-    const src = (await import("node:fs")).readFileSync(
-      (await import("node:path")).resolve(
-        process.cwd(),
-        "src/app/(auth)/login/two-factor/page.tsx",
-      ),
-      "utf-8",
+describe("two-factor refused code", () => {
+  async function confirmWith(refusal: string) {
+    stashChallengeToken("challenge");
+    verify2fa.mockRejectedValueOnce(new BccApiError(refusal, "RAW_LEAK", 401, null));
+    render(<TwoFactorPage />);
+    fireEvent.change(await screen.findByLabelText("Verification code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm sign-in" }));
+    await waitFor(() => expect(verify2fa).toHaveBeenCalledWith("challenge", "123456"));
+  }
+
+  // The code lasts five minutes, the sign-in longer, and the server has one
+  // answer for a wrong code and an expired one.
+  it("names both reasons and the button that helps, which is there", async () => {
+    await confirmWith("bcc_invalid_2fa_code");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "That code is wrong or has expired. Try again, or press Resend code.",
     );
-    const line = /bcc_invalid_2fa_code:\s*"([^"]+)"/.exec(src)?.[1] ?? "";
-    expect(line).not.toMatch(/expired/i);
-    expect(line).toMatch(/doesn't match|does not match/i);
-    // Expiry keeps its own distinct message.
-    expect(src).toMatch(/bcc_invalid_2fa_token:\s*"[^"]*expired/i);
+    expect(screen.getByRole("button", { name: "Resend code" })).toBeEnabled();
+    expect(screen.getByLabelText("Verification code")).toBeInTheDocument();
+  });
+
+  it("a sign-in that is over goes to its own screen", async () => {
+    await confirmWith("bcc_invalid_2fa_token");
+    expect(await screen.findByText("Session expired")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resend code" })).toBeNull();
   });
 });

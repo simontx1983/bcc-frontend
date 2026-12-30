@@ -29,8 +29,9 @@
  * "Sign in now" button is shown only as a fallback if that signIn call
  * fails (e.g. network error).
  *
- * Resend: rate-limited to 3/hour on the server. Client-side 60-second
- * cooldown prevents accidental double-taps and shows a countdown.
+ * Resend: limited on the server. After a send the button rests for 60
+ * seconds; after a refusal for as long as the server says, because a press
+ * during that wait counts too.
  */
 
 import type { Route } from "next";
@@ -49,15 +50,23 @@ import {
 import { AuthCard } from "@/components/auth/AuthCard";
 import { WalletOwnershipPrompt } from "@/components/auth/WalletOwnershipPrompt";
 import { RECOVERY_EMAIL_SETTINGS_HREF } from "@/components/settings/RecoveryEmailNudge";
+import { useRest } from "@/hooks/useRest";
 import { noteSignupCompleted } from "@/lib/analytics/posthog";
 import {
   resendVerification,
   verifyEmail,
 } from "@/lib/api/auth-endpoints";
+import { retryAfterSeconds } from "@/lib/api/errors";
 import { BccApiError, type VerifyEmailResponse } from "@/lib/api/types";
 import { suspendedCredential } from "@/lib/auth/auth-flags";
 import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { newAccountScope } from "@/lib/auth/new-account-scope";
+import {
+  codeMailLimitCopy,
+  codeTriesLimitCopy,
+  resendInLabel,
+  WRONG_OR_OLD_CODE,
+} from "@/lib/auth/code-copy";
 import {
   clearPendingVerificationEmail,
   readPendingVerificationEmail,
@@ -68,13 +77,17 @@ import { readSignupReturnTo, takeSignupReturnTo, writeOnboardingReturnTo } from 
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_verify_token: "This link has expired or has already been used.",
-  bcc_invalid_otp:          "Incorrect or expired code. Check the email and try again.",
+  bcc_invalid_otp:          WRONG_OR_OLD_CODE,
   // F-294 — after five wrong codes the code is spent.
   bcc_otp_exhausted:        "Too many attempts. Request a new code.",
   bcc_invalid_request:     "Something went wrong. Try resending the code.",
-  bcc_rate_limited:         "Too many attempts. Wait a moment and try again.",
   bcc_unknown:              "Verification failed. Try resending the code.",
 };
+
+/** §γ — unmapped codes fall back to generic copy, never err.message. */
+function verifyErrorCopy(err: BccApiError, fallback: string): string {
+  return err.code === "bcc_rate_limited" ? codeTriesLimitCopy(err) : (ERROR_COPY[err.code] ?? fallback);
+}
 
 /**
  * F-294 (bcc-trust #717): a wallet sign-up's typed email is held pending
@@ -168,7 +181,7 @@ function VerifyEmailContent() {
   const [submitting, setSubmitting]     = useState(false);
   const [signingIn, setSigningIn]       = useState(false);
   const [resending, setResending]       = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
+  const resendRest = useRest();
   /** Positive confirmation that a resend actually succeeded. Separate from
    *  `error` so a send failure and a wrong-code failure never overwrite
    *  each other's message. */
@@ -235,8 +248,7 @@ function VerifyEmailContent() {
       }
       setPageState("link-expired");
       if (err instanceof BccApiError) {
-        // §γ — unmapped codes fall back to generic copy, never err.message.
-        setError(ERROR_COPY[err.code] ?? "Verification failed. The link may have expired.");
+        setError(verifyErrorCopy(err, "Verification failed. The link may have expired."));
       } else {
         setError("Verification failed. The link may have expired.");
       }
@@ -249,16 +261,6 @@ function VerifyEmailContent() {
       void autoVerify();
     }
   }, [tokenParam, autoVerify]);
-
-  // ── Resend cooldown tick ───────────────────────────────────────
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = setTimeout(
-      () => setResendCooldown((n) => n - 1),
-      1000
-    );
-    return () => clearTimeout(timer);
-  }, [resendCooldown]);
 
   // ── OTP submit ─────────────────────────────────────────────────
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -280,8 +282,7 @@ function VerifyEmailContent() {
         clearPendingVerificationEmail();
         setPageState("already-verified");
       } else if (err instanceof BccApiError) {
-        // §γ — unmapped codes fall back to generic copy, never err.message.
-        setError(ERROR_COPY[err.code] ?? "Verification failed. Try again.");
+        setError(verifyErrorCopy(err, "Verification failed. Try again."));
       } else {
         setError("Verification failed. Try again.");
       }
@@ -307,7 +308,7 @@ function VerifyEmailContent() {
   // SUCCESS copy still says "if an account exists", so a successful response
   // continues to reveal nothing about whether the address is registered.
   async function handleResend() {
-    if (resendCooldown > 0 || resending || email === "" || resendInFlight.current) return;
+    if (resendRest.secondsLeft > 0 || resending || email === "" || resendInFlight.current) return;
     // A typed address is checked by the browser (type="email") first.
     if (askForEmail && emailInput.current?.reportValidity() === false) return;
     resendInFlight.current = true;
@@ -320,13 +321,15 @@ function VerifyEmailContent() {
       setResendNotice("If an account exists for that address, a new code is on its way.");
       // Cooldown only on a real success — a failed attempt must not lock the
       // visitor out of retrying for a minute.
-      setResendCooldown(60);
+      resendRest.start(60);
     } catch (err) {
       // §γ — copy keyed on err.code, never err.message.
       const code = err instanceof BccApiError ? err.code : "";
+      // A refusal by the limit rests the button too: a press counts.
+      resendRest.start(retryAfterSeconds(err));
       setError(
         code === "bcc_rate_limited"
-          ? "Too many code requests. Wait a few minutes, then try again."
+          ? codeMailLimitCopy(err)
           : code === "bcc_invalid_request"
           // The server refused the address itself (only a typed one can be).
           ? "Enter a valid email address."
@@ -341,8 +344,8 @@ function VerifyEmailContent() {
   // ── Resend button (shared across states) ──────────────────────
   const resendLabel = resending
     ? "Sending…"
-    : resendCooldown > 0
-    ? `Resend in ${String(resendCooldown)}s`
+    : resendRest.secondsLeft > 0
+    ? resendInLabel(resendRest.secondsLeft)
     : "Resend code";
 
   // F-263 (M30): a used link reads as expired (see ALREADY_VERIFIED_CODE),
@@ -479,7 +482,7 @@ function VerifyEmailContent() {
             <button
               type="button"
               onClick={() => { void handleResend(); }}
-              disabled={resending || resendCooldown > 0}
+              disabled={resending || resendRest.secondsLeft > 0}
               className="bcc-auth-submit"
             >
               {resendLabel}
@@ -521,7 +524,7 @@ function VerifyEmailContent() {
       subheading={
         askForEmail
           ? "Enter the email you signed up with and the 6-digit code we sent. No code? Resend one below."
-          : `We sent a 6-digit code to ${knownEmail}. Enter it below to verify your account.`
+          : `Enter the 6-digit code from our email to ${knownEmail}. If you don't have one, or it's older than 15 minutes, press Resend code.`
       }
     >
       <form
@@ -541,7 +544,11 @@ function VerifyEmailContent() {
               autoComplete="email"
               placeholder="you@example.com"
               value={typedEmail}
-              onChange={(e) => { setTypedEmail(e.target.value); }}
+              onChange={(e) => {
+                setTypedEmail(e.target.value);
+                // The rest was about the address before.
+                resendRest.end();
+              }}
               className="bcc-auth-input"
             />
           </div>
@@ -594,7 +601,7 @@ function VerifyEmailContent() {
         <button
           type="button"
           onClick={() => { void handleResend(); }}
-          disabled={resending || resendCooldown > 0 || email === ""}
+          disabled={resending || resendRest.secondsLeft > 0 || email === ""}
           className="bcc-auth-submit bcc-auth-submit--outline"
           style={{ fontSize: "14px" }}
         >
