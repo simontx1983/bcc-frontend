@@ -57,6 +57,8 @@ describe("what is sent for a typed address", () => {
     ["x_url", "https://notx.com/mara", "Enter the address of a profile on X, such as https://x.com/yourname."],
     ["x_url", "https://x.com:8443/mara", "Enter the address of a profile on X, such as https://x.com/yourname."],
     ["x_url", "https://evil.example/x.com", "Enter the address of a profile on X, such as https://x.com/yourname."],
+    ["x_url", "https://evil.example/https://x.com/mara", "Enter the address of a profile on X, such as https://x.com/yourname."],
+    ["telegram_url", "https://t.me/confirmphone", "Enter the address of a Telegram channel, group or profile, such as https://t.me/yourname."],
     ["x_url", "https://help.x.com/mara", "Enter the address of a profile on X, such as https://x.com/yourname."],
     ["discord_url", "https://discord.evil.example", "Enter an invite to your Discord server, such as https://discord.gg/invite."],
     ["telegram_url", "https://telegram.org", "Enter the address of a Telegram channel, group or profile, such as https://t.me/yourname."],
