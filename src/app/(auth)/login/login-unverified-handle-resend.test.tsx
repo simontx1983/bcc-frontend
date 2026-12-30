@@ -144,6 +144,21 @@ describe("an unverified HANDLE sign-in", () => {
     expect(resendButton()).toHaveTextContent("Resend verification email");
   });
 
+  it("a refusal after a sent email no longer says Email sent", async () => {
+    vi.useFakeTimers();
+    render(<LoginPageClient />);
+    await signInAs("anvil");
+    fireEvent.click(resendButton() as HTMLElement);
+    await flush();
+    expect(resendButton()).toHaveTextContent("Email sent");
+    act(() => { vi.advanceTimersByTime(60_000); });
+
+    h.resend.mockRejectedValue(rateLimited(700));
+    fireEvent.click(resendButton() as HTMLElement);
+    await flush();
+    expect(resendButton()).toHaveTextContent("Resend in 12 minutes");
+  });
+
   it("a rate limit without a time says later, and the button stays usable", async () => {
     h.resend.mockRejectedValue(new BccApiError("bcc_rate_limited", "RAW", 429, null));
     render(<LoginPageClient />);
