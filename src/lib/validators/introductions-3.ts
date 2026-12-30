@@ -122,17 +122,17 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     ],
   },
   {
-    path: "/v/evnrmn-qdo4-solana-jxqdo4",
-    operatorAddress: "EvnRmnMrd69kFdbLMxWkTn1icZ7DCceRhvmb2SJXqDo4",
+    path: "/v/everp5-tldt-solana-fztldt",
+    operatorAddress: "EverP5wPy5vUadUm9FFrw8LQJFMjNXnqvYuvzeFzTLDT",
     name: "Everstake",
     shortName: "Everstake",
-    written: "25 December 2026",
+    written: "30 December 2026",
     changed: "2026-12-31",
     title: "Everstake: Solana validator commission and rank",
     description: "A Solana validator can take a share of two kinds of rewards. See what Everstake says about each one, and how to check its address on Solana.",
     paragraphs: [
       { text: "Everstake's own Solana page shows the vote address you stake to, which ends in aM29mF, so you can check that you have the right one. It also gives the commission you see here, 7%." },
-      { text: "That isn't its only commission on Solana. On 25 December 2026, it also kept all of the tips that traders pay to go first, and we didn't find that on its page. Tips are the smaller part. In an epoch we looked at in December 2026, they made up 2% to 3% of all rewards." },
+      { text: "That isn't its only commission on Solana. On 30 December 2026, it also kept all of the tips that traders pay to go first, and we didn't find that on its page. Tips are the smaller part. In an epoch we looked at in December 2026, they made up 2% to 3% of all rewards." },
     ],
     questions: [
       {
@@ -301,11 +301,11 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Shinobi Systems 🚀 stakeview.app",
     shortName: "Shinobi Systems",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
     title: "Shinobi Systems: Solana validator commission and rank",
     description: "Shinobi Systems is the Solana validator behind stakeview.app. See what it says about its software and commission, and what the network showed.",
     paragraphs: [
-      { text: "Shinobi Systems runs a changed version of Solana's software, and its homepage tells you so. It says the changes help it earn more for its votes, and that it's working on versions other operators can use." },
+      { text: "Shinobi Systems runs a changed version of Solana's software, and its homepage tells you so. It says the changes help it earn more for its votes. That page is from 2024, though, and Solana has changed how voting works since then, in October 2026." },
       { text: "The homepage also says it takes 3%. The network showed something else on 25 December 2026: nothing from the new SOL, but all of the tips from traders. Shinobi Systems works only on Solana. Its vote address ends in cKatZ2." },
     ],
     questions: [
@@ -378,12 +378,12 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "stakefish 🐟",
     shortName: "stakefish",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
     title: "stakefish: Solana validator commission and rank",
-    description: "stakefish works on many networks, and Solana is one of them. See both of its commissions here, and which address on its page is this validator's.",
+    description: "See both of stakefish's commissions on Solana, which address on its page is this validator's, and how long it was offline in December 2026.",
     paragraphs: [
       { text: "stakefish tells you about both commissions on its own Solana page: 5% of the new SOL and 10% of the tips that traders pay to go first. The network showed the same on 25 December 2026. Some other operators only mention the first one." },
-      { text: "It works on 17 networks, by its own count. Its Solana page shows more than one address, because it lists two validators. The vote address of this one ends in t6rxNk." },
+      { text: "It works on 17 networks, by its own count. Its Solana page shows more than one address, because it lists two validators. The vote address of this one ends in t6rxNk. It was offline for almost two days in December 2026, from the 14th to the 16th, according to Stakewiz. Stake earns nothing while a validator is offline." },
     ],
     questions: [
       {
