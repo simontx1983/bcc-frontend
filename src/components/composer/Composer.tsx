@@ -1227,7 +1227,7 @@ function ComposerTabs({ mode, onChange, reviewAvailable }: ComposerTabsProps) {
             }
           >
             <span className="uppercase">{tab.label}</span>
-            <span className="text-[9px] tracking-[0.12em] normal-case">
+            <span className="text-[9px] tracking-[0.12em] opacity-70 normal-case">
               {tab.blurb}
             </span>
           </button>
