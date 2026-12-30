@@ -9,8 +9,7 @@
  *   back to the box, and that focus doesn't reopen the list;
  * - with the list closed, a second Escape empties the box and leaves it
  *   closed;
- * - with focus elsewhere on the page, Escape closes the list and leaves
- *   focus where it is.
+ * - with focus on nothing, Escape closes the list and leaves focus alone.
  *
  * Harness as in global-search-a11y-f264.test.tsx.
  */
@@ -146,16 +145,16 @@ describe("B-12 — Escape in the header search", () => {
     expect(screen.queryByText("PAGES BY TRUST SCORE")).toBeNull();
   });
 
-  it("with focus elsewhere on the page, closes the list and leaves focus there", async () => {
+  it("with focus on nothing (a click on plain text), closes the list and leaves focus there", async () => {
     const input = renderSearch();
     await openWithRows(input);
-    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
-    focus(elsewhere);
+    act(() => input.blur());
+    expect(listbox()).not.toBeNull();
 
-    fireEvent.keyDown(elsewhere, { key: "Escape" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
 
     expect(listbox()).toBeNull();
-    expect(document.activeElement).toBe(elsewhere);
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("focusing the box from the page still opens it", async () => {

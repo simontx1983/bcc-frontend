@@ -2,7 +2,8 @@
  * What each of the member's own team writes refreshes (contract §4.37):
  * an accept refreshes the invites, that page's team and "my teams"; a
  * decline the invites; leaving drops the team read it can no longer make
- * and refreshes "my teams"; an invite that changed under the viewer (409,
+ * and refreshes "my teams" and the pages the member runs, which lists a team
+ * seat as well; an invite that changed under the viewer (409,
  * 404) refreshes the invites.
  */
 
@@ -33,6 +34,7 @@ vi.mock("@/lib/api/validator-team-endpoints", () => ({
 
 const INVITES = ["me", "team-invites"];
 const MY_TEAMS = ["me", "validator-teams"];
+const MY_PAGES = ["me", "validator-pages", "claims"];
 const TEAM_40 = ["me", "validator-team", 40];
 
 let qc: QueryClient;
@@ -102,14 +104,14 @@ describe("decline", () => {
 });
 
 describe("leave", () => {
-  it("drops the cached team read without refetching it, and refreshes my teams", async () => {
+  it("drops the cached team read without refetching it, and refreshes my teams and my pages", async () => {
     api.leave.mockResolvedValue({ left: true });
     const wrapper = setup();
     qc.setQueryData([...TEAM_40, "members"], { cached: true });
     const { result } = renderHook(() => useLeaveValidatorTeam(40), { wrapper });
     await result.current.mutateAsync();
     await waitFor(() => expect(qc.getQueryData([...TEAM_40, "members"])).toBeUndefined());
-    expect(invalidated).toEqual([MY_TEAMS]);
+    expect(invalidated).toEqual([MY_TEAMS, MY_PAGES]);
   });
 
   it("a team that changed under the viewer (409) refreshes the team read", async () => {

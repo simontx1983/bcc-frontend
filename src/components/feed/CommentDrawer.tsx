@@ -2312,7 +2312,7 @@ function SubmitIconButton({ disabled, pending }: { disabled: boolean; pending: b
       disabled={disabled}
       aria-label="Post comment"
       title="Post comment"
-      className={`${HIT_AREA_44} inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--bcc-text-inverse)] transition-opacity disabled:opacity-40`}
+      className={`${HIT_AREA_44} inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-bcc-on-accent transition-opacity disabled:opacity-40`}
       style={{ background: "var(--bcc-accent)" }}
     >
       {pending ? (

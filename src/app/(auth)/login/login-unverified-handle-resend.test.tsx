@@ -11,6 +11,7 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rateLimited } from "@/test-support/rate-limited";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
@@ -49,7 +50,7 @@ async function signInAs(identifier: string) {
   await flush();
 }
 
-const resendButton = () => screen.queryByRole("button", { name: /Resend verification email|Sending…|Email sent/ });
+const resendButton = () => screen.queryByRole("button", { name: /Resend verification email|Sending…|Email sent|Resend in/ });
 const statusLine = () => resendButton()?.parentElement?.querySelector('[role="status"]') as HTMLElement | null;
 
 beforeEach(() => {
@@ -123,13 +124,50 @@ describe("an unverified HANDLE sign-in", () => {
     await flush();
   });
 
-  it("a rate limit says to wait, and the button stays usable", async () => {
+  it("a rate limit names the wait, and the button rests until it is over", async () => {
+    h.resend.mockRejectedValue(rateLimited(700));
+    vi.useFakeTimers();
+    render(<LoginPageClient />);
+    await signInAs("anvil");
+    fireEvent.click(resendButton() as HTMLElement);
+    await flush();
+    expect(statusLine()?.textContent).toBe(
+      "We can't send another email yet. Check your spam folder, or try again in 12 minutes.",
+    );
+    // Nothing was sent, so it doesn't say "Email sent".
+    expect(resendButton()).toHaveTextContent("Resend in 12 minutes");
+    expect(resendButton()).toBeDisabled();
+    act(() => { vi.advanceTimersByTime(698_000); });
+    expect(resendButton()).toBeDisabled();
+    act(() => { vi.advanceTimersByTime(3_000); });
+    expect(resendButton()).toBeEnabled();
+    expect(resendButton()).toHaveTextContent("Resend verification email");
+  });
+
+  it("a refusal after a sent email no longer says Email sent", async () => {
+    vi.useFakeTimers();
+    render(<LoginPageClient />);
+    await signInAs("anvil");
+    fireEvent.click(resendButton() as HTMLElement);
+    await flush();
+    expect(resendButton()).toHaveTextContent("Email sent");
+    act(() => { vi.advanceTimersByTime(60_000); });
+
+    h.resend.mockRejectedValue(rateLimited(700));
+    fireEvent.click(resendButton() as HTMLElement);
+    await flush();
+    expect(resendButton()).toHaveTextContent("Resend in 12 minutes");
+  });
+
+  it("a rate limit without a time says later, and the button stays usable", async () => {
     h.resend.mockRejectedValue(new BccApiError("bcc_rate_limited", "RAW", 429, null));
     render(<LoginPageClient />);
     await signInAs("anvil");
     fireEvent.click(resendButton() as HTMLElement);
     await flush();
-    expect(statusLine()?.textContent).toBe("Too many requests. Wait a few minutes, then try again.");
+    expect(statusLine()?.textContent).toBe(
+      "We can't send another email yet. Check your spam folder, or try again later.",
+    );
     expect(resendButton()).toBeEnabled();
     expect(document.body.textContent).not.toMatch(/RAW/);
   });

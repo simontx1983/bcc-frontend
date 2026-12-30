@@ -6,7 +6,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ wallets: {} as unknown }));
+const state = vi.hoisted(() => ({ wallets: {} as unknown, session: null as unknown }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: state.session }) }));
 vi.mock("@/hooks/useWallets", () => ({ useMyWallets: () => state.wallets }));
 
 import { RecoveryEmailNudge } from "@/components/settings/RecoveryEmailNudge";
@@ -16,6 +17,7 @@ function wallets(recovery: unknown) {
 }
 
 beforeEach(() => {
+  state.session = { user: { id: "7" } };
   state.wallets = wallets({ has_recovery_email: false, verified_wallet_count: 1 });
 });
 afterEach(() => cleanup());
@@ -48,6 +50,18 @@ describe("RecoveryEmailNudge", () => {
     state.wallets = w;
     const { container } = render(<RecoveryEmailNudge />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("a suspended member: nothing, because the server would refuse it", () => {
+    state.session = { user: { id: "7", suspended: true } };
+    const { container } = render(<RecoveryEmailNudge />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("a member the sign-in calls not suspended still gets the line", () => {
+    state.session = { user: { id: "7", suspended: false } };
+    render(<RecoveryEmailNudge />);
+    expect(screen.getByRole("link", { name: "Add recovery email" })).toBeInTheDocument();
   });
 
   it("signup wallet (opens now): the link shows", () => {
