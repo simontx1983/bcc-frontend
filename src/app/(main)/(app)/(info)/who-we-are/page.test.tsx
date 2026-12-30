@@ -67,8 +67,8 @@ describe("Who We Are", () => {
     );
 
     const walletAnswer = screen.getByRole("article", { name: "Are wallet addresses public?" });
-    expect(walletAnswer).toHaveTextContent(/wallet addresses and associated activity are public on their blockchains/i);
-    expect(walletAnswer).toHaveTextContent(/may associate that public data with your profile/i);
+    expect(walletAnswer).toHaveTextContent(/On their blockchains, yes: anyone can see an address and its activity there\. We do not show other members the wallet addresses you link, or their balances or holdings\./);
+    expect(walletAnswer).toHaveTextContent(/publicly ties your account to that validator/);
     expect(within(walletAnswer).getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   });
 

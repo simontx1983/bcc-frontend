@@ -48,11 +48,13 @@ import { StepFooter } from "@/components/onboarding/StepFooter";
 import { RecoveryEmailForm, recoveryChainOptions } from "@/components/settings/RecoveryEmail";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_INPUT_CLASS } from "@/components/ui/field-classes";
+import { useRest } from "@/hooks/useRest";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
 import { resendVerification, verifyEmail } from "@/lib/api/auth-endpoints";
-import { humanizeCode, isCode } from "@/lib/api/errors";
+import { humanizeCode, isCode, retryAfterSeconds } from "@/lib/api/errors";
 import type { LinkedWallet, VerifyEmailResponse } from "@/lib/api/types";
+import { codeMailLimitCopy, codeTriesLimitCopy, resendInLabel } from "@/lib/auth/code-copy";
 import { currentViewerEpoch, isStaleEpoch } from "@/lib/auth/session-boundary";
 import { updateSessionBearer } from "@/lib/auth/session-update";
 import { formatAbsoluteDateTime } from "@/lib/format";
@@ -87,7 +89,7 @@ function humanizeVerifyError(err: unknown): string {
       bcc_invalid_otp: WRONG_CODE,
       // Five wrong codes spend the code (F-294): only a new one can work.
       bcc_otp_exhausted: "Too many attempts. Request a new code.",
-      bcc_rate_limited: "Too many tries. Wait a moment, then try again.",
+      bcc_rate_limited: codeTriesLimitCopy(err),
     },
     "Couldn't verify the code. Try again.",
   );
@@ -97,8 +99,7 @@ function humanizeResendError(err: unknown): string {
   return humanizeCode(
     err,
     {
-      // A few codes an hour, so "a moment" would be wrong here.
-      bcc_rate_limited: "Too many code requests. Wait a few minutes, then try again.",
+      bcc_rate_limited: codeMailLimitCopy(err),
       // The server refused the address itself (only a typed one can be).
       bcc_invalid_request: "Enter a valid email address.",
     },
@@ -332,7 +333,7 @@ function PendingCodeForm({
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [resendNotice, setResendNotice] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(0);
+  const rest = useRest();
   // Synchronous double-activation guard; `isPending` is state and lags a
   // fast second tap by a render.
   const resendInFlight = useRef(false);
@@ -350,12 +351,6 @@ function PendingCodeForm({
   useEffect(() => {
     sessionUserIdRef.current = sessionUserId;
   }, [sessionUserId]);
-
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((n) => n - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
 
   const verify = useMutation<
     VerifyEmailResponse,
@@ -424,9 +419,13 @@ function PendingCodeForm({
           : "A new code is on its way.",
       );
       // Cooldown only on a real send — a failure must not lock retry out.
-      setCooldown(RESEND_COOLDOWN_SECONDS);
+      rest.start(RESEND_COOLDOWN_SECONDS);
     },
-    onError: (err) => setError(humanizeResendError(err)),
+    onError: (err) => {
+      // A refusal by the limit rests the button too: a press counts.
+      rest.start(retryAfterSeconds(err));
+      setError(humanizeResendError(err));
+    },
     onSettled: () => {
       resendInFlight.current = false;
     },
@@ -443,7 +442,7 @@ function PendingCodeForm({
   }
 
   function handleResend() {
-    if (cooldown > 0 || resend.isPending || resendInFlight.current) return;
+    if (rest.secondsLeft > 0 || resend.isPending || resendInFlight.current) return;
     // A typed address is checked by the browser (type="email") first.
     if (emailInput.current?.reportValidity() === false) return;
     resendInFlight.current = true;
@@ -455,8 +454,8 @@ function PendingCodeForm({
   const busy = verify.isPending;
   const resendLabel = resend.isPending
     ? "Sending…"
-    : cooldown > 0
-      ? `Resend in ${String(cooldown)}s`
+    : rest.secondsLeft > 0
+      ? resendInLabel(rest.secondsLeft)
       : "Resend code";
 
   return (
@@ -488,7 +487,11 @@ function PendingCodeForm({
             type="email"
             required
             value={typedEmail}
-            onChange={(e) => setTypedEmail(e.target.value)}
+            onChange={(e) => {
+              setTypedEmail(e.target.value);
+              // The rest was about the address before.
+              rest.end();
+            }}
             autoComplete="email"
             placeholder="you@example.com"
             disabled={busy}
@@ -526,7 +529,7 @@ function PendingCodeForm({
           className="bcc-onb-mini-btn"
           style={TAP_TARGET}
           onClick={handleResend}
-          disabled={busy || resend.isPending || cooldown > 0}
+          disabled={busy || resend.isPending || rest.secondsLeft > 0}
         >
           {resendLabel}
         </button>

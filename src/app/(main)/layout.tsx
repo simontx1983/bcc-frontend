@@ -16,9 +16,9 @@
  * on `/?authNotice=standing` while signed out showed no notice and did not
  * even scrub the param, because nothing was mounted to read it.
  *
- * The pre-existing slugs hid this. `login`, `signup` and `forgot-password`
- * are bounces that only an ALREADY-AUTHENTICATED visitor can trigger, and
- * they land in (app) — so AppShell was always mounted for them.
+ * The pre-existing slugs hid this. `login` and `signup` are bounces
+ * that only an ALREADY-AUTHENTICATED visitor can trigger, and they land in
+ * (app) — so AppShell was always mounted for them.
  *
  * Here it is mounted exactly once for (app), (detail) and (marketing)
  * alike. It is `fixed`-positioned and self-wraps in Suspense, so it needs
@@ -26,6 +26,7 @@
  */
 import { AuthRedirectNotice } from "@/components/auth/AuthRedirectNotice";
 import { SuspendedNotice } from "@/components/auth/SuspendedNotice";
+import { KeepFocusPlace } from "@/components/ui/KeepFocusPlace";
 
 export default function MainLayout({
   children,
@@ -39,6 +40,8 @@ export default function MainLayout({
       {/* F-582: a suspended member's read-only notice, in the same bottom
           slot, for every (main) layout. Renders nothing otherwise. */}
       <SuspendedNotice />
+      {/* A button that switches off while it saves keeps its place for the keyboard. */}
+      <KeepFocusPlace />
     </>
   );
 }

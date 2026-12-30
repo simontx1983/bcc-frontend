@@ -81,7 +81,7 @@ const GROUP_ID = 31;
 const JOIN_PATH = `me/validator-groups/${GROUP_ID}/join`;
 const NOT_ENOUGH = /You don't delegate enough to this validator/;
 const COULD_NOT_VERIFY = /Couldn't verify your delegation right now/;
-const COOLDOWN = /You can't rejoin this group right now/;
+const REMOVED = "A moderator removed you from this community.";
 
 function denied(code: string, status: number, data?: Record<string, unknown>) {
   return new BccApiError(
@@ -217,13 +217,13 @@ describe("GroupMembershipStrip, validator group", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(NOT_ENOUGH);
     expect(screen.queryByText(COULD_NOT_VERIFY)).toBeNull();
-    expect(screen.queryByText(COOLDOWN)).toBeNull();
+    expect(screen.queryByText(REMOVED)).toBeNull();
     expect(screen.queryByText(/server wording/)).toBeNull();
     expect(screen.getByRole("button", { name: "CONNECT ANOTHER WALLET" })).toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("names the cooldown on opt_out_active, not the delegation, and offers no wallet", async () => {
+  it("names a moderator's removal, not the delegation, and offers no wallet", async () => {
     bccFetchAsClient.mockRejectedValue(
       denied("bcc_permission_denied", 403, { reason_code: "opt_out_active" }),
     );
@@ -231,7 +231,7 @@ describe("GroupMembershipStrip, validator group", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "CHECK & JOIN" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(COOLDOWN);
+    expect(await screen.findByRole("alert")).toHaveTextContent(REMOVED);
     // A moderator's removal never expires, so the copy must not promise "later".
     expect(screen.getByRole("alert")).not.toHaveTextContent(/later/i);
     expect(screen.queryByText(NOT_ENOUGH)).toBeNull();
@@ -326,7 +326,7 @@ describe("CommunityJoinCard, validator group", () => {
     expect(bccFetchAsClient).toHaveBeenCalledWith(JOIN_PATH, { method: "POST" });
   });
 
-  it("names the cooldown on opt_out_active", async () => {
+  it("names a moderator's removal", async () => {
     bccFetchAsClient.mockRejectedValue(
       denied("bcc_permission_denied", 403, { reason_code: "opt_out_active" }),
     );
@@ -334,7 +334,7 @@ describe("CommunityJoinCard, validator group", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "CARD JOIN" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(COOLDOWN);
+    expect(await screen.findByRole("alert")).toHaveTextContent(REMOVED);
     expect(screen.queryByText(NOT_ENOUGH)).toBeNull();
   });
 

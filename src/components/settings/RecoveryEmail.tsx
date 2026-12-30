@@ -27,6 +27,7 @@ import {
 } from "@/hooks/useRecoveryEmail";
 import { humanizeCode, isAccountSuspended, isCode } from "@/lib/api/errors";
 import { BccApiError, type LinkedWallet } from "@/lib/api/types";
+import { codeTriesLimitCopy } from "@/lib/auth/code-copy";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import type { RecoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
@@ -435,8 +436,8 @@ export function humanizeRecoveryVerifyError(err: unknown): string {
       bcc_invalid_otp: RECOVERY_WRONG_CODE,
       bcc_invalid_request: RECOVERY_WRONG_CODE,
       bcc_otp_exhausted: "Too many attempts. Start over to get a new code.",
-      bcc_rate_limited: "Too many attempts. Wait a moment and try again.",
-      bcc_unauthorized: "Sign in required.",
+      bcc_rate_limited: codeTriesLimitCopy(err),
+      bcc_unauthorized: "Sign in first.",
       bcc_recovery_email_exists: ALREADY_HAS_EMAIL,
       bcc_conflict:
         "That email is already in use by another account. Try a different address.",
@@ -472,7 +473,7 @@ export function humanizeRecoveryError(err: unknown): string {
   return humanizeCode(
     err,
     {
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
       bcc_signature_invalid:
         "Wallet signature didn't verify. Try again.",
       bcc_recovery_email_exists: ALREADY_HAS_EMAIL,

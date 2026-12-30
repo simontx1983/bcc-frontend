@@ -13,7 +13,8 @@
  *      feed_id, and its detail cache (restorable on error)
  *   2. patchFeedItem → mutate the matching item's `reactions` block in
  *      place
- *   3. restoreFeed   → put that one item back on error
+ *   3. restoreFeed   → put that one item back on error, through
+ *      undoForThisViewer
  *
  * Cache scope: every list under `FEED_PAGE_ROOTS` is scanned. The viewer
  * probably has only a few cached at a time (feed tabs, a community, a
@@ -227,9 +228,8 @@ export function snapshotFeed(
  */
 export function restoreFeed(
   queryClient: QueryClient,
-  context: SetMutationContext | undefined
+  context: SetMutationContext
 ): void {
-  if (context === undefined) return;
   const { feedId } = context;
   for (const { queryKey, data } of context.snapshots) {
     const before = cachedItems(data).find((item) => item.id === feedId);

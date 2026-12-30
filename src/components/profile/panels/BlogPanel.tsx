@@ -376,7 +376,10 @@ function CreateSubTab({
   initialValues?: BlogComposerInitialValues;
 }) {
   if (isOwner) {
-    if (editId > 0 && editError !== null) {
+    // Only when there is nothing to edit: a later read that fails (the
+    // connection dropped and came back) must not take the open form, and
+    // what the writer changed in it, off the page.
+    if (editId > 0 && editError !== null && initialValues === undefined) {
       return (
         <div className="bcc-panel flex flex-col gap-3 p-6">
           <p

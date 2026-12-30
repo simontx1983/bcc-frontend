@@ -37,6 +37,7 @@ import {
   clearCrossViewerStorage,
   clearViewerStorage,
 } from "@/lib/auth/viewer-storage";
+import { blockSiteData } from "@/test-support/blocked-storage";
 
 /** The viewer who is leaving, in every test below. */
 const LEAVING = "4242";
@@ -186,6 +187,21 @@ describe("clearViewerStorage", () => {
       /* silently no-op, as a quota or policy quirk can */
     });
     expect(clearViewerStorage(LEAVING)).toBe("partial");
+  });
+
+  it("reports PARTIAL when the browser blocks site data", () => {
+    blockSiteData();
+    expect(clearViewerStorage(LEAVING)).toBe("partial");
+    expect(clearCrossViewerStorage()).toBe("partial");
+  });
+
+  it("one store out of reach does not keep the other from being cleared", () => {
+    window.sessionStorage.setItem("bcc-tour-progress", "x");
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    expect(clearViewerStorage(LEAVING)).toBe("partial");
+    expect(window.sessionStorage.getItem("bcc-tour-progress")).toBeNull();
   });
 
   it("does not throw when a whole store is unreachable", () => {

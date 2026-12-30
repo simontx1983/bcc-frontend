@@ -1,5 +1,5 @@
 /**
- * Split a profile's `halls[]` into the About page's HALLS and GROUPS cards.
+ * Split a profile's `halls[]` into the About tab's HALLS and GROUPS cards.
  *
  * A pure partition on the server's `type` field — no role or label is
  * derived here. `role_label` is rendered verbatim by the caller, and a

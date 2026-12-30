@@ -1,6 +1,7 @@
 /**
  * Typed wrappers for the admin Halls endpoints (F-597 topic Halls): the
- * list, creating a topic Hall, and editing one.
+ * list, creating a topic Hall, and editing one; and for the communities
+ * without an owner (§4.34.1): the list, and appointing an owner.
  *
  * Every route is capability-gated server-side (`manage_options`). These
  * wrappers don't pre-validate — the server is the authority, and a 403
@@ -12,8 +13,11 @@ import { bccFetchAsClient } from "@/lib/api/client";
 import type {
   AdminHallKind,
   AdminHallListResponse,
+  AppointCommunityOwnerRequest,
+  AppointCommunityOwnerResponse,
   CreateAdminHallRequest,
   CreateAdminHallResponse,
+  OwnerlessCommunitiesResponse,
   UpdateAdminHallRequest,
   UpdateAdminHallResponse,
 } from "@/lib/api/types";
@@ -67,6 +71,29 @@ export function updateAdminHall(
 ): Promise<UpdateAdminHallResponse> {
   return bccFetchAsClient<UpdateAdminHallResponse>(`admin/halls/${id}`, {
     method: "PATCH",
+    body,
+  });
+}
+
+/** Communities of every kind without an owner. `cursor` is the page before's `next_cursor`. */
+export function listOwnerlessCommunities(
+  cursor: number | null,
+  signal?: AbortSignal,
+): Promise<OwnerlessCommunitiesResponse> {
+  const qs = cursor !== null ? `?cursor=${cursor}` : "";
+  return bccFetchAsClient<OwnerlessCommunitiesResponse>(
+    `admin/communities/without-owner${qs}`,
+    { method: "GET", signal },
+  );
+}
+
+/** Make a member the owner of a community that has none. */
+export function appointCommunityOwner(
+  id: number,
+  body: AppointCommunityOwnerRequest,
+): Promise<AppointCommunityOwnerResponse> {
+  return bccFetchAsClient<AppointCommunityOwnerResponse>(`admin/communities/${id}/owner`, {
+    method: "POST",
     body,
   });
 }

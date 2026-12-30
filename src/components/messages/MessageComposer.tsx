@@ -28,7 +28,6 @@ import {
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
-import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { counterToneClass } from "@/lib/counter-tone";
 import { MessageNotSent } from "@/components/messages/MessageNotSent";
 import { useMessageDraft } from "@/hooks/useMessageDraft";
@@ -46,6 +45,9 @@ interface MessageComposerProps {
   viewerId?: number | null;
 }
 
+/** This conversation takes no reply. Never says why (§4.19 shield). */
+const CANT_REPLY = "You can't reply in this conversation.";
+
 /** Where the viewer's own direct-message switch lives. */
 const MESSAGE_SETTINGS_HREF = "/u/me?tab=messages" as Route;
 
@@ -60,7 +62,7 @@ export function MessageComposer({ conversationId, canReply, viewerId = null }: M
     return (
       <div role="status" className="bcc-panel flex flex-col gap-2 p-4">
         <p className="bcc-mono text-[11px] leading-snug text-bcc-text-secondary">
-          {gate.kind === "hint" ? gate.hint : "You can't reply in this conversation."}
+          {gate.kind === "hint" ? gate.hint : CANT_REPLY}
         </p>
         {gate.kind === "hint" && gate.opensSettings && (
           <Link
@@ -92,7 +94,6 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
 
   const mutation = useReplyInConversationMutation({
     onSuccess: () => {
-      captureAnalyticsEvent("message_sent");
       draft.clearBox();
       setError(null);
       // Ready for the next message without a tap: on a phone this keeps
@@ -109,8 +110,10 @@ function ReplyForm({ conversationId, viewerId }: { conversationId: number; viewe
             bcc_unauthorized: "Sign in to send a message.",
             bcc_rate_limited: "Sending too fast — wait a moment and try again.",
             bcc_invalid_request: "Message couldn't be sent. Check the contents.",
-            bcc_forbidden: "You can't reply to this conversation.",
-            bcc_not_found: "This conversation no longer exists.",
+            // One sentence for both, the same as in place of the box, so
+            // the page never says why (§4.19 shield). Don't split them.
+            bcc_forbidden: CANT_REPLY,
+            bcc_not_found: CANT_REPLY,
           },
           "Couldn't send your message. Try again.",
         ),

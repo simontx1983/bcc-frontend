@@ -60,6 +60,11 @@ export const VALIDATOR_CHAIN_CATALOG: ReadonlyArray<ValidatorChainOption> = [
 // plain object answers that with a function from its prototype.
 const SWITCHED_OFF_CHAIN_LABELS: ReadonlyMap<string, string> = new Map([["kujira", "Kujira"]]);
 
+/** Whether the server has switched this chain off. */
+export function isSwitchedOffChain(slug: string): boolean {
+  return SWITCHED_OFF_CHAIN_LABELS.has(slug);
+}
+
 /**
  * The name of the chain a validator's own page is on, listed or switched
  * off, or null when neither has it. For a list or a filter use

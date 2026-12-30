@@ -83,7 +83,7 @@ describe("the landing at /welcome is the same page as /", () => {
     expect(metadata.openGraph?.url).toBe("/");
     expect(metadata.title).toEqual({ absolute: "Reputation you can’t buy · Blue Collar Crypto" });
     expect(metadata.description).toBe(
-      "Look up crypto validators and see their public chain records, such as rank and commission. Then add your own review. Nobody here can buy a better score.",
+      "Look up crypto validators and their public rank and commission. Once an operator claims a page, members can review it. Nobody here can buy a better score.",
     );
     expect(String(metadata.description).length).toBeLessThanOrEqual(160);
     expect(metadata.openGraph?.title).toBe("Reputation you can’t buy · Blue Collar Crypto");

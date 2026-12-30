@@ -225,7 +225,6 @@ const SUB_FLOOR: Record<string, number> = {
   "src/components/entity/panels/CardReviewsPanel.tsx": 1,
   "src/components/entity/panels/CardWatchersPanel.tsx": 1,
   "src/components/feed/CommentGifPicker.tsx": 1,
-  "src/components/feed/HighlightStrip.tsx": 1,
   "src/components/groups/GroupMembersStrip.tsx": 2,
   "src/components/identity/Avatar.tsx": 1,
   "src/components/identity/NewMemberChip.tsx": 1,

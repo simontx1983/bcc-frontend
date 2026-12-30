@@ -19,7 +19,7 @@ interface PageProps {
 
 /**
  * generateMetadata — OG / Twitter-card tags for a pasted /communities/[slug]
- * link. Shared builder (anon public fetch, no manual og:image — the
+ * link. Shared builder (what guests see, no manual og:image — the
  * opengraph-image.tsx convention route owns it). See group-metadata.ts.
  */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

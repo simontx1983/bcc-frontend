@@ -2,8 +2,8 @@
 
 /**
  * AuthRedirectNotice — the toast an already-authenticated visitor sees
- * after being bounced off /login, /signup, or /forgot-password (see each
- * route's server-component guard). Those guards redirect to
+ * after being bounced off /login or /signup (see each route's
+ * server-component guard). Those guards redirect to
  * `/?authNotice=<source>`; this component reads that param once, shows a
  * short-lived dismissible toast explaining why they landed here instead
  * of the page they clicked, then scrubs the param off the URL so a
@@ -27,6 +27,7 @@
 import type { Route } from "next";
 import { Suspense, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { BottomSlot } from "@/components/ui/BottomSlot";
@@ -40,7 +41,7 @@ const COPY: Record<string, string> = {
   "signed-out":
     "Your session ended, so you've been signed out. Sign in again to pick up where you left off.",
   standing:
-    "You've been signed out because your account is under review. Sign in again to see the details.",
+    "You've been signed out because your account is suspended. You can sign in again to read and browse.",
   "push-cleanup":
     "You're signed out. We couldn't switch off push notifications on this device, so you may still receive some — turn them off in your browser settings if you're sharing it.",
   // After a password change whose session update failed. The viewer's next
@@ -49,12 +50,13 @@ const COPY: Record<string, string> = {
   // wins the race (see setPendingAuthNotice in lib/auth/session-boundary).
   "password-changed":
     "Your password was changed. We couldn't keep this device signed in, so sign in again using your NEW password.",
+  // After a member deleted their account; the server has confirmed it. Said
+  // only while nobody is signed in.
+  "account-deleted": "Your account has been deleted, and you've been signed out.",
   // After /reset-password succeeds; it lands on /login with this slug (B-09).
   "password-reset": "Your password has been reset. Sign in with your new password.",
   login: "You're already signed in — no need to log in again.",
   signup: "You're already a member and signed in — no need to sign up again.",
-  "forgot-password":
-    "You're already signed in, so there's nothing to reset. Sign out first if you meant to change your password.",
 };
 
 /**
@@ -74,6 +76,7 @@ function AuthRedirectNoticeInner() {
   // be able to accompany ANY reason, and while both competed for the
   // single `authNotice` slug an explicit notice silently dropped it.
   const pushCaveat = searchParams.get("authNoticePush") === "1";
+  const signedOut = useSession().status === "unauthenticated";
 
   const [message] = useState<string | null>(() => {
     // `Object.hasOwn`, not a bare index: `COPY["__proto__"]` resolves to
@@ -84,7 +87,9 @@ function AuthRedirectNoticeInner() {
     // — and this component is mounted in the shared layouts, which
     // includes the ANONYMOUS site root.
     const base =
-      source !== null && Object.hasOwn(COPY, source) ? COPY[source]! : null;
+      source !== null && Object.hasOwn(COPY, source) && (source !== "account-deleted" || signedOut)
+        ? COPY[source]!
+        : null;
     if (!pushCaveat) {
       return base;
     }

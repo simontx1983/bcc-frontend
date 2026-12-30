@@ -155,7 +155,7 @@ describe("Explore: an empty result hands off to the global search", () => {
 
   it("offers 'Search everywhere' with the active search", () => {
     render(<DirectoryGrid query={empty} searchQuery="atom" />);
-    expect(screen.getByText("Filter’s too tight.")).toBeInTheDocument();
+    expect(screen.getByText("No validators match.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Search everywhere for “atom”/ })).toHaveAttribute(
       "href",
       "/search?q=atom",
@@ -165,5 +165,14 @@ describe("Explore: an empty result hands off to the global search", () => {
   it("offers nothing extra when there is no search", () => {
     render(<DirectoryGrid query={empty} />);
     expect(screen.queryByRole("link", { name: /Search everywhere/ })).toBeNull();
+  });
+
+  it("tells an operator whose validator has no page where to turn", () => {
+    render(<DirectoryGrid query={empty} />);
+    const contact = screen.getByRole("link", { name: "Contact us" });
+    expect(contact).toHaveAttribute("href", "/contact");
+    expect(contact.closest("p")).toHaveTextContent(
+      "Search by name, not by address, or clear the filters. A validator that was never in its chain’s active set may not have a page yet. Is yours missing? Contact us.",
+    );
   });
 });

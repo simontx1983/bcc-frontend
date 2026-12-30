@@ -53,6 +53,14 @@ describe("Dialog: what counts as a click beside it", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("a press beside it leaves the focus where it is, a press in it doesn't get in the way", () => {
+    open();
+    // A browser moves the focus on mousedown, unless that is prevented.
+    expect(fireEvent.mouseDown(backdrop())).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByLabelText("Text"))).toBe(true);
+    expect(fireEvent.mouseDown(backdrop().firstElementChild!)).toBe(true);
+  });
+
   it("without a form, a click beside it and Escape each close it", () => {
     const onClose = open(<p>Only words</p>);
     press(backdrop(), backdrop(), backdrop());

@@ -21,6 +21,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { rateLimited } from "@/test-support/rate-limited";
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
@@ -428,12 +429,36 @@ describe("Case 1 — a code was mailed at signup", () => {
     expect(btn(/resend code/i).disabled).toBe(false);
   });
 
-  it("too many new codes: says to wait a few minutes, and starts no cooldown", async () => {
+  it("too many new codes: names the wait, and the button rests until it is over", async () => {
+    h.resendVerification.mockRejectedValue(rateLimited(700));
+    renderStep();
+    fireEvent.click(await screen.findByRole("button", { name: /resend code/i }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "We can't send another code yet. Check your spam folder, or try again in 12 minutes.",
+    );
+    expect(btn(/^resend in 12 minutes$/i).disabled).toBe(true);
+    fireEvent.click(btn(/^resend in 12 minutes$/i));
+    expect(h.resendVerification).toHaveBeenCalledTimes(1);
+  });
+
+  it("too many tries: names the wait", async () => {
+    h.verifyEmail.mockRejectedValue(rateLimited(700));
+    renderStep();
+    fireEvent.change(await screen.findByLabelText("Verification code"), {
+      target: { value: "000000" },
+    });
+    fireEvent.click(btn(/^verify$/i));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Too many attempts. Try again in 12 minutes.",
+    );
+  });
+
+  it("too many new codes without a time: says later, and starts no rest", async () => {
     h.resendVerification.mockRejectedValue(new BccApiError("bcc_rate_limited", "RAW", 429, null));
     renderStep();
     fireEvent.click(await screen.findByRole("button", { name: /resend code/i }));
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "Too many code requests. Wait a few minutes, then try again.",
+      "We can't send another code yet. Check your spam folder, or try again later.",
     );
     expect(btn(/resend code/i).disabled).toBe(false);
   });
@@ -745,6 +770,17 @@ describe("Case 3 — a member who signs in with a provider", () => {
       );
       expect(h.resendVerification).toHaveBeenCalledWith("me@example.com");
       expect(btn(/resend in 60s/i).disabled).toBe(true);
+    });
+
+    it("another typed address ends the rest: it was about the one before", async () => {
+      h.resendVerification.mockRejectedValue(rateLimited(700));
+      renderStep();
+      await typeEmail("wrong@example.com");
+      fireEvent.click(btn(/resend code/i));
+      await screen.findByRole("alert");
+      expect(btn(/^resend in 12 minutes$/i).disabled).toBe(true);
+      await typeEmail("right@example.com");
+      expect(btn(/^resend code$/i).disabled).toBe(false);
     });
 
     it.each([["", "empty"], ["not-an-email", "not an address"]])(

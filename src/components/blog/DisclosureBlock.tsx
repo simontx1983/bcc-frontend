@@ -21,6 +21,7 @@
 
 import { useId, useState } from "react";
 
+import { addEntries, ENTRY_BREAK } from "@/components/blog/add-entries";
 import {
   BLOG_DISCLOSURE_NOTE_MAX,
   BLOG_DISCLOSURE_TICKER_LEN_MAX,
@@ -65,14 +66,9 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
   };
 
   const commitTicker = (raw: string) => {
-    const t = normalizeTicker(raw);
-    if (t === "") return;
-    if (tickers.includes(t)) {
-      setTickerDraft("");
-      return;
-    }
-    if (tickers.length >= BLOG_DISCLOSURE_TICKERS_MAX) return;
-    update({ tickers: [...tickers, t] });
+    if (normalizeTicker(raw) === "") return;
+    const next = addEntries(tickers, raw, normalizeTicker, BLOG_DISCLOSURE_TICKERS_MAX);
+    if (next !== tickers) update({ tickers: next });
     setTickerDraft("");
   };
 
@@ -133,8 +129,8 @@ export function DisclosureBlock({ value, onChange, disabled = false }: Disclosur
                 value={tickerDraft}
                 onChange={(e) => {
                   const v = e.target.value;
-                  if (v.endsWith(",") || v.endsWith(" ")) {
-                    commitTicker(v.slice(0, -1));
+                  if (ENTRY_BREAK.test(v)) {
+                    commitTicker(v);
                   } else {
                     setTickerDraft(v.slice(0, BLOG_DISCLOSURE_TICKER_LEN_MAX + 5));
                   }

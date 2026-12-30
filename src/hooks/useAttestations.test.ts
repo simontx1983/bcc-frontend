@@ -4,6 +4,7 @@ import { QUERY_ROOTS_TO_INVALIDATE } from "@/hooks/useAttestations";
 import { DIRECTORY_QUERY_KEY_ROOT } from "@/hooks/useDirectory";
 import { MEMBERS_QUERY_KEY_ROOT } from "@/hooks/useMembers";
 import { WATCHING_QUERY_KEY_ROOT } from "@/hooks/useWatching";
+import { userQueryKey } from "@/hooks/useUser";
 
 /**
  * Regression pin for the vouch-invalidation gap (2026-08-06): the
@@ -47,6 +48,10 @@ describe("QUERY_ROOTS_TO_INVALIDATE", () => {
 
   it("covers the watching namespace (useWatching — watchlist + card fallback)", () => {
     expectCovers(WATCHING_QUERY_KEY_ROOT);
+  });
+
+  it("covers the profile behind an author card (useUser)", () => {
+    expectCovers(userQueryKey("bo").slice(0, 1));
   });
 
   it("still covers the original entity/profile namespaces", () => {

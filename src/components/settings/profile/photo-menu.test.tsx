@@ -151,6 +151,17 @@ describe("menu items match the current image state", () => {
     expect(items()).toEqual(["Add profile photo", "Add cover photo"]);
   });
 
+  it("the grey stand-in figure is not a photo: nothing to change or remove", () => {
+    const profile = {
+      ...withPhotos(false, false),
+      avatar_url: "https://wp.example/wp-content/plugins/peepso/assets/images/avatar/user-neutral.png",
+    } as MemberProfile;
+    const { container } = render(<ProfileHero profile={profile} />);
+    openMenu();
+    expect(items()).toEqual(["Add profile photo", "Add cover photo"]);
+    expect(container.innerHTML).not.toContain("user-neutral");
+  });
+
   it("profile photo only", () => {
     render(<ProfileHero profile={withPhotos(true, false)} />);
     openMenu();

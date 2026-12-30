@@ -31,6 +31,7 @@ import {
 } from "@/hooks/useCollectionStances";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { CollectionStancePanelItem } from "@/lib/api/types";
+import { COMMUNITY_NOT_SET_UP } from "@/lib/copy/community-join";
 
 import { NOT_YET_ACTIVE_LABEL } from "./NotYetActiveBadge";
 
@@ -99,7 +100,9 @@ export function CollectionStancePanel({ compact = false }: CollectionStancePanel
     if (holdingsStatus === "partial") {
       return (
         <p className="font-serif italic text-bcc-text-secondary">
-          We couldn&rsquo;t finish checking all of your linked wallets. Try again later.
+          We found no collections, but we can&rsquo;t see everything in your linked wallets yet. If
+          you hold an NFT with a community here, try joining from the community&rsquo;s own page. We
+          check your linked wallets again there.
         </p>
       );
     }
@@ -123,7 +126,7 @@ export function CollectionStancePanel({ compact = false }: CollectionStancePanel
           never which wallet, which chain, or what went wrong. */}
       {holdingsStatus === "partial" && (
         <p role="status" className="font-serif italic text-bcc-text-secondary">
-          Some linked wallets could not be fully checked.
+          This list may be incomplete. We can&rsquo;t see everything in your linked wallets yet.
         </p>
       )}
 
@@ -308,6 +311,7 @@ function humanizeStanceError(err: unknown): string {
       bcc_unavailable: "Couldn't verify your holdings right now. Try again shortly.",
       bcc_rate_limited: "Easy on the clicks — give it a beat and try again.",
       bcc_permission_denied: "You can't join this community right now.",
+      bcc_gate_not_configured: COMMUNITY_NOT_SET_UP,
     },
     "Couldn't save that. Try again.",
   );
