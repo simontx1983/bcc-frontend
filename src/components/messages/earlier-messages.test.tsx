@@ -648,15 +648,64 @@ describe("a message that hasn't been sent", () => {
     expect(replyBox()).toHaveValue("and one more thing");
   });
 
-  it("a reply that fails after the member left is back in the box", async () => {
+  const NOT_SENT = "This message wasn’t sent. Your text is still here.";
+  const notSent = () => screen.queryByText(NOT_SENT);
+
+  it("a reply that fails after the member left is back in the box, and the page says it wasn't sent", async () => {
     const settle = await comeBackWhileSending();
+    // The place is there before the words, so a screen reader reads them.
+    const place = replyBox().closest("form")?.querySelector("[aria-live]") as HTMLElement;
+    expect(place).toHaveTextContent("");
     await act(async () => settle.fail());
     await waitFor(() => expect(replyBox()).toHaveValue("a whole reply"));
+    expect(place).toHaveTextContent(NOT_SENT);
+    expect(place).toHaveAttribute("aria-live", "polite");
     // The member can still empty it.
     fireEvent.change(replyBox(), { target: { value: "" } });
     expect(replyBox()).toHaveValue("");
     await reopen();
     expect(replyBox()).toHaveValue("");
+  });
+
+  it("says so on every visit until the text is changed or sent again", async () => {
+    const settle = await comeBackWhileSending();
+    cleanup();
+    await act(async () => settle.fail());
+    await reopen();
+    expect(notSent()).toBeInTheDocument();
+    await reopen();
+    expect(notSent()).toBeInTheDocument();
+    // Only where it belongs.
+    state.conversationId = "6";
+    await reopen();
+    fireEvent.change(replyBox(), { target: { value: "a whole reply" } });
+    expect(notSent()).toBeNull();
+    state.conversationId = "5";
+    await reopen();
+    fireEvent.change(replyBox(), { target: { value: "a whole reply, and more" } });
+    expect(notSent()).toBeNull();
+    await reopen();
+    expect(notSent()).toBeNull();
+
+    fireEvent.change(replyBox(), { target: { value: "a whole reply" } });
+    expect(notSent()).toBeInTheDocument();
+    api.replyInConversation.mockResolvedValue({ conversation_id: 5, message_id: 96, is_new_conversation: false });
+    fireEvent.click(screen.getByRole("button", { name: "SEND" }));
+    await waitFor(() => expect(replyBox()).toHaveValue(""));
+    // Sent: the same words written again are a new message.
+    fireEvent.change(replyBox(), { target: { value: "a whole reply" } });
+    expect(notSent()).toBeNull();
+  });
+
+  it("with the member still there, the error says it and nothing says it twice", async () => {
+    api.replyInConversation.mockRejectedValue(broken());
+    open();
+    await waitFor(() => expect(shown()).toHaveLength(30));
+    fireEvent.change(replyBox(), { target: { value: "a whole reply" } });
+    fireEvent.click(screen.getByRole("button", { name: "SEND" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(notSent()).toBeNull();
+    expect(replyBox()).toHaveValue("a whole reply");
   });
 
   it("a reply that fails doesn't replace what was written since, or come back after signing out", async () => {
@@ -802,9 +851,11 @@ describe("the text of a new message belongs to its recipient", () => {
     // It failed after all: back, for Dana only.
     await act(async () => settle(broken()));
     await waitFor(async () => expect(await box()).toHaveValue("for Dana"));
+    expect(screen.getByText("This message wasn’t sent. Your text is still here.")).toBeInTheDocument();
     visit("to_handle=erin");
     await to("erin");
     expect(await box()).toHaveValue("");
+    expect(screen.queryByText(/wasn’t sent/)).toBeNull();
 
     visit("to_handle=dana");
     api.startConversation.mockResolvedValue({ conversation_id: 5, message_id: 1, is_new_conversation: true });

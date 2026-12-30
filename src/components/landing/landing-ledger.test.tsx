@@ -307,7 +307,7 @@ describe("LedgerPanel — readable text on the panel, both themes", () => {
     verb: "var(--bcc-text-secondary)",
     target: "var(--bcc-text)",
   };
-  for (const grade of ["trust", "neutral", "caution"]) {
+  for (const grade of ["trust", "caution"]) {
     const tone = reviewGradeTone(grade);
     if (tone === undefined) throw new Error(`no tone for ${grade}`);
     TEXT[`${grade} grade`] = tone.accent;

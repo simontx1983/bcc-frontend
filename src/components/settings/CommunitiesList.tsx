@@ -33,6 +33,7 @@ import {
   useUpdateHolderGroupPreferences,
 } from "@/hooks/useHolderGroups";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { GroupActionButton } from "@/components/groups/GroupActionButton";
 import { HolderLeaveConfirm } from "@/components/groups/HolderLeaveConfirm";
@@ -42,6 +43,7 @@ import { HeatBadge } from "@/components/groups/HeatBadge";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { HolderGroupItem } from "@/lib/api/types";
+import { COMMUNITY_NOT_SET_UP } from "@/lib/copy/community-join";
 
 import { SettingsSectionHeader } from "@/components/settings/SettingsSectionHeader";
 
@@ -113,7 +115,7 @@ export function CommunitiesList() {
       <CommunitiesSection
         eyebrow="UNLOCK THESE"
         title="Eligible communities"
-        blurb="You hold the gating NFT for these communities. Join now or flip auto-join above to join them all in one tap."
+        blurb="You hold the NFTs for these communities. Join them one by one, or turn on auto-join above to join them all."
         items={eligibleSorted}
         emptyCopy="No eligible communities right now. Connect a wallet that holds verified NFTs and they'll show up here."
         renderRow={holderRow}
@@ -146,8 +148,8 @@ function AutoJoinPreference() {
   const updateMutation = useUpdateHolderGroupPreferences();
   const [reconciledHint, setReconciledHint] = useState<string | null>(null);
 
-  const value = prefsQuery.data?.auto_join ?? false;
-  const pending = prefsQuery.isPending || updateMutation.isPending;
+  // undefined until it was read: "OFF" would be a guess.
+  const value = prefsQuery.data?.auto_join;
 
   const handleToggle = (next: boolean) => {
     setReconciledHint(null);
@@ -174,20 +176,35 @@ function AutoJoinPreference() {
         title="Join eligible communities automatically"
         blurb="When on, we add you to any community whose NFT you hold. We check once a day, and right away when you turn it on."
       />
-      <div className="bcc-panel mt-4 flex items-center justify-between gap-4 px-5 py-4">
-        <div className="min-w-0">
-          <p className="bcc-stencil text-bcc-text">Auto-join is {value ? "ON" : "OFF"}</p>
-          <p className="bcc-mono mt-1 text-[11px] text-bcc-text-secondary">
-            Default is OFF — we suggest, you decide.
-          </p>
+      {value !== undefined ? (
+        <div className="bcc-panel mt-4 flex items-center justify-between gap-4 px-5 py-4">
+          <div className="min-w-0">
+            <p className="bcc-stencil text-bcc-text">Auto-join is {value ? "ON" : "OFF"}</p>
+            <p className="bcc-mono mt-1 text-[11px] text-bcc-text-secondary">
+              Default is OFF — we suggest, you decide.
+            </p>
+          </div>
+          <ToggleSwitch
+            label="Auto-join eligible communities"
+            value={value}
+            pending={updateMutation.isPending}
+            onChange={handleToggle}
+          />
         </div>
-        <ToggleSwitch
-          label="Auto-join eligible communities"
-          value={value}
-          pending={pending}
-          onChange={handleToggle}
-        />
-      </div>
+      ) : prefsQuery.isError ? (
+        <div className="bcc-panel mt-4 px-5 py-4">
+          <LoadFailure
+            message={humanizeCode(
+              prefsQuery.error,
+              { bcc_rate_limited: "Loading too fast — give it a moment and try again." },
+              "Couldn't load this preference. Try again in a moment.",
+            )}
+            onRetry={() => void prefsQuery.refetch()}
+          />
+        </div>
+      ) : (
+        <Skeleton className="mt-4 h-20" />
+      )}
 
       {reconciledHint !== null && (
         <p
@@ -267,6 +284,17 @@ export function CommunitiesSection<T extends { group_id: number }>({
 // Per-row layout
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * A row's layout, shared with the delegator list. On the narrowest phones the
+ * action goes under the text; beside it, the two didn't fit.
+ *
+ * The action needs a plain box of its own. Without one its button gets
+ * narrower than its word, and the text runs under it. Not `shrink-0`: the
+ * message of a failed join has to wrap, or it leaves no room for the name.
+ */
+export const COMMUNITY_ROW_CLASS =
+  "flex items-center justify-between gap-4 px-5 py-4 max-[359px]:flex-col max-[359px]:items-stretch max-[359px]:gap-3";
+
 interface CommunityRowProps {
   item: HolderGroupItem;
   action: React.ReactNode;
@@ -280,7 +308,7 @@ function CommunityRow({ item, action }: CommunityRowProps) {
   const collectionName = item.collection.name ?? item.name;
 
   return (
-    <li className="flex items-center justify-between gap-4 px-5 py-4">
+    <li className={COMMUNITY_ROW_CLASS}>
       <div className="flex min-w-0 items-center gap-3">
         {/* Collection art is a remote NFT thumbnail (no next/image domain
             allowlist). F-187: gateway → ipfs.io fallback → initials. */}
@@ -305,7 +333,7 @@ function CommunityRow({ item, action }: CommunityRowProps) {
 
         <div className="min-w-0">
           <p className="bcc-stencil truncate text-bcc-text">{item.name}</p>
-          <p className="bcc-mono mt-0.5 flex flex-wrap items-center gap-2 truncate text-[11px] text-bcc-text-secondary">
+          <p className="bcc-mono mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-bcc-text-secondary">
             <span>{item.member_count.toLocaleString()} members</span>
             <span aria-hidden className="text-bcc-text-muted">·</span>
             {/* No heat when the server couldn't count: drop it and its dot. */}
@@ -320,7 +348,7 @@ function CommunityRow({ item, action }: CommunityRowProps) {
         </div>
       </div>
 
-      {action}
+      {action !== null && <div>{action}</div>}
     </li>
   );
 }
@@ -340,6 +368,7 @@ function JoinButton({ groupId }: { groupId: number }) {
           bcc_rate_limited: "Slow down — too many join attempts. Wait a minute.",
           bcc_unauthorized: "Sign in to join this community.",
           bcc_permission_denied: "You don't meet this community's join requirements yet.",
+          bcc_gate_not_configured: COMMUNITY_NOT_SET_UP,
         },
         "Couldn't join this community. Try again.",
       )

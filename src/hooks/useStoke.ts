@@ -21,28 +21,25 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { removeStoke, setStoke } from "@/lib/api/stoke-endpoints";
 import {
+  cancelFeedReads,
   patchFeedItem,
   restoreFeed,
   snapshotFeed,
-  type SetMutationContext,
 } from "@/hooks/useFeedCache";
-import { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
-import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import type { BccApiError, FeedReactions, FeedItem } from "@/lib/api/types";
 
 export function useStokeMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<FeedReactions, BccApiError, string, SetMutationContext>({
+  return useMutation<FeedReactions, BccApiError, string, UndoContext>({
     mutationFn: (feedId) => setStoke(feedId),
 
     onMutate: async (feedId) => {
-      await queryClient.cancelQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: GROUP_FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
-      const context = snapshotFeed(queryClient, feedId);
+      await cancelFeedReads(queryClient, feedId);
+      const before = snapshotFeed(queryClient, feedId);
       patchFeedItem(queryClient, feedId, (item) => applyOptimisticStoke(item));
-      return context;
+      return { undo: undoForThisViewer(() => restoreFeed(queryClient, before)) };
     },
 
     onSuccess: (serverState, feedId) => {
@@ -50,7 +47,7 @@ export function useStokeMutation() {
     },
 
     onError: (_err, _feedId, context) => {
-      restoreFeed(queryClient, context);
+      context?.undo();
     },
   });
 }
@@ -58,16 +55,14 @@ export function useStokeMutation() {
 export function useUnstokeMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<FeedReactions, BccApiError, string, SetMutationContext>({
+  return useMutation<FeedReactions, BccApiError, string, UndoContext>({
     mutationFn: (feedId) => removeStoke(feedId),
 
     onMutate: async (feedId) => {
-      await queryClient.cancelQueries({ queryKey: FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: GROUP_FEED_QUERY_KEY_ROOT });
-      await queryClient.cancelQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
-      const context = snapshotFeed(queryClient, feedId);
+      await cancelFeedReads(queryClient, feedId);
+      const before = snapshotFeed(queryClient, feedId);
       patchFeedItem(queryClient, feedId, (item) => applyOptimisticUnstoke(item));
-      return context;
+      return { undo: undoForThisViewer(() => restoreFeed(queryClient, before)) };
     },
 
     onSuccess: (serverState, feedId) => {
@@ -75,7 +70,7 @@ export function useUnstokeMutation() {
     },
 
     onError: (_err, _feedId, context) => {
-      restoreFeed(queryClient, context);
+      context?.undo();
     },
   });
 }

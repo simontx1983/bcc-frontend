@@ -97,6 +97,19 @@ export function formatShortDate(input: string): string {
 }
 
 /**
+ * A calendar day (YYYY-MM-DD) in words, as our own texts write it: "28
+ * December 2026". The same in every time zone and language setting.
+ */
+export function formatDayInWords(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/**
  * Format a §3.1 ISO 8601 join timestamp as "MON YYYY". UTC-based so
  * server-side render and client-side render don't drift across
  * timezones. Returns "—" for empty / unparseable values.
@@ -123,8 +136,8 @@ export function formatJoinDate(iso: string | null | undefined): string {
  * (AuthSupport::sanitizePublicDisplayName, owner-directed 2026-08-06).
  * Returns "" for values that must never render publicly — email-shaped
  * ('@') or internal-login-shaped ('u_' §B3 prefix) — so callers fall
- * back (OAuth sends "" → server uses the handle; forms show a local
- * validation error before the server's 422). The SERVER gate is the
+ * back (the profile form shows a local validation error before the
+ * server's 422). The SERVER gate is the
  * authority; this only saves a round-trip.
  */
 export function publicDisplayNameOrEmpty(name: string | null | undefined): string {
@@ -139,7 +152,7 @@ export function publicDisplayNameOrEmpty(name: string | null | undefined): strin
 export const PRESENTATION_NAME_MAX = 32;
 
 /** Characters as a reader counts them, so a cut never splits an emoji or a flag. */
-function graphemes(text: string): string[] {
+export function graphemes(text: string): string[] {
   if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
     return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment);
   }

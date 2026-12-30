@@ -48,6 +48,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
+
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 const CSS = read("src/app/globals.css");
 const TW = read("tailwind.config.ts");
@@ -87,12 +89,22 @@ const CSS_CONSUMERS = [
 ] as const;
 
 const TSX_CONSUMERS = [
-  "src/components/admin/ModerationQueue.tsx",
   "src/components/blog/StatusToggle.tsx",
   // The chip class moved from FilterChipRow.tsx into the plain filter kit
   // (vibe audit #9), so server pages can use it.
   "src/components/ui/filter-kit.ts",
 ] as const;
+
+/** Every component and helper, tests left out. */
+const SOURCES = sourceFiles().filter(
+  (f) => isScript(f.rel) && !isTestFile(f.rel) && !f.rel.includes(".testing."),
+);
+
+/** A solid accent fill: as a class in either spelling, or in a `style`. */
+const ACCENT_CLASS = /\bbg-(?:bcc-accent(?:-light)?(?![-\w])|\[var\(--bcc-accent(?:-light)?\)\])/;
+const ACCENT_STYLE = /background(?:Color)?:\s*["'`]var\(--bcc-accent(?:-light)?\)["'`]/;
+/** The colours that go white on it in the light theme, in any spelling. */
+const WHITE_IN_LIGHT = /bcc-text-inverse|\btext-white\b|color:\s*["'`]?(?:#fff(?:fff)?|white)\b/i;
 
 // ─────────────────────────────────────────────────────────────────────────
 // 1. Preconditions — the scan proves itself
@@ -187,9 +199,9 @@ describe("contrast: every accent x state x theme combination", () => {
 // ─────────────────────────────────────────────────────────────────────────
 
 describe("the reconciled consumer set", () => {
-  it("covers exactly 8 CSS rules and 3 components", () => {
+  it("covers exactly 8 CSS rules and 2 components", () => {
     expect(CSS_CONSUMERS).toHaveLength(8);
-    expect(TSX_CONSUMERS).toHaveLength(3);
+    expect(TSX_CONSUMERS).toHaveLength(2);
   });
 
   for (const sel of CSS_CONSUMERS) {
@@ -211,6 +223,29 @@ describe("the reconciled consumer set", () => {
       expect(src).not.toMatch(/bg-bcc-accent(?!-)[^"]*text-bcc-text-inverse/);
     });
   }
+
+  it("no component puts white words or signs on an accent fill, however it is written", () => {
+    expect(SOURCES.length).toBeGreaterThan(300);
+    const onClass: string[] = [];
+    const onStyle: string[] = [];
+    let fills = 0;
+    for (const { rel: file, code: src } of SOURCES) {
+      for (const [literal] of src.matchAll(/"[^"\n]*"|`[^`]*`/g)) {
+        if (!ACCENT_CLASS.test(literal)) continue;
+        fills += 1;
+        if (WHITE_IN_LIGHT.test(literal)) onClass.push(`${file}: ${literal.slice(0, 80)}`);
+      }
+      // With the fill in a `style`, the text colour can sit on another
+      // element (the feed tabs' moving mark), so the whole file answers.
+      if (ACCENT_STYLE.test(src)) {
+        fills += 1;
+        if (WHITE_IN_LIGHT.test(src)) onStyle.push(file);
+      }
+    }
+    expect(fills).toBeGreaterThan(10);
+    expect(onClass).toEqual([]);
+    expect(onStyle).toEqual([]);
+  });
 
   it("REPO-WIDE: no readable text on a solid accent ground uses #fff or text-inverse", () => {
     // The assertion that actually closes the hole — a new consumer added

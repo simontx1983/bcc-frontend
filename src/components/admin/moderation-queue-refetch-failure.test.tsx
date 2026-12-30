@@ -99,6 +99,7 @@ function result(branch: "first" | "refetch", code = "bcc_unavailable") {
 }
 
 const report = () => screen.queryByText(/Buy cheap followers here/);
+const status = () => screen.getByLabelText("STATUS");
 
 describe("ModerationQueue — failed refresh", () => {
   it("keeps the reports on screen when a REFRESH fails", () => {
@@ -178,28 +179,29 @@ describe("ModerationQueue — first load, loading and empty states", () => {
   it("an empty queue under a changed filter offers CLEAR FILTERS, which restores the defaults", () => {
     state.result = empty();
     render(<ModerationQueue />);
-    fireEvent.click(screen.getByRole("tab", { name: /^all$/i }));
-    expect(screen.getByRole("tab", { name: /^all$/i })).toHaveAttribute("aria-selected", "true");
+    fireEvent.change(status(), { target: { value: "all" } });
+    expect(status()).toHaveValue("all");
     fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
-    expect(screen.getByRole("tab", { name: /^pending$/i })).toHaveAttribute("aria-selected", "true");
+    expect(status()).toHaveValue("pending");
     expect(screen.queryByRole("button", { name: /clear filters/i })).toBeNull();
   });
 
-  it("CLEAR FILTERS moves focus to the restored Pending tab, not <body>", () => {
+  it("CLEAR FILTERS moves focus to the restored status filter, not <body>", () => {
     state.result = empty();
     render(<ModerationQueue />);
-    fireEvent.click(screen.getByRole("tab", { name: /^all$/i }));
+    fireEvent.change(status(), { target: { value: "all" } });
     fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: /^pending$/i }));
+    expect(status()).toHaveFocus();
+    expect(status()).toHaveValue("pending");
   });
 
   it("a first-load failure on a narrowed view offers CLEAR FILTERS; on the defaults it does not", () => {
     state.result = result("first");
     render(<ModerationQueue />);
     expect(screen.queryByRole("button", { name: /clear filters/i })).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: /^all$/i }));
+    fireEvent.change(status(), { target: { value: "all" } });
     fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
-    expect(screen.getByRole("tab", { name: /^pending$/i })).toHaveAttribute("aria-selected", "true");
+    expect(status()).toHaveValue("pending");
     expect(screen.queryByRole("button", { name: /clear filters/i })).toBeNull();
   });
 });

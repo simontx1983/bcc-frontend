@@ -63,11 +63,11 @@ export function TrustQuestsBlock({
         </div>
       </div>
 
-      <ul className="flex flex-col">
+      <ul className="bcc-panel flex flex-col px-5 py-2">
         {quests.items.map((quest) => (
           <li
             key={quest.slug}
-            className="grid grid-cols-[auto_1fr_auto] items-baseline gap-4 border-b border-dashed border-bcc-border py-3 last:border-b-0"
+            className="grid grid-cols-[auto_1fr_auto] items-baseline gap-3 border-b border-dashed border-bcc-border py-3 last:border-b-0 sm:gap-4"
           >
             <StatusTick done={quest.done} />
             <span className="flex flex-col">

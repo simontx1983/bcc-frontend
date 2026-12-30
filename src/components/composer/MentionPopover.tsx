@@ -17,7 +17,9 @@
  *     aria-autocomplete=list/aria-activedescendant + role=listbox +
  *     role=option. Mirrors GlobalSearch.tsx's idiom (V1's reference
  *     combobox in this codebase).
- *   - Keyboard navigation: ↓/↑ cycle, Enter selects, Esc closes.
+ *   - Keyboard navigation: ↓/↑ cycle, Enter selects, Esc closes. The list
+ *     is a short pause behind the typing: until it has caught up, Enter
+ *     picks nobody, or it would mention somebody from the text before.
  *     The popover registers a window-level keydown listener while
  *     open so the textarea can keep focus during navigation.
  *   - Outside-click close (hold textarea focus on close — the
@@ -70,6 +72,15 @@ export interface MentionPopoverProps {
   onActiveOptionChange?: (optionId: string | null) => void;
 }
 
+/**
+ * False when the name is only the handle: the server sends "@handle" for a
+ * member who hides the name. The row then shows the handle once.
+ */
+function hasOwnName({ display_name, handle }: MentionSearchCandidate): boolean {
+  const name = display_name.trim().replace(/^@/, "");
+  return name !== "" && name !== handle;
+}
+
 export function MentionPopover({
   query,
   open,
@@ -83,6 +94,7 @@ export function MentionPopover({
 
   const search = useMentionSearch({ query, enabled: open });
   const items: MentionSearchCandidate[] = search.data ?? [];
+  const { isCurrent } = search;
 
   // Mirror the active option's id back to the parent so the textarea
   // can stamp `aria-activedescendant`. Empty / loading / error → null.
@@ -102,10 +114,11 @@ export function MentionPopover({
 
   // Reset the active index whenever the result list shifts so an
   // out-of-bounds index never renders an invisible focus state.
-  // Default to 0 (first row) so Enter is meaningful immediately.
+  // Default to 0 (first row) so Enter is meaningful immediately. A list that
+  // has caught up with the typing is a new list, even at the same length.
   useEffect(() => {
     setActiveIndex(0);
-  }, [items.length, query]);
+  }, [items.length, query, isCurrent]);
 
   // Window-level keyboard handler. Capture-phase so we beat the
   // textarea's default behavior on the navigation keys.
@@ -131,6 +144,7 @@ export function MentionPopover({
         const target = items[activeIndex];
         if (target === undefined) return;
         event.preventDefault();
+        if (!isCurrent) return;
         onSelect(target);
         return;
       }
@@ -146,7 +160,7 @@ export function MentionPopover({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, items, activeIndex, onSelect, onClose]);
+  }, [open, items, isCurrent, activeIndex, onSelect, onClose]);
 
   // Outside-click close. The anchor element (composer surface)
   // counts as "inside" so clicking back into the textarea preserves
@@ -213,7 +227,7 @@ export function MentionPopover({
                   // inset (UI audit B-15): the rows are stacked edge to
                   // edge, so the global ring's 2px offset would draw over
                   // the neighbouring rows.
-                  className={`flex items-center gap-2 px-3 py-2 text-left focus-visible:outline-offset-[-2px] ${
+                  className={`flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left focus-visible:outline-offset-[-2px] ${
                     isActive ? "bg-blueprint/10" : "hover:bg-blueprint/5"
                   }`}
                 >
@@ -225,18 +239,29 @@ export function MentionPopover({
                     a faces-first feel; previously only candidates with
                     avatars rendered a chip, which silently hid identity.
                   */}
-                  <Avatar
-                    avatarUrl={c.avatar_url === "" ? null : c.avatar_url}
-                    handle={c.handle}
-                    displayName={c.display_name}
-                    size="xs"
-                    variant="rounded"
-                  />
+                  {/* Hidden from screen readers: the picture's description is the name, which the row says already. */}
+                  <span aria-hidden className="inline-flex shrink-0">
+                    <Avatar
+                      avatarUrl={c.avatar_url === "" ? null : c.avatar_url}
+                      handle={c.handle}
+                      displayName={c.display_name}
+                      size="xs"
+                      variant="rounded"
+                    />
+                  </span>
                   <span className="flex flex-col">
-                    <span className="text-[12px] text-bcc-text">
-                      {c.display_name}
-                    </span>
-                    <span className="bcc-mono text-[10px] tracking-[0.06em] text-bcc-text-secondary">
+                    {hasOwnName(c) && (
+                      <span className="text-[12px] text-bcc-text">
+                        {c.display_name}
+                      </span>
+                    )}
+                    <span
+                      className={
+                        hasOwnName(c)
+                          ? "bcc-mono text-[10px] tracking-[0.06em] text-bcc-text-secondary"
+                          : "text-[12px] text-bcc-text"
+                      }
+                    >
                       @{c.handle}
                     </span>
                   </span>

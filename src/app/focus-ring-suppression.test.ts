@@ -177,7 +177,7 @@ describe("every outline-none in a component has a visible replacement", () => {
     // Only proves the scan finds the components. The count goes down as fields
     // move to the shared style in ui/field-classes.ts, hence the wide margin.
     expect(SITES.length).toBeGreaterThan(50);
-    expect(count("ring")).toBeGreaterThan(40);
+    expect(count("ring")).toBeGreaterThan(30);
     expect(count("not-a-tab-stop")).toBeGreaterThanOrEqual(8);
     expect(count("field-frame")).toBe(5);
     expect(count("focus-within")).toBeGreaterThanOrEqual(1);

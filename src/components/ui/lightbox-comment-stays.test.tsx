@@ -1,12 +1,13 @@
 /**
  * "Comment" in the photo view goes to the photo view's own comment field.
  *
- * Opened from the post's own page there are two fields with one id: the
+ * Opened from the post's own page there are two fields for one post: the
  * page's, first in the document, and the viewer's. The button used to take
  * the first, so the page behind the window scrolled and took the focus.
+ * They shared an id too; now each field has its own.
  *
  * The post page, the viewer, its window and the comment field are the real
- * ones, so the field's id is the one the button has to find.
+ * ones, so the button has to find the right field among them.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -113,9 +114,12 @@ function commentButtons(viewer: HTMLElement): HTMLElement[] {
   return buttons;
 }
 
-function expectOwnField(viewer: HTMLElement, feedId: string) {
+function expectOwnField(viewer: HTMLElement) {
   const field = within(viewer).getByPlaceholderText("Write a comment…");
-  expect(field.id).toBe(`comment-${feedId}`);
+  // The id is this field's alone, so its label belongs to it and no other.
+  expect(field.id).not.toBe("");
+  expect(Array.from(document.querySelectorAll("textarea"), (t) => t.id).filter((id) => id === field.id)).toHaveLength(1);
+  expect(within(viewer).getByLabelText("Write a comment")).toBe(field);
   for (const button of commentButtons(viewer)) {
     scrolledTo = [];
     button.focus();
@@ -128,16 +132,16 @@ function expectOwnField(viewer: HTMLElement, feedId: string) {
 describe("Comment in the photo view", () => {
   it("opened from the post's own page: the viewer's field, not the page's", () => {
     const viewer = open(<PostDetail item={PHOTO} />, "A rack");
-    // The page behind has a field too, with the same id, and it comes first.
-    const all = document.querySelectorAll("#comment-feed_7");
+    // The page behind has a field for the same post, and it comes first.
+    const all = document.querySelectorAll("textarea");
     expect(all).toHaveLength(2);
     expect(viewer.contains(all[0] as Element)).toBe(false);
-    expectOwnField(viewer, "feed_7");
+    expectOwnField(viewer);
   });
 
   it("a GIF on its own page: the same", () => {
     const viewer = open(<PostDetail item={GIF} />, "Open GIF");
-    expectOwnField(viewer, "feed_7");
+    expectOwnField(viewer);
   });
 
   it("opened from a list: the field of the picture that was opened", () => {
@@ -149,7 +153,7 @@ describe("Comment in the photo view", () => {
       </>,
       "A desk",
     );
-    expectOwnField(viewer, "feed_8");
+    expectOwnField(viewer);
   });
 
   it("no field in the viewer: nothing behind the window scrolls or takes the focus", () => {

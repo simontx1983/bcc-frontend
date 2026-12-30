@@ -5,6 +5,7 @@
  *   - a row is a link: opening it, here or in another tab, marks it read,
  *     and nothing else does (not scrolling, not LOAD MORE);
  *   - Mark all read leaves when it is done, and the keyboard goes to the list;
+ *   - on the page, beside the title, a link goes to the notification settings;
  *   - nothing is smaller than 12px, and a row whose post is gone is readable.
  *
  * The list, the mark-read call and the scroll memory are the real hooks; only
@@ -18,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
-const state = vi.hoisted(() => ({ path: "/notifications", unread: 0 }));
+const state = vi.hoisted(() => ({ path: "/notifications", unread: 0, session: "authenticated" }));
 const api = vi.hoisted(() => ({
   getNotifications: vi.fn(),
   markNotificationsRead: vi.fn(),
@@ -30,7 +31,7 @@ vi.mock("@/hooks/useBadges", () => ({
   BADGES_QUERY_KEY_ROOT: ["me", "badges"],
   useBadges: () => ({ data: { notifications_unread: state.unread }, isLoading: false, error: null }),
 }));
-vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated" }) }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ status: state.session }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.path }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 // jsdom can't navigate; the stand-in also shows what `prefetch` was.
@@ -52,7 +53,7 @@ vi.mock("next/link", () => ({
 }));
 
 import { NotificationsPageBody } from "@/components/notifications/NotificationsPageBody";
-import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
+import { NOTIFICATION_SETTINGS_HREF, NotificationsPanel } from "@/components/notifications/NotificationsPanel";
 import { useScrollRestoration } from "@/hooks/useScrollRestoration";
 import { BccApiError } from "@/lib/api/types";
 
@@ -116,6 +117,7 @@ const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(
 beforeEach(() => {
   state.path = "/notifications";
   state.unread = 0;
+  state.session = "authenticated";
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } });
   onNavigate.mockReset();
   api.getNotifications.mockReset().mockResolvedValue(page([note(1), note(2)]));
@@ -124,6 +126,22 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   client.clear();
+});
+
+describe("the way to the settings", () => {
+  it("stands beside the page's title, a full target, and says which settings it means", async () => {
+    render(app());
+    const link = await screen.findByRole("link", { name: "Notification settings" });
+    expect(link).toHaveAttribute("href", NOTIFICATION_SETTINGS_HREF);
+    expect(link).toHaveClass("min-h-[44px]");
+    expect(link.parentElement).toContainElement(screen.getByRole("heading", { level: 1, name: "Notifications" }));
+  });
+
+  it("is not there for somebody who is signed out", () => {
+    state.session = "unauthenticated";
+    render(app());
+    expect(screen.queryByRole("link", { name: "Notification settings" })).toBeNull();
+  });
 });
 
 describe("the page scrolls, not a box inside it", () => {

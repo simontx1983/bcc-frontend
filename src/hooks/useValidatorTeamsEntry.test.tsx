@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useLeaveValidatorTeam } from "@/hooks/useValidatorTeam";
 import { useValidatorTeamsEntry } from "@/hooks/useValidatorTeamsEntry";
 import { BccApiError } from "@/lib/api/types";
 
@@ -12,12 +13,14 @@ const invites = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/validator-team-endpoints", () => ({
   getMyValidatorTeams: (...a: unknown[]) => teams(...a),
   getMyTeamInvites: (...a: unknown[]) => invites(...a),
+  leaveValidatorTeam: () => Promise.resolve({ left: true }),
 }));
 vi.mock("@/lib/api/me-validator-pages-endpoints", () => ({ getMeValidatorPagesAsClient: (...a: unknown[]) => claims(...a) }));
 
 const TEAM = { membership_id: 7, page: { page_id: 40, title: "A validator", slug: "a" }, role: "representative" };
 const INVITE = { membership_id: 301, page: { page_id: 40, title: "A validator", slug: "a" }, role: "representative" };
 const CLAIM = { claim_role: "operator", claim_status: "verified", page_id: 40 };
+const SEAT = { claim_role: "representative", claim_status: "active", relationship: "team_member", page_id: 40 };
 const teamsPage = (items: unknown[], next: string | null = null) => ({ items, pagination: { next_cursor: next, has_more: next !== null } });
 const claimsPage = (items: unknown[]) => ({ items, total: items.length });
 const failure = () => new BccApiError("bcc_unavailable", "private server detail", 503, null);
@@ -51,6 +54,20 @@ describe("the Validator teams menu entry", () => {
     claims.mockResolvedValue(claimsPage([]));
     const { result } = ask(true);
     await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  it("goes once the member has left their only team, whose seat is a row in both lists", async () => {
+    teams.mockResolvedValue(teamsPage([TEAM]));
+    claims.mockResolvedValue(claimsPage([SEAT]));
+    const qc = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => ({ shown: useValidatorTeamsEntry(true), leave: useLeaveValidatorTeam(40) }), { wrapper });
+    await waitFor(() => expect(claims).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.shown).toBe(true));
+    teams.mockResolvedValue(teamsPage([]));
+    claims.mockResolvedValue(claimsPage([]));
+    await act(async () => { await result.current.leave.mutateAsync(); });
+    await waitFor(() => expect(result.current.shown).toBe(false));
   });
 
   it("stays hidden for a member with neither, once both reads have answered", async () => {

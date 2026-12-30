@@ -1,6 +1,6 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import type { Session } from "next-auth";
 import { SessionProvider } from "next-auth/react";
@@ -12,21 +12,24 @@ import { AnalyticsPageview } from "@/components/analytics/AnalyticsPageview";
 import { PrivateRenderGate } from "@/components/auth/PrivateRenderGate";
 import { SessionBoundaryBridge } from "@/components/auth/SessionBoundaryBridge";
 import { FeedListsBridge } from "@/components/feed/FeedListsBridge";
+import { UnsentCommentNotice } from "@/components/feed/UnsentComments";
 import { PushReadBridge } from "@/components/notifications/PushReadBridge";
 import { FingerprintReporter } from "@/components/system/FingerprintReporter";
 import { BadgesProvider } from "@/hooks/useBadges";
 import { retryTransientRead, transientRetryDelay } from "@/lib/api/errors";
+import { ArrivalWindowPending } from "@/lib/arrival-window";
 
 // Code-split — the modal renders null for most sessions (only fires on
 // the post-auth eligible-communities activation moment), so its chunk
 // stays out of the shared first-load bundle and streams in after
-// hydration instead.
+// hydration instead. Until then an explainer waits, because this window
+// goes first.
 const EligibleCommunitiesModal = dynamic(
   () =>
     import("@/components/auth/EligibleCommunitiesModal").then(
       (m) => m.EligibleCommunitiesModal
     ),
-  { ssr: false }
+  { ssr: false, loading: ArrivalWindowPending }
 );
 
 /**
@@ -62,6 +65,8 @@ const EligibleCommunitiesModal = dynamic(
  *   - refetchOnWindowFocus: false — too aggressive for the kind of
  *     content we render (cards, profiles). Re-enable per-query when
  *     it actually matters (live signals).
+ *   - without a connection: a read with nothing to show yet fails, so the
+ *     page shows its error text (`failFirstReadsOffline`).
  *   - gcTime: 2min — unmounted query data is garbage-collected after
  *     two minutes instead of React Query's 5-minute default. Tab-heavy
  *     surfaces (profile panels, card tabs) churn through a lot of
@@ -99,6 +104,7 @@ export function Providers({
             <FingerprintReporter />
             <PushReadBridge />
             <FeedListsBridge />
+            <UnsentCommentNotice />
             <EligibleCommunitiesModal />
             <ReactQueryDevtools initialIsOpen={false} />
           </BadgesProvider>
@@ -110,7 +116,7 @@ export function Providers({
 
 /** The app's QueryClient, with the defaults described above Providers. */
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -121,4 +127,46 @@ export function createQueryClient(): QueryClient {
       },
     },
   });
+  failFirstReadsOffline(client);
+  return client;
+}
+
+/**
+ * Without a connection React Query holds a read back: no data, no error,
+ * and `isLoading` false, which pages show as an empty list. Here a read
+ * that has nothing to show yet isn't held back (`networkMode: "always"`), so
+ * it fails and the page says so. When the connection is back it loads by
+ * itself: a read without data is stale, and `refetchOnReconnect` stays on.
+ *
+ * It fails without asking anybody. A request reads the session first, and
+ * next-auth then tells the other tabs to read it too: without a connection
+ * they get none, and look signed out. The question comes at the moment of
+ * the read, because the same function runs when the connection is back.
+ *
+ * A read that has data still waits for the connection. Run offline it could
+ * only fail, and a number of screens show their error text in place of the
+ * list on any failure.
+ *
+ * `networkMode` takes a fixed value and can't look at the data, so this is
+ * decided where React Query fills in the defaults: on every render, and so
+ * again once the data is there. Mutations are not touched.
+ */
+function failFirstReadsOffline(client: QueryClient): void {
+  const fillIn = client.defaultQueryOptions.bind(client);
+  client.defaultQueryOptions = ((options: Parameters<typeof fillIn>[0]) => {
+    if (options._defaulted === true) return options;
+    const filled = fillIn(options);
+    const hasData =
+      filled.initialData !== undefined ||
+      client.getQueryCache().get(filled.queryHash)?.state.data !== undefined;
+    if (filled.networkMode === undefined && !hasData) {
+      filled.networkMode = "always";
+      const read = filled.queryFn;
+      if (typeof read === "function") {
+        filled.queryFn = (context) =>
+          onlineManager.isOnline() ? read(context) : Promise.reject(new TypeError("Failed to fetch"));
+      }
+    }
+    return filled;
+  }) as QueryClient["defaultQueryOptions"];
 }

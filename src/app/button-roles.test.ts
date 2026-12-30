@@ -135,10 +135,10 @@ describe("1. the roles stay on the button system", () => {
     expect(css).not.toMatch(/\.bcc-btn-ghost:hover\s*\{/);
     expect(css).not.toMatch(/\.bcc-btn-vouch:hover\s*\{/);
     expect(css).toMatch(/:focus-visible\s*\{[^}]*outline: 2px solid var\(--bcc-accent\)/);
-    // The cluster's working tones (Back, Report, Vouch): the same edge, no hover fill.
+    // The cluster's working tones (Back, Vouch): the same edge, no hover fill.
     const cluster = stripComments(read("src/components/profile/AttestationActionCluster.tsx"), "AttestationActionCluster.tsx");
     const tones = /case "conviction":[\s\S]*?case "positive":[\s\S]*?return `[^`]*`;/.exec(cluster)?.[0] ?? "";
-    expect(tones.match(/hover:border-bcc-text hover:shadow-\[inset_0_0_0_1px_var\(--bcc-text\)\]/g)).toHaveLength(3);
+    expect(tones.match(/hover:border-bcc-text hover:shadow-\[inset_0_0_0_1px_var\(--bcc-text\)\]/g)).toHaveLength(2);
     expect(tones).not.toMatch(/hover:bg-/);
     // What keeps its hover: a given (green) vouch, and the filled primary.
     expect(cluster).toContain("text-verified hover:bg-bcc-surface-raised");
@@ -194,27 +194,19 @@ describe("2. phase 1a's surfaces use the roles", () => {
 });
 
 describe("2b. phase 1b's surfaces use the roles", () => {
-  it("the Vouch / Back / Report cluster: on .bcc-btn, gated when locked, with its own hover gone", () => {
+  it("the Vouch / Back cluster: on .bcc-btn, gated when locked, with its own hover gone", () => {
     const src = read("src/components/profile/AttestationActionCluster.tsx");
-    // The roles' own size, so the three sit in one row with Share, Watch
+    // The roles' own size, so both sit in one row with Share, Watch
     // and Message.
     expect(src).toContain("const BASE_BUTTON_CLASS = BUTTON_SIZE;");
     expect(src).toContain("return `${BASE_BUTTON_CLASS} ${BUTTON_GATED}`;");
     // `.bcc-btn` sets `border: none`: each tone's 1px edge sets its style, or
-    // Vouch, Back and Report would lose their outlines.
+    // Vouch and Back would lose their outlines.
     expect(src).toContain('const SOLID_EDGE = "border-solid";');
     expect(src).toContain("const base = `${BASE_BUTTON_CLASS} ${SOLID_EDGE}`;");
-    expect(src.match(/return `\$\{base\} border /g)).toHaveLength(4); // cast, Back, Report, Vouch
+    expect(src.match(/return `\$\{base\} border /g)).toHaveLength(3); // cast, Back, Vouch
     // The cluster's own square mono box and safety-orange hover shadow.
     expect(src).not.toMatch(/shadow-\[3px_3px|hover:tracking-|"bcc-mono inline-flex w-full/);
-  });
-
-  it("a page's VOUCH: the vouch pair, gated when locked, no cardstock slab", () => {
-    const src = read("src/components/endorse/EndorseButton.tsx");
-    expect(src).toContain("className={`${BUTTON_SIZE} bcc-btn-vouch-on`}"); // REMOVE VOUCH
-    expect(src).toContain("`${BUTTON_SIZE} ` +"); // VOUCH
-    expect(src).toMatch(/\(enabled \|\| pending\s*\?\s*"bcc-btn-vouch"[\s\S]*?: BUTTON_GATED\)/);
-    expect(src).not.toMatch(/\bbg-cardstock\b|\bring-cardstock-edge\b|inset 0 -3px 0 var\(--verified\)/);
   });
 
   it("the claim CTA: the primary role, both ways in", () => {
@@ -295,7 +287,7 @@ describe("2c. phase 2's surfaces use the roles", () => {
     quiet("creator/CreatorGallery.tsx", /className=\{BUTTON_ROLE\.quiet\}/g);
     quiet("entity/panels/PageStreamPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
     // Busy is aria-disabled (it keeps keyboard focus), so BUTTON_LOCKED dims it.
-    quiet("groups/GroupFeedSection.tsx", /className=\{buttonRoleClass\("quiet", query\.isFetchingNextPage\)\}/g, 2);
+    quiet("groups/GroupFeedSection.tsx", /className=\{buttonRoleClass\("quiet", isLoadingMore\)\}/g, 2);
     quiet("groups/GroupMembershipAdmin.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} self-start`\}/g);
     quiet("groups/GroupMembersStrip.tsx", /className=\{`\$\{expanded \? buttonRoleClass\("quiet", query\.isFetchingNextPage\) : "[^"]*"\} mx-auto`\}/g);
     quiet("profile/panels/ActivityPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
@@ -314,7 +306,7 @@ describe("2c. phase 2's surfaces use the roles", () => {
     );
   });
 
-  it("the member header: Watch, Write a review and Block are on the roles", () => {
+  it("the member header's Watch and a page's Write a review are on the roles", () => {
     // Watch: the header's "button" look. The author card keeps its compact one.
     const follow = read("src/components/identity/MemberFollowButton.tsx");
     expect(follow).toContain('buttonRoleClass(watch.watching ? "quiet" : "secondary", showReason)');
@@ -325,12 +317,8 @@ describe("2c. phase 2's surfaces use the roles", () => {
     // Remove your review: quiet. Both were cream cardstock slabs.
     const review = read("src/components/review/ReviewCallout.tsx");
     expect(review).toContain("className={enabled ? BUTTON_ROLE.secondary : `${BUTTON_SIZE} ${BUTTON_GATED}`}");
-    expect(review).toContain('className={buttonRoleClass("quiet", removing)}');
+    expect(review).toContain('className={buttonRoleClass("quiet", review.busy)}');
     expect(review).not.toMatch(/\bbg-cardstock\b|ring-cardstock-edge|inset 0 -3px 0 var\(--safety\)/);
-    // Block / Unblock: quiet, dimmed while working.
-    const block = read("src/components/profile/BlockToggle.tsx");
-    expect(block).toContain('className={buttonRoleClass("quiet", pending)}');
-    expect(block).not.toMatch(/border-safety\/60|border-2/);
   });
 });
 
@@ -383,7 +371,7 @@ describe("2d. phase 3's surfaces (settings) use the roles", () => {
     expect(warns("ConnectionsSection.tsx")).toBe(1);
     expect(warns("WalletsSection.tsx")).toBe(1);
     expect(read("src/components/settings/ConnectionsSection.tsx")).toMatch(
-      /onClick=\{onDisconnect\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
+      /onClick=\{\(\) => askDisconnect\(true\)\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
     );
     expect(read("src/components/settings/WalletsSection.tsx")).toMatch(
       /onClick=\{onAskConfirm\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*Unlink/,
@@ -499,14 +487,18 @@ const HAND_ROLLED: Record<string, number> = {
   "src/components/blog/StatusToggle.tsx": 1,
   "src/components/claim/ClaimFlow.tsx": 1,
   // Not actions: the Update / Review / Blog tabs (role="tab"), and the
-  // visibility and grade choice cards (aria-pressed, a label and a line each).
-  "src/components/composer/Composer.tsx": 3,
+  // grade choice cards (aria-pressed, a label and a line each).
+  "src/components/composer/Composer.tsx": 2,
   // Not an action: a mention suggestion (role="option" in a listbox).
   "src/components/composer/MentionPopover.tsx": 1,
+  // Not actions: the line that shows the current choice, and the menu's choices.
+  "src/components/composer/PostAudienceMenu.tsx": 2,
   "src/components/creator/NftPieceDetail.tsx": 1,
   "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
+  // Not an action button: the phone menu's two-line row that leads to /feedback.
+  "src/components/feedback/FeedbackMenuBox.tsx": 1,
   // A chip: the comment sort menu's compact trigger (HIT_AREA_44).
   "src/components/feed/CommentDrawer.tsx": 1,
   // A floating glass control: the post page's Back to Floor pill, on its own

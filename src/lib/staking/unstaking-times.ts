@@ -6,8 +6,10 @@
  * date in the text when the whole table has been re-read. UNSTAKING_WAITS is
  * the table. The same waits are also said in prose: the description, the
  * opening paragraph and the notes below the table here, and on the "Staking
- * on ..." pages (lib/staking/chain-pages). Every three months: THORChain's
- * three days, and the exchange example in the answers.
+ * on ..." pages (lib/staking/chain-pages). THORChain's sentence below the
+ * table carries its own date: every month, read again whether its node
+ * changes are paused and when the last one was. Every three months: the
+ * exchange example in the answers.
  */
 
 import type { LongPage } from "@/lib/long-page";
@@ -44,6 +46,7 @@ export const UNSTAKING_TIMES: LongPage = {
   intro: [
     "It depends on the chain, not on your wallet or your validator. Solana usually takes about a day. Cosmos Hub takes 21 days. This wait is also called the unstaking period or unbonding period.",
   ],
+  introMore: [["New to staking? See ", { label: "what staking is and how it works", href: "/what-is-staking" }, "."]],
   sections: [
     {
       heading: "Unstaking times by chain",
@@ -88,10 +91,10 @@ export const UNSTAKING_TIMES: LongPage = {
               { strong: "NEAR" },
               " counts four epochs, including the one you're in. Each lasts about seven hours. If you unstake more before you've withdrawn the first part, the wait starts again for all of it.",
             ],
-            [{ strong: "On Solana and NEAR, there's one more step." }, " When the wait is over, you withdraw the coins yourself."],
+            [{ strong: "On Solana, NEAR and Polkadot, there's one more step." }, " When the wait is over, you withdraw the coins yourself."],
             [
               { strong: "THORChain" },
-              " has no countdown. Your RUNE is tied to a node, and you can take it out only once that node has left the active group and the network has moved its funds. The network changes some of its nodes about every three days, but a node can stay active for months.",
+              " has no countdown. Your RUNE is tied to a node, and you can take it out only once that node has left the active group and the network has moved its funds. The network plans to change some of its nodes about every three days, but these changes are often paused, and a node can stay active for months. On 26 December 2026 they were paused; the last one was on 16 December.",
             ],
           ],
         },

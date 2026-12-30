@@ -85,13 +85,23 @@ function activityPath(handle: string, params: ActivityQueryParams): string {
  * frontend renders both through `<FeedItemCard>`.
  *
  * Cursor paginated — different from reviews/disputes which use offset.
+ *
+ * `own`: the list is the viewer's own. The server lets the browser keep an
+ * answer for 15 seconds, so the read after the viewer's own new post could
+ * get the list from before it. Their own list is therefore asked from the
+ * server every time, as getFeed. Anyone else's keeps those 15 seconds.
  */
 export function getUserActivity(
   handle: string,
   params: ActivityQueryParams = {},
   signal?: AbortSignal,
+  own = false,
 ): Promise<FeedResponse> {
-  return bccFetchAsClient<FeedResponse>(activityPath(handle, params), { method: "GET", signal });
+  return bccFetchAsClient<FeedResponse>(activityPath(handle, params), {
+    method: "GET",
+    signal,
+    ...(own ? { cache: "no-store" as const } : {}),
+  });
 }
 
 /**

@@ -131,6 +131,22 @@ describe("CommunitiesList — opted out (F-158)", () => {
     expect(screen.queryByText("RAW SERVER HINT")).toBeNull();
   });
 
+  it("a community that isn't fully set up says so, not \"Try again\"", async () => {
+    api.getMyHolderGroups.mockResolvedValue({
+      joined: [],
+      eligible_to_join: [],
+      opted_out: [row(9, "Left", { opt_out_kind: "left" })],
+    });
+    api.joinHolderGroup.mockRejectedValue(new BccApiError("bcc_gate_not_configured", "raw", 503, null));
+    withClient(<CommunitiesList />);
+
+    const section = await optedOutSection();
+    fireEvent.click(within(section).getByRole("button", { name: "JOIN" }));
+    expect(
+      await within(section).findByText("This community isn't fully set up yet, so nobody can join it right now."),
+    ).toBeInTheDocument();
+  });
+
   it("the blurb says a self-leave can rejoin and a removal can't, with no 90-day lockout", async () => {
     api.getMyHolderGroups.mockResolvedValue({ joined: [], eligible_to_join: [], opted_out: [] });
     withClient(<CommunitiesList />);

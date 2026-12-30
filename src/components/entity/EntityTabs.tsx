@@ -37,7 +37,6 @@ import type { ReactNode } from "react";
 
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { useRovingTabs } from "@/hooks/useRovingTabs";
-import { TabRail } from "@/components/ui/TabRail";
 
 type EntityTabKey =
   | "backing"
@@ -127,21 +126,13 @@ export function EntityTabs({
 
   return (
     <section className="bcc-stage-reveal" style={{ ["--stagger" as string]: "560ms" }}>
-      {/* Strip — mirrors ProfileTabs exactly (same .bcc-tab class).
-          Horizontal scroll on phones so the row never compresses below
-          a readable width. */}
-      {/* Four always-on tabs plus up to four optional ones (delegators,
-          onchain, gallery, chains), scrolling below `sm`. The active
-          tab cannot ARRIVE off-screen here — `active` is seeded to the first
-          key and there is no initialTab prop or URL read — but the rail still
-          hides the tail of a full strip on a phone with nothing to say so. The
-          fade is the point; the reveal costs nothing and keeps the behaviour
-          uniform across strips. */}
-      <TabRail activeKey={active}>
+      {/* As ProfileTabs, on the same .bcc-tab class: it wraps onto a second
+          line on a phone, so no tab waits off-screen (project owner,
+          2026-12-27). */}
       <div
         role="tablist"
         aria-label="Entity sections"
-        className="-mx-4 flex items-center gap-x-1 overflow-x-auto border-b border-bcc-border px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+        className="flex flex-wrap items-center gap-x-1 border-b border-bcc-border max-sm:[&>.bcc-tab]:px-3"
       >
         {tabs.map((tab, index) => (
           <button
@@ -169,7 +160,6 @@ export function EntityTabs({
           </button>
         ))}
       </div>
-      </TabRail>
 
       <div
         role="tabpanel"

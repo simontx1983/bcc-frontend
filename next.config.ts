@@ -12,6 +12,12 @@ const nextConfig: NextConfig = {
   // proxy through Next's rewrites because the backend's CORS contract
   // is the one we want to exercise in dev (matching prod).
   typedRoutes: true,
+  // GitHub's required check runs the same `next lint` on every pull request.
+  // Here it would load the whole project into memory a second time, next to
+  // the type check, and the build machine ran out of memory in that step.
+  // The type check stays in the build: it knows the generated route types,
+  // which GitHub's check does not.
+  eslint: { ignoreDuringBuilds: true },
   // WP-hosted media (PeepSo avatars, cover photos, feed/comment photos)
   // is served through Vercel's image CDN via next/image. Patterns are
   // path-scoped to /wp-content/** so the optimizer cannot be used as a

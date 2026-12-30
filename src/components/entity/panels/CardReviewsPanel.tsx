@@ -8,7 +8,7 @@
  *
  * Paginated list of reviews filed against the target (server filters
  * by `votes.page_id`). Each row shows:
- *   - GRADE box (A/B/C — the shared .bcc-grade stencil box, same element
+ *   - GRADE box (A/C — the shared .bcc-grade stencil box, same element
  *     the profile ReviewsPanel uses)
  *   - Author ref (avatar + display_name + safety-accented handle)
  *   - Review body
@@ -56,6 +56,8 @@ interface CardReviewsPanelProps {
   cardName: string;
   /** Member reviews only: the viewer is looking at their own profile. */
   isSelf?: boolean;
+  /** Set on a page that takes no reviews: the sentence that says why, or null for none. */
+  noReviewsReason?: string | null | undefined;
 }
 
 /** Every state of the tab sits on the same theme panel. */
@@ -105,6 +107,7 @@ function CardReviewsPanelData({
   cardId,
   cardName,
   isSelf = false,
+  noReviewsReason,
   onDenied,
 }: CardReviewsPanelProps & { onDenied: (cause?: unknown) => void }) {
   const query = useCardReviews(kind, cardId);
@@ -205,15 +208,19 @@ function CardReviewsPanelData({
     return (
       <article className={PANEL_CLASS}>
         <PanelTitle>Reviews</PanelTitle>
-        <PanelEmpty
-          heading={isSelf ? "No reviews of you yet" : `No reviews of ${cardName} yet`}
-          hint={isSelf ? "When someone reviews you, it shows up here." : "Be the first to write one."}
-        />
+        {noReviewsReason === null ? (
+          <PanelEmpty heading="No reviews yet." hint={null} />
+        ) : (
+          <PanelEmpty
+            heading={isSelf ? "No reviews of you yet" : `No reviews of ${cardName} yet`}
+            hint={isSelf ? "When someone reviews you, it shows up here." : noReviewsReason ?? "Be the first to write one."}
+          />
+        )}
       </article>
     );
   }
 
-  return (
+  const list = (
     <article className={PANEL_CLASS}>
       <PanelTitle>
         {lastPage === undefined
@@ -258,6 +265,15 @@ function CardReviewsPanelData({
       </div>
     </article>
   );
+
+  if (noReviewsReason == null) return list;
+  // Reviews from before the page lost its owner: the reason stands where the button was.
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="font-serif text-bcc-text-secondary">{noReviewsReason}</p>
+      {list}
+    </div>
+  );
 }
 
 function ReviewRow({ review }: { review: CardReview }) {
@@ -289,7 +305,7 @@ function ReviewRow({ review }: { review: CardReview }) {
   );
 }
 
-function GradePill({ grade }: { grade: "A" | "B" | "C" }) {
+function GradePill({ grade }: { grade: CardReview["grade"] }) {
   // The shared .bcc-grade stencil box — same element the
   // profile ReviewsPanel renders, so grades read identically on
   // member and entity surfaces. (The previous per-grade color pills

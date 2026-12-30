@@ -38,7 +38,7 @@
  * call site, never derived from err.message).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -54,10 +54,12 @@ import { humanizeCode } from "@/lib/api/errors";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import { scopedKey } from "@/lib/auth/viewer-scope";
 import {
+  ARTICLE_HANDOFF_EVENT,
   BLOG_DRAFT_KEY_BASE,
   consumeLongFormHandoff,
-  type LongFormHandoffNotice,
+  type LongFormHandoff,
 } from "@/lib/blog/long-form-handoff";
+import { FEED_ITEM_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { USER_BLOG_QUERY_KEY_ROOT } from "@/hooks/useUserBlog";
 
 import { BodyEditor } from "./BodyEditor";
@@ -91,12 +93,23 @@ export interface BlogComposerProps {
   initialValues?: BlogComposerInitialValues;
 }
 
-/** Factual, one line each. Shown once, after a status post moves here. */
-const HANDOFF_NOTICE_COPY: Record<LongFormHandoffNotice, string> = {
-  none:         "Your post text moved here.",
-  photo_failed: "Your post text moved here. The photo couldn't be used as a cover; you can add one below.",
-  gif_dropped:  "Your post text moved here. A GIF can't be used as a cover; you can add an image below.",
-};
+/**
+ * Factual, shown once after a post moves here: what became of its text, then
+ * of its picture. Null when nothing came along. An article that has a cover
+ * already isn't told to add one.
+ */
+function handoffCopy({ text, notice, cover }: LongFormHandoff, hasCover: boolean): string | null {
+  const lines = [
+    text === "moved" && "Your post text moved here.",
+    text === "added" && "Your post text is at the end of your article.",
+    text === "none" && cover !== null && "Your photo is the cover now.",
+    notice === "photo_failed" &&
+      `The photo couldn't be used as a cover${hasCover ? "." : "; you can add one below."}`,
+    notice === "gif_dropped" &&
+      `A GIF can't be used as a cover${hasCover ? "." : "; you can add an image below."}`,
+  ];
+  return lines.filter((line) => line !== false).join(" ") || null;
+}
 
 const COMPOSER_COPY: Record<string, string> = {
   bcc_unauthorized:   "Sign in to publish.",
@@ -104,7 +117,7 @@ const COMPOSER_COPY: Record<string, string> = {
   bcc_not_found:      "Article not found — it may have been deleted.",
   bcc_invalid_request: "One of the fields didn't validate. Check title, category, and disclosure.",
   bcc_rate_limited:   "Slow down — too many submissions in a short window.",
-  bcc_unavailable:    "Publishing is temporarily unavailable.",
+  bcc_unavailable:    "Publishing is temporarily unavailable. Try again shortly.",
 };
 
 export function BlogComposer({
@@ -141,6 +154,7 @@ export function BlogComposer({
   const [picturePending, setPicturePending] = useState(false);
   const [error,      setError]      = useState<string | null>(null);
   const [handoffNotice, setHandoffNotice] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const draft = useBodyDraft(autosaveKey, body);
 
   /**
@@ -170,32 +184,73 @@ export function BlogComposer({
    * Consume a long-form handoff once, in create mode, once the viewer is
    * known. The record is deleted on read, so a second mount finds nothing.
    * The body itself arrives through the draft restore above.
+   *
+   * A post can also move here while this editor is open: the New Post window
+   * opens over any page. `arrivals` counts those. The body is read again only
+   * when the post brought text; otherwise what is on screen is the newest.
    */
-  const handoffConsumedRef = useRef(false);
+  const [arrivals, setArrivals] = useState(0);
+  const isNewArticle = initialValues === undefined && editingPostId === undefined;
   useEffect(() => {
-    if (handoffConsumedRef.current) return;
+    if (!isNewArticle || scope === null) return;
+    const onHandoff = (e: Event) => {
+      e.preventDefault();
+      setArrivals((n) => n + 1);
+    };
+    window.addEventListener(ARTICLE_HANDOFF_EVENT, onHandoff);
+    return () => window.removeEventListener(ARTICLE_HANDOFF_EVENT, onHandoff);
+  }, [isNewArticle, scope]);
+
+  const consumedRef = useRef(-1);
+  useEffect(() => {
+    if (consumedRef.current === arrivals) return;
     if (initialValues !== undefined || scope === null) return;
-    handoffConsumedRef.current = true;
+    consumedRef.current = arrivals;
     const handoff = consumeLongFormHandoff(scope);
     if (handoff === null) return;
-    if (handoff.cover !== null) setCover(handoff.cover);
-    setHandoffNotice(HANDOFF_NOTICE_COPY[handoff.notice]);
-    // `initialValues` is read, not tracked — same one-shot rule as the
-    // draft restore.
+    if (arrivals > 0 && handoff.text !== "none") {
+      const saved = draft.restore();
+      if (saved !== null) setBody(saved);
+    }
+    // A cover that was chosen here stays; the sentence says so.
+    const coverKept = handoff.cover !== null && cover !== null;
+    if (handoff.cover !== null && !coverKept) setCover(handoff.cover);
+    setHandoffNotice(
+      handoffCopy(
+        coverKept ? { ...handoff, cover: null, notice: "photo_failed" } : handoff,
+        cover !== null,
+      ),
+    );
+    // Whoever chose "Article" in the composer came for this form, not for the
+    // top of their profile. The form, not a field: a field would open the
+    // phone's keyboard over it. A frame later, because the window that closes
+    // gives the focus back to the button that opened it.
+    requestAnimationFrame(() => {
+      formRef.current?.focus({ preventScroll: true });
+      formRef.current?.scrollIntoView({ block: "start" });
+    });
+    // The rest is read, not tracked — same one-shot rule as the draft
+    // restore.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope]);
+  }, [scope, arrivals]);
 
+  const lockReasonId = useId();
   const excerptTrimmed = excerpt.trim();
   const excerptUnderMin = excerptTrimmed.length > 0 && excerptTrimmed.length < BLOG_EXCERPT_MIN_LENGTH;
 
-  const canSubmit =
-    !submitting &&
-    !picturePending &&
-    title.trim() !== "" &&
-    body.trim() !== "" &&
+  const excerptFits =
     excerptTrimmed.length >= BLOG_EXCERPT_MIN_LENGTH &&
-    excerptTrimmed.length <= BLOG_EXCERPT_MAX_LENGTH &&
-    category !== null;
+    excerptTrimmed.length <= BLOG_EXCERPT_MAX_LENGTH;
+  // What the button waits for, in the order and the words of the form.
+  const missing = [
+    category === null && "a category",
+    title.trim() === "" && "a title",
+    !excerptFits && `an excerpt of ${BLOG_EXCERPT_MIN_LENGTH} to ${BLOG_EXCERPT_MAX_LENGTH} characters`,
+    body.trim() === "" && "the body",
+  ].filter((part) => part !== false);
+
+  const locked = picturePending || missing.length > 0;
+  const canSubmit = !submitting && !locked;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -259,6 +314,12 @@ export function BlogComposer({
       void queryClient.invalidateQueries({
         queryKey: USER_BLOG_QUERY_KEY_ROOT,
       });
+      // An article somebody has just read is held with its old text. The
+      // composer knows the article's number, not the held post's, so every
+      // held post goes; each is read again when it is opened.
+      if (editingPostId !== undefined) {
+        queryClient.removeQueries({ queryKey: FEED_ITEM_QUERY_KEY_ROOT });
+      }
 
       onSubmitSuccess?.();
       router.refresh();
@@ -271,10 +332,13 @@ export function BlogComposer({
 
   return (
     <form
+      ref={formRef}
+      tabIndex={-1}
       onSubmit={(e) => {
         void handleSubmit(e);
       }}
-      className="flex flex-col gap-5"
+      // scroll-mt clears the fixed site header.
+      className="flex scroll-mt-24 flex-col gap-5"
       aria-label="Compose an article"
     >
       {handoffNotice !== null && (
@@ -348,10 +412,13 @@ export function BlogComposer({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-bcc-border pt-4">
         <StatusToggle value={status} onChange={setStatus} disabled={submitting} />
+        {/* Not `disabled`: a keyboard couldn't reach it then, and a screen
+            reader wouldn't read why it is locked. `handleSubmit` is the
+            guard. */}
         <button
           type="submit"
-          disabled={!canSubmit}
           aria-disabled={!canSubmit}
+          aria-describedby={locked ? lockReasonId : undefined}
           className={
             "bcc-stencil rounded-bcc-md px-5 py-2 text-[12px] tracking-[0.2em] transition " +
             (canSubmit
@@ -369,10 +436,13 @@ export function BlogComposer({
         </button>
       </div>
 
-      {picturePending && !submitting && (
-        <p className="text-[12px] text-bcc-text-secondary">
-          A picture is waiting above the text. Add it to the article or cancel it first.
-        </p>
+      {locked && (
+        <div id={lockReasonId} className="-mt-2 flex flex-col gap-1 text-[12px] text-bcc-text-secondary sm:text-right">
+          {missing.length > 0 && <p>Still missing: {missing.join(", ")}.</p>}
+          {picturePending && (
+            <p>A picture is waiting above the text. Add it to the article or cancel it first.</p>
+          )}
+        </div>
       )}
 
       {error !== null && (

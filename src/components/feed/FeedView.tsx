@@ -38,8 +38,8 @@
  * waits for the refresh (useNextPageAfterRefresh).
  */
 
-import { useQueryClient } from "@tanstack/react-query";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient, type QueryState } from "@tanstack/react-query";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { DiscoverPanel } from "@/components/feed/DiscoverPanel";
 import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
@@ -56,6 +56,7 @@ import {
   useHotFeed,
 } from "@/hooks/useFeed";
 import { useEmptyPageAutoFetch } from "@/hooks/useEmptyPageAutoFetch";
+import { useNextPageAfterRefresh, type NextPageOptions } from "@/hooks/useNextPageAfterRefresh";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import {
   shouldWithdrawOnDenial,
@@ -129,6 +130,11 @@ function AuthedFeed({ scope }: { scope: FeedScope }) {
   return <AuthedFeedData scope={scope} onDenied={gate.withdraw} />;
 }
 
+/** Whether the list's last read was a further page, not the whole list. */
+function lastReadAPage(state: QueryState | undefined): boolean {
+  return state?.fetchMeta?.fetchMore !== undefined;
+}
+
 function AuthedFeedData({
   scope,
   onDenied,
@@ -144,12 +150,28 @@ function AuthedFeedData({
   // freshly read after it. When a refresh was due and never arrived, the
   // list is marked again, so coming back to Home reads it. Age 0 is the
   // same mark after a cancelled read (writeFeedListKeepingAge).
+  //
+  // React Query also marks a list whose further page failed. That one says
+  // nothing about a refresh, so the list is remembered here and its mark
+  // not kept once the page has loaded.
+  const markedByFailedPage = useRef<FeedScope | null>(null);
+  // A refresh that begins ends that: if it is cancelled, the list goes back
+  // to the failed page's state, but the refresh is still due.
+  useEffect(() => {
+    if (query.isRefetching) markedByFailedPage.current = null;
+  }, [query.isRefetching]);
   const fetchNextPage = useCallback(
     async (options?: NextPageOptions) => {
       const queryKey = [...FEED_QUERY_KEY_ROOT, scope];
       const before = queryClient.getQueryState(queryKey);
-      const refreshDue = before?.isInvalidated === true || before?.dataUpdatedAt === 0;
+      const marked = before?.isInvalidated === true || before?.dataUpdatedAt === 0;
+      const refreshDue = marked && !(markedByFailedPage.current === scope && lastReadAPage(before));
       await fetchPage(options);
+      const after = queryClient.getQueryState(queryKey);
+      // The call can join a refresh instead (offline, it was on hold): then
+      // the list is fresh.
+      if (!lastReadAPage(after)) return;
+      markedByFailedPage.current = after?.status === "error" && !refreshDue ? scope : null;
       // Sets the mark only; it starts no read.
       if (refreshDue) queryClient.getQueryCache().find({ queryKey, exact: true })?.invalidate();
     },
@@ -170,7 +192,7 @@ function AuthedFeedData({
           nothing when empty), so it never reserves space without content.
           Auth is satisfied by this being the authed branch. */}
       {scope === "signals" && <HighlightStrip />}
-      <FeedBody {...query} fetchNextPage={fetchNextPage} />
+      <FeedBody {...query} fetchNextPage={fetchNextPage} listKey={scope} />
     </>
   );
 }
@@ -215,11 +237,6 @@ function AnonFeedData({ onDenied }: { onDenied: () => void }) {
 // useHotFeed feed it without a wrapper.
 // ─────────────────────────────────────────────────────────────────────
 
-/** React Query's own option: by default a further page drops the read under way. */
-interface NextPageOptions {
-  cancelRefetch?: boolean;
-}
-
 export interface FeedBodyProps {
   data: { pages: { items: FeedItem[] }[] } | undefined;
   isLoading: boolean;
@@ -240,6 +257,8 @@ export interface FeedBodyProps {
   isRefetching?: boolean;
   hasNextPage: boolean;
   fetchNextPage: (options?: NextPageOptions) => unknown;
+  /** Names the list when one mounted FeedBody shows several, one per tab. */
+  listKey?: string;
   refetch: () => void;
   /**
    * Override the empty-result surface. Defaults to <DiscoverPanel /> —
@@ -247,62 +266,6 @@ export interface FeedBodyProps {
    * pass their own quiet empty tile instead.
    */
   emptyState?: React.ReactNode;
-}
-
-/**
- * How long a further page waits for a refresh. Requests have no time limit
- * of their own, so without this one a refresh that hangs would block it.
- */
-const REFRESH_WAIT_LIMIT_MS = 10_000;
-
-/**
- * Loads the next page, after the refresh when one is running. React Query
- * runs one read per list: a further page asked for during a refresh drops
- * the refresh, and with it the viewer's own new post. So the page waits
- * until the refresh has ended, well or not, or the limit has passed.
- *
- * `cancelRefetch: false` makes a second call join a read under way, so the
- * sentinel and the button together send one request.
- */
-function useNextPageAfterRefresh({
-  isRefreshing,
-  isFetchingNextPage,
-  canLoadMore,
-  fetchNextPage,
-}: {
-  isRefreshing: boolean;
-  isFetchingNextPage: boolean;
-  canLoadMore: boolean;
-  fetchNextPage: FeedBodyProps["fetchNextPage"];
-}): { loadMore: () => void; isLoadingMore: boolean } {
-  // The list the page waits for, held as its own fetchNextPage. This
-  // component stays mounted when the viewer changes tab, and a page asked
-  // for on one tab must not load on the next.
-  const [waitingFor, setWaitingFor] = useState<FeedBodyProps["fetchNextPage"] | null>(null);
-  if (waitingFor !== null && waitingFor !== fetchNextPage) setWaitingFor(null);
-  const isWaiting = waitingFor === fetchNextPage;
-
-  const loadMore = useCallback(() => {
-    if (isFetchingNextPage || !canLoadMore) return;
-    if (isRefreshing) setWaitingFor(() => fetchNextPage);
-    else void fetchNextPage({ cancelRefetch: false });
-  }, [isFetchingNextPage, canLoadMore, isRefreshing, fetchNextPage]);
-
-  useEffect(() => {
-    if (!isWaiting) return undefined;
-    if (!isRefreshing) {
-      setWaitingFor(null);
-      loadMore();
-      return undefined;
-    }
-    const limit = setTimeout(() => {
-      setWaitingFor(null);
-      void fetchNextPage();
-    }, REFRESH_WAIT_LIMIT_MS);
-    return () => clearTimeout(limit);
-  }, [isWaiting, isRefreshing, loadMore, fetchNextPage]);
-
-  return { loadMore, isLoadingMore: isFetchingNextPage || isWaiting };
 }
 
 export function FeedBody(props: FeedBodyProps) {
@@ -331,6 +294,7 @@ export function FeedBody(props: FeedBodyProps) {
   // Every way to a further page goes through this one: the sentinel, the
   // button, the Retry after a failed page and the empty-page run.
   const { loadMore: handleLoadMore, isLoadingMore } = useNextPageAfterRefresh({
+    listKey: props.listKey ?? "",
     isRefreshing: props.isRefetching ?? false,
     isFetchingNextPage,
     canLoadMore: hasNextPage && !denied,

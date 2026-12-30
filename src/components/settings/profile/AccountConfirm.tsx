@@ -22,7 +22,7 @@ import { useState } from "react";
 
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
 import type { AccountCredential } from "@/lib/api/account-endpoints";
-import { isAccountSuspended } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended } from "@/lib/api/errors";
 import { BccApiError, type LinkedWallet } from "@/lib/api/types";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import {
@@ -94,10 +94,8 @@ export type AccountConfirm = ReturnType<typeof useAccountConfirm>;
 
 const shortAddress = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
-/** Moved to lib/api/errors (F-665); re-exported for existing callers. */
-export { isAccountSuspended };
-
-export const ACCOUNT_SUSPENDED_COPY = "Your account is suspended, so you can't make this change.";
+/** They live in lib/api/errors; re-exported for existing callers. */
+export { ACCOUNT_SUSPENDED_COPY, isAccountSuspended };
 
 /** A wallet-path refusal that may mean the account now has a password. */
 export function isWalletRefusal(err: unknown, mode: ConfirmMode): boolean {
@@ -149,7 +147,7 @@ export function humanizeConfirmError(err: unknown, mode: ConfirmMode): string | 
     // that is not linked or not verified, or an unknown chain.
     return "That confirmation didn't go through. Check the wallet is linked and verified on your account, then try again to sign a new one.";
   }
-  if (err.code === "bcc_unavailable") return "Confirming with a wallet isn't available right now. Try again later.";
+  if (err.code === "bcc_unavailable") return "We couldn't confirm this right now. Try again in a moment.";
   return null;
 }
 

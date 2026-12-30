@@ -20,6 +20,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { PROFILE_PREFS_QUERY_KEY } from "@/hooks/useProfilePrefs";
 import { getMyPrivacy, updateMyPrivacy } from "@/lib/api/privacy-endpoints";
 import type {
   BccApiError,
@@ -64,6 +65,12 @@ export function useUpdateMyPrivacy() {
     // been lost on the way back), so ask the server.
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+    },
+    // Edit About shows two of these flags from its own read. It reads again
+    // when it is opened next; nothing on this page needs that now.
+    onSettled: (_data, _error, patch) => {
+      if (!("reviews_hidden" in patch || "disputes_hidden" in patch)) return;
+      void queryClient.invalidateQueries({ queryKey: PROFILE_PREFS_QUERY_KEY, refetchType: "none" });
     },
   });
 }

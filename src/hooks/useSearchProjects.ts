@@ -6,7 +6,7 @@
  * Mirrors [useGlobalSearch](./useGlobalSearch.ts) (the shared
  * [useSearchTerm](./useSearchTerm.ts) debounce and 2-char floor, 15s
  * stale, keepPreviousData) but hits bcc-search's raw
- * `/bcc/v1/search?q=&type=` instead of the §A2 cards/search wrapper.
+ * `/bcc/v1/search?q=&kind=` instead of the §A2 cards/search wrapper.
  *
  * Why direct instead of through /cards/search:
  *   The results page renders the FULL project view-model (tier badge,
@@ -19,11 +19,11 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { useSearchTerm } from "@/hooks/useSearchTerm";
 import { getSearchProjects } from "@/lib/api/cards-search-endpoints";
-import type { ProjectSearchResponse } from "@/lib/api/types";
+import type { DirectoryKind, ProjectSearchResponse } from "@/lib/api/types";
 
 interface UseSearchProjectsOptions {
-  /** Filter by reputation category slug (validator/builder/creator). */
-  type?: string;
+  /** Keep one kind of page. Omit for every kind. */
+  kind?: DirectoryKind;
 }
 
 export function useSearchProjects(
@@ -33,12 +33,12 @@ export function useSearchProjects(
   const term = useSearchTerm(rawQuery);
 
   return useQuery<ProjectSearchResponse>({
-    queryKey: ["search", "projects", term, options.type ?? ""],
+    queryKey: ["search", "projects", term, options.kind ?? ""],
     queryFn: ({ signal }) =>
       getSearchProjects(
         {
           q: term,
-          ...(options.type !== undefined ? { type: options.type } : {}),
+          ...(options.kind !== undefined ? { kind: options.kind } : {}),
         },
         signal
       ),

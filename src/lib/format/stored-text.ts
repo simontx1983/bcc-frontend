@@ -61,6 +61,14 @@ function withoutStoredTags(text: string): string {
 }
 
 /**
+ * A mentioned member's shown name with one "@" in front. For a member without a
+ * public name the server sends the handle as the name, "@" included.
+ */
+export function mentionLabel(displayName: string): string {
+  return displayName.startsWith("@") ? displayName : `@${displayName}`;
+}
+
+/**
  * The text as a reader sees it, as one plain string: each mention is "@" and
  * the member's name today, and stored markup is dropped but not the words
  * inside it. A token the overlay doesn't cover (a member who is gone) is
@@ -74,7 +82,7 @@ export function textWithMentions(text: string, mentions: Mention[]): string {
   for (const { range, display_name } of [...mentions].sort((a, b) => a.range[0] - b.range[0])) {
     const [start, end] = range;
     if (start < cursor) continue;
-    out += `${plain(text.substring(cursor, start))}@${display_name}`;
+    out += `${plain(text.substring(cursor, start))}${mentionLabel(display_name)}`;
     cursor = end;
   }
   return out + plain(text.substring(cursor));

@@ -37,6 +37,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { usePageFeed } from "@/hooks/useFeed";
+import { useNextPageAfterRefresh } from "@/hooks/useNextPageAfterRefresh";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 
 /** Posts keep their reading width; the empty and locked panels fill the tab, as every other tab's do. */
@@ -88,6 +89,17 @@ function PageStreamBody({
   emptyState,
 }: Omit<PageStreamPanelProps, "canPost">) {
   const query = usePageFeed(pageId);
+  const denied = isPermissionDenial(query.error);
+
+  // Home's rule: a further page waits for a running refresh, so the
+  // viewer's own new post isn't dropped with it.
+  const { loadMore, isLoadingMore } = useNextPageAfterRefresh({
+    listKey: String(pageId),
+    isRefreshing: query.isRefetching,
+    isFetchingNextPage: query.isFetchingNextPage,
+    canLoadMore: query.hasNextPage && !denied,
+    fetchNextPage: query.fetchNextPage,
+  });
 
   if (query.isPending) {
     return unclaimed ? (
@@ -109,11 +121,8 @@ function PageStreamBody({
     "Couldn't load this page's posts. Try again in a moment.",
   );
 
-  const denied = isPermissionDenial(query.error);
   const refetchProps = denied ? {} : { onRetry: () => void query.refetch() };
-  const nextPageProps = denied
-    ? {}
-    : { onRetry: () => void query.fetchNextPage() };
+  const nextPageProps = denied ? {} : { onRetry: loadMore };
 
   if (query.isLoadingError) {
     return <LoadFailure message={failureCopy} {...refetchProps} />;
@@ -150,15 +159,11 @@ function PageStreamBody({
         !denied && (
           <button
             type="button"
-            onClick={() => {
-              if (!query.isFetchingNextPage) {
-                void query.fetchNextPage();
-              }
-            }}
-            disabled={query.isFetchingNextPage}
+            onClick={loadMore}
+            disabled={isLoadingMore}
             className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}
           >
-            {query.isFetchingNextPage ? "Loading…" : "Load more"}
+            {isLoadingMore ? "Loading…" : "Load more"}
           </button>
         )
       )}

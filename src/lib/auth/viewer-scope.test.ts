@@ -13,6 +13,7 @@ import {
   scopePrefix,
   scopedKey,
 } from "@/lib/auth/viewer-scope";
+import { blockSiteData } from "@/test-support/blocked-storage";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -123,6 +124,11 @@ describe("legacy unscoped data", () => {
 
   it("is safe to call repeatedly and when there is nothing to remove", () => {
     expect(purgeLegacyUnscopedKeys()).toBe(0);
+    expect(purgeLegacyUnscopedKeys()).toBe(0);
+  });
+
+  it("survives a browser that blocks site data", () => {
+    blockSiteData();
     expect(purgeLegacyUnscopedKeys()).toBe(0);
   });
 

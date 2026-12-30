@@ -72,9 +72,11 @@ function SectionFrame({
   return (
     <section className="mx-auto mt-12 max-w-[1560px]">
       <div className="mb-6 flex items-baseline justify-between border-b border-dashed border-safety/40 pb-2">
-        <span className="bcc-mono text-bcc-text-safety">
-          FILE {fileNumber} &nbsp;//&nbsp; {label}
-        </span>
+        {/* A heading, so a screen reader can jump between the sections. The file number is decoration. */}
+        <h2 className="bcc-mono font-normal leading-[1.6] text-bcc-text-safety">
+          <span aria-hidden>FILE {fileNumber} &nbsp;//&nbsp; </span>
+          {label}
+        </h2>
       </div>
       {children}
     </section>

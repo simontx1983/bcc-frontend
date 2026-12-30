@@ -24,6 +24,7 @@ import {
   humanizeConfirmError,
   isWalletRefusal,
   useAccountConfirm,
+  type ConfirmMode,
 } from "@/components/settings/profile/AccountConfirm";
 import { SettingsSaveStatus } from "@/components/settings/SettingsSaveStatus";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
@@ -35,7 +36,13 @@ import {
 } from "@/hooks/useAccount";
 import { humanizeCode, isCode } from "@/lib/api/errors";
 import { BccApiError, type VerifyAccountEmailChangeErrorCode } from "@/lib/api/types";
-import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
+import {
+  isPasswordLongEnough,
+  PASSWORD_BREACHED_CODE,
+  PASSWORD_BREACHED_COPY,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_TOO_SHORT_COPY,
+} from "@/lib/auth/password-policy";
 import { endSession } from "@/lib/auth/session-boundary";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ConfirmEmailCard } from "@/components/settings/profile/ConfirmEmailCard";
@@ -48,7 +55,7 @@ import {
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "Check the values and try again.",
-  bcc_unauthorized:       "Sign in required.",
+  bcc_unauthorized:       "Sign in first.",
   bcc_forbidden:          "Not allowed.",
   bcc_conflict:           "Already in use.",
   bcc_internal_error:     "Server error. Try again.",
@@ -62,10 +69,7 @@ const ERROR_COPY: Record<string, string> = {
 function humanizeError(err: BccApiError | Error): string {
   // §γ — keyed on err.code; unmapped codes fall back to generic copy,
   // never the server's raw err.message.
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  }
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 /**
@@ -85,7 +89,16 @@ function humanizeError(err: BccApiError | Error): string {
  * So these cases say what is known and point at the email, which has
  * already been sent and is a reliable tiebreaker.
  */
-function humanizePasswordError(err: BccApiError | Error): string {
+function humanizePasswordError(err: BccApiError | Error, mode: ConfirmMode): string {
+  // The server's own `bcc_unavailable` is definite: the password route sends
+  // it only before the new password is stored, with a password or a wallet.
+  // A 503 without our code stays unknown (below).
+  if (isCode(err, "bcc_unavailable")) {
+    return "Your password wasn't changed. Try again in a moment.";
+  }
+  const confirmError = humanizeConfirmError(err, mode);
+  if (confirmError !== null) return confirmError;
+
   // The predicate is DEFINITE-ness, not a list of indeterminate codes.
   // Listing codes was too narrow: `wp_set_password` commits first
   // (MyAccountEndpoint.php:223) and the controller has no catch, so a
@@ -490,7 +503,7 @@ const VERIFY_ERROR_COPY: Record<VerifyAccountEmailChangeErrorCode, string> = {
   bcc_conflict:        "That email is already in use by another account.",
   bcc_rate_limited:    "Too many code attempts. Try again later.",
   bcc_internal_error:  "Server error. Try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
 };
 
 /**
@@ -523,6 +536,11 @@ function classifyVerifyError(err: BccApiError | Error): {
         message:
           "That email was taken by another account before the change was confirmed. Choose a different address.",
       };
+    }
+    // The account check answers this before the code is looked at, and the
+    // route itself never sends it: nothing has changed.
+    if (err.code === "bcc_unavailable") {
+      return { restart: false, message: "Your email wasn't changed. Try again in a moment." };
     }
   }
   return { restart: false, message: humanizeCode(err, VERIFY_ERROR_COPY, VERIFY_INDETERMINATE) };
@@ -594,7 +612,7 @@ function ChangePasswordCard() {
         setBreached(true);
         return;
       }
-      setServerError(humanizeConfirmError(err, confirm.mode) ?? humanizePasswordError(err));
+      setServerError(humanizePasswordError(err, confirm.mode));
     },
     onSettled: () => {
       submitting.current = false;
@@ -616,7 +634,7 @@ function ChangePasswordCard() {
   });
 
   const matches = newPassword === confirmPassword;
-  const longEnough = newPassword.length >= 10;
+  const longEnough = isPasswordLongEnough(newPassword);
   const showLengthError = newPassword !== "" && !longEnough;
   const showMatchError = confirmPassword !== "" && !matches;
   const canSubmit =
@@ -669,8 +687,8 @@ function ChangePasswordCard() {
       </h3>
       <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
         {settingFirst
-          ? "Your account has no password yet. Set one to sign in with your email too. At least 10 characters."
-          : "At least 10 characters. Every other signed-in device is signed out; this one stays signed in."}
+          ? `Your account has no password yet. Set one to sign in with your email too. At least ${PASSWORD_MIN_LENGTH} characters.`
+          : `At least ${PASSWORD_MIN_LENGTH} characters. Every other signed-in device is signed out; this one stays signed in.`}
       </p>
 
       <form
@@ -722,7 +740,7 @@ function ChangePasswordCard() {
               .join(" ")}
             aria-invalid={showLengthError || breached}
             autoComplete="new-password"
-            minLength={10}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             className={fieldClass}
           />
@@ -736,7 +754,7 @@ function ChangePasswordCard() {
             aria-describedby={showMatchError ? matchId : undefined}
             aria-invalid={showMatchError}
             autoComplete="new-password"
-            minLength={10}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             className={fieldClass}
           />
@@ -744,7 +762,7 @@ function ChangePasswordCard() {
 
         {showLengthError && (
           <p id={lengthId} className="bcc-mono text-[10px] text-bcc-text-error">
-            Password must be at least 10 characters.
+            {PASSWORD_TOO_SHORT_COPY}
           </p>
         )}
         {breached && (

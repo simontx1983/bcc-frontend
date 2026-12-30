@@ -21,6 +21,7 @@ import {
   Globe,
   LogOut,
   MessageSquare,
+  MessageSquareHeart,
   Moon,
   Palette,
   Search,
@@ -36,6 +37,8 @@ import { usePathname, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 
 import { Avatar } from "@/components/identity/Avatar";
+import { FEEDBACK_COPY } from "@/lib/feedback/copy";
+import { rememberFeedbackOrigin } from "@/lib/feedback/feedback-path";
 import { OpenCasesPill, youItemHref, youItemsFor } from "@/components/layout/nav-items";
 import { ConversationsPanel } from "@/components/messages/ConversationsPanel";
 import { NotificationsPanel } from "@/components/notifications/NotificationsPanel";
@@ -351,6 +354,7 @@ function menuItemStyle(color: string): React.CSSProperties {
 const ICON_SLOT: React.CSSProperties = { width: 16, height: 16, flexShrink: 0, opacity: 0.8 };
 
 function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSignOut, anchorRef }: AvatarDropdownProps) {
+  const pathname = usePathname();
   const dropRef = useRef<HTMLDivElement>(null);
   useModalDismiss(dropRef, anchorRef, onClose, { menu: true });
   // The dropdown mounts only while open, so this asks nothing on page load.
@@ -434,6 +438,13 @@ function AvatarDropdown({ handle, canModerate, openCases, onClose, onTheme, onSi
           Show me around
         </>
       ), () => requestTour(SHOW_ME_AROUND_TOUR))}
+
+      {link("feedback", "/feedback" as Route, "var(--bcc-text-secondary)", (
+        <>
+          <span style={ICON_SLOT}><MessageSquareHeart size={16} strokeWidth={1.8} aria-hidden /></span>
+          {FEEDBACK_COPY.open}
+        </>
+      ), () => rememberFeedbackOrigin(pathname))}
 
       {canModerate && (
         <div role="group" aria-labelledby={ADMIN_GROUP_LABEL_ID}>
@@ -582,10 +593,13 @@ function SearchOverlay({ prefill, onClose, onSubmit, anchorRef }: SearchOverlayP
           style={{ width: "100%" }}
           aria-label="Search BCC"
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              const q = e.currentTarget.value.trim();
-              if (q.length > 0) onSubmit(q);
-            }
+            if (e.key !== "Enter") return;
+            // Searching closes this panel and puts the focus on the search
+            // button. The rest of the same key press would then press that
+            // button, and the panel would be back, empty, over the results.
+            e.preventDefault();
+            const q = e.currentTarget.value.trim();
+            if (q.length > 0 && !e.repeat) onSubmit(q);
           }}
         />
       </div>
@@ -746,6 +760,10 @@ export function SiteHeader() {
         <button
           ref={searchIconRef}
           onClick={toggleSearchOverlay}
+          // An Enter still held down from the search panel is no new press.
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && e.repeat) e.preventDefault();
+          }}
           aria-haspopup="dialog"
           aria-expanded={searchOverlayOpen}
           aria-controls={searchOverlayOpen ? POPOVER_IDS.search : undefined}
@@ -908,7 +926,7 @@ export function SiteHeader() {
               <Avatar
                 avatarUrl={viewerProfile?.avatar_url}
                 handle={viewerHandle}
-                displayName={session?.user?.name}
+                displayName={viewerProfile?.display_name?.trim() || session?.user?.name}
                 size="sm"
                 ringColor="var(--bcc-accent)"
               />

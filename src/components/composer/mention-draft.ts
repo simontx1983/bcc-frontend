@@ -11,6 +11,7 @@
  */
 
 import { buildMentionToken, MENTION_TOKEN_RE } from "@/lib/api/types";
+import { mentionLabel } from "@/lib/format/stored-text";
 
 interface PickedMember {
   userId: number;
@@ -37,7 +38,7 @@ export interface MentionDraft {
 export const EMPTY_DRAFT: MentionDraft = { text: "", mentions: [], picked: [] };
 
 /** How a member reads in the box. */
-const labelOf = (m: PickedMember) => `@${m.displayName.replace(/\s+/g, " ").trim() || m.handle}`;
+const labelOf = (m: PickedMember) => mentionLabel(m.displayName.replace(/\s+/g, " ").trim() || m.handle);
 
 /** A letter, digit or underscore: right behind a name, it makes it another name. */
 const WORD = /[\p{L}\p{N}_]/u;
@@ -171,9 +172,12 @@ function writeMentions({ text, mentions }: MentionDraft, write: (mention: DraftM
   return out + text.slice(cursor);
 }
 
-/** The text as it is sent. The server's 500 characters count this text, tokens included. */
+/**
+ * The text as it is sent. The server's 500 characters count this text, tokens
+ * included. A token carries the handle, not the member's name.
+ */
 export function draftToWire(draft: MentionDraft): string {
-  return writeMentions(draft, (m) => buildMentionToken(m.userId, m.displayName));
+  return writeMentions(draft, (m) => buildMentionToken(m.userId, m.handle));
 }
 
 /**

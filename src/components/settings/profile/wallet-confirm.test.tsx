@@ -178,6 +178,12 @@ describe("wallet-path errors, by code", () => {
     expect(document.body.textContent ?? "").not.toContain(DECOY);
   });
 
+  it("a 503 names no wallet problem and says try again", async () => {
+    await failEmail(new BccApiError("bcc_unavailable", DECOY, 503, null));
+    expect(await screen.findByText(/We couldn't confirm this right now\. Try again in a moment\.$/)).toBeInTheDocument();
+    expect(emailField()).toHaveValue("b@x.io");
+  });
+
   it("a 403 without usable_at covers both causes and re-reads has_password", async () => {
     const invalidate = vi.spyOn(qc, "invalidateQueries");
     await failEmail(new BccApiError("bcc_forbidden", DECOY, 403, null));
@@ -195,7 +201,7 @@ describe("wallet-path errors, by code", () => {
         error: { code: "bcc_forbidden", message: DECOY, data: { reason_code: "account_suspended" } },
       } as never),
     );
-    expect(await screen.findByText(/Your account is suspended, so you can.t make this change/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your account is suspended, so you can.t do this/)).toBeInTheDocument();
     expect(screen.queryByText(/use it instead/)).toBeNull();
     expect(invalidate).not.toHaveBeenCalled();
   });
@@ -211,7 +217,7 @@ describe("wallet-path errors, by code", () => {
         error: { code: "bcc_forbidden", message: DECOY, data: { reason_code: "account_suspended" } },
       } as never),
     );
-    expect(await screen.findByText(/Your account is suspended, so you can.t make this change/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your account is suspended, so you can.t do this/)).toBeInTheDocument();
     expect(document.body.textContent ?? "").not.toContain(DECOY);
   });
 
@@ -231,6 +237,43 @@ describe("wallet-path errors, by code", () => {
   });
 });
 
+describe("the length of a new password", () => {
+  const TOO_SHORT = "Password must be at least 8 characters.";
+  function fill(hasPassword: boolean, password: string) {
+    walletsWith(hasPassword);
+    render(<AccountSection currentEmail="a@x.io" />);
+    const field = screen.getByLabelText(/^new password$/i);
+    if (hasPassword) fireEvent.change(screen.getAllByLabelText(/current password/i)[1] as HTMLElement, { target: { value: "pw" } });
+    fireEvent.change(field, { target: { value: password } });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: password } });
+    return field;
+  }
+
+  it.each([
+    [true, "At least 8 characters. Every other signed-in device is signed out; this one stays signed in."],
+    [false, "Your account has no password yet. Set one to sign in with your email too. At least 8 characters."],
+  ])("the form says 8 characters (has a password: %s)", (hasPassword, sentence) => {
+    const field = fill(hasPassword, "");
+    expect(field).toHaveAccessibleDescription(sentence);
+    expect(field).toHaveAttribute("minLength", "8");
+    expect(screen.getByLabelText(/confirm new password/i)).toHaveAttribute("minLength", "8");
+  });
+
+  it.each(["8-chars!", "  8-chars!  "])("'%s' is long enough and sent as typed", (password) => {
+    fill(true, password);
+    expect(screen.queryByText(TOO_SHORT)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    expect(passwordMutate).toHaveBeenCalledWith({ current_password: "pw", password });
+  });
+
+  it.each(["7-chars", " 7-chars ", "          "])("'%s' is too short: spaces at the start and end don't count", (password) => {
+    const field = fill(true, password);
+    expect(field).toHaveAccessibleDescription(new RegExp(TOO_SHORT));
+    expect(field).toBeInvalid();
+    expect(screen.getByRole("button", { name: "Save password" })).toBeDisabled();
+  });
+});
+
 describe("set a password and delete, wallet path", () => {
   it("a wallet-only account sets its first password by signing (confirm_password_change)", async () => {
     walletsWith(false);
@@ -240,6 +283,43 @@ describe("set a password and delete, wallet path", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save password" }));
     await waitFor(() => expect(passwordMutate).toHaveBeenCalledWith({ ...SIGNED, password: "longenough1" }));
     expect(sign).toHaveBeenCalledWith("confirm_password_change", expect.anything());
+  });
+
+  it("a 503 on the password change says the password wasn't changed, with a wallet too", async () => {
+    walletsWith(false);
+    render(<AccountSection currentEmail="a@x.io" />);
+    fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    await waitFor(() => expect(passwordMutate).toHaveBeenCalled());
+    handlers.password.onError?.(new BccApiError("bcc_unavailable", DECOY, 503, null));
+    expect(await screen.findByText(/Your password wasn't changed\. Try again in a moment\.$/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a signature that didn't check out", new BccApiError("bcc_signature_invalid", DECOY, 401, null), /The wallet signature didn't check out\. Try again\.$/],
+    ["a confirmation that expired", new BccApiError("bcc_invalid_request", DECOY, 400, null), /That confirmation didn't go through\. Check the wallet is linked/],
+    ["a wallet that can't confirm", new BccApiError("bcc_forbidden", DECOY, 403, null), /This wallet can't confirm this\./],
+  ])("the password form names %s", async (_case, refusal, sentence) => {
+    walletsWith(false);
+    render(<AccountSection currentEmail="a@x.io" />);
+    fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    await waitFor(() => expect(passwordMutate).toHaveBeenCalled());
+    handlers.password.onError?.(refusal);
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+  });
+
+  it("the password form names the account the wallet should be on, before any request", async () => {
+    walletsWith(false);
+    sign.mockRejectedValue(new WrongWalletError(KEPLR.wallet_address));
+    render(<AccountSection currentEmail="a@x.io" />);
+    fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "longenough1" } });
+    fireEvent.change(screen.getByLabelText(/confirm new password/i), { target: { value: "longenough1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+    expect(await screen.findByText(/Switch it to cosmos…v7xu/)).toBeInTheDocument();
+    expect(passwordMutate).not.toHaveBeenCalled();
   });
 
   it("deleting signs with confirm_account_delete", async () => {

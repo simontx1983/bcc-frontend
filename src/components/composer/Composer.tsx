@@ -40,14 +40,14 @@
  *   - REQUIRES reviewTargetId (numeric page id) + reviewTargetName
  *   - Renders a "Reviewing @handle" header + locks the target (no
  *     mid-composer target switching in V1)
- *   - Adds a grade picker (trust / neutral / caution per §D2)
+ *   - Adds a grade picker (trust / caution)
  *
  * Cache: each submit path invalidates the feed + highlights query
  * roots so a refetch surfaces the new post via the canonical
  * FeedRankingService hydration. No optimistic insert.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { counterToneClass } from "@/lib/counter-tone";
@@ -55,21 +55,26 @@ import { useCreatePostMutation } from "@/hooks/useCreatePost";
 import { PhotoIcon } from "@/components/feed/actionIcons";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
+import { DiscardPostDialog } from "@/components/composer/DiscardPostDialog";
 import { GifPicker } from "@/components/composer/GifPicker";
 import { LongFormOffer } from "@/components/composer/LongFormOffer";
 import { MentionPopover } from "@/components/composer/MentionPopover";
 import { PhotoPicker, REMOVE_AREA } from "@/components/composer/PhotoPicker";
+import { PostOrArticle } from "@/components/composer/PostOrArticle";
+import { PostAudienceMenu, type PostAudienceOption } from "@/components/composer/PostAudienceMenu";
 import {
   COMPOSER_PROMPTS,
   MENTION_LISTBOX_ID,
   useComposerState,
 } from "@/components/composer/useComposerState";
 import { PostedNotice } from "@/components/composer/PostedNotice";
+import { useMoveToArticle } from "@/components/composer/useMoveToArticle";
 import { humanizeError } from "@/components/composer/useComposerSubmit";
 import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { Spinner } from "@/components/ui/Spinner";
+import { DisabledReason } from "@/components/ui/DisabledReason";
 import { buttonRoleClass } from "@/components/ui/button-roles";
 import { humanizeReviewError } from "@/components/composer/review-error-copy";
 import { createReview } from "@/lib/api/posts-endpoints";
@@ -163,6 +168,12 @@ export interface ComposerProps {
    */
   onPosted?: (actId: number | null) => void;
   /**
+   * Modal variant only: called when a review was posted, just before
+   * `onClose`. The window closes with it, so the page it was opened from
+   * says that it worked.
+   */
+  onReviewPosted?: () => void;
+  /**
    * Inline-variant props for the collapsed-row identity treatment.
    * All optional — when missing, the composer falls back to a quiet
    * initial-letter placeholder. Server-resolved per §A2 (the Floor
@@ -212,9 +223,8 @@ export interface ComposerProps {
   groupScopeLabel?: string;
   /**
    * CL-FN06 — the group detail's `can_use_public_all`: may THIS viewer
-   * pick `visibility=public_all` here? `false` renders the PUBLIC
-   * option disabled with an explanatory tooltip (§N7 — gated actions
-   * stay visible). Absent/undefined = pre-CL-FN06 backend (no server
+   * pick `visibility=public_all` here? `false` locks the "Everyone"
+   * choice and says why (§N7 — gated actions stay visible). Absent/undefined = pre-CL-FN06 backend (no server
    * gate) → option stays enabled, matching that backend's behavior.
    * The server enforces authoritatively either way (403 reject).
    */
@@ -247,6 +257,7 @@ export function Composer({
   hosted,
   onDraftChange,
   onPosted,
+  onReviewPosted,
   viewerAvatarUrl,
   viewerHandle,
   viewerDisplayName,
@@ -318,6 +329,7 @@ export function Composer({
           : "Compose"
       }
       onClose={onClose ?? noop}
+      onReviewPosted={onReviewPosted}
       initialMode={initialMode}
       reviewTargetId={reviewAvailable && hasEntityTarget ? reviewTargetId : undefined}
       reviewTargetUserId={reviewAvailable && hasMemberTarget ? reviewTargetUserId : undefined}
@@ -357,7 +369,7 @@ function ModalComposerShell({
       {confirmingDiscard && (
         <ConfirmDialog
           title="Discard this post?"
-          body="What you've written will be lost."
+          body="Discard this post? What you've written will be lost."
           confirmLabel="DISCARD"
           cancelLabel="KEEP EDITING"
           pending={false}
@@ -381,8 +393,8 @@ function ModalComposerShell({
 //     textarea autofocuses on expand.
 //
 // Click-outside collapses ONLY when the textarea is empty — never lose
-// a draft to a stray click. ESC behaves the same. The X button always
-// collapses + clears (explicit user intent to dismiss).
+// a draft to a stray click. ESC behaves the same. The X button collapses
+// and clears, and asks first when there is something to lose.
 // ─────────────────────────────────────────────────────────────────────
 
 interface InlineStatusComposerProps {
@@ -441,8 +453,8 @@ function capitalizeFirst(value: string): string {
   return value === "" ? value : value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-// §4.7.6 — group-post visibility options. Static copy only; the wire
-// value (`key`) is forwarded verbatim and the server owns enforcement.
+// §4.7.6 — who can see a group post. Static copy only; the wire value (`key`)
+// is forwarded verbatim and the server owns enforcement.
 const VISIBILITY_OPTIONS: ReadonlyArray<{
   key: GroupPostVisibility;
   label: string;
@@ -450,23 +462,38 @@ const VISIBILITY_OPTIONS: ReadonlyArray<{
 }> = [
   {
     key: "members_only",
-    label: "MEMBERS ONLY",
-    description: "Only group members can see this.",
+    label: "Members only",
+    description: "Only members of this community can see this.",
   },
   {
     key: "public_group",
-    label: "PUBLIC GROUP",
+    label: "Community page",
     // F-317 M-gr5: true in every group. Non-members read open and closed
     // groups' pages, but a secret group's page is members-only (§4.7.6),
     // so "anyone can see it" was false there.
-    description: "Anyone who can open the group page can see it.",
+    description: "Anyone who can open the community page can see it.",
   },
   {
     key: "public_all",
-    label: "PUBLIC",
-    description: "Shows in the group and the main feed.",
+    label: "Everyone",
+    description: "Shows in the community and in the main feed.",
   },
 ];
+
+/**
+ * CL-FN06 — `public_all` is server-gated per viewer. Only an explicit `false`
+ * locks it (§N7: visible but inert, with the reason); absent means a
+ * pre-CL-FN06 backend with no gate, so the choice stays open there.
+ */
+function audienceOptions(canUsePublicAll: boolean | undefined): PostAudienceOption<GroupPostVisibility>[] {
+  return VISIBILITY_OPTIONS.map((option) => ({
+    ...option,
+    lockedReason:
+      option.key === "public_all" && canUsePublicAll === false
+        ? "Only community leaders can post to the main feed from here."
+        : null,
+  }));
+}
 
 function InlineStatusComposer({
   viewerAvatarUrl,
@@ -502,8 +529,8 @@ function InlineStatusComposer({
     contentAsPlainText,
     error,
     length,
-    canSubmit,
-    isPending,
+    canSubmit: canPost,
+    isPending: isPosting,
     visibility,
     setVisibility,
     attachedFile,
@@ -516,6 +543,7 @@ function InlineStatusComposer({
     selectedGif,
     gifPickerOpen,
     setGifPickerOpen,
+    closeGifPicker,
     clearGif,
     handleGifSelect,
     giphyConfig,
@@ -532,6 +560,7 @@ function InlineStatusComposer({
     containerRef,
     textareaRef,
     fileInputRef,
+    gifButtonRef,
     handleSubmit,
     dismiss,
     hasPhoto,
@@ -545,11 +574,33 @@ function InlineStatusComposer({
   useEffect(() => {
     onDraftChange?.(hasDraft);
   }, [hasDraft, onDraftChange]);
+  const [askingDiscard, setAskingDiscard] = useState(false);
+  // The post went up while the question was open: nothing is left to ask, and
+  // the next draft must not find the question still open.
+  if (askingDiscard && !hasDraft) setAskingDiscard(false);
 
   // A page post is text only in this version, so nothing that attaches
   // anything is offered, and neither is the "where does this go" stub:
   // a page composer already says where.
   const isPageScoped = pageId !== undefined;
+  // An article lives on its writer's profile, so a composer for a community,
+  // a Hall or a validator page doesn't offer one.
+  const canBeArticle = groupId === undefined && !isPageScoped;
+  const toArticle = useMoveToArticle({
+    getText: contentAsPlainText,
+    photo: attachedFile,
+    hasGif,
+    viewerHandle,
+    onMoved: dismiss,
+  });
+  // Locked while it posts and while it moves: what is typed after the click
+  // would be in neither the post nor the article.
+  const isPending = isPosting || toArticle.moving;
+  const canSubmit = canPost && !isPending;
+  const discard = () => {
+    toArticle.cancel();
+    dismiss();
+  };
 
   // Identity-header label for the collapsed card: display name, else
   // handle, else nothing (bare-mount call sites like ActivityPanel pass
@@ -609,8 +660,8 @@ function InlineStatusComposer({
             if (!expanded) setExpanded(true);
           }}
         >
-          <div className={(expanded ? "flex" : "hidden sm:flex") + " items-center justify-between gap-3 pb-2"}>
-            <div className="flex items-center gap-2.5">
+          <div className={(expanded ? "flex" : "hidden sm:flex") + " items-center justify-between gap-2 pb-2 sm:gap-3"}>
+            <div className="flex min-w-0 items-center gap-2.5">
               <Avatar
                 avatarUrl={
                   viewerAvatarUrl !== undefined && viewerAvatarUrl !== ""
@@ -627,11 +678,11 @@ function InlineStatusComposer({
                 ringColor="var(--bcc-accent)"
               />
               {(identityLabel !== "" || hasRank || expanded) && (
-                <div className="flex h-9 flex-col justify-between">
+                <div className="flex h-9 min-w-0 flex-col justify-between">
                   {identityLabel !== "" && (
                     <span
                       className={
-                        "bcc-mono text-[12px] font-semibold tracking-[0.04em] text-[var(--bcc-text)] " +
+                        "bcc-mono max-w-full truncate text-[12px] font-semibold tracking-[0.04em] text-[var(--bcc-text)] " +
                         (expanded ? "" : "hidden sm:inline")
                       }
                     >
@@ -665,10 +716,15 @@ function InlineStatusComposer({
                 </div>
               )}
             </div>
+            {expanded && canBeArticle && (
+              <span className="ml-auto">
+                <PostOrArticle move={toArticle} disabled={isPosting || preparingPhoto} />
+              </span>
+            )}
             {expanded && (
               <button
                 type="button"
-                onClick={dismiss}
+                onClick={() => (hasDraft ? setAskingDiscard(true) : discard())}
                 aria-label="Discard draft"
                 title="Discard draft"
                 className={`${HIT_AREA_44} inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition hover:bg-[var(--bcc-surface-hover)] hover:text-[var(--bcc-text)]`}
@@ -738,7 +794,7 @@ function InlineStatusComposer({
                     </span>
                   </span>
                 )}
-                <span className="bcc-stencil inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--bcc-accent)] text-[11px] tracking-[0.18em] text-[var(--bcc-text-inverse)] shadow-[0_0_0_3px_var(--bcc-accent-subtle)] sm:h-auto sm:w-auto sm:px-4 sm:py-1.5 sm:shadow-none">
+                <span className="bcc-stencil inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--bcc-accent)] text-[11px] tracking-[0.18em] text-bcc-on-accent shadow-[0_0_0_3px_var(--bcc-accent-subtle)] sm:h-auto sm:w-auto sm:px-4 sm:py-1.5 sm:shadow-none">
                   <span className="sr-only sm:not-sr-only">POST</span>
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
                     <path
@@ -763,7 +819,9 @@ function InlineStatusComposer({
               (expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]")
             }
           >
-            <div className="flex min-h-0 flex-col gap-3 overflow-hidden">
+            {/* The clipping is for the opening movement; an open menu
+                (PostAudienceMenu) reaches past the card. */}
+            <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden has-[[role=menu]]:overflow-visible">
             <label htmlFor="composer-status-content" className="sr-only">
               {placeholder}
             </label>
@@ -870,7 +928,7 @@ function InlineStatusComposer({
               <GifPicker
                 config={giphyConfig.data}
                 onSelect={handleGifSelect}
-                onClose={() => setGifPickerOpen(false)}
+                onClose={closeGifPicker}
               />
             )}
 
@@ -880,61 +938,15 @@ function InlineStatusComposer({
               </p>
             )}
 
-            {/*
-              §4.7.6 — group-post visibility selector. Only rendered for
-              group-scoped composers; the global composer has no group to
-              scope visibility against, so the field never surfaces (and is
-              never sent). Mirrors the ReviewForm grade-picker pattern.
-            */}
+            {/* §4.7.6 — only a group-scoped composer has this choice; the
+                global one has no group, so the field is never sent there. */}
             {groupId !== undefined && (
-              <fieldset className="flex flex-col gap-2">
-                <legend className="bcc-mono text-[10px] tracking-[0.18em] text-[var(--bcc-text-secondary)]">
-                  VISIBILITY
-                </legend>
-                <div className="grid gap-2 md:grid-cols-3">
-                  {VISIBILITY_OPTIONS.map((opt) => {
-                    const active = visibility === opt.key;
-                    // CL-FN06 — `public_all` is server-gated per viewer.
-                    // Only an explicit `false` disables (§N7: visible but
-                    // inert + tooltip); absent means a pre-CL-FN06 backend
-                    // with no gate, so the option stays live there.
-                    const gated =
-                      opt.key === "public_all" && canUsePublicAll === false;
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => setVisibility(opt.key)}
-                        disabled={gated}
-                        aria-pressed={active}
-                        title={
-                          gated
-                            ? "Only group leaders can post to the main feed from this group."
-                            : undefined
-                        }
-                        className={
-                          "rounded-bcc-md border px-3 py-3 text-left transition motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 " +
-                          (active
-                            ? "border-[var(--bcc-accent)] bg-[var(--bcc-accent-subtle)]"
-                            : "border-[var(--bcc-border)] bg-[var(--bcc-surface-hover)] " +
-                              (gated
-                                ? ""
-                                : "hover:border-[var(--bcc-border-strong)]"))
-                        }
-                      >
-                        <span className="bcc-stencil block text-[12px] tracking-[0.2em] text-[var(--bcc-text)]">
-                          {opt.label}
-                        </span>
-                        <span className="mt-1 block font-serif text-[13px] text-[var(--bcc-text-secondary)]">
-                          {gated
-                            ? "Only group leaders can post to the main feed from this group."
-                            : opt.description}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              <PostAudienceMenu
+                options={audienceOptions(canUsePublicAll)}
+                value={visibility}
+                onChange={setVisibility}
+                disabled={isPending}
+              />
             )}
 
             <footer className="flex items-center justify-between gap-2 sm:gap-3">
@@ -969,6 +981,7 @@ function InlineStatusComposer({
                     text badge — there's no widely-recognized glyph for it. */}
                 {giphyEnabled && (
                   <button
+                    ref={gifButtonRef}
                     type="button"
                     onClick={() => setGifPickerOpen((open) => !open)}
                     disabled={isPending}
@@ -1020,8 +1033,8 @@ function InlineStatusComposer({
                 aria-disabled={!canSubmit}
                 className={`${buttonRoleClass("primary", !canSubmit)} shrink-0`}
               >
-                {isPending ? "POSTING…" : "POST"}
-                {!isPending && (
+                {isPosting ? "POSTING…" : "POST"}
+                {!isPosting && (
                   <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden>
                     <path
                       d="M14.5 1.5L7.5 8.5M14.5 1.5L10 14.5L7.5 8.5L1.5 6L14.5 1.5Z"
@@ -1038,12 +1051,8 @@ function InlineStatusComposer({
             <LongFormOffer
               length={length}
               groupId={groupId}
-              getText={contentAsPlainText}
-              photo={attachedFile}
-              hasGif={hasGif}
-              disabled={isPending || preparingPhoto}
-              viewerHandle={viewerHandle}
-              onMoved={dismiss}
+              move={toArticle}
+              disabled={isPosting || preparingPhoto}
             />
 
             {/* Hidden native file input. The visible Photo button forwards
@@ -1069,6 +1078,16 @@ function InlineStatusComposer({
           the card (whose click expands the composer) and outside its flex
           gap. Cleared when a new draft opens. */}
       <PostedNotice posted={posted} className="px-2" />
+      {toArticle.messages}
+      {askingDiscard && (
+        <DiscardPostDialog
+          onDiscard={() => {
+            setAskingDiscard(false);
+            discard();
+          }}
+          onKeep={() => setAskingDiscard(false)}
+        />
+      )}
     </section>
   );
 }
@@ -1097,6 +1116,7 @@ interface ModalCoreProps {
   reviewTargetName: string | undefined;
   reviewAvailable: boolean;
   onSubmitSuccess: (() => void) | undefined;
+  onReviewPosted: (() => void) | undefined;
   /** Whether the active form holds a draft (see ModalComposerShell). */
   onDraftChange: (hasDraft: boolean) => void;
 }
@@ -1108,6 +1128,7 @@ function ModalCore({
   reviewTargetName,
   reviewAvailable,
   onSubmitSuccess,
+  onReviewPosted,
   onDraftChange,
 }: ModalCoreProps) {
   const [mode, setMode] = useState<ComposerMode>(initialMode);
@@ -1164,7 +1185,10 @@ function ModalCore({
         <ReviewForm
           target={reviewTarget}
           targetName={reviewTargetName ?? ""}
-          onSubmitSuccess={onSubmitSuccess}
+          onSubmitSuccess={() => {
+            onReviewPosted?.();
+            onSubmitSuccess?.();
+          }}
           onDraftChange={reportDraft}
         />
       )}
@@ -1274,6 +1298,14 @@ function StatusForm({
   const overCap = length > STATUS_POST_MAX_LENGTH;
   const isEmpty = trimmed === "";
   const canSubmit = !isEmpty && !overCap && !mutation.isPending;
+  const toArticle = useMoveToArticle({
+    getText: () => content,
+    onMoved: () => {
+      setContent("");
+      setError(null);
+      onSubmitSuccess?.();
+    },
+  });
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -1320,16 +1352,8 @@ function StatusForm({
             )}
           </p>
           {/* The modal status form is never group-scoped. */}
-          <LongFormOffer
-            length={length}
-            getText={() => content}
-            disabled={mutation.isPending}
-            onMoved={() => {
-              setContent("");
-              setError(null);
-              onSubmitSuccess?.();
-            }}
-          />
+          <LongFormOffer length={length} move={toArticle} disabled={mutation.isPending} />
+          {toArticle.messages}
         </div>
 
         <button
@@ -1362,9 +1386,7 @@ function StatusForm({
  * Each grade's hue colours its MARK (the dot and the selected bar), never
  * its label: the label stays in the theme text colour (doctrine §5.4,
  * "colour the mark, not the word"). Every mark clears 3:1 on the card in
- * both themes. NEUTRAL was `--blueprint`, a theme-blind dark blue at
- * 1.09:1 on the dark card, so its label and bar all but vanished in dark
- * mode (UI audit B-03).
+ * both themes (UI audit B-03).
  */
 export const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
   key: ReviewGrade;
@@ -1372,8 +1394,7 @@ export const REVIEW_GRADE_OPTIONS: ReadonlyArray<{
   description: string;
   mark: string;
 }> = [
-  { key: "trust",   label: "TRUST",   description: "I'd recommend this validator to others.", mark: "var(--verified)" },
-  { key: "neutral", label: "NEUTRAL", description: "Mixed feelings — some pros, some concerns.", mark: "var(--bcc-text-secondary)" },
+  { key: "trust",   label: "TRUST",   description: "I'd recommend them to others.", mark: "var(--verified)" },
   { key: "caution", label: "CAUTION", description: "Others should know what I've seen here.",  mark: "var(--bcc-text-safety)" },
 ];
 
@@ -1412,6 +1433,8 @@ function ReviewForm({
   const targetReady =
     target.kind === "entity" ? target.pageId > 0 : target.userId > 0;
   const canSubmit = grade !== null && !isEmpty && !overCap && !pending && targetReady;
+  const isUnfinished = grade === null || isEmpty;
+  const unfinishedId = useId();
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -1474,7 +1497,7 @@ function ReviewForm({
         <legend className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
           YOUR READ
         </legend>
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid gap-2 md:grid-cols-2">
           {REVIEW_GRADE_OPTIONS.map((opt) => {
             const active = grade === opt.key;
             return (
@@ -1540,15 +1563,21 @@ function ReviewForm({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className="flex flex-col items-end text-right">
         <button
           type="submit"
           disabled={!canSubmit}
           aria-disabled={!canSubmit}
+          aria-describedby={isUnfinished ? unfinishedId : undefined}
           className={buttonRoleClass("primary", !canSubmit)}
         >
           {pending ? "POSTING REVIEW…" : "POST REVIEW"}
         </button>
+        {isUnfinished && (
+          <DisabledReason id={unfinishedId}>
+            Pick one of the choices above and write your reasoning.
+          </DisabledReason>
+        )}
       </div>
     </form>
   );

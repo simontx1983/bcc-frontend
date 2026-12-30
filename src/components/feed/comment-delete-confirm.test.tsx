@@ -48,6 +48,7 @@ vi.mock("@/hooks/useGiphyIntegration", () => ({
 }));
 
 const { CommentDrawer } = await import("@/components/feed/CommentDrawer");
+const { Dialog } = await import("@/components/ui/Dialog");
 
 const COMMENT: Comment = {
   id: "comment_1",
@@ -154,5 +155,96 @@ describe("CommentDrawer delete", () => {
     // Rolled back: the comment is back under the still-open dialog.
     expect(await screen.findByText("measured words")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "TRY AGAIN" })).toBeEnabled();
+  });
+});
+
+describe("the focus after the question", () => {
+  const comment = (n: number): Comment => ({ ...COMMENT, id: `comment_${n}`, comment_id: `comment_${n}`, body: `words ${n}` }) as Comment;
+  const more = (n: number) =>
+    within(screen.getByText(`words ${n}`).closest("article")!).getByRole("button", { name: "More actions" });
+
+  /** Asks to delete comment `n` of `count`, inside the box the post page has around them. */
+  async function ask(n: number, count?: number, inViewer = false) {
+    if (count !== undefined) {
+      api.listComments.mockResolvedValue({ items: Array.from({ length: count }, (_, i) => comment(i + 1)), next_cursor: null });
+    }
+    const comments = <CommentDrawer feedId="feed_1" isOpen />;
+    render(
+      <QueryClientProvider client={client}>
+        {inViewer
+          ? <Dialog title="Photo" onClose={() => {}}>{comments}</Dialog>
+          : <div tabIndex={-1} role="region" aria-label="Comments">{comments}</div>}
+        <input aria-label="Elsewhere" />
+      </QueryClientProvider>,
+    );
+    await screen.findByText(`words ${n}`);
+    fireEvent.click(more(n));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    return screen.getByRole("dialog", { name: "Delete this comment?" });
+  }
+  const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  it("refused, then cancelled: the comment's new button has it", async () => {
+    let refuse: (err: unknown) => void = () => {};
+    api.deleteComment.mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)));
+    const dialog = await ask(2, 3);
+    const before = more(2);
+    fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
+    // Taken away while it is sent, and put back with a new button.
+    await waitFor(() => expect(screen.queryByText("words 2")).toBeNull());
+    refuse(new BccApiError("bcc_unavailable", "raw", 503, null));
+    await within(dialog).findByRole("alert");
+    fireEvent.click(within(dialog).getByRole("button", { name: "CANCEL" }));
+    await closed();
+    expect(before.isConnected).toBe(false);
+    expect(more(2)).toHaveFocus();
+  });
+
+  it.each([
+    ["the next comment", 2, 3],
+    ["the one before it, after the last", 3, 2],
+  ])("deleted: it goes to %s", async (_name, n, left) => {
+    api.deleteComment.mockResolvedValue({ comment_id: `comment_${n}` });
+    const dialog = await ask(n, 3);
+    fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
+    await closed();
+    expect(screen.queryByText(`words ${n}`)).toBeNull();
+    expect(more(left)).toHaveFocus();
+  });
+
+  // Its reply is drawn anew without it, so that button is gone as well.
+  it("deleted, with a reply below it: it stays in the list", async () => {
+    api.deleteComment.mockResolvedValue({ comment_id: "comment_1" });
+    api.listComments.mockResolvedValue({
+      items: [comment(1), { ...comment(2), parent_id: "comment_1" }, comment(3)],
+      next_cursor: null,
+    });
+    const dialog = await ask(1);
+    const reply = more(2);
+    fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
+    await closed();
+    expect(reply.isConnected).toBe(false);
+    expect(more(3)).toHaveFocus();
+  });
+
+  it("deleted, and it was the only one: it goes to the comments' box", async () => {
+    api.deleteComment.mockResolvedValue({ comment_id: "comment_1" });
+    const dialog = await ask(1, 1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
+    await closed();
+    expect(screen.getByRole("region", { name: "Comments" })).toHaveFocus();
+  });
+
+  // The photo viewer is a window itself and stays open.
+  it.each([
+    ["the next comment", 2],
+    ["the viewer, when it was the only one", 1],
+  ])("deleted inside the photo viewer: it goes to %s", async (_name, count) => {
+    api.deleteComment.mockResolvedValue({ comment_id: "comment_1" });
+    const dialog = await ask(1, count, true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete this comment?" })).toBeNull());
+    const viewer = screen.getByRole("dialog", { name: "Photo" });
+    expect(count === 2 ? more(2) : viewer.firstElementChild).toHaveFocus();
   });
 });

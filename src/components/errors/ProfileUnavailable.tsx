@@ -60,6 +60,7 @@ import Link from "next/link";
 import type { Route } from "next";
 
 import { ReloadControl } from "@/components/errors/ReloadControl";
+import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ProfilePrivateNotice } from "@/components/profile/ProfilePrivateNotice";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 
@@ -131,13 +132,13 @@ export function ProfileUnavailable({
           out that costs nothing: leaving the page cannot discard work the
           reload might. Present in EVERY state. */}
       <nav
-        className="mt-2 flex flex-wrap items-center justify-center gap-3"
+        className="mt-3 flex flex-wrap items-center justify-center gap-3"
         aria-label="Where to go instead"
       >
-        <Link href={"/" as Route} className="bcc-btn bcc-btn-sm bcc-btn-primary">
+        <Link href={"/" as Route} className={BUTTON_ROLE.primary}>
           Back to the Floor
         </Link>
-        <Link href={"/members" as Route} className="bcc-btn bcc-btn-sm bcc-btn-ghost">
+        <Link href={"/members" as Route} className={BUTTON_ROLE.quiet}>
           Browse members
         </Link>
       </nav>

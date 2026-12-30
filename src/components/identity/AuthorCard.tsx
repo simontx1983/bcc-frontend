@@ -110,6 +110,11 @@ export function AuthorCard({
     effectiveRankLabel === "" && profile?.member_state === "new_member";
   const effectiveIsOperator = isOperator === true;
 
+  // A byline isn't read again after a vouch, the profile is. A card without a
+  // byline (a bare @mention) offers no vouch, whatever the profile says.
+  const effectiveAttestation =
+    viewerAttestation === undefined ? undefined : profile?.viewer_attestation ?? viewerAttestation;
+
   const bio = profile?.bio ?? "";
   const isSelf = profile?.is_self ?? false;
   const coverUrl = profile?.cover_photo_url ?? null;
@@ -181,7 +186,8 @@ export function AuthorCard({
         </div>
 
         {/* Bio — enriched; skeleton while loading, crypto-flavored
-            placeholder when the author hasn't written one. */}
+            placeholder when the author hasn't written one, nothing when
+            the profile couldn't be read. */}
         {loadingProfile ? (
           // Thin bars inside text-line-height boxes: reads as light body
           // text (not heavy blocks) AND reserves ~2 real bio lines so the
@@ -203,9 +209,11 @@ export function AuthorCard({
             {bio}
           </p>
         ) : (
-          <p className="font-serif text-[13px] italic leading-snug text-[var(--bcc-text-secondary)]">
-            {emptyBioLine(handle)}
-          </p>
+          profile !== undefined && (
+            <p className="font-serif text-[13px] italic leading-snug text-[var(--bcc-text-secondary)]">
+              {emptyBioLine(handle)}
+            </p>
+          )
         )}
 
         {/* Counts — always shown; both default to 0 on the view-model. */}
@@ -218,7 +226,10 @@ export function AuthorCard({
           profile !== undefined && (
             <div className="flex items-center gap-4 text-[13px]">
               <Count value={profile.counts.following} label="Watching" />
-              <Count value={profile.counts.followers} label="Watchers" />
+              <Count
+                value={profile.counts.followers}
+                label={profile.counts.followers === 1 ? "Watcher" : "Watchers"}
+              />
             </div>
           )
         )}
@@ -242,7 +253,7 @@ export function AuthorCard({
             <AuthorVouchButton
               targetUserId={userId}
               displayName={nameText}
-              viewerAttestation={viewerAttestation}
+              viewerAttestation={effectiveAttestation}
               canVouch={canVouch}
               size="card"
               className="flex-1"
