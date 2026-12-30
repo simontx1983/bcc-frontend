@@ -21,6 +21,8 @@ const entry = (path: string) => {
 
 const KRAKEN = "/v/kraken01-cosmos-e0meuw";
 const UPBIT = "/v/upbit-staking-cosmos-wdgw30";
+const GOOGLE_CLOUD = "/v/google-cloud-injective-uu33qe";
+const INJECTIVE_FOUNDATION = "/v/injective-foundation-injective-r8xcve";
 const CROSNEST = "/v/crosnest-cosmos-ujp9wv";
 const ALLNODES = "/v/allnodes-cosmos-3vp77d";
 const KEPLR = "/v/keplr-osmosis-khr3rs";
@@ -47,7 +49,14 @@ function card(path: string, { signals, ...over }: Over = {}) {
     crest: { background_kind: "tier", background_value: "neutral" },
     claim_target: { chain_slug: chain },
     onchain_signals:
-      signals === null ? null : { status: "active", commission_rate: 0.05, voting_power_rank: 7, ...signals },
+      signals === null
+        ? null
+        : {
+            status: "active",
+            commission_rate: entry(path).onlyAtFullCommission === true ? 1 : 0.05,
+            voting_power_rank: 7,
+            ...signals,
+          },
     ...over,
   } as never;
 }
@@ -174,6 +183,19 @@ describe("what depends on a figure", () => {
     for (const other of [0.05, 0.99, null]) {
       expect(at(other)).toHaveLength(1);
       expect(at(other)[0]).toMatch(/^We didn't find this address/);
+    }
+  });
+
+  it("shows a text that rests on a commission of 100% only at that rate", () => {
+    expect(ENTRIES.filter((e) => e.onlyAtFullCommission === true).map((e) => e.path)).toEqual([
+      GOOGLE_CLOUD,
+      INJECTIVE_FOUNDATION,
+    ]);
+    for (const path of [GOOGLE_CLOUD, INJECTIVE_FOUNDATION]) {
+      const at = (commission_rate: number | null) => validatorIntroduction(card(path, { signals: { commission_rate } }));
+      expect(at(1)?.state).toBe("introduction");
+      for (const other of [0.99, 0.05, null]) expect(at(other)).toBeNull();
+      expect(validatorIntroduction(card(path, { signals: { status: "inactive", commission_rate: 0.05 } }))?.state).toBe("inactive");
     }
   });
 

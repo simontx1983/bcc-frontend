@@ -101,6 +101,12 @@ export interface ValidatorIntroductionEntry {
   readonly closedParagraphs?: readonly string[];
   /** It is closing, so the claim box offers no private group (project owner, 2026-12-16). */
   readonly noGroupOffer?: true;
+  /**
+   * The whole text rests on a commission of 100%. At any other rate, or an
+   * unknown one, the page keeps its standard title and description and shows
+   * no introduction until the text is read again.
+   */
+  readonly onlyAtFullCommission?: true;
 }
 
 /** The first twenty, all read on one day, and changed on it unless an entry says otherwise. */
@@ -658,8 +664,9 @@ export function validatorIntroduction(card: Card): IntroductionView | null {
   return null;
 }
 
-function active(entry: ValidatorIntroductionEntry, card: Card): IntroductionView {
+function active(entry: ValidatorIntroductionEntry, card: Card): IntroductionView | null {
   const rate = card.onchain_signals?.commission_rate ?? null;
+  if (entry.onlyAtFullCommission === true && rate !== 1) return null;
   const rank = card.onchain_signals?.voting_power_rank ?? null;
   const percent = rate === null ? null : `${Number((rate * 100).toFixed(2))}%`;
   // Null when the text needs a commission the card does not have.
