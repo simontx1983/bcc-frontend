@@ -258,8 +258,10 @@ function EligibleCommunitiesModalInner({
     onDismiss();
   };
 
-  // By the rows and not by `open`, which follows a moment after them.
-  useReportArrivalWindow(items.length > 0 && quiet);
+  // From `quiet` on, because `open` follows a moment after it. And by `open`,
+  // because the window stays, with its JOINED rows, when nothing is left to
+  // join and `quiet` ends.
+  useReportArrivalWindow(items.length > 0 && (quiet || open));
 
   // ESC dismissal is handled by <Dialog> (onClose → handleDismiss), which
   // matches the click-outside / Skip path.

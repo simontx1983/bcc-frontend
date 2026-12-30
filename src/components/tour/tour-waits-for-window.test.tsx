@@ -21,11 +21,12 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }));
-const server = vi.hoisted(() => ({ getToursSeen: vi.fn(), markTourSeen: vi.fn(), getMyHolderGroups: vi.fn() }));
+const server = vi.hoisted(() => ({ getToursSeen: vi.fn(), markTourSeen: vi.fn(), getMyHolderGroups: vi.fn(), joinHolderGroup: vi.fn() }));
 vi.mock("@/lib/api/tours-endpoints", () => ({ getToursSeen: server.getToursSeen, markTourSeen: server.markTourSeen }));
 vi.mock("@/lib/api/holder-groups-endpoints", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   getMyHolderGroups: server.getMyHolderGroups,
+  joinHolderGroup: server.joinHolderGroup,
 }));
 
 const { ASK_AFTER_MS, EligibleCommunitiesModal } = await import("@/components/auth/EligibleCommunitiesModal");
@@ -212,6 +213,20 @@ describe("the window, once it is open", () => {
     view.rerender(site(floor));
     await pass();
     expect(explainer(1)).toBeInTheDocument();
+  });
+
+  it("still has none start over it once the last community is joined", async () => {
+    const view = await openWindow(plain);
+    server.getMyHolderGroups.mockResolvedValue({ joined: [community], opted_out: [], eligible_to_join: [] });
+    server.joinHolderGroup.mockResolvedValue({ joined: true, group_id: 7, code: "ok" });
+    fireEvent.click(screen.getByRole("button", { name: /JOIN/ }));
+    await pass(1000);
+    expect(screen.getByText("JOINED")).toBeInTheDocument();
+    expect(onScreen()).toBe("window");
+
+    view.rerender(site(floor));
+    await pass(6000);
+    expect(onScreen()).toBe("window");
   });
 
   it("closed, doesn't stand in the way of an explainer the member asks for", async () => {
