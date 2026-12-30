@@ -107,6 +107,10 @@ describe("the text functions that decide something themselves", () => {
   ])("%s", (_what, text) => {
     expect(text(suspended())).toBe(SENTENCE);
   });
+
+  it("the ranked feed, which names a reason of its own", () => {
+    expect(composerError(refusal({ reason: "suspended" }))).toBe(SENTENCE);
+  });
 });
 
 describe("on the screen", () => {
