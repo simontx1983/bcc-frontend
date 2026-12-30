@@ -81,7 +81,7 @@ it("a removal takes an earlier upload failure away", async () => {
 const refused = (code: string, status: number, data?: Record<string, unknown>) =>
   new BccApiError(code, "raw", status, {
     error: { code, message: "raw", status, ...(data === undefined ? {} : { data }) },
-    _meta: { version: "1", fetched_at: "2026-12-29T00:00:00Z" },
+    _meta: { version: "1" },
   });
 const MB = 1024 * 1024;
 
