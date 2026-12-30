@@ -13,7 +13,6 @@
 
 import { bccFetchAsClient } from "@/lib/api/client";
 import type { BadgesResponse } from "@/lib/api/types";
-import { badgesCacheMode } from "@/lib/viewer-card";
 
 export interface GetBadgesParams {
   /**
@@ -42,11 +41,7 @@ export function getBadges(
   }
   const qs = search.toString();
   const path = qs === "" ? "me/badges" : `me/badges?${qs}`;
-  const init: { method: "GET"; signal?: AbortSignal; cache?: RequestCache } = { method: "GET" };
+  const init: { method: "GET"; signal?: AbortSignal } = { method: "GET" };
   if (signal !== undefined) init.signal = signal;
-  // Right after a save the browser's ten-second copy still holds the old
-  // picture or name.
-  const cache = badgesCacheMode();
-  if (cache !== undefined) init.cache = cache;
   return bccFetchAsClient<BadgesResponse>(path, init);
 }

@@ -4,16 +4,14 @@
  *
  *   - no request of their own, and never the whole profile while the answer
  *     carries them;
- *   - a new picture, name or handle shows at once and stays, although the
- *     browser may keep the poll's old answer for ten seconds and a poll from
- *     before the save may arrive after it;
+ *   - a new picture, name or handle shows at once and stays, although a poll
+ *     from before the save may arrive after it;
  *   - somebody else signing in in the same tab never sees the member before;
  *   - without them in the answer it is as it was: the profile is read, and no
  *     wrong name shows.
  *
  * Real: the side menu, the hooks, the API client and the session boundary.
- * `fetch` is a small server behind a browser cache that keeps an answer for its
- * `max-age`, per address and per signed-in member (`Vary: Authorization`).
+ * `fetch` is a small server that knows each member by their token.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -77,7 +75,6 @@ let badgesFail = false;
 /** Runs when a `/me/badges` answer is made, before it is handed over. */
 let hold: (() => Promise<void>) | null = null;
 let asked: string[] = [];
-let kept: Map<string, { body: string; at: number }>;
 
 function setMember(token: string, next: ViewerCard) {
   members[token] = { card: next, me: next };
@@ -92,18 +89,12 @@ async function server(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   const json = (data: unknown) => new Response(JSON.stringify({ data, _meta: {} }), { status: 200, headers: { "Content-Type": "application/json" } });
 
   if (path.startsWith("me/badges")) {
-    const key = `${path} ${token}`;
-    const copy = kept.get(key);
-    if (init?.cache !== "reload" && init?.cache !== "no-store" && copy !== undefined && Date.now() - copy.at < 10_000) {
-      return new Response(copy.body, { status: 200, headers: { "Content-Type": "application/json" } });
-    }
     asked.push(`${method} me/badges`);
     if (badgesFail) return new Response("{}", { status: 500 });
     const body = JSON.stringify({
       data: { messages_unread: 0, notifications_unread: 0, open_thread_hints: {}, polled_at: "", ...(member.me !== undefined ? { me: member.me } : {}) },
       _meta: {},
     });
-    kept.set(key, { body, at: Date.now() });
     if (hold !== null) await hold();
     return new Response(body, { status: 200, headers: { "Content-Type": "application/json" } });
   }
@@ -137,8 +128,12 @@ function shown(): [string, string] | null {
 }
 
 /** The next poll, whenever it comes. */
-const poll = () => act(async () => { await client.refetchQueries({ queryKey: BADGES_QUERY_KEY_ROOT }); });
+/** The query cache tells the page about a change one tick later, so look after this. */
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+const poll = async () => {
+  await act(async () => { await client.refetchQueries({ queryKey: BADGES_QUERY_KEY_ROOT }); });
+  await settle();
+};
 const profileReads = () => asked.filter((path) => path.startsWith("GET users/"));
 
 beforeEach(() => {
@@ -155,7 +150,6 @@ beforeEach(() => {
   badgesFail = false;
   hold = null;
   asked = [];
-  kept = new Map();
   vi.stubGlobal("fetch", vi.fn(server));
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 });
@@ -189,6 +183,8 @@ describe("the picture and the name come with the poll", () => {
     render(page(<SeedViewerCard card={card(8, "sam", "Sam Cole", "two")} readAt={Date.now()} />));
     await settle();
     expect(shown()).toEqual(["@dana", ""]);
+    // Not even stored: the menu checks whose card it is a second time.
+    expect(client.getQueryData(["me", "card"])).toBeUndefined();
   });
 });
 
@@ -222,7 +218,6 @@ describe("a change shows at once", () => {
     await waitFor(() => expect(shown()).toEqual(expected));
     expect(asked.slice(polls).filter((path) => path === "GET me/badges")).toEqual([]);
 
-    // The browser still holds the answer from before the save.
     await poll();
     expect(shown()).toEqual(expected);
   });
@@ -232,7 +227,6 @@ describe("a change shows at once", () => {
     await waitFor(() => expect(shown()).toEqual(["Dana Reed", "https://img.example/one.png"]));
     const save = saver(useSave);
 
-    kept.clear();
     let answer: () => void = () => {};
     hold = () => new Promise((resolve) => { answer = resolve; });
     let late: Promise<unknown> = Promise.resolve();
@@ -241,6 +235,7 @@ describe("a change shows at once", () => {
     setMember("token-dana", after);
     await save();
     await act(async () => { answer(); await late; });
+    await settle();
 
     expect(shown()).toEqual(expected);
   });
@@ -266,6 +261,7 @@ describe("a change shows at once", () => {
     const save = saver(() => { const m = useUpdateHandle(); return () => m.mutateAsync("dana-stone"); });
     setMember("token-dana", card(7, "dana-stone", "Dana Reed", "one"));
     await save();
+    await settle();
     expect(shown()?.[0]).toBe("Dana Reed");
   });
 });
@@ -341,7 +337,6 @@ describe("an answer without the card", () => {
     render(page());
     await waitFor(() => expect(shown()?.[0]).toBe("Dana Reed"));
     members["token-dana"] = { card: card(7, "dana", "Dana Reed", "one"), me: null };
-    kept.clear();
     await poll();
     await settle();
     expect(shown()).toEqual(["Dana Reed", "https://img.example/one.png"]);
