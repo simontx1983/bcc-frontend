@@ -21,8 +21,7 @@ const answer = (links: Partial<OperatorLinkValues> = {}, permissions: unknown = 
   permissions,
 });
 
-function show(pages = 3, both = false) {
-  const qc = new QueryClient();
+function show(pages = 3, both = false, qc = new QueryClient()) {
   const view = render(
     <QueryClientProvider client={qc}>
       {both && <OperatorDescriptionEditor pageCount={pages} />}
@@ -256,6 +255,20 @@ it("forgets a kept link that has been saved somewhere else since, and only that 
   show();
   await waitFor(() => expect(kept()).toEqual({ discord_url: "discord.gg/a" }));
   expect(screen.getByText(BACK)).toBeInTheDocument();
+});
+
+it("compares kept links with the server's of now, not with an old copy", async () => {
+  keep({ x_url: "https://x.com/first" });
+  const qc = new QueryClient();
+  qc.setQueryData(["me", "operator-profile"], answer({ x_url: "https://x.com/first" }));
+  const { promise, reply } = later();
+  api.mockReturnValue(promise);
+  show(3, false, qc);
+  expect(await box("X")).toHaveValue("https://x.com/first");
+  expect(kept()).toEqual({ x_url: "https://x.com/first" });
+  reply(answer({ x_url: "https://x.com/second" }));
+  expect(await screen.findByText(BACK)).toBeInTheDocument();
+  expect(await box("X")).toHaveValue("https://x.com/first");
 });
 
 it.each([["not JSON", "{"], ["a list", "[1]"], ["other things", '{"x_url":5,"bio":"a"}']])("ignores kept links that are %s", async (_name, raw) => {
