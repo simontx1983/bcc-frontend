@@ -81,7 +81,11 @@ describe("a chain's label on a card", () => {
   it("is brighter in dark only", () => {
     expect(resolveColor("var(--chain-label-text)", "light")).toEqual(resolveColor("var(--bcc-text-secondary)", "light"));
     expect(resolveColor("var(--chain-label-text)", "dark")).toEqual(resolveColor("var(--bcc-text)", "dark"));
-    // light, dark by device setting, dark by choice
-    expect(CSS.match(/--chain-label-text:/g)).toHaveLength(3);
+    // light, dark by the device's setting (which the resolver can't see), dark by choice
+    expect([...CSS.matchAll(/--chain-label-text:\s*([^;]+);/g)].map((m) => m[1])).toEqual([
+      "var(--bcc-text-secondary)",
+      "var(--bcc-text)",
+      "var(--bcc-text)",
+    ]);
   });
 });
