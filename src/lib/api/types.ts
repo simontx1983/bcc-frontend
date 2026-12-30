@@ -2079,7 +2079,10 @@ export type NotificationKind =
   | "bcc_validator_ownership_removed"
   // Validator team. To the invitee: a member or BCC staff invited them to
   // join a validator page's team. Bell only; the link opens their validator pages.
-  | "bcc_validator_team_invited";
+  | "bcc_validator_team_invited"
+  // To a member whose accepted role on such a team ended. Bell only; the
+  // link opens the page.
+  | "bcc_validator_team_ended";
 
 export interface NotificationActor {
   id: number;
@@ -7111,7 +7114,10 @@ export type BellEventType =
   | "bcc_validator_ownership_removed"
   // Validator team. To the invitee: a member or BCC staff invited them to
   // join a validator page's team. Bell only; the link opens their validator pages.
-  | "bcc_validator_team_invited";
+  | "bcc_validator_team_invited"
+  // To a member whose accepted role on such a team ended. Bell only; the
+  // link opens the page.
+  | "bcc_validator_team_ended";
 
 export interface NotificationPrefs {
   email_digest: boolean;
