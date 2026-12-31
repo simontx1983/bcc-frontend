@@ -51,7 +51,7 @@ import { getWalletNonce, linkWallet } from "@/lib/api/auth-endpoints";
 import { StaleViewerError } from "@/lib/api/client";
 import { createComment, setCommentStoke } from "@/lib/api/comment-endpoints";
 import { sendFeedback } from "@/lib/api/feedback-endpoints";
-import { updateMeOperatorBioAsClient } from "@/lib/api/me-operator-profile-endpoints";
+import { updateMeOperatorBioAsClient, updateMeOperatorLinksAsClient } from "@/lib/api/me-operator-profile-endpoints";
 import { replyInConversation, startConversation } from "@/lib/api/messages-endpoints";
 import { createPlainGroup } from "@/lib/api/my-groups-endpoints";
 import {
@@ -149,6 +149,7 @@ describe.each<[string, () => Promise<unknown>]>([
   ["an answer in About", () => patchProfileFieldValue("work", "Hello")],
   ["a handle", () => updateHandle("hello")],
   ["the description of a validator", () => updateMeOperatorBioAsClient("Hello")],
+  ["the links of a validator", () => updateMeOperatorLinksAsClient({ x_url: "https://x.com/mara" })],
   ["a new community", () => createPlainGroup({ name: "Hello", chain: "cosmos" })],
   ["a report about a post", () => createContentReport({ target_kind: "feed_item", target_id: 3, reason_code: "other", comment: "Hello" })],
   ["a report about a member", () => reportUser({ reported_user_id: 5, reason_key: "other", reason_detail: "Hello" })],
