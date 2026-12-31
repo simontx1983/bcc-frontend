@@ -30,6 +30,7 @@ const NO_TEXT = [
   "bcc-onboarding-progress",
   "bcc-onboarding-resume-dismissed",
   "bcc.communities.dismissed",
+  "bcc.celebrations.shown",
   // A post's cover and a notice; the text itself is the article's draft.
   "bcc.blog.handoff",
   "bcc-push-subscription-id",

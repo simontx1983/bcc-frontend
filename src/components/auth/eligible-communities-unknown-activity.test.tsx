@@ -7,7 +7,7 @@
  * Fixtures only: a mocked session and a mocked holder-groups response.
  */
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { GroupActivity, HolderGroupItem } from "@/lib/api/types";
@@ -45,16 +45,19 @@ vi.mock("@/hooks/useHolderGroups", () => ({
   useJoinHolderGroupMutation: () => ({ mutate: vi.fn(), isPending: false, error: null }),
 }));
 
-import { EligibleCommunitiesModal } from "@/components/auth/EligibleCommunitiesModal";
+import { ASK_AFTER_MS, EligibleCommunitiesModal } from "@/components/auth/EligibleCommunitiesModal";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   window.sessionStorage.clear();
 });
 
 describe("an uncounted community in the activation prompt", () => {
   it("sorts after the counted one and shows no heat, count or stray separator", () => {
+    vi.useFakeTimers();
     render(<EligibleCommunitiesModal />);
+    act(() => vi.advanceTimersByTime(ASK_AFTER_MS));
 
     const items = screen.getAllByRole("listitem");
     expect(items.map((li) => within(li).getByText(/Ledger Club|Blacksmith Holders/).textContent)).toEqual([
