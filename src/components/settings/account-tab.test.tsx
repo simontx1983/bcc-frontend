@@ -61,7 +61,7 @@ vi.mock("@/hooks/useAccount", () => ({
   }),
   ACCOUNT_EMAIL_QUERY_KEY: ["me", "account-email"],
   useMyAccountEmail: () => ({ data: { email: "owner@example.com", email_confirmed: true } }),
-  useConfirmEmailCardShown: () => false,
+  useOwnEmailState: () => null,
   useChangeAccountEmail: (o: Record<string, unknown> = {}) => ({
     mutate: vi.fn(),
     isPending: false,

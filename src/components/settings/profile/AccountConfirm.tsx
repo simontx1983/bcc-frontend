@@ -13,7 +13,9 @@
  *     time over a challenge bound to this change (lib/wallet/confirmFlow).
  *   - `false` with no verified wallet: nothing can confirm here, so point
  *     at forgot-password, which sets a real password (D2). An address that
- *     isn't confirmed yet comes first: "Confirm your email", same page.
+ *     isn't confirmed yet comes first: "Confirm your email", same page. And
+ *     without any address, a wallet: the server takes one that was verified
+ *     two days ago, before the current sign-in.
  */
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -21,8 +23,8 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useState } from "react";
 
-import { CONFIRM_EMAIL_ID } from "@/components/settings/profile/account-card-parts";
-import { useConfirmEmailCardShown } from "@/hooks/useAccount";
+import { CONFIRM_EMAIL_ID, LINK_WALLET_ID } from "@/components/settings/profile/account-card-parts";
+import { useOwnEmailState } from "@/hooks/useAccount";
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
 import type { AccountCredential } from "@/lib/api/account-endpoints";
 import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended } from "@/lib/api/errors";
@@ -39,17 +41,18 @@ import { humanizeWalletProviderError } from "@/lib/wallet/dispatch";
 export type ConfirmMode = "password" | "wallet" | "no-wallet";
 
 /**
- * How a member without a password gets to a first one: by an emailed link, or
- * by confirming the address first (its card is on the page then). Null when
- * neither would work, or it isn't known. With a verified wallet only
+ * What a member without a password can do first: get a link by email that sets
+ * one, confirm the address (its card is on the page then), or, without a
+ * wallet and an address, link a wallet. (For a suspended member, who may link
+ * none, the server answers neither read.) Null when it isn't known. With a verified wallet only
  * "confirm-email" matters: signing in by email works after that.
  */
-export type FirstPassword = "email-link" | "confirm-email" | null;
+export type NextStep = "email-link" | "confirm-email" | "link-wallet" | null;
 
 export function useAccountConfirm(purpose: ConfirmPurpose) {
   const queryClient = useQueryClient();
   const wallets = useMyWallets();
-  const confirmCardShown = useConfirmEmailCardShown();
+  const emailState = useOwnEmailState();
   const verified = (wallets.data?.items ?? []).filter((w) => w.verified && w.wallet_type === "user");
   const recovery = wallets.data?.recovery;
   const hasPassword = recovery?.has_password;
@@ -64,8 +67,14 @@ export function useAccountConfirm(purpose: ConfirmPurpose) {
 
   // The server says whether a reset mail reaches the account
   // (`has_recovery_email`). Nothing is offered that it wouldn't answer.
-  const firstPassword: FirstPassword =
-    recovery?.has_recovery_email === true ? "email-link" : confirmCardShown ? "confirm-email" : null;
+  const nextStep: NextStep =
+    recovery?.has_recovery_email === true
+      ? "email-link"
+      : emailState === "unconfirmed"
+        ? "confirm-email"
+        : emailState === "none" && mode === "no-wallet"
+          ? "link-wallet"
+          : null;
 
   const [password, setPassword] = useState("");
   const [walletId, setWalletId] = useState<number | null>(null);
@@ -89,7 +98,7 @@ export function useAccountConfirm(purpose: ConfirmPurpose) {
 
   return {
     mode,
-    firstPassword,
+    nextStep,
     recovery,
     password,
     setPassword,
@@ -204,7 +213,16 @@ export function AccountConfirmField({
     return (
       <p role="note" className="bcc-mono text-[11px] text-bcc-text-secondary">
         Your account has no password and no verified wallet to confirm with.
-        {confirm.firstPassword === "confirm-email" && (
+        {confirm.nextStep === "link-wallet" && (
+          <>
+            {" "}
+            <a href={`#${LINK_WALLET_ID}`} className="text-bcc-text underline">
+              Link a wallet
+            </a>{" "}
+            first. You can use it to confirm two days later, after signing in again.
+          </>
+        )}
+        {confirm.nextStep === "confirm-email" && (
           <>
             {" "}
             <a href={`#${CONFIRM_EMAIL_ID}`} className="text-bcc-text underline">
@@ -213,7 +231,7 @@ export function AccountConfirmField({
             first, then set a password and come back.
           </>
         )}
-        {confirm.firstPassword === "email-link" && (
+        {confirm.nextStep === "email-link" && (
           <>
             {" "}
             <Link href={"/forgot-password" as Route} className="text-bcc-text underline">

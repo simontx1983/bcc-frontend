@@ -34,8 +34,7 @@ const handlers = vi.hoisted(() => ({
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-const session = vi.hoisted(() => ({ suspended: false }));
-vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: { user: { suspended: session.suspended } } }) }));
+vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
 vi.mock("@/hooks/useDirtyRegistration", () => ({ useDirtyRegistration: (r: unknown) => dirty(r) }));
 vi.mock("@/hooks/useWallets", () => ({ MY_WALLETS_QUERY_KEY: ["me", "wallets"], useMyWallets: () => wallets }));
 vi.mock("@/lib/wallet/confirmFlow", async (orig) => ({
@@ -46,7 +45,8 @@ const mutation = (mutate: unknown) => ({ mutate, isPending: false, reset: vi.fn(
 vi.mock("@/hooks/useAccount", () => ({
   ACCOUNT_EMAIL_QUERY_KEY: ["me", "account-email"],
   useMyAccountEmail: () => own,
-  useConfirmEmailCardShown: () => own.data?.email_confirmed === false && Boolean(own.data.email),
+  useOwnEmailState: () =>
+    own.data?.email === null ? "none" : own.data?.email_confirmed === false && own.data.email !== "" ? "unconfirmed" : null,
   useChangeAccountEmail: (o: typeof handlers.email) => {
     handlers.email = o;
     return mutation(emailMutate);
@@ -117,7 +117,6 @@ beforeAll(() => {
 });
 beforeEach(() => {
   own.data = { email: "a@x.io", email_confirmed: true };
-  session.suspended = false;
   dirty.mockReset();
   sign.mockReset().mockResolvedValue(SIGNED);
   emailMutate.mockReset();
@@ -211,13 +210,11 @@ describe("which confirmation each account gets", () => {
     });
 
     it.each([
-      ["no address, suspended (so no wallet can be linked)", { email: null, email_confirmed: null }],
       ["the address couldn't be read", undefined],
       ["the address is empty", { email: "", email_confirmed: false }],
     ])("%s, and no reset mail would arrive: no box offers one", (_name, address) => {
       walletsWith(false, []);
       own.data = address;
-      session.suspended = true;
       const container = show();
       const notes = screen.getAllByText(NOTE);
       expect(notes).toHaveLength(3);

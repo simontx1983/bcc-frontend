@@ -20,14 +20,12 @@
 
 import Link from "next/link";
 import type { Route } from "next";
-import { useSession } from "next-auth/react";
 import { useId, useRef, useState } from "react";
 import {
   AccountConfirmField,
   humanizeConfirmError,
   isWalletRefusal,
   useAccountConfirm,
-  type AccountConfirm,
   type ConfirmMode,
 } from "@/components/settings/profile/AccountConfirm";
 import { recoveryNotYet } from "@/components/settings/RecoveryEmailNudge";
@@ -50,7 +48,6 @@ import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_TOO_SHORT_COPY,
 } from "@/lib/auth/password-policy";
-import { sessionSuspended } from "@/lib/auth/auth-flags";
 import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { endSession } from "@/lib/auth/session-boundary";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -178,10 +175,12 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
   // can repeat the PATCH, which re-verifies it; in wallet mode a resend
   // signs a fresh challenge. Cleared on a confirmed change and on Cancel.
   const confirm = useAccountConfirm("confirm_email_change");
-  // Without anything that can confirm, now or after a first password, no code
-  // can be sent: the line that announces one stays away.
+  // Without anything that can confirm today, or after a first password, no
+  // code can be sent: the line that announces one stays away.
   const helpId =
-    confirm.mode === "no-wallet" && confirm.firstPassword === null ? undefined : `${uid}-email-help`;
+    confirm.mode === "no-wallet" && (confirm.nextStep === null || confirm.nextStep === "link-wallet")
+      ? undefined
+      : `${uid}-email-help`;
   // Step 1 (the address + password form) vs step 2 (code entry). Step 2
   // remembers the exact address the code was sent for, so a resend repeats
   // the same body even if the step-1 field is edited meanwhile.
@@ -601,7 +600,7 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
   // member in because the address isn't confirmed.
   const notHere =
     confirm.mode === "no-wallet" ||
-    (confirm.mode === "wallet" && confirm.firstPassword === "confirm-email");
+    (confirm.mode === "wallet" && confirm.nextStep === "confirm-email");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -746,7 +745,7 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
     return (
       <section className="bcc-panel flex flex-col items-start gap-1 p-5">
         <h3 className="bcc-stencil text-lg text-bcc-text">Set a password</h3>
-        {confirm.firstPassword === "email-link" && (
+        {confirm.nextStep === "email-link" && (
           <>
             <p className="font-serif text-[13px] text-bcc-text-secondary">
               Your account has no password yet. To set one, get a link by email.
@@ -756,7 +755,7 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
             </Link>
           </>
         )}
-        {confirm.firstPassword === "confirm-email" && (
+        {confirm.nextStep === "confirm-email" && (
           <>
             <p className="font-serif text-[13px] text-bcc-text-secondary">
               Your account has no password yet. Confirm your email first, then you can set one.
@@ -766,13 +765,22 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
             </a>
           </>
         )}
-        {confirm.firstPassword === null &&
-          (noEmail ? (
-            <NoEmailNoWallet confirm={confirm} />
-          ) : (
-            // The address couldn't be read: only what is certain.
-            <AccountConfirmField confirm={confirm} disabled={false} inputClassName={fieldClass} />
-          ))}
+        {confirm.nextStep === "link-wallet" && (
+          // No address, so no reset mail. A wallet is a second way in at once.
+          <>
+            <p className="font-serif text-[13px] text-bcc-text-secondary">
+              There&apos;s no email on your account yet, and a password needs one. Link a wallet to add a
+              second way to sign in.
+            </p>
+            <a href={`#${LINK_WALLET_ID}`} className={`${BUTTON_ROLE.secondary} mt-3`}>
+              Link a wallet
+            </a>
+          </>
+        )}
+        {confirm.nextStep === null && (
+          // The address couldn't be read: only what is certain.
+          <AccountConfirmField confirm={confirm} disabled={false} inputClassName={fieldClass} />
+        )}
       </section>
     );
   }
@@ -883,28 +891,6 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
         />
       </form>
     </section>
-  );
-}
-
-/**
- * No address, so no reset mail and nothing to confirm. A wallet is a second
- * way in at once; a suspended member can't link one.
- */
-function NoEmailNoWallet({ confirm }: { confirm: AccountConfirm }) {
-  const { data: session } = useSession();
-  if (sessionSuspended(session)) {
-    return <AccountConfirmField confirm={confirm} disabled={false} inputClassName={fieldClass} />;
-  }
-  return (
-    <>
-      <p className="font-serif text-[13px] text-bcc-text-secondary">
-        There&apos;s no email on your account yet, and a password needs one. Link a wallet to add a second way to
-        sign in.
-      </p>
-      <a href={`#${LINK_WALLET_ID}`} className={`${BUTTON_ROLE.secondary} mt-3`}>
-        Link a wallet
-      </a>
-    </>
   );
 }
 

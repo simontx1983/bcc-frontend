@@ -77,6 +77,7 @@ vi.mock("@/lib/api/auth-endpoints", async (importOriginal) => ({
 import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
 import { WalletsSection } from "@/components/settings/WalletsSection";
 import { AccountSection } from "@/components/settings/profile/AccountSection";
+import { DeleteAccountCard } from "@/components/settings/profile/DeleteAccountCard";
 
 const passwordBox = () => screen.getByRole("heading", { name: "Set a password" }).closest("section") as HTMLElement;
 
@@ -86,6 +87,7 @@ function open(email: string | null, confirmed: boolean | null, resetMailReaches:
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AccountSection />
       <WalletsSection />
+      <DeleteAccountCard />
     </QueryClientProvider>,
   );
 }
@@ -141,6 +143,21 @@ it("no address: the button leads to the form that links a wallet", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Link wallet" }));
   await waitFor(() => expect(linkWallet).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ wallet_address: "0xabc" })));
   expect(await screen.findByText("Linked Ethereum wallet.")).toBeInTheDocument();
+});
+
+it("no address: changing the email and deleting the account name the wallet too, and when it can confirm", async () => {
+  const { container } = open(null, null, false);
+  fireEvent.click(screen.getByRole("button", { name: /Delete my account/ }));
+  await waitFor(() => expect(screen.getAllByText(/no password and no verified wallet/)).toHaveLength(2));
+  for (const note of screen.getAllByText(/no password and no verified wallet/)) {
+    // The server takes a wallet after 48 hours, and only one from before the sign-in.
+    expect(note).toHaveTextContent(
+      /^Your account has no password and no verified wallet to confirm with\. Link a wallet first\. You can use it to confirm two days later, after signing in again\.$/,
+    );
+    const target = container.querySelector(note.querySelector("a")?.getAttribute("href") ?? "");
+    expect(target).toBe(screen.getByRole("combobox", { name: "Chain" }));
+  }
+  expect(screen.queryByText(/send a code/)).toBeNull();
 });
 
 describe("a member who signed up with a wallet", () => {
