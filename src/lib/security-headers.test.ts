@@ -133,7 +133,7 @@ describe("S5 security headers", () => {
     );
   });
 
-  it.each(["/reset-password", "/verify-email"])("next.config.ts gives %s that override, after the every-route rule", (route) => {
+  it.each(["/reset-password", "/verify-email", "/explore/validators"])("next.config.ts gives %s that override, after the every-route rule", (route) => {
     const cfg = readFileSync(resolve(process.cwd(), "next.config.ts"), "utf-8");
     const everyRoute = cfg.indexOf('{ source: "/:path*", headers: buildSecurityHeaders(');
     const override = cfg.indexOf(`{ source: "${route}", headers: buildCredentialLinkHeaders(`);
