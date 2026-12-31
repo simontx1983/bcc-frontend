@@ -137,7 +137,7 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     description: "Kiln has two NEAR validators with nearly the same name, and they work very differently for stakers. See which is which before you choose.",
     paragraphs: [
       { text: "Look twice at the name. Kiln has kiln.poolv1.near and kiln-1.poolv1.near. On 25 December 2026 this one, with the 1, took 5% of the rewards. The one without it took 100%, which leaves nothing for the people staking there." },
-      { text: "Kiln's documentation lists both, with the same rates, but it doesn't say there why one keeps everything. Kiln provides staking to wallets and other companies, so you may meet its validators inside someone else's app. The address tells you which one you're using. In 2025, Kiln's systems were broken into and one customer lost Solana, but we found no report of stolen NEAR." },
+      { text: "Kiln's documentation lists both, with the same rates, but it doesn't say there why one keeps everything. Kiln provides staking to wallets and other companies, so you may meet its validators inside someone else's app. The address tells you which one you're using. In 2025, Kiln's systems were broken into and one customer, the company SwissBorg, lost Solana. We found no report of stolen NEAR." },
     ],
     questions: [
       {

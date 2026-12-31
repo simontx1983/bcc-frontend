@@ -157,7 +157,7 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     description: "Kiln has two Solana validators, Kiln1 and Kiln2. See how they differ, what Kiln says about tips, and what happened to a customer's SOL in 2025.",
     paragraphs: [
       { text: "Kiln1 and Kiln2 belong to the same company, but they take different shares. On 25 December 2026, Kiln1 took 5% of the new SOL and all of the tips from traders. Kiln2 took 7% of each." },
-      { text: "Kiln's documentation lists both. Next to Kiln1's 100% it says \"offchain rebates & compounding\", but not who gets that money back. If you stake from your own wallet, ask Kiln whether that includes you. The vote address here ends in u5v28m. In 2025, an attacker got into Kiln's systems and changed a service that prepares transactions, and one customer lost SOL. Kiln says it found no sign that anyone else did." },
+      { text: "Kiln's documentation lists both. Next to Kiln1's 100% it says \"offchain rebates & compounding\", but not who gets that money back. If you stake from your own wallet, ask Kiln whether that includes you. The vote address here ends in u5v28m. In 2025, an attacker got into Kiln's systems and changed a service that prepares transactions, and one customer, the company SwissBorg, lost SOL. Kiln says it found no sign that anyone else did." },
     ],
     questions: [
       {

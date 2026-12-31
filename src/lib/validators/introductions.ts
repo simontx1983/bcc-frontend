@@ -495,12 +495,13 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "cosmosvaloper15gyzcp2kas2yntv9k3p0zm4k8y6e89ecmkeqee",
     name: "Kiln",
     shortName: "Kiln",
+    changed: "2026-12-31",
     title: "Kiln: Cosmos Hub validator commission and rank",
     paragraphs: [
       { text: "Kiln has had two validators on Cosmos Hub. This is the current one, and its address ends in mkeqee. The old one ends in vwdul2 and is now named \"Kiln (legacy - shutdown 30/04)\". It stopped in 2026, so ATOM staked there earns nothing." },
       { text: "Kiln's documentation lists both and marks the old one as legacy. But the ATOM staking guide on Kiln's main website still links to the old one." },
       { text: "This one's commission can go up to 20%, by one point a day at most." },
-      { text: "In September 2025, Kiln found that someone had broken into its systems. It says the attacker altered a service that prepares staking transactions, and one customer signed a harmful one and lost Solana. Kiln's posts don't mention Cosmos Hub. They say each service went through a security review before it came back." },
+      { text: "In September 2025, Kiln found that someone had broken into its systems. It says the attacker altered a service that prepares staking transactions, and one customer, the company SwissBorg, signed a harmful one and lost Solana. Kiln's posts don't mention Cosmos Hub. They say each service went through a security review before it came back." },
     ],
     questions: [
       {
