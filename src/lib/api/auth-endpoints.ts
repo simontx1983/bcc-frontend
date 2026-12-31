@@ -288,7 +288,8 @@ export interface NonceQueryParams {
  * GET /auth/nonce — server returns a one-shot challenge string the
  * caller must sign with their wallet. 5-minute TTL; re-request on
  * expiry. Anonymous-OK (the verify step is what binds the address
- * to the BCC user).
+ * to the BCC user). Asked only as the member this tab shows, like the
+ * step that uses the signature, so nobody signs for nothing.
  */
 export function getWalletNonce(
   params: NonceQueryParams
@@ -302,14 +303,14 @@ export function getWalletNonce(
   }
   return bccFetchAsClient<WalletNonceResponse>(
     `auth/nonce?${search.toString()}`,
-    { method: "GET" }
+    { method: "GET", onlyAsShownMember: true }
   );
 }
 
 /**
  * POST /auth/wallet-link — verify the signature and persist the
  * wallet link. Auth required: the link binds to the current session's
- * BCC user, so 401 anonymously.
+ * BCC user, so 401 anonymously. Sent only as the member this tab shows.
  *
  * Errors:
  *   - bcc_unauthorized      — no session
@@ -323,6 +324,7 @@ export function linkWallet(
   return bccFetchAsClient<LinkWalletResponse>("auth/wallet-link", {
     method: "POST",
     body: request,
+    onlyAsShownMember: true,
   });
 }
 

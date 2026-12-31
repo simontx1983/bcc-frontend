@@ -186,7 +186,8 @@ export function AuthorCard({
         </div>
 
         {/* Bio — enriched; skeleton while loading, crypto-flavored
-            placeholder when the author hasn't written one. */}
+            placeholder when the author hasn't written one, nothing when
+            the profile couldn't be read. */}
         {loadingProfile ? (
           // Thin bars inside text-line-height boxes: reads as light body
           // text (not heavy blocks) AND reserves ~2 real bio lines so the
@@ -208,9 +209,11 @@ export function AuthorCard({
             {bio}
           </p>
         ) : (
-          <p className="font-serif text-[13px] italic leading-snug text-[var(--bcc-text-secondary)]">
-            {emptyBioLine(handle)}
-          </p>
+          profile !== undefined && (
+            <p className="font-serif text-[13px] italic leading-snug text-[var(--bcc-text-secondary)]">
+              {emptyBioLine(handle)}
+            </p>
+          )
         )}
 
         {/* Counts — always shown; both default to 0 on the view-model. */}

@@ -7,8 +7,8 @@
  * options come from `GET /bcc/v1/blog/chain-options` via
  * `useBlogChainOptions` (1-hour stale). The picker renders an
  * autocomplete dropdown filtered by name + slug; clicked chains
- * become pills with the curated `color` (Bitcoin = #F7931A,
- * others = neutral until admins set custom colors).
+ * become pills with the curated `color` as their border (Bitcoin =
+ * #F7931A, others = neutral until admins set custom colors).
  *
  * Submits chain SLUGS over the wire — the server resolves to chain
  * ids via ChainRepository::getBySlug. Slug stability is part of the
@@ -20,6 +20,7 @@ import { useId, useMemo, useState } from "react";
 
 import { BLOG_CHAIN_TAGS_MAX } from "@/lib/api/types";
 import { useBlogChainOptions } from "@/hooks/useBlogChainOptions";
+import { enterSendsNothing } from "@/lib/dom/enter-sends-nothing";
 
 export interface ChainTagsPickerProps {
   /** Chain slugs the writer has picked, in display order. */
@@ -76,10 +77,8 @@ export function ChainTagsPicker({ value, onChange, disabled = false }: ChainTags
             const meta = bySlug.get(slug);
             const display = meta?.name ?? slug;
             const color = meta?.color ?? null;
-            const style =
-              color !== null
-                ? { borderColor: color, color: color }
-                : undefined;
+            // The border only: many chain colours are too faint for words.
+            const style = color !== null ? { borderColor: color } : undefined;
             return (
               <span
                 key={slug}
@@ -109,6 +108,7 @@ export function ChainTagsPicker({ value, onChange, disabled = false }: ChainTags
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={enterSendsNothing}
             placeholder={
               query.isPending
                 ? "Loading chain list…"
@@ -134,8 +134,7 @@ export function ChainTagsPicker({ value, onChange, disabled = false }: ChainTags
                       {opt.name}
                     </span>
                     <span
-                      className="bcc-mono text-[10px] tracking-[0.18em]"
-                      style={opt.color !== null ? { color: opt.color } : undefined}
+                      className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary"
                     >
                       {opt.slug.toUpperCase()}
                     </span>

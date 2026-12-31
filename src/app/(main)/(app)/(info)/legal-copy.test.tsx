@@ -100,8 +100,8 @@ describe("the trade name on the other legal surfaces", () => {
     // Each document keeps its own date: only a changed text gets a new one.
     for (const [Page, date] of [
       [TermsPage, "25 December 2026"],
-      [PrivacyPage, "25 December 2026"],
-      [CookiesPage, "25 December 2026"],
+      [PrivacyPage, "30 December 2026"],
+      [CookiesPage, "31 December 2026"],
     ] as const) {
       const { container } = render(<Page />);
       const header = [...container.querySelectorAll("header p")].map((p) => p.textContent);
@@ -248,8 +248,21 @@ describe("what the site keeps and passes on (approved 2026-12-25)", () => {
     );
     const cookies = text(<CookiesPage />, "div");
     expect(cookies).toContain(
-      "Temporarily saves long-form drafts, and changes to your About page or a validator page's introduction, so you don't lose them.",
+      "The recovery email you entered during setup, gone when you close the tab, and the page to take you to afterwards, kept for up to a day.",
     );
+    expect(cookies).toContain(
+      // cadence-pressure-guard:allow — the policy's own sentence about what is stored
+      "Temporarily saves long-form drafts, changes to your About page or a validator page's introduction or links, and feedback you haven't sent yet, so you don't lose them.",
+    );
+  });
+
+  it("the Privacy page says what feedback holds, right after the communications (approved 2026-12-28)", () => {
+    const section = text(<PrivacyPage />, "section#s2");
+    const said =
+      "Feedback — when you send us feedback, we store what you chose and wrote, whether we may message you about it, when you sent it, your account, and whether you ran a validator page at that time. To help us find a problem, we also store the page you were on, whether you used a phone, tablet or computer, your browser's name and main version, the size of your browser window, whether you used light or dark mode, and the version of our site. For the home page, Explore, validators, projects, NFT collections, guides and information pages, we store which page it was, never what you searched for. For every other page, such as profiles, posts, communities, messages, disputes and your own account pages, we store only the type of page. We don't store your IP address, location, wallet or email address with your feedback. Our team reads it in our staff area. A copy of what you wrote, with the kind of feedback and the page but without your name, goes to our team mailbox. We delete your feedback 12 months after you send it, or when you delete your account. We delete the copy in our mailbox within 12 months, even if you delete your account earlier.";
+    expect(section).toContain(said);
+    expect(section.indexOf("Communications — ")).toBeLessThan(section.indexOf(said));
+    expect(section.indexOf(said)).toBeLessThan(section.indexOf("Authentication data from single sign-on"));
   });
 });
 

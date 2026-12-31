@@ -107,6 +107,10 @@ describe("the text functions that decide something themselves", () => {
   ])("%s", (_what, text) => {
     expect(text(suspended())).toBe(SENTENCE);
   });
+
+  it("the ranked feed, which names a reason of its own", () => {
+    expect(composerError(refusal({ reason: "suspended" }))).toBe(SENTENCE);
+  });
 });
 
 describe("on the screen", () => {
@@ -197,7 +201,7 @@ describe("on the screen", () => {
     }
   });
 
-  it("the picture of a page: the sentence, not only REMOVE FAILED", async () => {
+  it("the picture of a page: the sentence, not only that it failed", async () => {
     request.mockRejectedValue(suspended());
     show(
       <Crest
@@ -209,10 +213,10 @@ describe("on the screen", () => {
     press("Remove page image");
     press("Confirm: remove page image");
     expect(await screen.findByRole("alert")).toHaveTextContent(SENTENCE);
-    expect(screen.queryByText("REMOVE FAILED")).toBeNull();
+    expect(screen.queryByText(/Couldn't remove/)).toBeNull();
   });
 
-  it("the picture of a page: any other failure stays short", async () => {
+  it("the picture of a page: any other failure says it wasn't removed", async () => {
     request.mockRejectedValue(new BccApiError("bcc_unavailable", "x", 503, null));
     show(
       <Crest
@@ -223,7 +227,7 @@ describe("on the screen", () => {
     );
     press("Remove page image");
     press("Confirm: remove page image");
-    expect(await screen.findByRole("alert")).toHaveTextContent("REMOVE FAILED");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't remove the picture. Try again.");
   });
 
   it("handing over a community", async () => {
@@ -296,6 +300,7 @@ const WITHOUT_THE_HELPER: Readonly<Record<string, string>> = {
   "src/components/auth/WalletAuthButton.tsx": SIGNED_OUT,
   "src/components/admin/UndoToast.tsx": STAFF,
   "src/components/admin/halls/AddHallForm.tsx": STAFF,
+  "src/components/admin/halls/AppointOwnerDialog.tsx": STAFF,
   "src/components/admin/halls/EditHallPanel.tsx": STAFF,
   "src/components/admin/validators/StepUpDialog.tsx": STAFF,
   "src/components/profile/useBlockMember.tsx": OPEN,
@@ -305,7 +310,7 @@ const WITHOUT_THE_HELPER: Readonly<Record<string, string>> = {
   "src/components/notifications/PushReadBridge.tsx": SILENT,
   "src/components/system/FingerprintReporter.tsx": SILENT,
   "src/components/tour/TourProvider.tsx": SILENT,
-  "src/components/composer/LongFormOffer.tsx": "a photo that wasn't sent is mentioned in the article form, which then says why it can't be saved",
+  "src/components/composer/useMoveToArticle.tsx": "a photo that wasn't sent is mentioned in the article form, which then says why it can't be saved",
   "src/components/auth/WalletOwnershipPrompt.tsx": SHARED,
   "src/components/communities/CommunityJoinCard.tsx": SHARED,
   "src/components/composer/Composer.tsx": SHARED,
@@ -315,9 +320,9 @@ const WITHOUT_THE_HELPER: Readonly<Record<string, string>> = {
   "src/components/groups/useGatedJoin.ts": SHARED,
   "src/components/groups/useNftListJoin.ts": SHARED,
   "src/components/layout/RightSidebar.tsx": SHARED,
+  "src/components/operator/OperatorFormParts.tsx": SHARED,
   "src/components/validator-team/MyTeamInvites.tsx": SHARED,
   "src/components/validator-team/TeamSelfSection.tsx": SHARED,
-  "src/components/cards/Crest.tsx": "asks isAccountSuspended, tested above",
   "src/components/oauth/ConnectReturn.tsx": "asks isAccountSuspended, tested in connect-return.test.tsx",
 };
 
@@ -332,6 +337,7 @@ const OWN_LOOKUP: Readonly<Record<string, string>> = {
 
 /** Places that decide on `bcc_forbidden` by themselves. Each gives the sentence in a test, or shows nothing. */
 const OWN_FORBIDDEN: Readonly<Record<string, string>> = {
+  "src/components/admin/halls/owner-copy.ts": "asks whether the member who was picked can't receive the community; the rest is the staff answer",
   "src/app/(main)/(app)/communities/new/page.tsx": "start-a-community.test.tsx",
   "src/components/claim/ClaimFlow.tsx": "claim-flow-hold-timeout.test.tsx",
   "src/components/composer/useComposerSubmit.ts": "tested above",

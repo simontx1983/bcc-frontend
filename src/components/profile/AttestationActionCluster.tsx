@@ -72,6 +72,7 @@ import {
   useCastAttestation,
   useRevokeAttestation,
 } from "@/hooks/useAttestations";
+import { attestationHint } from "@/lib/api/attestation-refusal";
 import { humanizeCode } from "@/lib/api/errors";
 import { ATTESTATION_COPY, formatBackLabel } from "@/lib/copy/trust-layer";
 import type {
@@ -767,15 +768,8 @@ function humanizeAttestationError(
   },
 ): string {
   const w = ATTESTATION_WORDS[kind ?? "vouch"];
-  if (err.code === "bcc_attestation_ineligible") {
-    const data = err.data;
-    if (data !== null && typeof data === "object" && !Array.isArray(data)) {
-      const hint = (data as Record<string, unknown>)["unlock_hint"];
-      if (typeof hint === "string" && hint !== "") {
-        return hint;
-      }
-    }
-  }
+  const hint = attestationHint(err);
+  if (hint !== null) return hint;
   return humanizeCode(
     err,
     {

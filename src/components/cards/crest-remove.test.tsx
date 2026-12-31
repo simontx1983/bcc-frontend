@@ -20,7 +20,7 @@ import type { Card } from "@/lib/api/types";
 
 const deleteMutate = vi.fn();
 const upload = { pending: false };
-const mutation = (mutate = vi.fn(), pending = false) => ({ mutate, isPending: pending, isError: false });
+const mutation = (mutate = vi.fn(), pending = false) => ({ mutate, reset: vi.fn(), isPending: pending, isError: false });
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/usePageAvatar", () => ({

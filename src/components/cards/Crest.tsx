@@ -23,13 +23,41 @@ import Image from "next/image";
 
 import { useUploadPageAvatar, useDeletePageAvatar } from "@/hooks/usePageAvatar";
 import { FallbackImg } from "@/components/ui/FallbackImg";
-import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended } from "@/lib/api/errors";
-import { isHallLogo } from "@/lib/communities/hall-logos";
-import { isWpMediaUrl } from "@/lib/media";
+import { humanizeCode, retryAfterSeconds } from "@/lib/api/errors";
 import type { Card } from "@/lib/api/types";
+import { isHallLogo } from "@/lib/communities/hall-logos";
+import { formatWaitDuration } from "@/lib/format";
+import { UnusableImageError } from "@/lib/images/prepare-image";
+import { unusableImageCopy, UPLOAD_ERROR_COPY } from "@/lib/images/upload-error-copy";
+import { isWpMediaUrl } from "@/lib/media";
 
 /** How long an armed "CONFIRM REMOVE" waits for the second tap. */
 export const REMOVE_CONFIRM_MS = 5000;
+
+/** Why the picture is still the old one. The server lets only the page's operator change it. */
+const NOT_YOUR_PAGE = "You can't change this page's picture.";
+
+function uploadFailure(err: Error): string {
+  if (err instanceof UnusableImageError) return unusableImageCopy(err, "Picture");
+  const wait = retryAfterSeconds(err);
+  return humanizeCode(
+    err,
+    {
+      ...UPLOAD_ERROR_COPY,
+      bcc_forbidden: NOT_YOUR_PAGE,
+      bcc_rate_limited: `Your picture wasn't uploaded. Try again in ${wait === null ? "a few minutes" : formatWaitDuration(wait)}.`,
+    },
+    UPLOAD_ERROR_COPY.bcc_upload_failed,
+  );
+}
+
+function removeFailure(err: Error): string {
+  return humanizeCode(
+    err,
+    { bcc_unauthorized: UPLOAD_ERROR_COPY.bcc_unauthorized, bcc_forbidden: NOT_YOUR_PAGE },
+    "Couldn't remove the picture. Try again.",
+  );
+}
 
 export function Crest({
   card,
@@ -77,6 +105,8 @@ export function Crest({
     if (file === undefined) {
       return;
     }
+    // Only the newest action's failure is shown.
+    pageDelete.reset();
     pageUpload.mutate(file);
     // Reset so picking the same file twice re-triggers onChange.
     event.target.value = "";
@@ -101,6 +131,7 @@ export function Crest({
       return;
     }
     setConfirmingRemove(false);
+    pageUpload.reset();
     pageDelete.mutate();
   };
 
@@ -150,28 +181,20 @@ export function Crest({
   );
 
   // Inline error surface: under the circle when the upload OR remove
-  // mutation fails. A suspended account gets the sentence every form gives;
-  // it is wider than the circle, so it wraps.
-  const failure = pageDelete.error ?? pageUpload.error;
+  // mutation fails. The sentences are wider than the circle, so they wrap.
+  const failure =
+    pageDelete.error !== null
+      ? removeFailure(pageDelete.error)
+      : pageUpload.error !== null
+        ? uploadFailure(pageUpload.error)
+        : null;
   const errorLine =
-    editable && isAccountSuspended(failure) ? (
+    failure !== null ? (
       <span
         role="alert"
         className="bcc-mono max-w-[22ch] text-center text-[11px] leading-snug text-bcc-text-error"
       >
-        {ACCOUNT_SUSPENDED_COPY}
-      </span>
-    ) : editable && (pageUpload.isError || pageDelete.isError) ? (
-      <span
-        role="alert"
-        className="bcc-mono whitespace-nowrap"
-        style={{
-          fontSize: "10px",
-          letterSpacing: "0.16em",
-          color: "var(--bcc-danger)",
-        }}
-      >
-        {pageDelete.isError ? "REMOVE FAILED" : "UPLOAD FAILED"}
+        {failure}
       </span>
     ) : null;
 
@@ -249,7 +272,8 @@ export function Crest({
         {/* Owner upload affordance — covers the whole circle. Default
             state is invisible (pointer events stay enabled so the click
             target is still live); hover/focus reveals a scrim + UPDATE
-            label. The hidden file input is anchored next to the button so
+            label. A touch screen has no hover, so there the label always
+            shows. The hidden file input is anchored next to the button so
             the picker opens from the crest itself, without a separate
             modal. Only a page's detail-header crest is an editor. */}
         {editable && (
@@ -277,11 +301,12 @@ export function Crest({
             {/* Hover/focus label — solid strip pinned to the BOTTOM of
                 the circle so the text always reads cleanly regardless of
                 what the avatar photo looks like. Default state is
-                invisible; pointer-events on the button stay active so
-                the click target is the whole circle, not just the strip. */}
+                invisible under a mouse; pointer-events on the button stay
+                active so the click target is the whole circle, not just the
+                strip. */}
             <span
               aria-hidden
-              className="absolute inset-x-0 bottom-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-disabled:opacity-100"
+              className="absolute inset-x-0 bottom-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-disabled:opacity-100 [@media(hover:none)]:opacity-100"
               style={{
                 background: "rgb(var(--bcc-black-rgb) / 0.72)",
                 color: "var(--bcc-white)",
