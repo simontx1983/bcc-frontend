@@ -2079,7 +2079,10 @@ export type NotificationKind =
   | "bcc_validator_ownership_removed"
   // Validator team. To the invitee: a member or BCC staff invited them to
   // join a validator page's team. Bell only; the link opens their validator pages.
-  | "bcc_validator_team_invited";
+  | "bcc_validator_team_invited"
+  // To a member whom staff made the owner of a community that had none. Bell
+  // only; the link opens the community.
+  | "bcc_community_owner_appointed";
 
 export interface NotificationActor {
   id: number;
@@ -4230,19 +4233,21 @@ export const MENTIONS_PER_POST_MAX = 10;
  *
  * Source of truth: `peepso/classes/tags.php` `get_tag_template`.
  *
- * The name goes in without round brackets: every parser ends the token at the
- * first ")", so the rest of "Jane (CEO) Doe" would stay in the text. Only the
- * id says who is meant (notification and overlay), and the overlay brings the
- * full name back. The name can't be empty either, or the token isn't read.
+ * The handle goes in, not the display name. Only the id says who is meant
+ * (notification and overlay), and the overlay brings today's name.
+ *
+ * Round brackets are taken out, because every parser ends the token at the
+ * first ")". It can't be empty either, or the token isn't read.
  */
-export function buildMentionToken(userId: number, displayName: string): string {
-  const name = displayName.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+export function buildMentionToken(userId: number, handle: string): string {
+  const name = handle.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
   return `@peepso_user_${userId}(${name || `member-${userId}`})`;
 }
 
 /**
  * Reads those tokens: every one in a text, as PeepSo's parser finds them
- * (peepso/classes/tags.php). Captures the user id and the name literal.
+ * (peepso/classes/tags.php). Captures the user id and what stands in the
+ * brackets: a handle, or a name in older posts.
  */
 export const MENTION_TOKEN_RE = /@peepso_user_[a-z]*(\d+)\(([^)]+)\)/gi;
 
@@ -5545,8 +5550,19 @@ export interface AdminHall {
   /** Chain Halls only: the chain's slug. */
   chain: string | null;
   member_count: number;
+  /** Absent on a server before §4.34.1. */
+  owner?: AdminHallOwner;
   editable: AdminHallEditable;
   links: { self: string };
+}
+
+/**
+ * Who owns a Hall. `none`: the owner's account doesn't exist. `unknown`:
+ * the owner couldn't be read just now; never show it as "no owner".
+ */
+export interface AdminHallOwner {
+  state: "ok" | "none" | "unknown";
+  user: AdminUserRef | null;
 }
 
 /** GET /admin/halls — page-numbered, not a cursor. */
@@ -5593,6 +5609,48 @@ export interface UpdateAdminHallRequest {
 
 export interface UpdateAdminHallResponse {
   hall: AdminHall;
+  audit_degraded: boolean;
+}
+
+/**
+ * A row of GET /admin/communities/without-owner (contract §4.34.1): a
+ * community of any kind whose owner's account doesn't exist.
+ */
+export interface OwnerlessCommunity {
+  id: number;
+  /** Null, like `links.self`, for a secret community and when the privacy couldn't be read. */
+  slug: string | null;
+  name: string;
+  /** Null when it couldn't be read. */
+  kind: "user" | "hall" | "nft" | "validator" | "system" | null;
+  /** Null when it couldn't be read. Administrators can't open a secret one. */
+  privacy: "open" | "closed" | "secret" | null;
+  member_count: number;
+  can_appoint: {
+    allowed: boolean;
+    reason_code: "kind_not_supported" | "kind_unknown" | "several_owners" | null;
+  };
+  /** An earlier appointment stopped halfway; only this member's can finish it. */
+  unfinished_for: AdminUserRef | null;
+  links: { self: string | null };
+}
+
+/** Cursor-paged by community number. A page can be short while `has_more`. */
+export interface OwnerlessCommunitiesResponse {
+  items: OwnerlessCommunity[];
+  pagination: { has_more: boolean; next_cursor: number | null };
+}
+
+/** POST /admin/communities/:id/owner — the administrator's own password. */
+export interface AppointCommunityOwnerRequest {
+  user_id: number;
+  current_password: string;
+}
+
+export interface AppointCommunityOwnerResponse {
+  group_id: number;
+  /** Null only when the name couldn't be read; the appointment stands. */
+  owner: AdminUserRef | null;
   audit_degraded: boolean;
 }
 

@@ -400,6 +400,15 @@ export function GlobalSearch({
     <div
       ref={containerRef}
       role="search"
+      // Tabbing on closes the panel: it would lie over what has focus now.
+      // No `relatedTarget` means focus went to no element (another window, a
+      // click beside a control), and the panel stays.
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (next === null || event.currentTarget.contains(next)) return;
+        setOpen(false);
+        setActiveIndex(-1);
+      }}
       className={
         className
           ? `relative flex items-center gap-1 ${className}`

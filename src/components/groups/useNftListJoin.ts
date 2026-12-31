@@ -22,7 +22,6 @@ import { useState } from "react";
 
 import {
   CHECK_FAILED,
-  REMOVED_BY_MODERATOR,
   joinBoxHref,
   joinRefusal,
   notFoundCopy,
@@ -31,6 +30,7 @@ import { useJoinHolderGroupMutation } from "@/hooks/useHolderGroups";
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 import type { BccApiError, MyWalletsResponse } from "@/lib/api/types";
 import { getMyWallets } from "@/lib/api/wallets-endpoints";
+import { COMMUNITY_NOT_SET_UP, REMOVED_BY_MODERATOR } from "@/lib/copy/community-join";
 import { needsWalletFirst } from "@/lib/wallet/needs-wallet-first";
 
 export interface NftListJoin {
@@ -113,6 +113,8 @@ function refusalOf(
       return { text: notFoundCopy(err), connectHref: joinBoxHref(pagePath, { anotherWallet: true }) };
     case "removed":
       return { text: REMOVED_BY_MODERATOR, connectHref: null };
+    case "not_set_up":
+      return { text: COMMUNITY_NOT_SET_UP, connectHref: null };
     case "check_failed":
       return { text: CHECK_FAILED, connectHref: null };
     case "other":

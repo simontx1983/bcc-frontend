@@ -165,7 +165,7 @@ export function BodyEditor({
             // No Tab handling on purpose: Tab moves on to the next field, as
             // everywhere else. Indenting is done with the space bar.
             aria-labelledby={labelId}
-            placeholder="Write your article in markdown. # Headings, **bold**, ```solidity code blocks```, @handles, $validator:akashvalop1…, ENS names, and 0x… tx hashes all render natively."
+            placeholder="Write your article in markdown. # Headings, **bold**, ```solidity code blocks```, @handles, ENS names, and 0x… tx hashes all render natively."
             rows={20}
             maxLength={BLOG_FULL_TEXT_MAX_LENGTH + 1000}
             disabled={disabled}

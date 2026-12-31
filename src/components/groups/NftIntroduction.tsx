@@ -7,7 +7,7 @@
  */
 
 import { PageIntroduction } from "@/components/common/PageIntroduction";
-import { NFT_INTRODUCTION_BYLINE, nftIntroduction, type CollectionRecord } from "@/lib/communities/nft-introductions";
+import { nftIntroduction, nftIntroductionByline, type CollectionRecord } from "@/lib/communities/nft-introductions";
 
 export function NftIntroduction({ group }: { group: CollectionRecord }) {
   const entry = nftIntroduction(group);
@@ -20,7 +20,7 @@ export function NftIntroduction({ group }: { group: CollectionRecord }) {
       paragraphs={entry.paragraphs}
       questions={entry.questions}
       links={entry.links}
-      byline={NFT_INTRODUCTION_BYLINE}
+      byline={nftIntroductionByline(entry)}
     />
   );
 }

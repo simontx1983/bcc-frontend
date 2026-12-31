@@ -33,6 +33,7 @@ import type {
   CreateAnnouncementRequest,
   UpdateAnnouncementRequest,
 } from "@/lib/api/types";
+import { enterSendsNothing } from "@/lib/dom/enter-sends-nothing";
 
 /** Contract bounds (§4.32.3). Mirrored for UX; the server re-checks all three. */
 export const ANNOUNCEMENT_TITLE_MAX = 200;
@@ -288,6 +289,7 @@ export function AnnouncementComposer({
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          onKeyDown={enterSendsNothing}
           maxLength={ANNOUNCEMENT_TITLE_MAX}
           disabled={pending}
           className={`bcc-stencil ${FIELD} text-2xl`}
@@ -354,6 +356,7 @@ export function AnnouncementComposer({
                     value={value}
                     checked={mode === value}
                     onChange={() => setMode(value)}
+                    onKeyDown={enterSendsNothing}
                     disabled={pending || unavailable}
                     aria-describedby={unavailable ? draftUnavailableId : undefined}
                   />
@@ -402,6 +405,7 @@ export function AnnouncementComposer({
             type="datetime-local"
             value={publishAtLocal}
             onChange={(e) => { setPublishAtLocal(e.target.value); setStaleSchedule(false); }}
+            onKeyDown={enterSendsNothing}
             disabled={pending}
             aria-describedby={`${dateId}-help`}
             aria-invalid={showFutureDateError}
@@ -428,6 +432,7 @@ export function AnnouncementComposer({
             type="checkbox"
             checked={commentsEnabled}
             onChange={(e) => setCommentsEnabled(e.target.checked)}
+            onKeyDown={enterSendsNothing}
             disabled={pending}
           />
           <span>Allow comments</span>

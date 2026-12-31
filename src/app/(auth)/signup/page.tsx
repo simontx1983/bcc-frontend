@@ -11,6 +11,7 @@ import { redirect } from "next/navigation";
 
 import { SignupPageClient } from "@/app/(auth)/signup/SignupPageClient";
 import { authOptions } from "@/lib/auth";
+import { safeCallbackPath } from "@/lib/auth/safe-callback";
 import { githubSignInConfigured } from "@/lib/auth/github-signin";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
@@ -20,10 +21,21 @@ export const metadata = staticPageMetadata({
   path: "/signup",
 });
 
-export default async function SignupPage() {
+interface SignupPageProps {
+  searchParams: Promise<{ callbackUrl?: string | string[] }>;
+}
+
+export default async function SignupPage({ searchParams }: SignupPageProps) {
   const session = await getServerSession(authOptions);
   if (session !== null) {
     redirect("/?authNotice=signup");
   }
-  return <SignupPageClient githubEnabled={githubSignInConfigured()} />;
+  const { callbackUrl } = await searchParams;
+  return (
+    <SignupPageClient
+      githubEnabled={githubSignInConfigured()}
+      // Our own paths only, as on /login.
+      returnTo={safeCallbackPath(typeof callbackUrl === "string" ? callbackUrl : null)}
+    />
+  );
 }

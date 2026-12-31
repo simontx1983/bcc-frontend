@@ -28,6 +28,7 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useGiphySearch } from "@/hooks/useGiphySearch";
 import type { GiphyIntegrationConfig, GiphySearchResult } from "@/lib/api/types";
+import { enterSendsNothing } from "@/lib/dom/enter-sends-nothing";
 
 export interface GifPickerProps {
   config: GiphyIntegrationConfig;
@@ -62,6 +63,7 @@ export function GifPicker({ config, onSelect, onClose }: GifPickerProps) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={enterSendsNothing}
           placeholder="Search GIFs…"
           aria-label="Search GIFs"
           className="bcc-mono flex-1 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-1.5 text-[12px] text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"
@@ -103,7 +105,8 @@ export function GifPicker({ config, onSelect, onClose }: GifPickerProps) {
                   onClick={() => onSelect(gif)}
                   // Inset focus ring (UI audit B-15): the grid scrolls,
                   // so the global ring's offset is clipped at its edges.
-                  className="block w-full overflow-hidden rounded-bcc-md border border-bcc-border bg-ink/40 transition hover:border-bcc-accent focus:border-bcc-accent focus-visible:outline-offset-[-2px]"
+                  // No room for the page's bars either: it would cut a tall GIF off.
+                  className="block w-full scroll-my-0 overflow-hidden rounded-bcc-md border border-bcc-border bg-ink/40 transition hover:border-bcc-accent focus:border-bcc-accent focus-visible:outline-offset-[-2px]"
                   aria-label={gif.title !== "" ? gif.title : "Select GIF"}
                   title={gif.title}
                 >
