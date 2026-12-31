@@ -34,7 +34,7 @@ export function GroupAboutPanel({ group }: { group: GroupDetailResponse }) {
           {group.description}
         </p>
       ) : (
-        <p className="bcc-mono text-[12px] tracking-[0.18em] text-bcc-text-secondary/60">
+        <p className="bcc-mono text-[12px] tracking-[0.18em] text-bcc-text-secondary">
           NO DESCRIPTION YET — THE OWNER HASN&apos;T WRITTEN A DOOR SIGN.
         </p>
       )}
