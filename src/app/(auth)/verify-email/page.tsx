@@ -57,6 +57,7 @@ import {
   resendVerification,
   verifyEmail,
 } from "@/lib/api/auth-endpoints";
+import { StaleViewerError } from "@/lib/api/client";
 import { isCode, retryAfterSeconds } from "@/lib/api/errors";
 import { BccApiError, type VerifyEmailResponse } from "@/lib/api/types";
 import { suspendedCredential } from "@/lib/auth/auth-flags";
@@ -343,6 +344,11 @@ function VerifyEmailContent() {
       } else if (err instanceof BccApiError && err.code === ALREADY_VERIFIED_CODE) {
         clearPendingVerificationEmail();
         setPageState("already-verified");
+      } else if (err instanceof StaleViewerError) {
+        // The sign-in changed while the code was out: no fault of the
+        // connection, and the code may have been used.
+        unansweredCode.current = code;
+        setError("Verification failed. Try again.");
       } else if (gotNoAnswer(err)) {
         unansweredCode.current = code;
         setError(NETWORK_ERROR_COPY);
