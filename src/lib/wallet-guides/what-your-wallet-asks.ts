@@ -133,7 +133,7 @@ export const WALLET_ASKS: LongPage = {
             ["add an email address to an account that has none, or change your email or password or delete your account, if the account has no password."],
           ],
         },
-        { kind: "p", text: ["Each message names Blue Collar Crypto and bluecollarcrypto.io and says whether you're signing in, verifying your wallet or changing your account. It also says: \"This request will not trigger a transaction or cost any fees.\" On Ethereum-type chains, your wallet may first ask to switch to the network you chose. That moves nothing."] },
+        { kind: "p", text: ["Each message names Blue Collar Crypto and says whether you're signing in, verifying your wallet or changing your account. It also says: \"This request will not trigger a transaction or cost any fees.\" On Ethereum-type chains, your wallet may first ask to switch to the network you chose. That moves nothing."] },
         { kind: "p", text: ["If a window in our name asks for anything else, say no and please ", { label: "tell us", href: "/contact" }, "."] },
       ],
     },
