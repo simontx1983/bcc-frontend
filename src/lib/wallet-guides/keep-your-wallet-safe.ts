@@ -53,9 +53,9 @@ export const KEEP_WALLET_SAFE: LongPage = {
           items: [
             [{ strong: "Use a clean device." }, " If something harmful may be on your phone or computer, take another one."],
             [{ strong: "Make a new wallet with a new phrase." }, " Get the app from its maker's own website. Write the new phrase down before you send anything there. Don't use the old phrase for it, and if you opened the old wallet with a Google or Apple account, don't use that account either."],
-            [{ strong: "Send your coins to the new wallet." }, " Copy the address from the new wallet and check all of it. Start with what is worth most. Send the coin that pays the network fees last, because without it you can't move the rest. If you have staked coins there, leave a little of it for them."],
+            [{ strong: "Send your coins to the new wallet." }, " Copy the address from the new wallet and check all of it. Start with what is worth most. If that's the coin that pays the network fees, send most of it now, but keep a little until the end. Without it you can't move the rest or get staked coins back."],
             [{ strong: "Ask for your staked coins back." }, " The waiting time only starts when you ask. It can be days or weeks: ", { label: "waiting times on 12 chains", href: "/unstaking-times" }, ". Move the coins as soon as they're free, because whoever has the phrase can move them too."],
-            [{ strong: "Stop using the old wallet once it's empty." }, " Until then, keep its phrase and don't delete it: you may still need both to get coins out. This goes for every account made from the same phrase, on every chain, and for a hardware wallet that uses it."],
+            [{ strong: "Use the old wallet only to get your coins out." }, " Don't let anyone send new coins there. Keep the wallet and its phrase until it's empty, then stop using it. All this goes for every account made from the same phrase, on every chain, and for a hardware wallet that uses it."],
           ],
         },
         { kind: "p", text: [{ strong: "Do coins disappear from the old wallet as soon as they arrive?" }, " Then don't send anything more there, not even to pay a fee. A program may be watching it."] },

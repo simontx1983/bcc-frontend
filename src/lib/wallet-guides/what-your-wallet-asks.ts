@@ -48,7 +48,7 @@ export const WALLET_ASKS: LongPage = {
       blocks: [
         { kind: "p", text: ["The site learns your address. On most blockchains that also lets it see what the address holds and has done, because that record is public. Connecting is free and moves nothing."] },
         { kind: "p", text: ["On NEAR, a site can also ask for a key when you connect. With it, the site can do certain things without asking you each time. Your wallet shows you that request, so read it before you agree."] },
-        { kind: "p", text: ["It does open the door to the next request, so connect only to a site you meant to visit. Disconnecting later doesn't cancel anything you approved while you were there."] },
+        { kind: "p", text: ["Connecting does open the door to the next request, so connect only to a site you meant to visit. Disconnecting later doesn't cancel anything you approved while you were there."] },
       ],
     },
     {

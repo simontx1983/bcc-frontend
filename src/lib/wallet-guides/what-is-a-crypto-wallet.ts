@@ -50,7 +50,7 @@ export const WHAT_IS_A_WALLET: LongPage = {
           head: ["", "Your own wallet", "An account at an exchange"],
           rows: [
             ["Who holds the keys?", "You", "The exchange"],
-            ["You forgot the password", "Your recovery phrase rebuilds the wallet", "The exchange can usually help you back in"],
+            ["You forgot the password", "Your recovery phrase rebuilds the wallet, if you have one written down", "The exchange can usually help you back in"],
             ["You lost the recovery phrase too", "Nobody can reset it for you", "There isn't one"],
             ["The company gets into trouble", "Your coins are still on the blockchain", "You may lose access to your coins"],
           ],
