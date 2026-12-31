@@ -191,6 +191,23 @@ describe("Refresh holdings placement", () => {
   });
 });
 
+describe("the Account recovery box", () => {
+  it.each([
+    ["no verified wallet", 0, 0],
+    ["one", 1, 1],
+    ["two", 2, 1],
+  ])("%s", (_l, count, boxes) => {
+    walletsState.data = {
+      ...(walletsState.data as object),
+      recovery: { has_recovery_email: false, verified_wallet_count: count },
+    } as typeof walletsState.data;
+    renderSection();
+    expect(screen.queryAllByText("ACCOUNT RECOVERY")).toHaveLength(boxes);
+    // The form to link a wallet is there either way.
+    expect(screen.getByRole("button", { name: "Link wallet" })).toBeEnabled();
+  });
+});
+
 describe("wallet reads", () => {
   it("a failed load renders LoadFailure, never the empty state", () => {
     walletsState.isError = true;

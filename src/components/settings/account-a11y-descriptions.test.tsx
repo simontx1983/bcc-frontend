@@ -67,7 +67,7 @@ function withClient(ui: React.ReactElement) {
 
 describe("the email and password forms describe themselves", () => {
   it("every field has a resolvable accessible description", () => {
-    withClient(<AccountSection currentEmail="dana@example.com" />);
+    withClient(<AccountSection />);
     // Any field carrying aria-describedby must resolve to real text; an id
     // that points nowhere yields an empty string here.
     const described = [...document.querySelectorAll("[aria-describedby]")];

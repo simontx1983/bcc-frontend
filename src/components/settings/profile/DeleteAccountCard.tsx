@@ -170,10 +170,12 @@ export function DeleteAccountCard() {
       <h3 className="bcc-stencil text-lg text-bcc-danger">Delete account</h3>
       <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
         This is permanent. To confirm, type{" "}
-        <code className="bcc-mono text-bcc-text">DELETE</code> below and{" "}
-        {confirm.mode === "wallet" || confirm.mode === "no-wallet"
-          ? "sign with your wallet."
-          : "enter your current password."}
+        <code className="bcc-mono text-bcc-text">DELETE</code> below
+        {confirm.mode === "wallet"
+          ? " and sign with your wallet."
+          : confirm.mode === "no-wallet"
+            ? "."
+            : " and enter your current password."}
       </p>
 
       <form
