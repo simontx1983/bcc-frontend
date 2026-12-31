@@ -52,13 +52,14 @@ const nextConfig: NextConfig = {
       // After the rule above: for the same header key, the last match wins.
       { source: "/reset-password", headers: buildCredentialLinkHeaders(env) },
       { source: "/verify-email", headers: buildCredentialLinkHeaders(env) },
-      // An old link to a list can still hold a whole address in its search.
+      // An old link to a search can still hold a whole address.
       { source: "/explore/validators", headers: buildCredentialLinkHeaders(env) },
       { source: "/explore/projects", headers: buildCredentialLinkHeaders(env) },
       { source: "/explore", headers: buildCredentialLinkHeaders(env) },
       { source: "/explore/validator-communities", headers: buildCredentialLinkHeaders(env) },
       { source: "/explore/creators", headers: buildCredentialLinkHeaders(env) },
       { source: "/communities", headers: buildCredentialLinkHeaders(env) },
+      { source: "/search", headers: buildCredentialLinkHeaders(env) },
       { source: "/members", headers: buildCredentialLinkHeaders(env) },
       { source: "/members/mentors", headers: buildCredentialLinkHeaders(env) },
     ];

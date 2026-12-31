@@ -20,7 +20,8 @@
 
 import type { Metadata } from "next";
 
-import { SearchResultsPage } from "@/components/search/SearchResultsPage";
+import { SearchIntro, SearchResultsPage } from "@/components/search/SearchResultsPage";
+import { holdsWholeAddress } from "@/lib/directory/whole-address";
 
 interface PageProps {
   // Next 15 App Router: searchParams is async per the routes contract.
@@ -30,13 +31,14 @@ interface PageProps {
 /**
  * A results page is a query, not content: every `?q=` variant answers 200
  * with the same shell, so none of them belongs in an index (F-673). Page
- * metadata, not a robots.txt prefix, for the reasons /u/me gives.
+ * metadata, not a robots.txt prefix, for the reasons /u/me gives. The title
+ * leaves out a whole address, as the URL does (lib/search/held-text).
  */
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const { q } = await searchParams;
   const trimmed = typeof q === "string" ? q.trim() : "";
   return {
-    title: trimmed === "" ? "Search" : `Search: ${trimmed}`,
+    title: trimmed === "" || holdsWholeAddress(trimmed) ? "Search" : `Search: ${trimmed}`,
     robots: { index: false, follow: false },
   };
 }
@@ -62,11 +64,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
         >
           Search
         </h1>
-        {query.trim() === "" && (
-          <p className="mt-3 max-w-2xl font-serif leading-relaxed text-bcc-text-secondary">
-            Find pages, members and communities.
-          </p>
-        )}
+        <SearchIntro query={query} />
       </header>
 
       <div className="mt-4 sm:mt-6">

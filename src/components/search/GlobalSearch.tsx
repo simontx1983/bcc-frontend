@@ -64,6 +64,7 @@ import type {
   SuggestionKind,
 } from "@/lib/api/types";
 import { toInternalHref } from "@/lib/internal-route";
+import { startSearch, useHeldText } from "@/lib/search/held-text";
 
 const MAX_TRENDING_IN_DROPDOWN = 5;
 
@@ -325,9 +326,7 @@ export function GlobalSearch({
     // (Clearing it emptied the box under its own results page; a re-submit
     // of the same term changes no URL, so the sync could not refill it.)
     setQuery(cleaned);
-    navigateAndClose(`/search?q=${encodeURIComponent(cleaned)}`, {
-      keepQuery: true,
-    });
+    navigateAndClose(startSearch(cleaned), { keepQuery: true });
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -514,9 +513,7 @@ export function GlobalSearch({
               onSelectTrending={(q) => {
                 recents.push(q);
                 setQuery(q);
-                navigateAndClose(`/search?q=${encodeURIComponent(q)}`, {
-                  keepQuery: true,
-                });
+                navigateAndClose(startSearch(q), { keepQuery: true });
               }}
             />
           ) : !listboxShown ? (
@@ -571,8 +568,8 @@ export function GlobalSearch({
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// SearchQuerySync — reports /search's `?q=` (or null off /search) to
-// the box. A separate null-rendering child so the useSearchParams read
+// SearchQuerySync — reports /search's `?q=`, or the search its URL leaves
+// out (lib/search/held-text), to the box; null off /search. A separate null-rendering child so the useSearchParams read
 // sits inside its own Suspense boundary.
 // ─────────────────────────────────────────────────────────────────────
 
@@ -583,8 +580,9 @@ function SearchQuerySync({
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const held = useHeldText();
   const urlQuery =
-    pathname === "/search" ? (searchParams.get("q") ?? "").trim() : null;
+    pathname === "/search" ? (searchParams.get("q") ?? held).trim() : null;
 
   useEffect(() => {
     onChange(urlQuery);

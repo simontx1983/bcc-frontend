@@ -143,7 +143,7 @@ describe("S5 security headers", () => {
 
   it.each([
     "/explore", "/explore/projects", "/explore/validator-communities", "/explore/creators",
-    "/communities", "/members", "/members/mentors",
+    "/communities", "/members", "/members/mentors", "/search",
   ])("and gives it to %s, whose search an old link can fill with an address", (route) => {
     const cfg = readFileSync(resolve(process.cwd(), "next.config.ts"), "utf-8");
     expect(cfg.split(`{ source: "${route}", headers: buildCredentialLinkHeaders(env) }`)).toHaveLength(2);

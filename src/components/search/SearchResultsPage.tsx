@@ -3,12 +3,14 @@
 /**
  * SearchResultsPage — /search top-level surface.
  *
- * Three states:
+ * Its states:
  *   - With `?q=…`: 4-tab multi-vertical results (All / Explore /
  *     Members / Communities). Tab state lives in URL (`?tab=…`) so
  *     refresh and deep links work — same pattern as
  *     [DisputesRoom](../disputes/DisputesRoom.tsx).
  *   - With a `?q=` under the search floor: a sheet saying so.
+ *   - A search that holds a whole address isn't in the URL (held-text.ts);
+ *     it shows the same results.
  *   - Without a query: the pages with the highest trust score as a
  *     single panel (no tabs) so the page never feels empty.
  *
@@ -25,7 +27,7 @@
 
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import {
   GroupRow,
@@ -52,6 +54,8 @@ import type {
   ProjectSearchResult,
   UserSearchResult,
 } from "@/lib/api/types";
+import { holdsWholeAddress } from "@/lib/directory/whole-address";
+import { forgetHeldText, startSearch, useHeldText } from "@/lib/search/held-text";
 
 type TabKey = "all" | "projects" | "users" | "groups";
 const VALID_TABS: readonly TabKey[] = [
@@ -92,8 +96,52 @@ interface SearchResultsPageProps {
   query: string;
 }
 
+/**
+ * What /search searches for: the URL's text, or the one the URL leaves out.
+ * `query` is the page's `?q=` as the server read it. An address from an old
+ * link counts only until it has moved out of the URL.
+ */
+function useSearchedText(query: string): string {
+  const searchParams = useSearchParams();
+  const held = useHeldText();
+  const moved = holdsWholeAddress(query) && !searchParams.has("q");
+  return ((moved ? "" : query.trim()) || held).trim();
+}
+
+/** The line under the page's heading, while nothing is searched. */
+export function SearchIntro({ query }: SearchResultsPageProps) {
+  if (useSearchedText(query) !== "") return null;
+  return (
+    <p className="mt-3 max-w-2xl font-serif leading-relaxed text-bcc-text-secondary">
+      Find pages, members and communities.
+    </p>
+  );
+}
+
 export function SearchResultsPage({ query }: SearchResultsPageProps) {
-  const trimmed = query.trim();
+  const searchParams = useSearchParams();
+  const trimmed = useSearchedText(query);
+
+  useEffect(() => {
+    if (query.trim() === "" || !searchParams.has("q")) return;
+    if (!holdsWholeAddress(query)) {
+      forgetHeldText();
+      return;
+    }
+    // An old link: out of the URL, with no new step for Back.
+    startSearch(query.trim());
+    const rest = new URLSearchParams(searchParams.toString());
+    rest.delete("q");
+    window.history.replaceState(null, "", rest.size > 0 ? `/search?${rest}` : "/search");
+  }, [query, searchParams]);
+
+  useEffect(
+    () => () => {
+      if (window.location.pathname !== "/search") forgetHeldText();
+    },
+    [],
+  );
+
   const hasQuery = trimmed.length > 0;
 
   if (!hasQuery) return <TopScoredLanding />;
@@ -192,7 +240,8 @@ function ResultsView({ query }: { query: string }) {
   return (
     <section>
       <header className="border-b border-dashed border-bcc-border pb-3">
-        <p className="bcc-mono text-bcc-text-secondary">
+        {/* break-words: a pasted address has no spaces to wrap at. */}
+        <p className="bcc-mono break-words text-bcc-text-secondary">
           RESULTS FOR &ldquo;
           <span className="text-bcc-text">{query}</span>
           &rdquo;

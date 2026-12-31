@@ -52,6 +52,7 @@ import { useUnreadMessageCount } from "@/hooks/useUnreadMessageCount";
 import { useUser } from "@/hooks/useUser";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { sessionCanModerate } from "@/lib/auth/can-moderate";
+import { heldText, startSearch } from "@/lib/search/held-text";
 import { applyTheme, getStoredAccent, getStoredTheme, type Accent, type Theme } from "@/lib/theme";
 
 // Code-split — the sign-out confirm only mounts behind the SIGN OUT
@@ -532,7 +533,7 @@ interface SearchOverlayProps {
  * from anywhere and a click outside (the backdrop) close it, and focus
  * goes back to the search button.
  *
- * Minimal wiring by design: Enter → /search?q= (the full combobox stays
+ * Minimal wiring by design: Enter → /search (the full combobox stays
  * desktop-only for now; the /search results page carries the mobile
  * experience).
  */
@@ -676,7 +677,7 @@ export function SiteHeader() {
     if (!searchOverlayOpen) {
       setSearchOverlayPrefill(
         pathname === "/search"
-          ? (new URLSearchParams(window.location.search).get("q") ?? "").trim()
+          ? (new URLSearchParams(window.location.search).get("q") ?? heldText()).trim()
           : "",
       );
     }
@@ -880,7 +881,7 @@ export function SiteHeader() {
             onClose={() => setSearchOverlayOpen(false)}
             onSubmit={(q) => {
               setSearchOverlayOpen(false);
-              router.push(`/search?q=${encodeURIComponent(q)}`);
+              router.push(startSearch(q));
             }}
           />
         )}
