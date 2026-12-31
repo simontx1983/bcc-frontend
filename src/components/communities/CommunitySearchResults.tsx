@@ -29,6 +29,7 @@ import { groupListHref, type GroupListPath } from "@/components/communities/grou
 import { HallsTabPanel, hallsFailureCopy } from "@/components/communities/HallsTabPanel";
 import { DirectoryThrottleNotice, isDirectoryThrottled } from "@/components/directory/DirectoryGrid";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { PagerNav } from "@/components/ui/PagerNav";
 import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
 import { useGroupsDiscoverySearch, useHallsSearch } from "@/hooks/useCommunitySearch";
 import type { GroupKind } from "@/lib/api/types";
@@ -53,13 +54,15 @@ export interface CommunitySearchResultsProps {
   empty: ReactNode;
   /** What the count counts; communities when absent. */
   counted?: CountedNoun | undefined;
+  /** For a search the URL doesn't hold: its pages turn here, not by link. */
+  onPageChange?: (page: number) => void;
 }
 
 export function CommunitySearchResults(props: CommunitySearchResultsProps) {
   return props.hallsListing ? <HallsSearch {...props} /> : <GroupsSearch {...props} />;
 }
 
-function GroupsSearch({ q, path, chain, mineOnly, page, kind, lede, empty, counted }: CommunitySearchResultsProps) {
+function GroupsSearch({ q, path, chain, mineOnly, page, kind, lede, empty, counted, onPageChange }: CommunitySearchResultsProps) {
   const query = useGroupsDiscoverySearch({
     q,
     ...(kind !== null ? { kind } : {}),
@@ -94,25 +97,37 @@ function GroupsSearch({ q, path, chain, mineOnly, page, kind, lede, empty, count
       </section>
       {pagination !== null && pagination.total_pages > 1 && (
         <section className="mx-auto max-w-[1440px] px-6 sm:px-8">
-          <PagerNavLinks
-            page={pagination.page}
-            totalPages={pagination.total_pages}
-            hrefFor={(target) => groupListHref(path, { chain, page: target, mine: mineOnly, q })}
-          />
+          {onPageChange !== undefined ? (
+            <PagerNav page={pagination.page} totalPages={pagination.total_pages} onPageChange={onPageChange} />
+          ) : (
+            <PagerNavLinks
+              page={pagination.page}
+              totalPages={pagination.total_pages}
+              hrefFor={(target) => groupListHref(path, { chain, page: target, mine: mineOnly, q })}
+            />
+          )}
         </section>
       )}
     </>
   );
 }
 
-function HallsSearch({ q, chain, page, lede }: CommunitySearchResultsProps) {
+function HallsSearch({ q, chain, page, lede, onPageChange }: CommunitySearchResultsProps) {
   const query = useHallsSearch({ q, ...(chain !== null ? { chain } : {}), page, page_size: PAGE_SIZE });
 
   if (query.data !== undefined) {
+    const { pagination } = query.data;
+    // HallsTabPanel's own pager is links: left out for a search they can't hold.
+    const result = onPageChange === undefined ? query.data : { ...query.data, pagination: { ...pagination, total_pages: 1 } };
     return (
       <>
-        <CommunitiesResultSummary lede={lede} total={query.data.pagination.total} q={q} />
-        <HallsTabPanel chain={chain} load={{ result: query.data, fetchError: null }} q={q} />
+        <CommunitiesResultSummary lede={lede} total={pagination.total} q={q} />
+        <HallsTabPanel chain={chain} load={{ result, fetchError: null }} q={q} />
+        {onPageChange !== undefined && pagination.total_pages > 1 && (
+          <section className="mx-auto max-w-[1440px] px-6 sm:px-8">
+            <PagerNav page={pagination.page} totalPages={pagination.total_pages} onPageChange={onPageChange} />
+          </section>
+        )}
       </>
     );
   }

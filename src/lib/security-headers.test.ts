@@ -141,6 +141,14 @@ describe("S5 security headers", () => {
     expect(override).toBeGreaterThan(everyRoute);
   });
 
+  it.each([
+    "/explore", "/explore/projects", "/explore/validator-communities", "/explore/creators",
+    "/communities", "/members", "/members/mentors",
+  ])("and gives it to %s, whose search an old link can fill with an address", (route) => {
+    const cfg = readFileSync(resolve(process.cwd(), "next.config.ts"), "utf-8");
+    expect(cfg.split(`{ source: "${route}", headers: buildCredentialLinkHeaders(env) }`)).toHaveLength(2);
+  });
+
   it("next.config.ts applies them to every route", () => {
     const cfg = readFileSync(resolve(process.cwd(), "next.config.ts"), "utf-8");
     expect(cfg).toMatch(/async headers\(\)/);

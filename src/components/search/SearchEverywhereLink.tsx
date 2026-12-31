@@ -4,7 +4,8 @@
  * so nobody is stranded on a page that was the wrong scope.
  *
  * Renders nothing for an empty query: without a search there is nothing
- * to hand over.
+ * to hand over. Nothing for one that holds a whole address either: the link
+ * would have it in its own address.
  *
  * `surface="paper"` is for the cardstock empty states (`bcc-paper`), which
  * stay light in both themes: there the link uses ink, as the rest of the
@@ -13,6 +14,8 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+
+import { holdsWholeAddress } from "@/lib/directory/whole-address";
 
 const SURFACE = {
   app: "text-bcc-text hover:text-bcc-accent-text",
@@ -27,7 +30,7 @@ export function SearchEverywhereLink({
   surface?: "app" | "paper";
 }) {
   const q = query.trim();
-  if (q === "") return null;
+  if (q === "" || holdsWholeAddress(q)) return null;
   return (
     <Link
       href={`/search?q=${encodeURIComponent(q)}` as Route}

@@ -5,15 +5,15 @@
  * moved them here (2026-12-18).
  *
  * Explore's header and tabs over the same filters and results as
- * /communities (CommunityFilters, GroupListResults): a name search and the
+ * /communities (GroupListSearch, GroupListResults): a name search and the
  * chain, the list's description and count, the community cards, the pager.
  * No membership scope: that is Communities'.
  *
  * Server component. The URL is the source of truth for the chain, the name
  * search and the page (group-list-url.ts, under each list's own keys), so
  * Back/Forward and a shared link "just work". A name search is read in the
- * browser (CommunitySearchResults); the header, tabs and filters stay
- * server-rendered either way.
+ * browser (GroupListSearch); the header and tabs stay server-rendered
+ * either way.
  *
  * A page past the end is a 404, as on /explore/validators: an empty list
  * there would say there are none, when there are, on an earlier page.
@@ -28,7 +28,6 @@ import type { ReactElement } from "react";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { chainOptions, communityChainLabel } from "@/lib/communities/chain-catalog";
-import { CommunityFilters } from "@/components/communities/CommunityFilters";
 import { EXPLORE_GROUP_LISTS, type ExploreGroupList, type ExploreGroupListKey } from "@/components/communities/explore-group-lists";
 import {
   groupListKeys,
@@ -40,9 +39,11 @@ import {
 import {
   GroupListEmptyState,
   GroupListResults,
+  isHallListing,
   listedNothing,
   loadGroupList,
 } from "@/components/communities/GroupListResults";
+import { GroupListSearch } from "@/components/communities/GroupListSearch";
 import { loadHallChains } from "@/components/communities/HallsTabPanel";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
@@ -82,7 +83,9 @@ export async function exploreGroupListPage({
   if (page > 1 && listedNothing(load)) notFound();
 
   const lede = (
-    <p className="max-w-2xl font-serif text-bcc-text-secondary">
+    // The key: the same element goes to the server's list and to the
+    // browser's search, and React asks for one where it arrives a second time.
+    <p key="lede" className="max-w-2xl font-serif text-bcc-text-secondary">
       {spec.lede}
       {spec.note !== undefined && ` ${spec.note}`}
     </p>
@@ -101,37 +104,42 @@ export async function exploreGroupListPage({
 
       <SectionTabs label="Explore sections" tabs={EXPLORE_TABS} current={spec.tab} phoneMenu />
 
-      <section key="community-filters" className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-        <CommunityFilters path={spec.path} chain={chain} q={q}
-          {...(hallChains.length > 0 ? { chains: chainOptions(hallChains) } : {})} />
-      </section>
-
-      <GroupListResults
+      <GroupListSearch
         path={spec.path}
         kind={spec.kind}
+        hallsListing={isHallListing(spec.kind, false)}
         mineOnly={false}
         chain={chain}
         q={q}
         page={page}
-        load={load}
         lede={lede}
-        empty={<ExploreGroupEmptyState spec={spec} chain={chain} q={q} />}
+        empty={
+          <GroupListEmptyState
+            label="NO MATCHES"
+            title={spec.empty?.searchTitle ?? "No communities match your search."}
+            body="Try a different name or clear the filters."
+          />
+        }
         counted={spec.counted}
-      />
+        {...(hallChains.length > 0 ? { chains: chainOptions(hallChains) } : {})}
+      >
+        {q === "" && (
+          <GroupListResults
+            path={spec.path}
+            mineOnly={false}
+            chain={chain}
+            load={load}
+            lede={lede}
+            empty={<ExploreGroupEmptyState spec={spec} chain={chain} />}
+            counted={spec.counted}
+          />
+        )}
+      </GroupListSearch>
     </div>
   );
 }
 
-function ExploreGroupEmptyState({ spec, chain, q }: { spec: ExploreGroupList; chain: string | null; q: string }) {
-  if (q !== "") {
-    return (
-      <GroupListEmptyState
-        label="NO MATCHES"
-        title={spec.empty?.searchTitle ?? "No communities match your search."}
-        body="Try a different name or clear the filters."
-      />
-    );
-  }
+function ExploreGroupEmptyState({ spec, chain }: { spec: ExploreGroupList; chain: string | null }) {
   // A Hall list draws its own empty state (HallsTabPanel); this is never shown for one.
   const copy = spec.empty;
   if (copy === undefined) return null;

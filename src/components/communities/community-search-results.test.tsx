@@ -129,6 +129,25 @@ afterEach(() => {
   cleanup();
 });
 
+describe.each([
+  { name: "groups", hallsListing: false, path: "/communities" },
+  { name: "Halls", hallsListing: true, path: "/explore" },
+] as const)("a search of $name that the URL doesn't hold", ({ hallsListing, path }) => {
+  it("turns its pages without a link", async () => {
+    const onPageChange = vi.fn();
+    const three = groupsPage(["Forge Guild"], 1, 3, 60);
+    api.groups.mockResolvedValue(three);
+    api.halls.mockResolvedValue({ ...hallsPage(["Forge Hall"]), pagination: three.pagination });
+    show({ hallsListing, path, onPageChange });
+    await advance(250);
+    const pager = screen.getByRole("navigation", { name: "Pagination" });
+    expect(pager).toHaveTextContent("PAGE 1 / 3");
+    expect(within(pager).queryByRole("link")).toBeNull();
+    fireEvent.click(within(pager).getByRole("button", { name: /NEXT/ }));
+    expect(onPageChange).toHaveBeenCalledWith(2);
+  });
+});
+
 describe("a group search", () => {
   it("sends the page's filters with the query, from the browser", async () => {
     api.groups.mockResolvedValue(groupsPage(["Forge Guild"]));

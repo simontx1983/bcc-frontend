@@ -91,8 +91,8 @@ describe("SearchEverywhereLink", () => {
     expect(screen.getByRole("link")).toHaveAttribute("href", "/search?q=a%26b%20c");
   });
 
-  it("renders nothing without a search", () => {
-    const { container } = render(<SearchEverywhereLink query="   " />);
+  it.each(["   ", `0x${"ab".repeat(20)}`])("renders nothing without a search, or for a whole address: %s", (query) => {
+    const { container } = render(<SearchEverywhereLink query={query} />);
     expect(container).toBeEmptyDOMElement();
   });
 

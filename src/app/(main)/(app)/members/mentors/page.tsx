@@ -22,7 +22,7 @@
  */
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { useEffect, useMemo, useState, Suspense } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
@@ -35,6 +35,7 @@ import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
 import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
+import { useHeldSearch } from "@/hooks/useHeldSearch";
 import { useMembers } from "@/hooks/useMembers";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { humanizeCode } from "@/lib/api/errors";
@@ -46,22 +47,12 @@ const PER_PAGE = 24;
 const SEARCH_DEBOUNCE_MS = 300;
 
 /** `/members/mentors?page=N&q=…`: the query lives in the URL so Back and sharing work. */
-function mentorsHref(page: number, q: string): string {
+function mentorsHref({ page, q }: { page: number; q: string }): string {
   const params = new URLSearchParams();
   if (page > 1) params.set("page", String(page));
   if (q !== "") params.set("q", q);
   const qs = params.toString();
   return qs === "" ? "/members/mentors" : `/members/mentors?${qs}`;
-}
-
-/**
- * Next keeps `useSearchParams` in step with `history.replaceState`, as on
- * the validator directory. Going through the router instead asked the
- * server for this page on every search term and page step, though the
- * page renders in the browser and reads its rows itself.
- */
-function replaceUrl(href: string): void {
-  window.history.replaceState(null, "", href);
 }
 
 function MentorsPageContent() {
@@ -75,31 +66,29 @@ function MentorsPageContent() {
 
   // Scoped search (Structure A §9): the SERVER searches mentors (q with
   // mentors=1, capped at 64 like /members). Local state keeps the field
-  // responsive; the URL follows after a short debounce.
-  const urlQ = useMemo(() => searchParams.get("q") ?? "", [searchParams]);
-  const [localQ, setLocalQ] = useState(urlQ);
-  // The q the URL holds now. It follows the URL itself (Back / Forward, a
-  // link), not only our own writes: otherwise a q that ARRIVED from the URL
-  // looked like typing, and the debounce rewrote the URL 300 ms later with
-  // page 1, dropping ?page= and overwriting that history entry.
-  const lastUrlQRef = useRef<string>(urlQ);
+  // responsive; the URL follows after a short debounce, without a search
+  // that holds a whole address (useHeldSearch).
+  const fromUrl = useMemo(() => ({ page: urlPage, q: searchParams.get("q") ?? "" }), [searchParams, urlPage]);
+  const { applied: { q }, write, lastQ } = useHeldSearch(fromUrl, mentorsHref);
+  const [localQ, setLocalQ] = useState(q);
+  // `lastQ` follows the applied search itself (Back / Forward, a link), not
+  // only our own writes: otherwise a q that ARRIVED from the URL looked like
+  // typing, and the debounce rewrote the URL 300 ms later with page 1,
+  // dropping ?page= and overwriting that history entry.
   useEffect(() => {
-    lastUrlQRef.current = urlQ;
-    setLocalQ(urlQ);
-  }, [urlQ]);
+    lastQ.current = q;
+    setLocalQ(q);
+  }, [q, lastQ]);
   useEffect(() => {
-    if (localQ === lastUrlQRef.current) return;
-    const t = window.setTimeout(() => {
-      lastUrlQRef.current = localQ;
-      replaceUrl(mentorsHref(1, localQ));
-    }, SEARCH_DEBOUNCE_MS);
+    if (localQ === lastQ.current) return;
+    const t = window.setTimeout(() => write({ page: 1, q: localQ }), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [localQ]);
+  }, [localQ, write, lastQ]);
 
   const query = useMembers({
     page: urlPage,
     perPage: PER_PAGE,
-    q: urlQ,
+    q,
     mentors: true,
   });
 
@@ -120,7 +109,7 @@ function MentorsPageContent() {
 
   const goToPage = (next: number) => {
     pageTurned();
-    replaceUrl(mentorsHref(next, urlQ));
+    write({ page: next, q });
   };
 
   // §21.4 — mentor semantics gate on the per-row field, never on the
@@ -218,7 +207,7 @@ function MentorsPageContent() {
           )}
 
           {query.isSuccess && mentorCards.length === 0 &&
-            (urlQ !== "" ? <MentorsNoMatch query={urlQ} /> : <MentorsEmpty />)}
+            (q !== "" ? <MentorsNoMatch query={fromUrl.q} /> : <MentorsEmpty />)}
 
           {query.isSuccess && mentorCards.length > 0 && (
             <>
