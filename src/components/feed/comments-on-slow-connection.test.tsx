@@ -26,10 +26,11 @@ vi.mock("next-auth/react", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/" }));
 
-const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), del: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), end: vi.fn(), del: vi.fn(), upload: vi.fn() }));
 vi.mock("@/lib/api/comment-endpoints", () => ({
   listComments: (...a: unknown[]) => api.list(...a),
   createComment: (...a: unknown[]) => api.create(...a),
+  endCommentSend: (...a: unknown[]) => api.end(...a),
   deleteComment: (...a: unknown[]) => api.del(...a),
   setCommentStoke: vi.fn(),
   removeCommentStoke: vi.fn(),
@@ -49,7 +50,7 @@ vi.mock("@/components/feed/CommentGifPicker", () => ({
     </>
   ),
 }));
-vi.mock("@/lib/api/blog-endpoints", () => ({ uploadBlogCoverImage: vi.fn() }));
+vi.mock("@/lib/api/blog-endpoints", () => ({ uploadBlogCoverImage: api.upload }));
 vi.mock("@/lib/analytics/posthog", () => ({ captureAnalyticsEvent: vi.fn() }));
 
 const { CommentDrawer } = await import("@/components/feed/CommentDrawer");
@@ -556,6 +557,8 @@ describe("a send without an answer", () => {
     expect(screen.queryByText(FAILED)).toBeNull();
     expect(notice()).toBeNull();
     expect(api.create).toHaveBeenCalledTimes(1);
+    // The same words written once more are a new comment.
+    expect(api.end.mock.calls).toEqual([[api.create.mock.calls[0]![0]]]);
   });
 
   it("after leaving: nothing is said when it arrived", async () => {
@@ -597,6 +600,49 @@ describe("a send without an answer", () => {
     expect(notice()).toBeNull();
   });
 
+  it("found on coming back, with its GIF and as a reply: that very send has ended", async () => {
+    const app = open("feed_1");
+    await screen.findByText("first words");
+    fireEvent.click(screen.getByRole("button", { name: "Reply to ANVIL" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attach GIF" }));
+    fireEvent.click(screen.getByRole("button", { name: "pick test gif" }));
+    type("mine");
+    const answer = held<never>();
+    api.create.mockImplementationOnce((req: Sent) => { store(req); return answer.promise; });
+    send();
+    await waitFor(() => expect(stored[0]!.body).toBe("mine"));
+    app.go();
+    api.list.mockRejectedValueOnce(lost());
+    await act(async () => answer.refuse(lost()));
+    await settle();
+    expect(api.end).not.toHaveBeenCalled();
+    app.go("feed_1");
+    await settle();
+    expect(box()).toHaveValue("");
+    expect(api.create.mock.calls[0]![0]).toMatchObject({ gif_url: GIF.url, parent_id: "comment_1" });
+    expect(api.end.mock.calls).toEqual([[api.create.mock.calls[0]![0]]]);
+  });
+
+  it("sent again with its photo: the same upload, not a second one", async () => {
+    api.upload.mockResolvedValue({ attachment_id: 5, url: "https://cdn.example/p.png", width: 10, height: 10 });
+    const app = open("feed_1");
+    await screen.findByText("first words");
+    fireEvent.focus(box());
+    const photo = new File(["x"], "p.png", { type: "image/png" });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [photo] } });
+    await screen.findByRole("button", { name: "Remove attachment" });
+    await failAfterLeaving(app, "mine", lost());
+    app.go("feed_1");
+    await waitFor(() => expect(box()).toHaveValue("mine"));
+    send();
+    await waitFor(() => expect(api.create).toHaveBeenCalledTimes(2));
+    await settle();
+    const [first, second] = api.create.mock.calls.map(([request]) => request as { attachment_id?: number });
+    expect(first).toMatchObject({ body: "mine", attachment_id: 5 });
+    expect(second).toEqual(first);
+    expect(api.upload).toHaveBeenCalledTimes(1);
+  });
+
   it("the same, and it didn't arrive: the text is back", async () => {
     const app = open("feed_1");
     await screen.findByText("first words");
@@ -604,6 +650,7 @@ describe("a send without an answer", () => {
     await failAfterLeaving(app, "mine", lost());
     app.go("feed_1");
     await waitFor(() => expect(box()).toHaveValue("mine"));
+    expect(api.end).not.toHaveBeenCalled();
   });
 
   it("sending it again asks the list first, so it isn't there twice", async () => {
