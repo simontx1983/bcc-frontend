@@ -71,7 +71,7 @@ const SAFETY_POINTS: ReadonlyArray<string> = [
   "Claiming publicly links your Blue Collar Crypto account to your validator.",
 ];
 
-const CLAIM_STEPS: ReadonlyArray<{ title: string; body: string }> = [
+const CLAIM_STEPS: ReadonlyArray<{ title: string; body: React.ReactNode }> = [
   { title: "Find your page", body: "Search by your validator's name and open its page." },
   {
     title: "Create your own member account",
@@ -79,7 +79,15 @@ const CLAIM_STEPS: ReadonlyArray<{ title: string; body: string }> = [
   },
   {
     title: "Connect your wallet",
-    body: "Use the account behind your validator: the operator key on Cosmos chains, the stash account on Polkadot. Many operators keep this key offline, so take the time you need.",
+    body: (
+      <>
+        Use the account behind your validator: the operator key on Cosmos
+        chains, the stash account on Polkadot, the withdraw authority of your
+        vote account on Solana. Many operators keep this key offline, so take
+        the time you need. If you&rsquo;d rather not use it,{" "}
+        <a href="#by-hand" className={TEXT_LINK_CLASS}>our team can link the page by hand</a>.
+      </>
+    ),
   },
   { title: "Sign the message", body: "We match the signature against your on-chain address. If they match, your account runs the page." },
 ];

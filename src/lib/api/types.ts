@@ -6951,6 +6951,15 @@ export interface LinkedWallet {
   is_primary: boolean;
   verified: boolean;
   created_at: string | null;
+  /**
+   * v1.NEXT (bcc-trust, "the member's wallet list names the pages that end
+   * with a wallet"): the validator pages the member would no longer own
+   * without this wallet. `team_ends`: the page has team members or open
+   * invitations, which end with it. `[]` for nearly every wallet. `null`, or
+   * absent on an older backend, means NOT KNOWN, never "no page ends". Shown
+   * by `unlinkQuestion` (components/settings/unlink-question).
+   */
+  ends_pages?: { name: string; team_ends: boolean }[] | null;
 }
 
 export interface MyWalletsResponse {
