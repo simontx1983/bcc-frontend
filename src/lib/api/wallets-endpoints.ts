@@ -23,10 +23,11 @@ export function getMyWallets(signal?: AbortSignal): Promise<MyWalletsResponse> {
 
 /**
  * DELETE /wallets/:id. Idempotent — `removed=false` when the id is
- * unknown or already deleted.
+ * unknown or already deleted. Sent only as the member this tab shows.
  */
 export function unlinkWallet(walletId: number): Promise<UnlinkWalletResponse> {
   return bccFetchAsClient<UnlinkWalletResponse>(`wallets/${walletId}`, {
     method: "DELETE",
+    onlyAsShownMember: true,
   });
 }

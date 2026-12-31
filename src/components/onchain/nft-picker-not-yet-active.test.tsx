@@ -54,6 +54,9 @@ vi.mock("@/hooks/useNftSelections", () => ({
   useDeleteNftSelection: () => ({ mutateAsync: deleteMutateAsync, isPending: false }),
 }));
 
+// The chain names have their own cases (nft-window-keeps-its-list.test.tsx).
+vi.mock("@/hooks/useChains", () => ({ useChains: () => ({ data: undefined }) }));
+
 vi.mock("@/lib/api/nft-selections-endpoints", () => ({
   getNftPicker: vi.fn(),
 }));

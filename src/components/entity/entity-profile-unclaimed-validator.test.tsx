@@ -32,13 +32,7 @@ vi.mock("@/components/claim/ClaimCallout", () => ({
     return <div data-testid="claim" />;
   },
 }));
-const operatorProps = vi.hoisted(() => [] as Record<string, unknown>[]);
-vi.mock("@/components/entity/OperatorDescription", () => ({
-  OperatorDescription: (p: Record<string, unknown>) => {
-    operatorProps.push(p);
-    return <div data-testid="operator-description" />;
-  },
-}));
+vi.mock("@/hooks/useOperatesPage", () => ({ useOperatesPage: () => false }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
 vi.mock("@/components/entity/panels/DelegatorGroupPanel", () => ({
   DelegatorGroupPanel: stub("delegators"),
@@ -52,8 +46,11 @@ vi.mock("@/components/announcements/AnnouncementsPanel", () => ({
   AnnouncementsPanel: stub("apanel"),
 }));
 vi.mock("@/components/entity/EntityTabs", () => ({
-  EntityTabs: ({ backingPanel }: { backingPanel?: React.ReactNode }) => (
-    <div data-testid="tabs">{backingPanel}</div>
+  EntityTabs: (p: { backingPanel?: React.ReactNode; aboutPanel?: React.ReactNode; aboutOpens?: boolean }) => (
+    <div data-testid="tabs" data-about-opens={String(p.aboutOpens === true)}>
+      {p.aboutPanel}
+      {p.backingPanel}
+    </div>
   ),
 }));
 vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({
@@ -445,12 +442,31 @@ describe("EntityProfile validator summary", () => {
 });
 
 describe("EntityProfile operator description", () => {
-  it("sits above the tabs and is given the card and whether the viewer is signed in", () => {
-    operatorProps.length = 0;
-    const claimed = card({ is_claimed: true });
-    renderProfile(claimed);
-    const block = screen.getByTestId("operator-description");
-    expect(block.compareDocumentPosition(screen.getByTestId("tabs")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(operatorProps.at(-1)).toEqual({ card: claimed, viewerAuthed: expect.any(Boolean) });
+  const withText = (overrides: Record<string, unknown>) =>
+    card({
+      bio: "Stored page text.",
+      operator_profile: {
+        brand_name: "",
+        bio: "Our own words.",
+        website_url: "",
+        socials: { x: "", discord: "", telegram: "" },
+        logo_url: null,
+      },
+      ...overrides,
+    });
+
+  it("stands once, in the About tab, which opens; the side block called About stands back", () => {
+    renderProfile(withText({ is_claimed: true }));
+    expect(screen.getAllByText("Our own words.")).toHaveLength(1);
+    expect(screen.getByTestId("tabs")).toHaveTextContent("Our own words.");
+    expect(screen.getByTestId("tabs")).toHaveAttribute("data-about-opens", "true");
+    expect(screen.queryByText("Stored page text.")).toBeNull();
+  });
+
+  it("is not on a page nobody has claimed, which keeps its side block", () => {
+    renderProfile(withText({ is_claimed: false }));
+    expect(screen.queryByText("Our own words.")).toBeNull();
+    expect(screen.getByTestId("tabs")).toHaveAttribute("data-about-opens", "false");
+    expect(screen.getByRole("region", { name: "About" })).toHaveTextContent("Stored page text.");
   });
 });
