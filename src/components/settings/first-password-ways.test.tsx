@@ -15,10 +15,10 @@ const server = vi.hoisted(() => ({
   resetMailReaches: false,
   wallet: false,
 }));
-const requestRecoveryEmail = vi.hoisted(() => vi.fn(async (_body: unknown) => ({ ok: true, email_masked: "o***@example.test" })));
-const linkWallet = vi.hoisted(() => vi.fn(async (_body: unknown) => ({ chain_slug: "ethereum", chain_name: "Ethereum" })));
-const requestPasswordReset = vi.hoisted(() => vi.fn(async (_email: string) => {}));
-const resendVerification = vi.hoisted(() => vi.fn(async (_email: string) => {}));
+const requestRecoveryEmail = vi.hoisted(() => vi.fn<(body: unknown) => Promise<object>>(async () => ({ ok: true, email_masked: "o***@example.test" })));
+const linkWallet = vi.hoisted(() => vi.fn<(body: unknown) => Promise<object>>(async () => ({ chain_slug: "ethereum", chain_name: "Ethereum" })));
+const requestPasswordReset = vi.hoisted(() => vi.fn<(email: string) => Promise<void>>(async () => {}));
+const resendVerification = vi.hoisted(() => vi.fn<(email: string) => Promise<void>>(async () => {}));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
