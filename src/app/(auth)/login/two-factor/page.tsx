@@ -11,9 +11,12 @@
  *   1. User enters the 6-digit OTP sent to their email.
  *   2. POST /auth/2fa/verify (challenge_token + code) → JWT.
  *   3. signIn("bcc-verified", JWT fields) → NextAuth session.
- *   4. router.replace(callbackUrl ?? "/"). Returning users only reach this
- *      page, so the default is the Floor; new signups route to /onboarding
- *      via their own flows (verify-email / complete-profile / wallet).
+ *   4. router.replace(callbackUrl, else the page this account signed up
+ *      from, else "/"). Returning users only reach this page, so the default
+ *      is the Floor; new signups route to /onboarding via their own flows
+ *      (verify-email / complete-profile / wallet). A page kept from the
+ *      sign-up is there only when the emailed link didn't sign them in
+ *      (lib/onboarding/return-to).
  *
  * Resend: 60-second cooldown. Calls /auth/2fa/resend with the
  * challenge token to send a fresh OTP without restarting login.
@@ -37,6 +40,7 @@ import {
   readChallengeToken,
   stashChallengeToken,
 } from "@/lib/auth/two-factor-challenge";
+import { readEmailLinkReturnTo } from "@/lib/onboarding/return-to";
 
 const ERROR_COPY: Record<string, string> = {
   // `..._code`: the sign-in is still open, but the code is wrong or its five
@@ -92,7 +96,7 @@ function TwoFactorContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function targetAfterLogin(): Route {
+  function targetAfterLogin(signedUpFrom: Route | null): Route {
     // Returning sign-in lands on the Floor, not /onboarding — the 2FA page
     // is only reached by EXISTING users (email/password login always routes
     // through here). New signups reach the wizard via their own explicit
@@ -100,8 +104,8 @@ function TwoFactorContent() {
     // this default. Defaulting here to /onboarding made the onboarding
     // page's "already onboarded? → /" server gate flash the wizard for a
     // beat before bouncing returning users home. A same-origin callbackUrl
-    // still wins when present.
-    return safeCallback ?? "/";
+    // always wins when present.
+    return safeCallback ?? signedUpFrom ?? "/";
   }
 
   // ── Resend cooldown tick ───────────────────────────────────────
@@ -120,6 +124,8 @@ function TwoFactorContent() {
     try {
       const tokenResp = await verify2fa(ct, code);
       setSigningIn(true);
+      // Read before signing in, which clears it; waited for only afterwards.
+      const signedUpFrom = readEmailLinkReturnTo(tokenResp.handle);
       const result = await signIn("bcc-verified", {
         user_id:          String(tokenResp.user_id),
         handle:           tokenResp.handle,
@@ -132,7 +138,7 @@ function TwoFactorContent() {
       });
       if (result?.ok) {
         clearChallengeToken();
-        router.replace(targetAfterLogin());
+        router.replace(targetAfterLogin(await signedUpFrom));
         return;
       }
       setSigningIn(false);

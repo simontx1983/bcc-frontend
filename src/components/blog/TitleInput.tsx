@@ -10,6 +10,7 @@
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { BLOG_TITLE_MAX_LENGTH } from "@/lib/api/types";
+import { enterSendsNothing } from "@/lib/dom/enter-sends-nothing";
 
 export interface TitleInputProps {
   value: string;
@@ -30,6 +31,7 @@ export function TitleInput({ value, onChange, disabled = false }: TitleInputProp
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={enterSendsNothing}
         placeholder="What's it about?"
         maxLength={BLOG_TITLE_MAX_LENGTH + 20}
         disabled={disabled}
