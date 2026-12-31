@@ -68,7 +68,7 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
   const addressRef = useRef("");
   const writtenHrefRef = useRef<string | null>(null);
 
-  /** What the list shows. A text in the URL is newer than a held one. */
+  /** What the list shows. A text in the URL wins: it is newer than a held one. */
   const applied = useMemo<Filters>(
     () => (filtersFromUrl.q === "" && heldQ !== "" ? { ...filtersFromUrl, q: heldQ } : filtersFromUrl),
     [filtersFromUrl, heldQ],
@@ -106,8 +106,8 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
       apply(filtersFromUrl);
       return;
     }
-    const byUs = `${window.location.pathname}${window.location.search}` === writtenHrefRef.current;
-    if (!byUs || filtersFromUrl.q === lastAppliedQRef.current) setHeldQ("");
+    // A link to another list, not one of our own changes: nothing is held.
+    if (`${window.location.pathname}${window.location.search}` !== writtenHrefRef.current) setHeldQ("");
   }, [filtersFromUrl, apply]);
 
   useEffect(() => {
