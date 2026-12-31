@@ -91,7 +91,7 @@ describe("useDeletePostMutation", () => {
     const { result } = renderHook(() => useDeletePostMutation(), { wrapper });
 
     await act(async () => {
-      await result.current.mutateAsync("f1");
+      await result.current.mutateAsync({ feedId: "f1" });
     });
 
     expect(idsAt(qc, MAIN_KEY)).toEqual(["f2"]);

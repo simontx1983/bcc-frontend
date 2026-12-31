@@ -295,8 +295,17 @@ export interface CardPermissionEntry {
   reason_code: string | null;
 }
 
+/**
+ * `can_review` can also be refused with `review_disputed` (the viewer's own
+ * review there is disputed) or `review_wait` (they deleted a disputed one).
+ * Only these two carry `next_action_at`: ISO 8601 UTC for the wait, else null.
+ */
+export interface ReviewPermissionEntry extends CardPermissionEntry {
+  next_action_at?: string | null;
+}
+
 export interface CardPermissions {
-  can_review: CardPermissionEntry;
+  can_review: ReviewPermissionEntry;
   can_watch: CardPermissionEntry;
   /** §V1.5 — endorse this entity (page-cards only; member cards always denied). */
   can_endorse: CardPermissionEntry;
@@ -875,6 +884,12 @@ export interface Card {
    * retired.
    */
   viewer_has_reviewed: boolean;
+  /**
+   * The viewer's own review here is disputed: deleting it ends the dispute.
+   * On the card of one page or member only, never in a list. Absent means it
+   * isn't known (an older server, or a failed read), not "no".
+   */
+  viewer_review_disputed?: boolean;
   /**
    * v1.49 — member cards only (absent on other kinds): the member's
    * self-page id, i.e. the page their reviews live on. This is the
@@ -1606,6 +1621,8 @@ export interface FeedItem {
    */
   comment_count?: number;
   permissions: Record<string, FeedItemPermission>;
+  /** On the viewer's own review only; as on `Card`. */
+  viewer_review_disputed?: boolean;
   links: {
     self: string;
     author: string;

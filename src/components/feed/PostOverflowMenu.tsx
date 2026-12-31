@@ -35,6 +35,7 @@ import { useDeletePostMutation } from "@/hooks/useDeletePost";
 import { useMenuButton } from "@/hooks/useMenuButton";
 import { humanizeCode, retryAfterSeconds } from "@/lib/api/errors";
 import type { FeedItem } from "@/lib/api/types";
+import { deletingEndsDispute, DISPUTED_REVIEW_COPY } from "@/lib/copy/disputed-review";
 import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
 import { formatWaitDuration } from "@/lib/format";
 
@@ -69,6 +70,14 @@ export function PostOverflowMenu({
   const canReport = item !== undefined && canReportFeedItem(item);
   const canDelete = item !== undefined && item.permissions["can_delete"]?.allowed === true;
   const deleteMutation = useDeletePostMutation();
+  // The writer's own disputed review: the item says so, or the server's
+  // refusal did.
+  const [refusedAsDisputed, setRefusedAsDisputed] = useState(false);
+  const disputed = item?.viewer_review_disputed === true || refusedAsDisputed;
+  // That refusal brings the warning. Once the warning stood there, it is a
+  // failure like any other.
+  const onlyWarns = deleteMutation.variables?.endDispute !== true && deletingEndsDispute(deleteMutation.error);
+  const deleteFailure = onlyWarns ? null : deleteMutation.error;
   // Items in DOM order: Copy link, then Report and Delete when shown.
   const reportIndex = 1;
   const deleteIndex = canReport ? 2 : 1;
@@ -165,14 +174,18 @@ export function PostOverflowMenu({
         <ConfirmDialog
           title="Delete this post?"
           body="It will be removed everywhere it appears."
+          warning={disputed ? DISPUTED_REVIEW_COPY.beforeDeleting : undefined}
           confirmLabel="DELETE"
           cancelLabel="CANCEL"
           retryLabel="TRY AGAIN"
-          errorMessage={deleteMutation.error ? humanizeDeletePostError(deleteMutation.error) : null}
+          errorMessage={deleteFailure !== null ? humanizeDeletePostError(deleteFailure) : null}
           pending={deleteMutation.isPending}
           onConfirm={() => {
             deleteMutation.reset();
-            deleteMutation.mutate(item.id, {
+            deleteMutation.mutate({ feedId: item.id, endDispute: disputed }, {
+              onError: (err) => {
+                if (deletingEndsDispute(err)) setRefusedAsDisputed(true);
+              },
               onSuccess: () => {
                 setConfirmingDelete(false);
                 if (onDeleted !== undefined) onDeleted();

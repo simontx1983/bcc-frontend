@@ -396,6 +396,7 @@ export function EntityProfile({
                         canReview={isAllowed(card.permissions, "can_review")}
                         unlockHint={unlockHint(card.permissions, "can_review")}
                         hasReviewed={card.viewer_has_reviewed}
+                        card={card}
                         viewerAuthed={viewerAuthed}
                       />
                     </div>

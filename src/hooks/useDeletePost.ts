@@ -20,13 +20,20 @@ import { removeFeedItem } from "@/hooks/useFeedCache";
 import { USER_BLOG_QUERY_KEY_ROOT } from "@/hooks/useUserBlog";
 import type { BccApiError } from "@/lib/api/types";
 
+export interface DeletePostArgs {
+  feedId: string;
+  /** The viewer's own disputed review, and they read what deleting it does. */
+  endDispute?: boolean;
+}
+
 export function useDeletePostMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<{ ok: true; feed_id: string }, BccApiError, string>({
-    mutationFn: (feedId) => deleteFeedItem(feedId),
+  return useMutation<{ ok: true; feed_id: string }, BccApiError, DeletePostArgs>({
+    mutationFn: ({ feedId, endDispute }) =>
+      endDispute === true ? deleteFeedItem(feedId, { endDispute }) : deleteFeedItem(feedId),
 
-    onSuccess: (_result, feedId) => {
+    onSuccess: (_result, { feedId }) => {
       removeFeedItem(queryClient, feedId);
       void queryClient.invalidateQueries({ queryKey: USER_BLOG_QUERY_KEY_ROOT });
     },
