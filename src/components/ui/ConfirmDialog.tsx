@@ -41,8 +41,8 @@ import { ACCOUNT_SUSPENDED_COPY } from "@/lib/api/errors";
 
 export interface ConfirmDialogProps {
   title: string;
-  /** Plain sentence explaining what happens. No markup. */
-  body: string;
+  /** What happens, in plain sentences. No markup. A list is one paragraph each. */
+  body: string | readonly string[];
   confirmLabel: string;
   cancelLabel: string;
   /**
@@ -115,8 +115,13 @@ export function ConfirmDialog({
       {/* The Dialog's 44px close target sits in the panel's top-right corner
           (right-3 top-3) and the title is an aria-label only, so
           this body is the first line on screen. At phone width (p-6) the
-          right padding keeps the text clear of the whole target. */}
-      <p className="pr-10 font-serif text-base text-bcc-text">{body}</p>
+          right padding keeps the text clear of the whole target; a later
+          paragraph starts below it. */}
+      {(typeof body === "string" ? [body] : body).map((paragraph, i) => (
+        <p key={i} className={`${i === 0 ? "pr-10 " : ""}break-words font-serif text-base text-bcc-text`}>
+          {paragraph}
+        </p>
+      ))}
 
       {failed && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
