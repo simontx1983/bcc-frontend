@@ -4,7 +4,10 @@
  * It takes plain values and decides nothing; the caller picks the words
  * (`ValidatorIntroduction` does it for validators).
  *
- * A server component without hooks, so the text is in the page's HTML.
+ * A server component without hooks, so the text is in the page's HTML. The
+ * text and who wrote it always show; the questions and links wait behind
+ * "Read more" (`ReadMore`), in the HTML too. What everybody should see
+ * without opening anything belongs in the text.
  *
  * It spans both columns of the page on a computer, above them; the box is
  * full width and the lines inside it are capped, so they stay readable.
@@ -14,6 +17,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
 
+import { ReadMore } from "@/components/common/ReadMore";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 
 export interface IntroductionLink {
@@ -52,21 +56,25 @@ export function PageIntroduction({ id, heading, paragraphs, questions, links, by
         ))}
       </div>
 
-      {questions.map((item) => (
-        <div key={item.question} className="mt-6 max-w-3xl">
-          <h3 className="bcc-stencil text-lg text-bcc-text">{item.question}</h3>
-          <p className="mt-2 font-serif text-base leading-relaxed text-bcc-text">{item.answer}</p>
-        </div>
-      ))}
-
-      {links.length > 0 && (
-        <ul className="mt-6 border-t border-dashed border-bcc-border pt-2 font-serif text-base text-bcc-text-secondary">
-          {links.map((row) => (
-            <li key={row.links.map((link) => link.href).join(" ")} className="py-2.5 leading-6">
-              <LinkRow row={row} />
-            </li>
+      {(questions.length > 0 || links.length > 0) && (
+        <ReadMore>
+          {questions.map((item) => (
+            <div key={item.question} className="mt-6 max-w-3xl">
+              <h3 className="bcc-stencil text-lg text-bcc-text">{item.question}</h3>
+              <p className="mt-2 font-serif text-base leading-relaxed text-bcc-text">{item.answer}</p>
+            </div>
           ))}
-        </ul>
+
+          {links.length > 0 && (
+            <ul className="mt-6 border-t border-dashed border-bcc-border pt-2 font-serif text-base text-bcc-text-secondary">
+              {links.map((row) => (
+                <li key={row.links.map((link) => link.href).join(" ")} className="py-2.5 leading-6">
+                  <LinkRow row={row} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </ReadMore>
       )}
 
       <p className="mt-4 max-w-3xl font-serif text-sm italic leading-relaxed text-bcc-text-secondary">{byline}</p>
