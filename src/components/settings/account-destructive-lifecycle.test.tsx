@@ -83,12 +83,12 @@ const WALLETS = {
     {
       id: 11, chain_slug: "base", chain_name: "Base",
       wallet_address: "0x1234567890abcdef1234567890abcdef12345678",
-      verified: true, is_primary: true, created_at: "2026-08-01 10:00:00", explorer_url: "",
+      verified: true, is_primary: true, created_at: "2026-08-01 10:00:00", explorer_url: "", ends_pages: [],
     },
     {
       id: 22, chain_slug: "ethereum", chain_name: "Ethereum",
       wallet_address: "0xfedcba0987654321fedcba0987654321fedcba09",
-      verified: true, is_primary: false, created_at: "2026-08-02 10:00:00", explorer_url: "",
+      verified: true, is_primary: false, created_at: "2026-08-02 10:00:00", explorer_url: "", ends_pages: [],
     },
   ],
   recovery: { has_recovery_email: true, verified_wallet_count: 2 },
@@ -131,7 +131,8 @@ const dialog = () => screen.getByRole("dialog");
 async function openUnlink(index: number) {
   await screen.findByRole("button", { name: "Copy Base wallet address" });
   fireEvent.click(unlinkTriggers()[index] as HTMLElement);
-  return dialog();
+  // The wallet list is read again before the question opens.
+  return await screen.findByRole("dialog");
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -139,6 +140,22 @@ async function openUnlink(index: number) {
 // ─────────────────────────────────────────────────────────────────────
 
 describe("unlink ownership", () => {
+  it("asks the server again before the question, and after an unlink", async () => {
+    seams.unlinkWallet.mockResolvedValue({ ok: true });
+    renderWith(<WalletsSection />);
+    await screen.findByRole("button", { name: "Copy Base wallet address" });
+    expect(seams.getWallets).toHaveBeenCalledTimes(1);
+    seams.getWallets.mockResolvedValue({
+      ...WALLETS,
+      items: WALLETS.items.map((w) => ({ ...w, ends_pages: [{ name: `Node ${w.id}`, team_ends: false }] })),
+    });
+    const d = await openUnlink(1);
+    expect(seams.getWallets).toHaveBeenCalledTimes(2);
+    expect(d.textContent).toContain("This wallet proves that you run Node 22.");
+    fireEvent.click(within(d).getByRole("button", { name: "Unlink wallet" }));
+    await waitFor(() => expect(seams.getWallets).toHaveBeenCalledTimes(3));
+  });
+
   it("sends the id of the row that was activated", async () => {
     seams.unlinkWallet.mockReturnValue(deferred<unknown>().promise);
     renderWith(<WalletsSection />);
@@ -431,6 +448,20 @@ describe("delete account", () => {
     await act(async () => {
       b.resolve({ logout_url: "/" });
     });
+  });
+
+  it.each([
+    ["a wrong password is named", "bcc_invalid_request", 422, "That password isn't right."],
+    ["any other refusal isn't called a wrong password", "bcc_invalid_request", 400, "Check the values and try again."],
+    ["nor is another answer with the same status", "bcc_other", 422, "Something went wrong. Try again."],
+  ])("%s", async (_what, code, status, words) => {
+    seams.deleteAccount.mockRejectedValue(new BccApiError(code, "RAW DELETE TEXT", status, null));
+    renderWith(<DeleteAccountCard />);
+    openForm();
+    type(/TYPE DELETE TO CONFIRM/i, "DELETE");
+    type(/CURRENT PASSWORD/i, "wrong");
+    fireEvent.click(screen.getByRole("button", { name: /Delete forever/ }));
+    expect((await screen.findByRole("alert")).textContent).toBe(words);
   });
 
   it("Cancel wipes the password rather than parking it behind a collapsed form", () => {

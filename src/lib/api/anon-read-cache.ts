@@ -109,15 +109,12 @@
 import { unstable_cache } from "next/cache";
 
 import { clientEnv } from "@/lib/env";
-import { withinDeadline } from "./anon-seed";
+import { MAX_AGE_WINDOWS, withinDeadline } from "./anon-seed";
 import { bccFetch } from "./client";
 import { BccApiError, type ApiErrorBody } from "./types";
 
 /** Part of every key written here. Bump it to retire all saved entries. */
 const CACHE_VERSION = "bcc-anon-read-v2";
-
-/** A copy older than this many of the caller's windows is not served. */
-const MAX_AGE_WINDOWS = 2;
 
 /** How long a reader waits for a direct read before serving the old copy. */
 const FRESH_READ_TIMEOUT_MS = 3_000;

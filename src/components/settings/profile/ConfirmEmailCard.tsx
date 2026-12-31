@@ -4,9 +4,9 @@
  * ConfirmEmailCard — "Confirm your email", on Settings → Account.
  *
  * Shown ONLY when the server says the address on the account was never
- * confirmed (`recovery.email_confirmed === false`). Such a member gets no
- * account notices. Nothing renders for `true`, `null` (a placeholder or no
- * address), an older server that sends no field, or while the read loads.
+ * confirmed (`email_confirmed === false` on the address read). Such a member
+ * gets no account notices. Nothing renders for `true`, `null` (no usable
+ * address), a failed read, or while the read loads.
  *
  * The code step is inline here, never a trip to /verify-email: that page
  * signs a visitor in again, counts a sign-up and starts onboarding, all
@@ -18,18 +18,24 @@
  * Errors are keyed on the code, never the server's message text.
  */
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import {
   CODE_LENGTH,
+  CONFIRM_EMAIL_ID,
   Field,
   fieldClass,
   textButtonClass,
 } from "@/components/settings/profile/account-card-parts";
-import { useConfirmOwnEmail, useSendEmailConfirmCode } from "@/hooks/useAccount";
+import {
+  ACCOUNT_EMAIL_QUERY_KEY,
+  useConfirmOwnEmail,
+  useSendEmailConfirmCode,
+} from "@/hooks/useAccount";
 import { useRest } from "@/hooks/useRest";
-import { useMyWallets } from "@/hooks/useWallets";
+import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 import { humanizeCode, isCode, retryAfterSeconds } from "@/lib/api/errors";
 import {
   codeMailLimitCopy,
@@ -55,10 +61,16 @@ const ALREADY_CONFIRMED_CODE = "bcc_already_verified";
 
 type Done = "confirmed" | "already" | "session-lost";
 
-export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
+interface ConfirmEmailCardProps {
+  currentEmail: string;
+  /** `email_confirmed` from the address read; undefined until it answers. */
+  confirmed: boolean | null | undefined;
+}
+
+export function ConfirmEmailCard({ currentEmail, confirmed }: ConfirmEmailCardProps) {
   const uid = useId();
   const helpId = `${uid}-confirm-help`;
-  const wallets = useMyWallets();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState<"intro" | "code">("intro");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +109,8 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
       setNotice(null);
       if (isCode(err, ALREADY_CONFIRMED_CODE)) {
         setDone("already");
-        void wallets.refetch();
+        void queryClient.invalidateQueries({ queryKey: ACCOUNT_EMAIL_QUERY_KEY });
+        void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
         return;
       }
       setError(
@@ -154,11 +167,11 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
     );
   }
 
-  if (wallets.data?.recovery.email_confirmed !== false || currentEmail === "") return null;
+  if (confirmed !== false || currentEmail === "") return null;
 
   if (step === "code") {
     return (
-      <section className="bcc-panel p-5">
+      <section id={CONFIRM_EMAIL_ID} tabIndex={-1} className="bcc-panel scroll-mt-24 p-5">
         <h3 className="bcc-stencil text-lg text-bcc-text">Confirm your email</h3>
         <p id={helpId} className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
           We sent a 6-digit code to {currentEmail}. Enter it below to confirm.
@@ -225,7 +238,7 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
   }
 
   return (
-    <section className="bcc-panel p-5">
+    <section id={CONFIRM_EMAIL_ID} tabIndex={-1} className="bcc-panel scroll-mt-24 p-5">
       <h3 className="bcc-stencil text-lg text-bcc-text">Confirm your email</h3>
       <p id={helpId} className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
         Your email address isn&apos;t confirmed yet, so we don&apos;t send you notices about

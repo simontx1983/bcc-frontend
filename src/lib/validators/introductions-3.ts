@@ -122,17 +122,17 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     ],
   },
   {
-    path: "/v/evnrmn-qdo4-solana-jxqdo4",
-    operatorAddress: "EvnRmnMrd69kFdbLMxWkTn1icZ7DCceRhvmb2SJXqDo4",
+    path: "/v/everp5-tldt-solana-fztldt",
+    operatorAddress: "EverP5wPy5vUadUm9FFrw8LQJFMjNXnqvYuvzeFzTLDT",
     name: "Everstake",
     shortName: "Everstake",
-    written: "25 December 2026",
-    changed: "2026-12-26",
+    written: "30 December 2026",
+    changed: "2026-12-31",
     title: "Everstake: Solana validator commission and rank",
     description: "A Solana validator can take a share of two kinds of rewards. See what Everstake says about each one, and how to check its address on Solana.",
     paragraphs: [
-      { text: "The 7% you see for Everstake isn't its only commission on Solana. On 25 December 2026, it also kept all of the tips that traders pay to go first. Everstake's Solana page gives the 7%, but we didn't find the other one there." },
-      { text: "Tips are the smaller part. In an epoch we looked at in December 2026, they made up 2% to 3% of all rewards. Everstake's page shows the vote address you stake to, which ends in aM29mF." },
+      { text: "Everstake's own Solana page shows the vote address you stake to, which ends in aM29mF, so you can check that you have the right one. It also gives the commission you see here, 7%." },
+      { text: "That isn't its only commission on Solana. On 30 December 2026, it also kept all of the tips that traders pay to go first, and we didn't find that on its page. Tips are the smaller part. In an epoch we looked at in December 2026, they made up 2% to 3% of all rewards." },
     ],
     questions: [
       {
@@ -152,12 +152,12 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Kiln1",
     shortName: "Kiln1",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
     title: "Kiln1: Solana validator commission and rank",
     description: "Kiln has two Solana validators, Kiln1 and Kiln2. See how they differ, what Kiln says about tips, and what happened to a customer's SOL in 2025.",
     paragraphs: [
       { text: "Kiln1 and Kiln2 belong to the same company, but they take different shares. On 25 December 2026, Kiln1 took 5% of the new SOL and all of the tips from traders. Kiln2 took 7% of each." },
-      { text: "Kiln's documentation lists both. Next to Kiln1's 100% it says \"offchain rebates & compounding\", but not who gets that money back. If you stake from your own wallet, ask Kiln whether that includes you. The vote address here ends in u5v28m." },
+      { text: "Kiln's documentation lists both. Next to Kiln1's 100% it says \"offchain rebates & compounding\", but not who gets that money back. If you stake from your own wallet, ask Kiln whether that includes you. The vote address here ends in u5v28m. In 2025, an attacker got into Kiln's systems and changed a service that prepares transactions, and one customer, the company SwissBorg, lost SOL. Kiln says it found no sign that anyone else did." },
     ],
     questions: [
       {

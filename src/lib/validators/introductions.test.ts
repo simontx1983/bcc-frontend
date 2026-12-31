@@ -7,6 +7,8 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }
 const { VALIDATOR_INTRODUCTIONS: ENTRIES, validatorIntroduction, LOCKOUTS_BLOCK_IS_LIVE } = await import(
   "@/lib/validators/introductions"
 );
+const { HALL_INTRODUCTIONS } = await import("@/lib/communities/hall-introductions");
+const { NFT_INTRODUCTIONS } = await import("@/lib/communities/nft-introductions");
 const { validatorSearchText } = await import("@/lib/og/validator-search-text");
 const { validatorChainLabel } = await import("@/lib/validators/chain-catalog");
 const { STAKING_CHAIN_PAGES, stakingPageAt } = await import("@/lib/staking/chain-pages");
@@ -65,10 +67,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 290 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(290);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(290);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(290);
+  it("has 329 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(329);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(329);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(329);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -79,12 +81,16 @@ describe("the record", () => {
       expect(ENTRIES.map((e) => shown(e.path, status))).toEqual([
         ...Array<string>(19).fill(on("16 December 2026")),
         ...Array<string>(20).fill(on("25 December 2026")),
-        ...Array<string | undefined>(20).fill(status === "active" ? on("25 December 2026") : undefined),
+        ...Array<string | undefined>(4).fill(status === "active" ? on("25 December 2026") : undefined),
+        status === "active" ? on("30 December 2026") : undefined, // Everstake, read again for its new page
+        ...Array<string | undefined>(15).fill(status === "active" ? on("25 December 2026") : undefined),
         ...Array<string | undefined>(11).fill(status === "active" ? on("25 December 2026") : undefined),
         ...Array<string>(9).fill(on("25 December 2026")),
         ...Array<string>(29).fill(on("27 December 2026")),
         ...Array<string | undefined>(7).fill(status === "active" ? on("27 December 2026") : undefined),
         ...Array<string>(175).fill(on("28 December 2026")),
+        ...Array<string>(38).fill(on("29 December 2026")),
+        on("30 December 2026"),
       ]);
     }
   });
@@ -116,6 +122,48 @@ describe("the record", () => {
       else if (href.startsWith("/staking/")) expect(stakingPageAt(href.slice("/staking/".length))).not.toBeNull();
       else expect(href).toMatch(/^\/v\/.+-[a-z0-9]{4,6}$/u);
     }
+  });
+});
+
+/** Words for harm that people suffered: coins or rewards taken, lost or sent astray, or a service that failed them. */
+const INCIDENT =
+  /\b(?:hack\w*|thefts?|thie(?:f|ves)|stole|stolen|steal(?:s|ing)?|break-ins?|brok(?:e|en) in(?:to)?|got into|attack\w*|exploit\w*|breach\w*|compromised|drained|phishing|misdirected|to the wrong (?:place|address)|lost (?:sol(?:ana)?|eth|atom|coins|their)|outages?)\b/i;
+
+/** Questions that use such a word and aren't about an incident. */
+const NOT_AN_INCIDENT = new Set([
+  "Why did small networks want to borrow validators?", // PRO Delegators: why a small network is easier to attack
+]);
+
+describe("a known incident", () => {
+  // The questions wait behind a button, so what happened has to stand in the text above it. This finds words,
+  // not meaning: one such word anywhere in the paragraphs is enough, even about something else, and an incident
+  // told in other words slips through. A green run is no check of the content.
+  it("stands in a visible paragraph, not only in a question (validators, Halls, NFT collections)", () => {
+    const validators = ENTRIES.map((e) => ({
+      path: e.path,
+      questions: e.questions,
+      visible: e.paragraphs.filter((p) => p.onlyAtFullCommission !== true).map((p) => p.text),
+    }));
+    const communities = [...HALL_INTRODUCTIONS, ...NFT_INTRODUCTIONS].map((e) => ({
+      path: e.path,
+      questions: e.questions,
+      visible: e.paragraphs,
+    }));
+    const pages = [...validators, ...communities];
+    const onlyInAQuestion = pages
+      .filter((e) => !e.visible.some((text) => INCIDENT.test(text)))
+      .flatMap((e) =>
+        e.questions.flatMap((q) => {
+          const word = NOT_AN_INCIDENT.has(q.question) ? undefined : INCIDENT.exec(`${q.question} ${q.answer}`)?.[0];
+          return word === undefined
+            ? []
+            : [`${e.path}: "${word}" stands only in the question "${q.question}". Say it in a paragraph too.`];
+        }),
+      );
+    expect(onlyInAQuestion).toEqual([]);
+
+    const asked = new Set(pages.flatMap((e) => e.questions.map((q) => q.question)));
+    expect([...NOT_AN_INCIDENT].filter((question) => !asked.has(question)), "exceptions no page needs any more").toEqual([]);
   });
 });
 
@@ -229,7 +277,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on one hundred and ten pages only, and never in the replacement text", () => {
+  it("says something about the record on one hundred and twenty-four pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -342,6 +390,20 @@ describe("what depends on a figure", () => {
       "Chiter in Cosmos",
       "Golden Ratio Staking",
       "jabbey",
+      "POSTHUMAN",
+      "Cosmos Spaces",
+      "NodesHub",
+      "The Chicken Coop",
+      "Astrovault",
+      "GOAT V",
+      "Apollo",
+      "Kalia Network",
+      "Oldcat",
+      "BreskulPeak",
+      "CryptoDungeon",
+      "BIERFORGE",
+      "CroutonDigital",
+      "CryptoDungeon",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");
