@@ -24,7 +24,11 @@
  * check at the call site is what actually holds.
  */
 
+import type { Route } from "next";
+import Link from "next/link";
+
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { announcementEditHref } from "@/lib/announcements/edit-link";
 import { isAllowed, reasonCode } from "@/lib/permissions";
 import type { Announcement } from "@/lib/api/types";
 
@@ -67,21 +71,37 @@ export function AnnouncementOwnerActions({
   }
 
   return (
-    <button
-      type="button"
-      onClick={handlePin}
-      disabled={!canPin || pending}
-      title={canPin ? undefined : pinDeniedCopy(deniedReason)}
-      aria-describedby={canPin ? undefined : `pin-denied-${announcement.id}`}
-      className={BUTTON_ROLE.quiet}
-      data-testid={`announcement-pin-${announcement.id}`}
-    >
-      {announcement.is_pinned ? "UNPIN" : "PIN"}
-      {!canPin && (
-        <span id={`pin-denied-${announcement.id}`} className="sr-only">
-          {pinDeniedCopy(deniedReason)}
-        </span>
+    <>
+      <button
+        type="button"
+        onClick={handlePin}
+        disabled={!canPin || pending}
+        title={canPin ? undefined : pinDeniedCopy(deniedReason)}
+        aria-describedby={canPin ? undefined : `pin-denied-${announcement.id}`}
+        className={BUTTON_ROLE.quiet}
+        data-testid={`announcement-pin-${announcement.id}`}
+      >
+        {announcement.is_pinned ? "UNPIN" : "PIN"}
+        {!canPin && (
+          <span id={`pin-denied-${announcement.id}`} className="sr-only">
+            {pinDeniedCopy(deniedReason)}
+          </span>
+        )}
+      </button>
+
+      {/* A link, because the text isn't here: a list row has no body. The own
+          page asks again whether this member may edit. ARCHIVE is only there,
+          with the whole announcement in view, because nothing undoes it. */}
+      {isAllowed(announcement.capabilities, "can_edit") && (
+        <Link
+          href={announcementEditHref(announcement.links.self) as Route}
+          aria-label={`Edit ${announcement.title}`}
+          className={BUTTON_ROLE.quiet}
+          data-testid={`announcement-edit-link-${announcement.id}`}
+        >
+          EDIT
+        </Link>
       )}
-    </button>
+    </>
   );
 }
