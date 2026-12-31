@@ -193,9 +193,11 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "osmovaloper130r77dtdgz3yjyyskhrr3j2c90aqezugkhr3rs",
     name: "Keplr",
     shortName: "Keplr",
+    changed: "2026-12-31",
     title: "Keplr: Osmosis validator commission and rank",
     paragraphs: [
       { text: "This page is about a validator on Osmosis named Keplr. It isn't the Keplr wallet. You can use the wallet and stake with a different validator. Its commission on Osmosis can't go above 20%, and any increase is limited to one point a day. Keplr, the company behind the wallet, says on its website that it also runs validators. This validator's profile points to that website, and it uses the same identity code as the Cosmos Hub validator Keplr links to. We didn't find this Osmosis address on Keplr's site." },
+      { text: "In November 2026, some Keplr wallets made with a Google or Apple login were hit by theft. We found no report that this validator was affected." },
     ],
     questions: [
       {
@@ -435,9 +437,11 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "crocncl1eq8z0hxuyt2rggqrcp8w0nwj4jru078d4sr32t",
     name: "Figment",
     shortName: "Figment",
+    changed: "2026-12-31",
     title: "Figment: Cronos POS validator commission and rank",
     paragraphs: [
-      { text: "Figment can raise its commission here to 100%, and one change is enough to get there. At 100%, the people staking would get no rewards. Figment sets a separate rate on each chain. Its documentation lists this validator, with an address ending in 4sr32t." },
+      { text: "Figment lists this validator in its documentation, with an address ending in 4sr32t. It sets a separate rate on each chain. Here it can raise its commission to 100%, and one change is enough to get there. At 100%, the people staking would get no rewards." },
+      { text: "On Ethereum, not on Cronos POS, a mistake in Figment's code sent some rewards to the wrong place for about nine hours in November 2024. Figment then sent them on to Lido, the service they belonged to." },
     ],
     questions: [
       {
@@ -491,12 +495,13 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "cosmosvaloper15gyzcp2kas2yntv9k3p0zm4k8y6e89ecmkeqee",
     name: "Kiln",
     shortName: "Kiln",
+    changed: "2026-12-31",
     title: "Kiln: Cosmos Hub validator commission and rank",
     paragraphs: [
       { text: "Kiln has had two validators on Cosmos Hub. This is the current one, and its address ends in mkeqee. The old one ends in vwdul2 and is now named \"Kiln (legacy - shutdown 30/04)\". It stopped in 2026, so ATOM staked there earns nothing." },
       { text: "Kiln's documentation lists both and marks the old one as legacy. But the ATOM staking guide on Kiln's main website still links to the old one." },
       { text: "This one's commission can go up to 20%, by one point a day at most." },
-      { text: "In September 2025, Kiln found that someone had broken into its systems. It says the attacker altered a service that prepares staking transactions, and one customer signed a harmful one and lost Solana. Kiln's posts don't mention Cosmos Hub. They say each service went through a security review before it came back." },
+      { text: "In September 2025, Kiln found that someone had broken into its systems. It says the attacker altered a service that prepares staking transactions, and one customer, the company SwissBorg, signed a harmful one and lost Solana. Kiln's posts don't mention Cosmos Hub. They say each service went through a security review before it came back." },
     ],
     questions: [
       {

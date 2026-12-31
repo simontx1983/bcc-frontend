@@ -132,12 +132,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "kiln-1",
     shortName: "Kiln-1",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2026-12-31",
     title: "Kiln-1: NEAR validator commission and rank",
     description: "Kiln has two NEAR validators with nearly the same name, and they work very differently for stakers. See which is which before you choose.",
     paragraphs: [
       { text: "Look twice at the name. Kiln has kiln.poolv1.near and kiln-1.poolv1.near. On 25 December 2026 this one, with the 1, took 5% of the rewards. The one without it took 100%, which leaves nothing for the people staking there." },
-      { text: "Kiln's documentation lists both, with the same rates, but it doesn't say there why one keeps everything. Kiln provides staking to wallets and other companies, so you may meet its validators inside someone else's app. The address tells you which one you're using." },
+      { text: "Kiln's documentation lists both, with the same rates, but it doesn't say there why one keeps everything. Kiln provides staking to wallets and other companies, so you may meet its validators inside someone else's app. The address tells you which one you're using. In 2025, Kiln's systems were broken into and one customer, the company SwissBorg, lost Solana. We found no report of stolen NEAR." },
     ],
     questions: [
       {
@@ -323,12 +323,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "Keplr",
     shortName: "Keplr",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2026-12-31",
     title: "Keplr: Cosmos Hub validator commission and rank",
     description: "The Keplr wallet and the Keplr validator are two separate things. See how fast this validator's commission can move and where to check it.",
     paragraphs: [
-      { text: "Keplr has more room to raise its commission than most. On Cosmos Hub it can add up to 50 points in one day and go as high as 99%. On 25 December 2026, more than half of the active validators there could add one point a day at most." },
-      { text: "The rate that day was 5%, although Keplr's own validator site gave 10%. The number on this page comes from the chain. Most people know Keplr for its wallet, and using the wallet doesn't mean you stake here. The address, which ends in fp9md2, is on Keplr's validator site." },
+      { text: "Keplr's own validator site shows this address, which ends in fp9md2. Most people know Keplr for its wallet, and using the wallet doesn't mean you stake here. The rate on 25 December 2026 was 5%, although that site gave 10%. The number on this page comes from the chain." },
+      { text: "Keplr has more room to raise its commission than most. On Cosmos Hub it can add up to 50 points in one day and go as high as 99%. That day, more than half of the active validators there could add one point a day at most. In November 2026, coins were stolen from some Keplr wallets made with a Google or Apple login. We found no report that this validator was hit." },
     ],
     questions: [
       {
@@ -373,12 +373,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "🐠stake.fish",
     shortName: "stake.fish",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2026-12-31",
     title: "stake.fish: Cosmos Hub validator commission and rank",
     description: "stake.fish competed in Game of Stakes, the contest held before Cosmos Hub opened. See its commission limits and when it paid stakers back.",
     paragraphs: [
       { text: "stake.fish, also written stakefish, was here before the chain was. It says it won Game of Stakes, the contest that tested Cosmos Hub ahead of its start in March 2019. It wasn't alone: P2P.org's record says it was one of the winners too." },
-      { text: "The ceiling for its commission is 100%, but it can only rise by one point a day, so a big jump would take months. Its Cosmos page shows the address, which ends in 2lcnj0." },
+      { text: "The ceiling for its commission is 100%, but it can only rise by one point a day, so a big jump would take months. Its Cosmos page shows the address, which ends in 2lcnj0. On Ethereum, outages and other trouble at stake.fish in 2022, 2023 and 2024 cost people staking through Lido some of their rewards. stake.fish sent money to make up for it." },
     ],
     questions: [
       {
