@@ -29,7 +29,7 @@ describe("ValidatorIntroduction", () => {
   it("draws the text, the questions as headings, the links and the byline", () => {
     render(<ValidatorIntroduction card={card()} />);
     const section = screen.getByRole("region", { name: "About 0base.vc" });
-    expect(within(section).getByText(/^We found little about who runs 0base\.vc\./)).toBeInTheDocument();
+    expect(within(section).getByText(/^0base\.vc shares free monitoring software/)).toBeInTheDocument();
     expect(within(section).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
       "Does 0base.vc's low rank mean lower staking rewards?",
       "Is 0base.vc on other chains?",

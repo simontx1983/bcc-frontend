@@ -164,9 +164,9 @@ export function onSignInRenewed(listener: () => void): () => void {
 /** First path segments that are open to signed-out visitors. */
 const OPEN_TO_GUESTS = new Set([
   "articles", "c", "communities", "contact", "cookies", "education", "explore",
-  "for-validators", "how-to-choose-a-validator", "members", "p", "post", "privacy", "search", "staking",
-  "staking-risks", "t", "terms", "u", "unstaking-times", "v", "what-is-a-validator",
-  "what-is-staking", "who-we-are",
+  "for-validators", "how-to-choose-a-validator", "keep-your-wallet-safe", "members", "p", "post", "privacy", "search", "staking",
+  "staking-risks", "t", "terms", "u", "unstaking-times", "v", "what-is-a-crypto-wallet", "what-is-a-validator",
+  "what-is-staking", "what-your-wallet-asks", "which-wallet-for-which-chain", "who-we-are",
 ]);
 
 /** Pages for signing in, up and out, and the ones a link in an email opens. */

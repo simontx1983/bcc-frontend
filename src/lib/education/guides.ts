@@ -48,6 +48,31 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
     ],
   },
   {
+    heading: "Wallets",
+    guides: [
+      {
+        href: "/what-is-a-crypto-wallet",
+        name: "What is a crypto wallet?",
+        line: "What it really holds, who has the keys, and what a recovery phrase is.",
+      },
+      {
+        href: "/keep-your-wallet-safe",
+        name: "How to keep your crypto wallet safe",
+        line: "How people lose coins, where to keep your recovery phrase, and what to do if it got out.",
+      },
+      {
+        href: "/what-your-wallet-asks",
+        name: "What is your wallet asking you to agree to?",
+        line: "Connect, sign, send or approve: what each one can and can't do.",
+      },
+      {
+        href: "/which-wallet-for-which-chain",
+        name: "Which wallet works with which chain?",
+        line: "12 chains, the kind of wallet each one needs, and which ones work on this site.",
+      },
+    ],
+  },
+  {
     heading: "Before you stake",
     guides: [
       {

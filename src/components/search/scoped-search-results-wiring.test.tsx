@@ -35,11 +35,11 @@ import type { DirectoryFilters } from "@/hooks/useDirectory";
 
 afterEach(cleanup);
 
-function renderResults(q: string) {
+function renderResults(q: string, more: { linkQuery?: string } = {}) {
   const filters = { kind: "project", tier: null, sort: "trust", q, goodStandingOnly: false, chain: null } as DirectoryFilters;
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <DirectoryResults filters={filters} />
+      <DirectoryResults filters={filters} {...more} />
     </QueryClientProvider>,
   );
 }
@@ -51,6 +51,16 @@ describe("Explore results hand the active search to the empty state", () => {
       "href",
       "/search?q=forge",
     );
+  });
+
+  it("puts no whole address into a link", () => {
+    renderResults(`0x${"ab".repeat(20)}`);
+    expect(screen.queryByRole("link", { name: /Search everywhere/ })).toBeNull();
+  });
+
+  it("offers nothing when the page says that no link may hold its search", () => {
+    renderResults("a piece", { linkQuery: "" });
+    expect(screen.queryByRole("link", { name: /Search everywhere/ })).toBeNull();
   });
 
   it("offers nothing when the page has no search", () => {

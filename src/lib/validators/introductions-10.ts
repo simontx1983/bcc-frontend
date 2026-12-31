@@ -13,12 +13,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Smart Stake",
     shortName: "Smart Stake",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "Smart Stake: Cosmos Hub validator commission and rank",
-    description: "Smart Stake is leaving several networks and asks people there to move their stake. See what that means for ATOM staked with it on Cosmos Hub.",
+    description: "Smart Stake makes dashboards that let anyone compare validators. See why its leaving other networks matters if your ATOM is staked with it here.",
     paragraphs: [
-      { text: "Smart Stake is pulling out of some networks. On Akash, its validator is now called \"Shutting down\", and its site asks people on Osmosis, Neutron, Persistence and Oraichain to move their stake elsewhere. When we checked on 28 December 2026, Cosmos Hub wasn't on that list." },
-      { text: "What it's known for is its dashboards. They let anyone compare validators, look up missed blocks and follow how they vote, whoever you stake with. The commission can't go above 10%. We didn't find this address, ending in 90fj3y, on the home page itself." },
+      { text: "Smart Stake is known for its dashboards. They let anyone compare validators, look up missed blocks and follow how they vote, whoever you stake with. The commission can't go above 10%. We didn't find this address, ending in 90fj3y, on the home page itself." },
+      { text: "It's pulling out of some networks. On Akash, its validator is now called \"Shutting down\", and its site asks people on Osmosis, Neutron, Persistence and Oraichain to move their stake elsewhere. When we checked on 28 December 2026, Cosmos Hub wasn't on that list." },
     ],
     questions: [
       {
@@ -126,11 +126,11 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Coinbase03",
     shortName: "Coinbase03",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "Coinbase03: Cosmos Hub validator commission and rank",
-    description: "Coinbase03 took more than twice as much commission as Coinbase02 when we compared them in December 2026. See how the three differ on Cosmos Hub.",
+    description: "Three Cosmos Hub validators carry Coinbase's name. See how much more Coinbase03 took than Coinbase02 in December 2026, and how the three differ.",
     paragraphs: [
-      { text: "If you're choosing between Coinbase's validators, compare what they charge. On 28 December 2026, Coinbase03 took 20% of the rewards and Coinbase02 took 8%. Coinbase01 took 20% as well. All three carry the same identity code and the same website." },
+      { text: "Coinbase03 is one of three validators here with Coinbase in the name. They carry the same identity code and the same website, but they don't all charge the same. On 28 December 2026, Coinbase03 took 20% of the rewards and Coinbase02 took 8%. Coinbase01 took 20% as well." },
       { text: "Coinbase03's commission was last changed on 10 August 2026. Its limits are the widest the chain allows: up to 100%, in a single step. We didn't find this address, ending in 5dw7sg, on Coinbase's site." },
     ],
     questions: [
@@ -543,12 +543,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Stakeflow",
     shortName: "Stakeflow",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "Stakeflow: Cosmos Hub validator commission and rank",
-    description: "Stakeflow links to a tool that should add your rewards to your stake. We found no sign of it running on Cosmos Hub. See what does work.",
+    description: "Stakeflow has an explorer where you can follow your stake. See why you shouldn't count on it to add your ATOM rewards, and what you can do yourself.",
     paragraphs: [
+      { text: "Stakeflow makes an explorer, stakeflow.io, where you can follow your stake on Cosmos Hub and other networks. The commission here can go up to 20%, by one point a day at most, and was last set in June 2026. Its site names this validator, ending in 2qmyna." },
       { text: "Don't count on Stakeflow to add your ATOM rewards to your stake for you. Its site has a REStake link for that on Cosmos Hub, but we found no sign of the service running between the end of September and 28 December 2026. You can still claim your rewards and stake them yourself." },
-      { text: "What does work is its explorer, stakeflow.io, where you can follow your stake on Cosmos Hub and other networks. The commission here can go up to 20%, by one point a day at most, and was last set in June 2026. Its site names this validator, ending in 2qmyna." },
     ],
     questions: [
       {
@@ -894,12 +894,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Nodiums",
     shortName: "Nodiums",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "Nodiums: Cosmos Hub validator commission and rank",
-    description: "Nodiums' website lists Solana, Axelar and Ethereum, but not Cosmos Hub. See what that leaves open about this validator and its commission.",
+    description: "Nodiums names Solana, Axelar and Ethereum on its site. See why we couldn't confirm its Cosmos Hub validator, and how far its commission can go.",
     paragraphs: [
-      { text: "Nodiums' website doesn't mention this validator. It names three networks, Solana, Axelar and Ethereum, and says more may follow. So the only link between the site and this address, ending in 3xa8a3, is the record on the chain, and an operator fills that in itself." },
-      { text: "The commission was last set on 28 July 2026. It can go up to 50%, and it can rise by ten points a day, which is faster than most. The profile promises \"slash protection\", and the site explains what it means by that." },
+      { text: "Nodiums names three networks on its website, Solana, Axelar and Ethereum, and says more may follow. The commission here was last set on 28 July 2026. It can go up to 50%, and it can rise by ten points a day, which is faster than most." },
+      { text: "The site doesn't mention this validator. So the only link between the site and this address, ending in 3xa8a3, is the record on the chain, and an operator fills that in itself. The profile promises \"slash protection\". On the site that means careful work, and nothing is said about paying people back." },
     ],
     questions: [
       {

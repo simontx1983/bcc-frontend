@@ -30,6 +30,7 @@ import {
   type DirectoryEmptyCopy,
 } from "@/components/directory/DirectoryGrid";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { holdsWholeAddress } from "@/lib/directory/whole-address";
 import {
   shouldWithdrawOnDenial,
   useDenialGate,
@@ -51,6 +52,8 @@ interface DirectoryResultsProps {
   seed?: DirectorySeed;
   /** The URL of a page of this list, where its pages are URLs. */
   pageHref?: (page: number) => Route;
+  /** The search text a link may hold, when that isn't all of `filters.q`. */
+  linkQuery?: string;
   /** What an empty list says; the grid's own words when absent. */
   empty?: DirectoryEmptyCopy;
 }
@@ -76,6 +79,7 @@ function DirectoryResultsData({
   filters,
   seed,
   pageHref,
+  linkQuery = filters.q,
   empty,
   onDenied,
 }: DirectoryResultsProps & { onDenied: () => void }) {
@@ -92,7 +96,8 @@ function DirectoryResultsData({
   return (
     <>
       <DirectoryThrottleNotice throttled={isDirectoryThrottled(query)} />
-      <DirectoryGrid query={query} searchQuery={filters.q} {...(pageHref !== undefined ? { pageHref } : {})} {...(empty !== undefined ? { empty } : {})} />
+      {/* "Search everywhere" is a link with the text in it: no whole address. */}
+      <DirectoryGrid query={query} searchQuery={holdsWholeAddress(linkQuery) ? "" : linkQuery} {...(pageHref !== undefined ? { pageHref } : {})} {...(empty !== undefined ? { empty } : {})} />
     </>
   );
 }
