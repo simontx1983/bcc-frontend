@@ -594,12 +594,12 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "Cosmic Validator | 100% Uptime & Auto-compound",
     shortName: "Cosmic Validator",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2026-12-31",
     title: "Cosmic Validator: Cosmos Hub validator commission and rank",
     description: "Cosmic Validator has a YouTube channel about Cosmos. See how old the videos are, what the \"100%\" in its name leaves out, and what it charges.",
     paragraphs: [
       { text: "Cosmic Validator has made many videos about Cosmos. Its YouTube channel covers news, upgrades and votes, on Cosmos Hub and on networks such as Injective and Celestia. The newest one we found is from October 2024, so it won't tell you what people are voting on now." },
-      { text: "Take the \"100%\" in its name with a grain of salt: it has been offline too long before. Its commission can go up to 100%, by up to ten points a day. We didn't find this validator's address, ending in g8fgh9, on its website." },
+      { text: "Take the \"100%\" in its name with a grain of salt: it has been offline too long before. The name also says \"Auto-compound\", which means adding your rewards to your stake for you. We found no sign of that between the end of September and 31 December 2026. Its commission can go up to 100%, by up to ten points a day. We didn't find this validator's address, ending in g8fgh9, on its website." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 9 December 2022. It also shows three stake cuts, each of 0.01%.",
     questions: [

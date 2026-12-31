@@ -403,7 +403,7 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     description: "The Chicken Coop had the lowest commission on Jackal, but also many stake cuts. See what both mean for you before you stake JKL here.",
     paragraphs: [
       { text: "A family on a homestead in rural Western Pennsylvania runs The Chicken Coop, on its own machines. On 29 December 2026 it charged less commission than any other active validator on Jackal: 1.44%. ECO Stake's public list has this address, ending in 2ql9a6." },
-      { text: "The commission may be low, but it can go up to 30%, by up to five points a day. And that day, only one other active validator on Jackal had more stake cuts. Look at both before you decide." },
+      { text: "The commission may be low, but it can go up to 30%, by up to five points a day. And that day, only one other active validator on Jackal had more stake cuts. Look at both before you decide. Don't count on it to add your rewards to your stake, either. REStake lists it for that, but on 31 December 2026 we found no such transactions on Jackal." },
     ],
     recordSentence: "The chain's record shows 17 stake cuts for this validator, each of 0.01%. After its latest lockout, it couldn't return before 10 August 2026.",
     questions: [
@@ -510,7 +510,7 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     description: "Apollo is an independent validator that has worked with Cosmos networks since 2021. See what it offers and whether it still restakes your JKL.",
     paragraphs: [
       { text: "Apollo is an independent validator that has worked with networks from the Cosmos family since 2021. Most of its effort goes to a network called AtomOne: it has a guide, fresh copies of the chain and a bot that warns people about missed blocks and new votes. For Jackal, its site has a link to stake, but no tools." },
-      { text: "The commission on Jackal can go up to 20%, by one point a day at most. It was last changed in April 2026. Apollo's website links to this validator, ending in 4m8m0a." },
+      { text: "The commission on Jackal can go up to 20%, by one point a day at most. It was last changed in April 2026. Apollo's website links to this validator, ending in 4m8m0a. Apollo used to add people's rewards to their stake through a service called REStake, but the last time we could find was 19 September 2026." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 27 July 2026. It also shows one stake cut, of 0.01%.",
     questions: [
@@ -564,7 +564,7 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     description: "ericet has kept a blog since 2018 and has been on Jackal since its first days. See what's known about this validator and how its commission can move.",
     paragraphs: [
       { text: "ericet has written more than 1,700 blog posts since 2018, mostly in Chinese. They're about daily life, and about Steem, a blockchain for writers. Running validators is one of several things this developer does." },
-      { text: "On Jackal, ericet has been there almost from the first block, and the record shows no stake cut and no lockout. The commission can go up to 20%, by up to ten points a day. Its public address file lists this validator, ending in kznd9m." },
+      { text: "On Jackal, ericet has been there almost from the first block, and the record shows no stake cut and no lockout. The commission can go up to 20%, by up to ten points a day. Its public address file lists this validator, ending in kznd9m. Claim your rewards yourself: ericet is on the list of REStake, a service that adds them to your stake, but on 31 December 2026 we found no sign of it running on Jackal." },
     ],
     questions: [
       {
@@ -664,7 +664,7 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     description: "CroutonDigital used to go by another name on Jackal. See which one, how to tell it's the same validator, and what it can charge you.",
     paragraphs: [
       { text: "If you once staked JKL with Testnet Pride, this is where it is now. ECO Stake's public list still has that name for this address, ending in kald0p. The validator now calls itself CroutonDigital, and your stake stayed where it was." },
-      { text: "Crouton Digital mostly works for banks and other companies, and has Jackal on its list of networks. The commission can't go up from here: the record shows 10%, and that's also the ceiling. There's no stake cut and no lockout on the record." },
+      { text: "Crouton Digital mostly works for banks and other companies, and has Jackal on its list of networks. The commission can't go up from here: the record shows 10%, and that's also the ceiling. There's no stake cut and no lockout on the record. REStake's list also says that it adds rewards to people's stake. On Jackal, we found no trace of that on 31 December 2026, so it's better to claim yours yourself." },
     ],
     questions: [
       {

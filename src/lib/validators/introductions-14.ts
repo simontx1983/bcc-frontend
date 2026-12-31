@@ -450,7 +450,7 @@ export const VALIDATOR_INTRODUCTIONS_14: readonly ValidatorIntroductionEntry[] =
     description: "4BLOCK says it kept its commission on new SOL at zero even when its validator lost money. See who runs it and what it takes today.",
     paragraphs: [
       { text: "4BLOCK says it paid out of its own pocket when its validator ran at a loss, rather than charge its stakers. By its own count, it has taken nothing from the new SOL since epoch 78, more than 1,050 epochs ago." },
-      { text: "It's a small team of engineers who have run servers for blockchains since 2020. They also help The Graph, a network that makes blockchain data searchable. On 31 December 2026, the validator took nothing from the new SOL and nothing from the tips that traders pay to go first. The vote address on its site ends in kKH9LZ." },
+      { text: "It's a small team of engineers who have run servers for blockchains since 2020. They also help The Graph, a network that makes blockchain data searchable. On 31 December 2026, the validator took nothing from the new SOL and nothing from the tips that traders pay to go first. With the tips, that wasn't always so: for a time in 2024, it kept up to 8% of them. The vote address on its site ends in kKH9LZ." },
     ],
     questions: [
       {
@@ -789,7 +789,7 @@ export const VALIDATOR_INTRODUCTIONS_14: readonly ValidatorIntroductionEntry[] =
     description: "Stardust Staking lets you watch any staking account without connecting a wallet. See what else the team made and what its validator takes.",
     paragraphs: [
       { text: "On stardust.pub, you can follow a staking account on five networks without connecting a wallet or signing anything. Stardust Staking made it, along with a page that gives out free test coins to developers." },
-      { text: "The team, a company from Estonia, has also made something without any crypto: Waulk, an app that tells you the story of the places you walk past. Its site lists 14 networks. On 31 December 2026, the Solana validator took nothing from the new SOL and nothing from the tips that traders pay to go first. The vote address on its site ends in gVEP9z." },
+      { text: "The team, a company from Estonia, has also made something without any crypto: Waulk, an app that tells you the story of the places you walk past. Its site lists 14 networks. On 31 December 2026, the Solana validator took nothing from the new SOL and nothing from the tips that traders pay to go first. Its name promises 0% forever, but from August to December 2024 it kept 10% of the tips. The vote address on its site ends in gVEP9z." },
     ],
     questions: [
       {
