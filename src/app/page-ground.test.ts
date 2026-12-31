@@ -9,11 +9,14 @@ import { resolve } from "node:path";
 
 import { expect, it } from "vitest";
 
-const read = (path: string) => readFileSync(resolve(process.cwd(), "src/app", path), "utf-8");
-const CSS = read("globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
+import { stripComments } from "@/app/source-comments.testing";
+
+/** Without its comments. */
+const read = (path: string) => stripComments(readFileSync(resolve(process.cwd(), "src/app", path), "utf-8").replace(/\r\n/g, "\n"), path);
+const CSS = read("globals.css");
 
 it.each(["layout.tsx", "global-error.tsx"])("%s gives <html> no background", (file) => {
-  const tag = /<html\n[\s\S]*?\n {4}>/.exec(read(file).replace(/\r\n/g, "\n"))?.[0].replace(/^\s*\/\/.*$/gm, "");
+  const tag = /<html\n[\s\S]*?\n {4}>/.exec(read(file))?.[0];
   expect(tag).toContain('lang="en"');
   expect(tag).not.toMatch(/background/i);
 });
