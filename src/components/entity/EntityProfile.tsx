@@ -11,7 +11,8 @@
  *                   announcements (validator pages) · the card's counts
  *   ClaimCallout    unclaimed pages only, full width above the tabs, so a
  *                   claimer finds it on a phone without scrolling the feed
- *   DetailBody      EntityTabs beside the side column:
+ *   DetailBody      EntityTabs (a claimed validator page's first tab is
+ *                   About: the operator's own text and links) beside the side column:
  *                     Standing (the trust panel) · About · Facts ·
  *                     the page's own blocks (`side`, e.g. a validator's
  *                     team) · Act on this page (the owner's dispute)
@@ -40,7 +41,7 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Crest } from "@/components/cards/Crest";
 import { ShareButton } from "@/components/common/ShareButton";
 import { ChainTabs } from "@/components/entity/ChainTabs";
-import { OperatorDescription } from "@/components/entity/OperatorDescription";
+import { PageTabs, SideAbout } from "@/components/entity/PageTabs";
 import { ValidatorSummaryBlock } from "@/components/entity/ValidatorSummaryBlock";
 import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { stakingPageHref } from "@/lib/staking/chain-pages";
@@ -55,7 +56,7 @@ import {
   delegatorGroupsSupported,
 } from "@/components/entity/delegator-group-visibility";
 import { offersNoGroup } from "@/lib/validators/introductions";
-import { EntityTabs } from "@/components/entity/EntityTabs";
+import { operatorAbout } from "@/lib/validators/operator-about";
 import { EntityWatchButton } from "@/components/entity/EntityWatchButton";
 import { ValidatorIntroduction } from "@/components/entity/ValidatorIntroduction";
 import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
@@ -224,6 +225,7 @@ export function EntityProfile({
   // the field is absent, null or blank, so no chips row appears for it.
   const ownerVerification = readOwnerVerification(card.owner_verification);
   const bio            = card.bio.trim();
+  const about          = operatorAbout(card);
   const facts          = entityFacts(card);
   const showClaim      = card.is_claimed === false && card.claim_target !== null;
   const stopped        = card.chain_stopped != null;
@@ -356,13 +358,12 @@ export function EntityProfile({
         </div>
       )}
 
-      {/* A claimed validator page: the operator's own words, where the claim
-          box sits while nobody has claimed it. */}
-      <OperatorDescription card={card} viewerAuthed={viewerAuthed} />
-
       <DetailBody
         main={
-          <EntityTabs
+          <PageTabs
+            pageId={card.id}
+            about={about}
+            viewerAuthed={viewerAuthed}
             backingPanel={
               <AttestationRoster
                 targetKind={targetKind}
@@ -493,11 +494,7 @@ export function EntityProfile({
                 </p>
               )}
             </SideBlock>
-            {bio !== "" && (
-              <SideBlock title="About">
-                <p className="line-clamp-6 text-[15px] leading-relaxed text-bcc-text-secondary">{bio}</p>
-              </SideBlock>
-            )}
+            <SideAbout text={bio} pageId={card.id} about={about} viewerAuthed={viewerAuthed} />
             {facts.length > 0 && (
               <SideBlock title="Facts" id="facts">
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">

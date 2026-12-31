@@ -8,6 +8,9 @@
  * so /v, /p, /c and /u read as one product.
  *
  * Tab roster:
+ *   About     — the operator's own text and links (claimed validator pages
+ *               only; `PageTabs` decides), first and open when it holds
+ *               something
  *   Backing   — AttestationRoster (§J.6 reputation-first roster)
  *   Reviews   — CardReviewsPanel (per-card votes)
  *   Activity  — validator pages: PageStreamPanel (everyday posts, never
@@ -23,7 +26,7 @@
  *               page, Site Structure A §12)
  *   Chains    — ChainTabs (multi-chain operators only)
  *
- * Default active tab: `backing` — matches the visitor default on
+ * Default active tab: `about` when `aboutOpens`, else `backing` — matches the visitor default on
  * /u/[handle] per §J.6 (trust headline is the first thing answered).
  *
  * Order mirrors /u/[handle]'s ProfileTabs: Backing first (trust
@@ -39,6 +42,7 @@ import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
 import { useRovingTabs } from "@/hooks/useRovingTabs";
 
 type EntityTabKey =
+  | "about"
   | "backing"
   | "reviews"
   | "activity"
@@ -54,6 +58,10 @@ interface EntityTabDef {
 }
 
 export interface EntityTabsProps {
+  /** Optional About panel, the first tab — when null, the tab is hidden. */
+  aboutPanel?: ReactNode | null;
+  /** The page opens on About; read once, so a later answer never moves a reader. */
+  aboutOpens?: boolean;
   /** Always-on Backing panel content. */
   backingPanel: ReactNode;
   /** Always-on Reviews panel content. */
@@ -73,6 +81,8 @@ export interface EntityTabsProps {
 }
 
 export function EntityTabs({
+  aboutPanel,
+  aboutOpens = false,
   backingPanel,
   reviewsPanel,
   activityPanel,
@@ -82,6 +92,7 @@ export function EntityTabs({
   galleryPanel,
   chainsPanel,
 }: EntityTabsProps) {
+  const hasAbout = aboutPanel !== undefined && aboutPanel !== null;
   const hasDelegators = delegatorsPanel !== undefined && delegatorsPanel !== null;
   const hasOnchain = onchainPanel !== undefined && onchainPanel !== null;
   const hasGallery = galleryPanel !== undefined && galleryPanel !== null;
@@ -103,17 +114,20 @@ export function EntityTabs({
       { key: "activity", label: "Activity" },
       { key: "watchers", label: "Watchers" },
     ];
+    if (hasAbout) list.unshift({ key: "about", label: "About" });
     // The kind's own tabs, in the §12 order: Delegators, On-chain, Gallery, Chains.
     if (hasDelegators) list.push({ key: "delegators", label: "Delegators" });
     if (hasOnchain) list.push({ key: "onchain", label: "On-chain" });
     if (hasGallery) list.push({ key: "gallery", label: "Gallery" });
     if (hasChains)  list.push({ key: "chains",  label: "Chains"  });
     return list;
-  }, [hasDelegators, hasOnchain, hasGallery, hasChains]);
+  }, [hasAbout, hasDelegators, hasOnchain, hasGallery, hasChains]);
 
-  const [active, setActive] = useState<EntityTabKey>("backing");
+  const [picked, setActive] = useState<EntityTabKey>(aboutOpens ? "about" : "backing");
 
   const tabKeys = useMemo(() => tabs.map((tab) => tab.key), [tabs]);
+  // A tab can go while the page stays open (the operator removed their text).
+  const active = tabKeys.includes(picked) ? picked : "backing";
 
   /**
    * MANUAL activation, matching both profile strips: Arrow/Home/End move
@@ -142,13 +156,14 @@ export function EntityTabs({
             role="tab"
             id={`entity-tab-${tab.key}`}
             aria-selected={active === tab.key}
-            // Only the selected tab's panel is in the DOM. Every tab used to
-            // carry `aria-controls`, so all but the selected one pointed at an
+            // Only the selected tab's panel is in the DOM (About's always is,
+            // hidden while closed, so its text stays in the page). Every tab
+            // used to carry `aria-controls`, so all but the selected one pointed at an
             // id that did not exist — a dangling reference. Same resolution
             // ProfileTabs uses: the attribute is present only where its
             // target is. (Phrased without a count so adding a tab cannot make
             // it stale.)
-            {...(active === tab.key
+            {...(active === tab.key || tab.key === "about"
               ? { "aria-controls": `entity-tabpanel-${tab.key}` }
               : {})}
             tabIndex={active === tab.key ? 0 : -1}
@@ -161,22 +176,36 @@ export function EntityTabs({
         ))}
       </div>
 
-      <div
-        role="tabpanel"
-        id={`entity-tabpanel-${active}`}
-        aria-labelledby={`entity-tab-${active}`}
-        aria-live="polite"
-        className="mt-6"
-      >
-        {active === "backing"  && backingPanel}
-        {active === "reviews"  && reviewsPanel}
-        {active === "activity" && activityPanel}
-        {active === "watchers" && watchersPanel}
-        {active === "delegators" && hasDelegators && delegatorsPanel}
-        {active === "onchain"  && onchainPanel !== undefined && onchainPanel !== null && onchainPanel}
-        {active === "gallery"  && hasGallery && galleryPanel}
-        {active === "chains"   && chainsPanel  !== undefined && chainsPanel  !== null && chainsPanel}
-      </div>
+      {hasAbout && (
+        <div
+          role="tabpanel"
+          id="entity-tabpanel-about"
+          aria-labelledby="entity-tab-about"
+          hidden={active !== "about"}
+          className="mt-6"
+        >
+          {aboutPanel}
+        </div>
+      )}
+
+      {active !== "about" && (
+        <div
+          role="tabpanel"
+          id={`entity-tabpanel-${active}`}
+          aria-labelledby={`entity-tab-${active}`}
+          aria-live="polite"
+          className="mt-6"
+        >
+          {active === "backing"  && backingPanel}
+          {active === "reviews"  && reviewsPanel}
+          {active === "activity" && activityPanel}
+          {active === "watchers" && watchersPanel}
+          {active === "delegators" && hasDelegators && delegatorsPanel}
+          {active === "onchain"  && onchainPanel !== undefined && onchainPanel !== null && onchainPanel}
+          {active === "gallery"  && hasGallery && galleryPanel}
+          {active === "chains"   && chainsPanel  !== undefined && chainsPanel  !== null && chainsPanel}
+        </div>
+      )}
     </section>
   );
 }
