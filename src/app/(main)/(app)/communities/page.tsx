@@ -19,9 +19,8 @@
  * Server component. URL is the source of truth for scope + filter + page
  * index (group-list-url.ts) so Back/Forward + share-link "just work"
  * without bolting on client router state. A name search (`q`) is read in
- * the browser (GroupListResults → CommunitySearchResults), with the
- * viewer's own session; the header, tabs and filters stay server-rendered
- * either way.
+ * the browser (GroupListSearch), with the viewer's own session; the header
+ * and tabs stay server-rendered either way.
  *
  * Auth: anon allowed. We forward the bearer when present: My communities
  * needs it.
@@ -36,7 +35,6 @@ import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 import { communityChainLabel } from "@/lib/communities/chain-catalog";
-import { CommunityFilters } from "@/components/communities/CommunityFilters";
 import {
   groupListHref,
   readGroupChain,
@@ -51,6 +49,7 @@ import {
   groupListTotal,
   loadGroupList,
 } from "@/components/communities/GroupListResults";
+import { GroupListSearch } from "@/components/communities/GroupListSearch";
 import { MyGroupInvitations } from "@/components/communities/MyGroupInvitations";
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
@@ -156,21 +155,28 @@ export default async function CommunitiesDiscoveryPage({ searchParams }: PagePro
           when there are none. */}
       {!isAnon && <MyGroupInvitations />}
 
-      <section key="community-filters" className="mx-auto mt-8 max-w-[1440px] px-6 sm:px-8">
-        <CommunityFilters path="/communities" mineOnly={mineOnly} chain={chain} q={q} />
-      </section>
-
-      <GroupListResults
+      <GroupListSearch
         path="/communities"
         kind={kind}
+        hallsListing={false}
         mineOnly={mineOnly}
         chain={chain}
         q={q}
         page={page}
-        load={load}
         lede={null}
-        empty={<EmptyState chain={chain} isAnon={isAnon} mineOnly={mineOnly} q={q} />}
-      />
+        empty={<EmptyState chain={chain} isAnon={isAnon} mineOnly={mineOnly} searched />}
+      >
+        {q === "" && (
+          <GroupListResults
+            path="/communities"
+            mineOnly={mineOnly}
+            chain={chain}
+            load={load}
+            lede={null}
+            empty={<EmptyState chain={chain} isAnon={isAnon} mineOnly={mineOnly} />}
+          />
+        )}
+      </GroupListSearch>
     </div>
   );
 }
@@ -247,12 +253,13 @@ function EmptyState({
   chain,
   isAnon,
   mineOnly,
-  q,
+  searched = false,
 }: {
   chain: string | null;
   isAnon: boolean;
   mineOnly: boolean;
-  q: string;
+  /** For a name search. */
+  searched?: boolean;
 }) {
   const chainLabel = chain !== null
     ? (communityChainLabel(chain) ?? chain)
@@ -277,7 +284,7 @@ function EmptyState({
       />
     );
   }
-  if (q !== "") {
+  if (searched) {
     return <GroupListEmptyState label="NO MATCHES" title="No communities match your search." body="Try a different name or clear the filters." />;
   }
   if (mineOnly && chain !== null) {

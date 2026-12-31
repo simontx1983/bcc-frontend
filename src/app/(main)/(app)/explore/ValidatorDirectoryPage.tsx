@@ -21,15 +21,14 @@
  * URL searchParams are the single source of truth (sharable +
  * back-button navigable), mirroring the Projects and Creators tabs;
  * lib/directory/validator-list-url.ts reads and writes them. One exception:
- * a searched text that holds a whole address is searched, but kept only
- * here, so a reload forgets it.
+ * a searched text that holds a whole address (hooks/useHeldSearch).
  * `kind` is NOT in the URL — it's implied by the route and always sent
  * as "validator".
  */
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { useEffect, useMemo, useState, Suspense } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
@@ -41,6 +40,7 @@ import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { FILTER_LABEL_CLASS, filterChipClass } from "@/components/ui/filter-kit";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import type { DirectoryFilters as Filters, DirectorySeed } from "@/hooks/useDirectory";
+import { useHeldSearch } from "@/hooks/useHeldSearch";
 import {
   DEFAULT_VALIDATOR_FILTERS,
   parseValidatorFilters,
@@ -48,7 +48,6 @@ import {
   validatorListHref,
   validatorListTitle,
 } from "@/lib/directory/validator-list-url";
-import { holdsWholeAddress } from "@/lib/directory/whole-address";
 import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { stakingPageHref } from "@/lib/staking/chain-pages";
@@ -58,21 +57,14 @@ import { EXPLORE_SECTION, EXPLORE_TABS } from "./explore-tabs";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+const firstPageHref = (filters: Filters) => validatorListHref(filters);
+
 function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
   const searchParams = useSearchParams();
 
   const filtersFromUrl = useMemo<Filters>(() => parseValidatorFilters(searchParams), [searchParams]);
 
-  // The searched text the URL leaves out ("" when it left nothing out).
-  const [heldQ, setHeldQ] = useState("");
-  const addressRef = useRef("");
-  const writtenHrefRef = useRef<string | null>(null);
-
-  /** What the list shows. A text in the URL wins: it is newer than a held one. */
-  const applied = useMemo<Filters>(
-    () => (filtersFromUrl.q === "" && heldQ !== "" ? { ...filtersFromUrl, q: heldQ } : filtersFromUrl),
-    [filtersFromUrl, heldQ],
-  );
+  const { applied, write: apply, lastQ } = useHeldSearch(filtersFromUrl, firstPageHref);
 
   // Local filter state mirrors the applied filters but lets the search box
   // stay responsive while the URL update is debounced. Non-search axes write
@@ -83,42 +75,13 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
     setFilters(applied);
   }, [applied]);
 
-  const lastAppliedQRef = useRef<string>(filtersFromUrl.q);
-
-  const apply = useCallback((next: Filters) => {
-    lastAppliedQRef.current = next.q;
-    const text = next.q.trim();
-    // A piece of the address, left over while somebody shortens or empties
-    // the box, stays out as well.
-    const staysOut = holdsWholeAddress(text) || (text !== "" && addressRef.current.includes(text));
-    if (holdsWholeAddress(text)) addressRef.current = text;
-    if (!staysOut) addressRef.current = "";
-    // A text on its way to the URL gets there a moment later: until then the
-    // held one stays, or the box would be empty in between.
-    if (staysOut || text === "") setHeldQ(staysOut ? next.q : "");
-    writtenHrefRef.current = pushFiltersToUrl(staysOut ? { ...next, q: "" } : next);
-  }, []);
-
-  // After every change of the URL.
   useEffect(() => {
-    if (holdsWholeAddress(filtersFromUrl.q)) {
-      // An old link: into the box, out of the URL.
-      apply(filtersFromUrl);
-      return;
-    }
-    // No address is searched any more, or a link led to another list, which
-    // is not one of our own changes: nothing is held.
-    const ownChange = `${window.location.pathname}${window.location.search}` === writtenHrefRef.current;
-    if (addressRef.current === "" || !ownChange) setHeldQ("");
-  }, [filtersFromUrl, apply]);
-
-  useEffect(() => {
-    if (filters.q === lastAppliedQRef.current) {
+    if (filters.q === lastQ.current) {
       return;
     }
     const t = window.setTimeout(() => apply(filters), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [filters, apply]);
+  }, [filters, apply, lastQ]);
 
   const handleChange = (next: Filters) => {
     setFilters(next);
@@ -131,7 +94,7 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
   };
 
   // The server titled the tab for the address it was opened on. A filter
-  // change rewrites the URL without asking the server (pushFiltersToUrl), so
+  // change rewrites the URL without asking the server (useHeldSearch), so
   // the tab follows here, from the same function generateMetadata uses.
   const listTitle = validatorListTitle(filtersFromUrl);
   useEffect(() => {
@@ -289,17 +252,6 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
       <span aria-hidden className="text-bcc-text-muted">✕</span>
     </button>
   );
-}
-
-/**
- * Next keeps `useSearchParams` in step with `history.replaceState`. Going
- * through the router instead would ask the server for this page on every
- * filter change and hold the new results back until it answered.
- */
-function pushFiltersToUrl(filters: Filters): string {
-  const href = validatorListHref(filters);
-  window.history.replaceState(null, "", href);
-  return href;
 }
 
 /**

@@ -9,14 +9,15 @@
  *
  * URL state: `?page=N&q=...` — bookmark-friendly + back-button friendly,
  * same pattern /directory uses for its filters. The search input is
- * debounced (~300ms) so typing doesn't burn API calls per keystroke.
+ * debounced (~300ms) so typing doesn't burn API calls per keystroke. A
+ * search that holds a whole address stays out of the URL (useHeldSearch).
  *
  * Empty/error/loading states per §N10 — every surface explicitly
  * handles all three.
  */
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { useEffect, useMemo, useState, Suspense } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
@@ -33,6 +34,7 @@ import { PagerNav } from "@/components/ui/PagerNav";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import { withActiveCount } from "@/components/ui/section-tab-counts";
 import { LIST_TOP, useListTop } from "@/components/ui/useListTop";
+import { useHeldSearch } from "@/hooks/useHeldSearch";
 import { useMembers } from "@/hooks/useMembers";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { humanizeCode } from "@/lib/api/errors";
@@ -109,7 +111,6 @@ function MembersPageContent() {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
   }, [searchParams]);
 
-  const urlQ = useMemo(() => searchParams.get("q") ?? "", [searchParams]);
   const urlType = useMemo(
     () => parseTypeFilter(searchParams.get("type")),
     [searchParams],
@@ -119,25 +120,29 @@ function MembersPageContent() {
     [searchParams],
   );
 
+  const fromUrl = useMemo<UrlState>(
+    () => ({ page: urlPage, q: searchParams.get("q") ?? "", type: urlType, verified: urlVerified }),
+    [searchParams, urlPage, urlType, urlVerified],
+  );
+  const { applied: { q }, write, lastQ } = useHeldSearch(fromUrl, membersHref);
+
   // Local state for the search input — keeps the box responsive while
   // we debounce the URL update.
-  const [localQ, setLocalQ] = useState(urlQ);
+  const [localQ, setLocalQ] = useState(q);
 
-  // The q the URL holds now. It follows the URL itself (Back / Forward, a
-  // link), not only our own writes: otherwise a q that ARRIVED from the URL
-  // looked like typing, and the debounce rewrote the URL 300 ms later with
-  // page 1, dropping ?page= and overwriting that history entry.
-  const lastUrlQRef = useRef<string>(urlQ);
+  // `lastQ` follows the applied search itself (Back / Forward, a link), not
+  // only our own writes: otherwise a q that ARRIVED from the URL looked like
+  // typing, and the debounce rewrote the URL 300 ms later with page 1,
+  // dropping ?page= and overwriting that history entry.
   useEffect(() => {
-    lastUrlQRef.current = urlQ;
-    setLocalQ(urlQ);
-  }, [urlQ]);
+    lastQ.current = q;
+    setLocalQ(q);
+  }, [q, lastQ]);
 
   useEffect(() => {
-    if (localQ === lastUrlQRef.current) return;
+    if (localQ === lastQ.current) return;
     const t = window.setTimeout(() => {
-      lastUrlQRef.current = localQ;
-      pushToUrl({
+      write({
         page: 1,
         q: localQ,
         type: urlType,
@@ -145,12 +150,12 @@ function MembersPageContent() {
       });
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [localQ, urlType, urlVerified]);
+  }, [localQ, urlType, urlVerified, write, lastQ]);
 
   const query = useMembers({
     page: urlPage,
     perPage: PER_PAGE,
-    q: urlQ,
+    q,
     type: urlType,
     verified: urlVerified,
     // Every debounced keystroke, chip click and page step is a new query
@@ -168,9 +173,9 @@ function MembersPageContent() {
   // previous one, so the count line must not echo the new `q` over the
   // old rows. Derived during render (React's "adjusting state when a prop
   // changes" pattern), so it never lags the rows by a commit.
-  const [shownQ, setShownQ] = useState(urlQ);
-  if (query.isSuccess && !isUpdating && shownQ !== urlQ) {
-    setShownQ(urlQ);
+  const [shownQ, setShownQ] = useState(q);
+  if (query.isSuccess && !isUpdating && shownQ !== q) {
+    setShownQ(q);
   }
 
   // Last good pagination, held locally so a failed page keeps its pager.
@@ -190,9 +195,9 @@ function MembersPageContent() {
 
   const goToPage = (next: number) => {
     pageTurned();
-    pushToUrl({
+    write({
       page: next,
-      q: urlQ,
+      q,
       type: urlType,
       verified: urlVerified,
     });
@@ -202,9 +207,9 @@ function MembersPageContent() {
   // to page 1 (a new filter set is a new view; landing on page 7 of
   // the previous filter would feel buggy).
   const setTypeFilter = (next: MembersTypeFilter | null) => {
-    pushToUrl({
+    write({
       page: 1,
-      q: urlQ,
+      q,
       type: next,
       verified: urlVerified,
     });
@@ -214,9 +219,9 @@ function MembersPageContent() {
     const next = urlVerified.includes(axis)
       ? urlVerified.filter((a) => a !== axis)
       : [...urlVerified, axis];
-    pushToUrl({
+    write({
       page: 1,
-      q: urlQ,
+      q,
       type: urlType,
       verified: next,
     });
@@ -224,9 +229,9 @@ function MembersPageContent() {
 
   const hasRefinement = urlVerified.length > 0;
   const clearRefinement = () => {
-    pushToUrl({
+    write({
       page: 1,
-      q: urlQ,
+      q,
       type: urlType,
       verified: [],
     });
@@ -344,9 +349,9 @@ function MembersPageContent() {
               onSelectType={setTypeFilter}
             />
           ) : hasRefinement ? (
-            <RosterRefinementEmpty onClear={clearRefinement} query={urlQ} />
+            <RosterRefinementEmpty onClear={clearRefinement} query={fromUrl.q} />
           ) : (
-            <RosterEmpty hasSearch={urlQ !== ""} query={urlQ} />
+            <RosterEmpty hasSearch={q !== ""} query={fromUrl.q} />
           ))}
 
         {query.isSuccess && query.data.items.length > 0 && (
@@ -664,13 +669,7 @@ interface UrlState {
   verified: MembersVerifiedAxis[];
 }
 
-/**
- * Next keeps `useSearchParams` in step with `history.replaceState`, as on
- * the validator directory. Going through the router instead asked the
- * server for this page on every search term, chip and page step, though
- * the page renders in the browser and reads its rows itself.
- */
-function pushToUrl(state: UrlState): void {
+function membersHref(state: UrlState): string {
   const params = new URLSearchParams();
   if (state.page > 1) {
     params.set("page", String(state.page));
@@ -687,7 +686,7 @@ function pushToUrl(state: UrlState): void {
     params.set("verified", [...state.verified].sort().join(","));
   }
   const qs = params.toString();
-  window.history.replaceState(null, "", qs !== "" ? `/members?${qs}` : "/members");
+  return qs !== "" ? `/members?${qs}` : "/members";
 }
 
 export default function MembersPage() { return <Suspense><MembersPageContent /></Suspense>; }

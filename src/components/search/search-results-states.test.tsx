@@ -108,11 +108,15 @@ afterEach(cleanup);
 
 function renderPage(query: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const ui = (q: string) => (
-    <QueryClientProvider client={client}>
-      <SearchResultsPage query={q} />
-    </QueryClientProvider>
-  );
+  const ui = (q: string) => {
+    state.searchParams = new URLSearchParams(state.searchParams);
+    state.searchParams.set("q", q);
+    return (
+      <QueryClientProvider client={client}>
+        <SearchResultsPage />
+      </QueryClientProvider>
+    );
+  };
   const view = render(ui(query));
   return { ...view, rerenderWith: (q: string) => view.rerender(ui(q)) };
 }
@@ -316,7 +320,7 @@ describe("search tabs and page identity", () => {
     expect(tabs[1]).toHaveAttribute("aria-selected", "false");
     expect(state.replace).not.toHaveBeenCalled();
     fireEvent.keyDown(tabs[1]!, { key: "Enter" });
-    expect(state.replace).toHaveBeenCalledWith("/search?tab=projects", { scroll: false });
+    expect(state.replace).toHaveBeenCalledWith("/search?q=cosmos&tab=projects", { scroll: false });
     const active = screen.getByRole("tab", { selected: true });
     expect(screen.getByRole("tabpanel")).toHaveAttribute("id", active.getAttribute("aria-controls"));
     expect(tabs.filter((tab) => tab.hasAttribute("aria-controls"))).toHaveLength(1);

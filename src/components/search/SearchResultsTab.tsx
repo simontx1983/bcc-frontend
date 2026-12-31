@@ -247,7 +247,8 @@ function EmptyTile({
       <p className="bcc-mono text-bcc-text-safety">
         {isLanding ? "NO PAGES" : "NO MATCHES"}
       </p>
-      <h2 className="bcc-stencil mt-2 text-2xl text-bcc-text">
+      {/* break-words: a pasted address has no spaces to wrap at. */}
+      <h2 className="bcc-stencil mt-2 break-words text-2xl text-bcc-text">
         {isLanding ? (
           "Nothing to show yet."
         ) : (

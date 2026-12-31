@@ -240,7 +240,7 @@ describe("Global search results: the tabs use the menu's words (Structure A §10
     const never = () => new Promise<never>(() => {});
     for (const fn of Object.values(search)) fn.mockImplementation(never);
     state.searchParams = new URLSearchParams("q=atom");
-    withClient(<SearchResultsPage query="atom" />);
+    withClient(<SearchResultsPage />);
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent?.replace(/\d+/g, "").trim());
     expect(tabs).toEqual(["All", "Explore", "Members", "Communities"]);
     expect(screen.queryByRole("tab", { name: /Projects/ })).toBeNull();
@@ -250,7 +250,7 @@ describe("Global search results: the tabs use the menu's words (Structure A §10
     const never = () => new Promise<never>(() => {});
     for (const fn of Object.values(search)) fn.mockImplementation(never);
     state.searchParams = new URLSearchParams("q=atom&tab=projects");
-    withClient(<SearchResultsPage query="atom" />);
+    withClient(<SearchResultsPage />);
     expect(screen.getByRole("tab", { name: /Explore/ })).toHaveAttribute("aria-selected", "true");
   });
 });
