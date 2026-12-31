@@ -157,6 +157,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  __resetSessionBoundaryForTests();
 });
 
 // ─────────────────────────────────────────────────────────────────────
@@ -242,7 +243,6 @@ describe("step 2 — verify", () => {
     await waitFor(() => expect(updateSessionBearer).toHaveBeenCalled());
     await screen.findByText(/Email changed to/);
     expect(keep).not.toHaveBeenCalled();
-    __resetSessionBoundaryForTests();
   });
 
   it("afterwards the field shows the address as the server saved it, not as it was typed", async () => {
