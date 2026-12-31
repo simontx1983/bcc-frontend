@@ -7,6 +7,8 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }
 const { VALIDATOR_INTRODUCTIONS: ENTRIES, validatorIntroduction, LOCKOUTS_BLOCK_IS_LIVE } = await import(
   "@/lib/validators/introductions"
 );
+const { HALL_INTRODUCTIONS } = await import("@/lib/communities/hall-introductions");
+const { NFT_INTRODUCTIONS } = await import("@/lib/communities/nft-introductions");
 const { validatorSearchText } = await import("@/lib/og/validator-search-text");
 const { validatorChainLabel } = await import("@/lib/validators/chain-catalog");
 const { STAKING_CHAIN_PAGES, stakingPageAt } = await import("@/lib/staking/chain-pages");
@@ -120,6 +122,35 @@ describe("the record", () => {
       else if (href.startsWith("/staking/")) expect(stakingPageAt(href.slice("/staking/".length))).not.toBeNull();
       else expect(href).toMatch(/^\/v\/.+-[a-z0-9]{4,6}$/u);
     }
+  });
+});
+
+/** Words for harm that people suffered: coins or rewards taken, lost or sent astray, or a service that failed them. */
+const INCIDENT =
+  /\b(?:hack(?:ed)?|thefts?|stolen|break-in|broke into|broken into|got into|attack(?:ed|er)?|to the wrong place|lost sol(?:ana)?|outages?)\b/i;
+
+/** Pages of any kind whose question uses such a word and isn't about an incident, with the reason. */
+const NOT_AN_INCIDENT = new Map([
+  ["/v/pro-delegators-osmosis-gfk74g", "explains why a small network is easier to attack"],
+]);
+
+describe("a known incident", () => {
+  // The questions wait behind a button, so what happened has to stand in the text above it.
+  it("stands in a visible paragraph, not only in a question (validators, Halls, NFT collections)", () => {
+    const validators = ENTRIES.map((e) => ({
+      path: e.path,
+      questions: e.questions,
+      visible: [...e.paragraphs.filter((p) => p.onlyAtFullCommission !== true).map((p) => p.text), e.recordSentence ?? ""],
+    }));
+    const communities = [...HALL_INTRODUCTIONS, ...NFT_INTRODUCTIONS].map((e) => ({
+      path: e.path,
+      questions: e.questions,
+      visible: e.paragraphs,
+    }));
+    const onlyInAQuestion = [...validators, ...communities]
+      .filter((e) => INCIDENT.test(JSON.stringify(e.questions)) && !INCIDENT.test(JSON.stringify(e.visible)))
+      .map((e) => e.path);
+    expect(onlyInAQuestion).toEqual([...NOT_AN_INCIDENT.keys()]);
   });
 });
 

@@ -131,12 +131,12 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Figment",
     shortName: "Figment",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2026-12-31",
     title: "Figment: Cosmos Hub validator commission and rank",
     description: "Figment runs validators and also owns Rated, which measures how validators perform. See its commission limits on Cosmos Hub and a past mistake.",
     paragraphs: [
       { text: "Figment runs validators and also measures them. In October 2025 it bought Rated Labs, a firm known for its data on how validators on Ethereum and Solana perform." },
-      { text: "On Cosmos Hub, Figment can charge up to 30% commission and add one point a day at most. That isn't the same everywhere: on Cronos POS, one change could take it to 100%. Figment's documentation lists this address, which ends in dn6m9d." },
+      { text: "On Cosmos Hub, Figment can charge up to 30% commission and add one point a day at most. That isn't the same everywhere: on Cronos POS, one change could take it to 100%. Figment's documentation lists this address, which ends in dn6m9d. In November 2024, faulty code at Figment sent about nine hours of rewards on Ethereum to the wrong place. Figment has since passed them on." },
     ],
     questions: [
       {
@@ -422,12 +422,12 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Kiln",
     shortName: "Kiln",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2026-12-31",
     title: "Kiln: Injective validator commission and rank",
     description: "Kiln has had two validators on Injective. This is the current one. See how to tell them apart, its commission limits and the 2025 break-in.",
     paragraphs: [
       { text: "If you staked INJ with Kiln some time ago, check which Kiln it was. This is the current validator, ending in we9fx2. An older one, ending in mpe7pe, has stopped, and its name now asks people to move their stake. Kiln's documentation lists both." },
-      { text: "The new one has a much higher ceiling than Kiln's validators elsewhere. It can go up to 100% on Injective, against 20% on Cosmos Hub and 15% on Cronos POS. A rise is limited to one point a day." },
+      { text: "The new one has a much higher ceiling than Kiln's validators elsewhere. It can go up to 100% on Injective, against 20% on Cosmos Hub and 15% on Cronos POS. A rise is limited to one point a day. In 2025, someone broke into Kiln's systems and one customer lost Solana. Kiln's posts about it don't mention Injective." },
     ],
     questions: [
       {

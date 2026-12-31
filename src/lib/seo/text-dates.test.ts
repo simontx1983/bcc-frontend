@@ -127,7 +127,7 @@ describe("in the sitemap", () => {
 
   it("every address with an emoji finds its day, as the server sends it (codes in small letters), in capitals or plain", () => {
     // Copied from the live sitemap.
-    expect(textChangedOn(`${SITE}/v/%f0%9f%90%a0stake-fish-cosmos-2lcnj0`)).toBe("2026-12-27");
+    expect(textChangedOn(`${SITE}/v/%f0%9f%90%a0stake-fish-cosmos-2lcnj0`)).toBe("2026-12-31");
     const entries = VALIDATOR_INTRODUCTIONS.filter(({ path }) => /[^\x20-\x7e]/u.test(path));
     expect(entries.length).toBeGreaterThan(10);
     for (const { path, changed } of entries) {
