@@ -7,7 +7,9 @@
  * the rail stays quiet for one-off posters (a dynamic, not fixed, card).
  *
  * Reuses the existing per-user activity feed (`useUserActivity`) — same
- * one-author slice the profile page renders — so no new backend.
+ * one-author slice the profile page renders — so no new backend. For a guest
+ * the server may have picked the posts already (`guestCopy`); then nothing is
+ * read here.
  */
 
 import type { Route } from "next";
@@ -20,23 +22,28 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { postPreviewText, readString } from "@/components/feed/postBody";
 import { useUserActivity } from "@/hooks/useUserActivity";
 import type { FeedItem } from "@/lib/api/types";
-
-const MAX_ROWS = 2;
+import { MORE_FROM_AUTHOR_COUNT } from "@/lib/post/guest-rail-seed";
 
 export function MoreFromAuthor({
   handle,
   authorName,
   excludeFeedId,
+  guestCopy,
 }: {
   handle: string;
   authorName: string;
   excludeFeedId: string;
+  /** The server's pick for a guest, or "pending" while it is on its way. */
+  guestCopy?: readonly FeedItem[] | "pending" | undefined;
 }) {
-  const { data, isLoading } = useUserActivity(handle);
+  // No handle, no read.
+  const { data, isLoading: isReading } = useUserActivity(guestCopy === undefined ? handle : "");
+  const isLoading = guestCopy === "pending" || isReading;
+  const picked = guestCopy === "pending" ? undefined : guestCopy;
 
-  const items = (data?.pages[0]?.items ?? [])
+  const items = (picked ?? data?.pages[0]?.items ?? [])
     .filter((i) => i.id !== excludeFeedId)
-    .slice(0, MAX_ROWS);
+    .slice(0, MORE_FROM_AUTHOR_COUNT);
 
   if (isLoading) {
     return (

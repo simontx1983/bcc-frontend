@@ -217,13 +217,18 @@ export async function signup(input: SignupRequest): Promise<SignupResponse> {
  *   bcc_already_verified     — account is already verified (409)
  *   bcc_invalid_request      — missing fields
  *   bcc_rate_limited         — 10/hour per IP
+ *
+ * A code goes out with the session when there is one: the server then tries
+ * it on the signed-in member's own account, also when somebody else waits
+ * for the same address. A link names its account, so it needs no session.
  */
 export async function verifyEmail(input: {
   email?: string;
   code?: string;
   token?: string;
 }): Promise<VerifyEmailResponse> {
-  return bccFetch<VerifyEmailResponse>("auth/verify-email", {
+  const send = input.token === undefined ? bccFetchAsClient : bccFetch;
+  return send<VerifyEmailResponse>("auth/verify-email", {
     method: "POST",
     body: input,
   });
@@ -241,11 +246,22 @@ export async function verifyEmail(input: {
  * an unverified handle sign-in (F-378). After a resend by handle the
  * emailed LINK works on its own; the 6-digit code still needs the address
  * at /verify-email.
+ *
+ * An address goes out with the session when there is one, so a member's own
+ * address gets their own account's code. The handle form is for somebody who
+ * could not sign in; it carries no session.
  */
 export async function resendVerification(target: string | { identifier: string }): Promise<void> {
+  if (typeof target === "string") {
+    await bccFetchAsClient<{ ok: true }>("auth/resend-verification", {
+      method: "POST",
+      body: { email: target },
+    });
+    return;
+  }
   await bccFetch<{ ok: true }>("auth/resend-verification", {
     method: "POST",
-    body: typeof target === "string" ? { email: target } : { identifier: target.identifier },
+    body: { identifier: target.identifier },
   });
 }
 

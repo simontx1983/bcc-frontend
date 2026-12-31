@@ -70,13 +70,13 @@ describe("validator claim — chain authority", () => {
     expect(helper).not.toMatch(/"(cosmos|polkadot|solana|evm|thorchain)"/);
   });
 
-  it("explains WHY Solana is unavailable, so it is not 'fixed' by adding Phantom", () => {
-    // Prose assertion on purpose — the reason is the safeguard here.
+  it("says which Solana key counts, and that every text naming it names the way by hand", () => {
+    // Prose assertion on purpose: the reason is the safeguard here.
     const prose = read(CLAIM_FLOW);
 
-    expect(prose).toContain("authorizedWithdrawer");
-    expect(prose).toMatch(/identity key/i);
-    expect(prose).toMatch(/browser wallet/i);
+    expect(prose).toMatch(/withdraw authority/i);
+    expect(prose).toMatch(/IDENTITY key never/);
+    expect(prose).toMatch(/way by hand/);
   });
 
   it("routes provider work through the shared dispatch layer, not a second copy", () => {

@@ -79,7 +79,7 @@ vi.mock("@/hooks/useRecoveryEmail", () => ({
 }));
 
 import { WalletsSection } from "@/components/settings/WalletsSection";
-import { BccApiError } from "@/lib/api/types";
+import { BccApiError, type LinkedWallet } from "@/lib/api/types";
 
 const FULL_ADDRESS = "0x1234567890abcdef1234567890abcdef12345678";
 const SECOND_ADDRESS = "0xfedcba0987654321fedcba0987654321fedcba09";
@@ -96,6 +96,7 @@ function walletsPayload() {
         is_primary: true,
         created_at: "2026-08-01 10:00:00",
         explorer_url: "",
+        ends_pages: [] as LinkedWallet["ends_pages"],
       },
       {
         id: 22,
@@ -106,6 +107,7 @@ function walletsPayload() {
         is_primary: false,
         created_at: "2026-08-02 10:00:00",
         explorer_url: "",
+        ends_pages: [] as LinkedWallet["ends_pages"],
       },
     ],
     recovery: { has_recovery_email: true, verified_wallet_count: 2 },
@@ -152,6 +154,8 @@ beforeEach(() => {
   walletsState.isLoading = false;
   walletsState.isError = false;
   walletsRefetch.mockReset();
+  // Unlink reads the list again first; by default it answers what's on screen.
+  walletsRefetch.mockImplementation(async () => ({ isSuccess: true, data: walletsState.data }));
   unlinkMutate.mockReset();
   unlinkState.isPending = false;
   clipboardText = null;
@@ -411,32 +415,36 @@ describe("copy address", () => {
 
 describe("unlink", () => {
   const unlinkButtons = () => screen.getAllByRole("button", { name: "Unlink" });
+  /** Press Unlink on a row and wait for the question. */
+  async function ask(row: number) {
+    fireEvent.click(unlinkButtons()[row] as HTMLElement);
+    return await screen.findByRole("dialog");
+  }
 
-  it("requires confirmation and starts no mutation on its own", () => {
+  it("requires confirmation and starts no mutation on its own", async () => {
     renderSection();
-    fireEvent.click(unlinkButtons()[0] as HTMLElement);
+    await ask(0);
     expect(screen.getByRole("dialog")).toBeDefined();
     expect(unlinkMutate).not.toHaveBeenCalled();
   });
 
-  it("unlinks the wallet whose row was activated, not the first one", () => {
+  it("unlinks the wallet whose row was activated, not the first one", async () => {
     renderSection();
-    fireEvent.click(unlinkButtons()[1] as HTMLElement); // Ethereum, id 22
-    const dialog = screen.getByRole("dialog");
+    const dialog = await ask(1); // Ethereum, id 22
     expect(dialog.textContent).toContain("Ethereum");
     fireEvent.click(within(dialog).getByRole("button", { name: "Unlink wallet" }));
     expect(unlinkMutate).toHaveBeenCalledWith(22);
   });
 
-  it("does not read the full address out in the confirmation", () => {
+  it("does not read the full address out in the confirmation", async () => {
     renderSection();
-    fireEvent.click(unlinkButtons()[0] as HTMLElement);
+    await ask(0);
     expect(screen.getByRole("dialog").textContent).not.toContain(FULL_ADDRESS);
   });
 
-  it("cannot double-fire from a double click", () => {
+  it("cannot double-fire from a double click", async () => {
     renderSection();
-    fireEvent.click(unlinkButtons()[0] as HTMLElement);
+    await ask(0);
     const confirm = within(screen.getByRole("dialog")).getByRole("button", {
       name: "Unlink wallet",
     });
@@ -445,27 +453,27 @@ describe("unlink", () => {
     expect(unlinkMutate).toHaveBeenCalledTimes(1);
   });
 
-  it("Cancel restores focus to that exact row's Unlink button", () => {
+  it("Cancel restores focus to that exact row's Unlink button", async () => {
     renderSection();
     const second = unlinkButtons()[1] as HTMLElement;
-    fireEvent.click(second);
+    await ask(1);
     fireEvent.click(screen.getByRole("button", { name: "Keep wallet" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(second);
   });
 
-  it("Escape closes and restores focus", () => {
+  it("Escape closes and restores focus", async () => {
     renderSection();
     const first = unlinkButtons()[0] as HTMLElement;
-    fireEvent.click(first);
+    await ask(0);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(first);
   });
 
-  it("a failure keeps the dialog open, recoverable, with no raw server text", () => {
+  it("a failure keeps the dialog open, recoverable, with no raw server text", async () => {
     renderSection();
-    fireEvent.click(unlinkButtons()[0] as HTMLElement);
+    await ask(0);
     fireEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Unlink wallet" }),
     );
@@ -478,5 +486,100 @@ describe("unlink", () => {
     expect(dialog.textContent).toMatch(/only verified wallet/i);
     expect(document.body.textContent).not.toContain("RAW UNLINK SERVER TEXT");
     expect(within(dialog).getByRole("button", { name: /try again/i })).toBeDefined();
+  });
+
+  // ── The pages that rest on the wallet (unlink-question.ts) ──────────
+
+  const PAGE = { name: "North Node", team_ends: false };
+  /** The list as the server answers it now, with pages on the first wallet. */
+  function freshList(ends: LinkedWallet["ends_pages"]) {
+    const data = walletsPayload();
+    (data.items[0] as { ends_pages: LinkedWallet["ends_pages"] }).ends_pages = ends;
+    return { isSuccess: true, data };
+  }
+
+  it("names the page the fresh list says rests on it", async () => {
+    walletsRefetch.mockResolvedValue(freshList([PAGE]));
+    renderSection();
+    const dialog = await ask(0);
+    // Each in its own paragraph, the page before the way back.
+    const paragraphs = [...dialog.querySelectorAll("p")].map((p) => p.textContent);
+    expect(paragraphs.slice(-2)).toEqual([
+      "This wallet proves that you run North Node. Without it you no longer own that page.",
+      "You can link it again later.",
+    ]);
+  });
+
+  it("can't check: it says so, and the member can still unlink", async () => {
+    walletsRefetch.mockResolvedValue({ isSuccess: false, data: undefined });
+    renderSection();
+    const dialog = await ask(0);
+    expect(dialog.textContent).toContain("We couldn't check whether this wallet proves a page you run.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Unlink wallet" }));
+    expect(unlinkMutate).toHaveBeenCalledWith(11);
+  });
+
+  it("while it checks: the pressed button says so, stays focusable, and a second press reads nothing", async () => {
+    let answer: (v: unknown) => void = () => {};
+    walletsRefetch.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    renderSection();
+    const first = unlinkButtons()[0] as HTMLButtonElement;
+    first.focus();
+    fireEvent.click(first);
+    expect(first.textContent).toBe("Checking…");
+    expect(first.getAttribute("aria-busy")).toBe("true");
+    expect(first.disabled).toBe(false);
+    expect(document.activeElement).toBe(first);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(unlinkButtons()).toHaveLength(1);
+    fireEvent.click(first);
+    expect(walletsRefetch).toHaveBeenCalledTimes(1);
+
+    await act(async () => answer(freshList([])));
+    expect(screen.getByRole("dialog")).toBeDefined();
+    expect(first.textContent).toBe("Unlink");
+  });
+
+  it("only the wallet pressed last gets the question", async () => {
+    const answers: ((v: unknown) => void)[] = [];
+    walletsRefetch.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    renderSection();
+    const [first, second] = unlinkButtons() as HTMLButtonElement[];
+    fireEvent.click(first as HTMLElement);
+    fireEvent.click(second as HTMLElement);
+    await act(async () => answers[0]?.(freshList([PAGE])));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(second?.textContent).toBe("Checking…");
+    await act(async () => answers[1]?.(freshList([PAGE])));
+    expect(screen.getByRole("dialog").textContent).toContain("Ethereum");
+    expect(screen.getByRole("dialog").textContent).not.toContain("North Node");
+  });
+
+  it("the words stay as they were when the list is read again behind the question", async () => {
+    walletsRefetch.mockResolvedValue(freshList([PAGE]));
+    const view = renderSection();
+    const before = (await ask(0)).textContent;
+    walletsState.data = freshList([]).data;
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <WalletsSection />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByRole("dialog").textContent).toBe(before);
+  });
+
+  it("a wallet that is already gone gets no question, and focus stays in the list", async () => {
+    renderSection();
+    walletsRefetch.mockImplementation(async () => {
+      const data = walletsPayload();
+      data.items.shift();
+      walletsState.data = data;
+      return { isSuccess: true, data };
+    });
+    await act(async () => fireEvent.click(unlinkButtons()[0] as HTMLElement));
+    await waitFor(() => expect(unlinkButtons()).toHaveLength(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.contains(unlinkButtons()[0] as HTMLElement)).toBe(true);
   });
 });

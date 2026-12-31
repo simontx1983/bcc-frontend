@@ -27,10 +27,13 @@ import {
 } from "react";
 
 import type { FeedAuthor } from "@/lib/api/types";
+import type { GuestRailSeed } from "@/lib/post/guest-rail-seed";
 
 export interface RightRailData {
   author: FeedAuthor;
   feedId: string;
+  /** The guest copies the server handed over, if it did (`lib/post/guest-rail-seed`). */
+  guestSeed?: GuestRailSeed | undefined;
 }
 
 interface RightRailContextValue {
