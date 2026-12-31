@@ -74,6 +74,7 @@ import {
   useUploadAvatar,
   useUploadCover,
 } from "@/hooks/useUpdateProfile";
+import { isCode } from "@/lib/api/errors";
 import type { BccApiError, MemberProfile } from "@/lib/api/types";
 import { publicDisplayNameOrEmpty } from "@/lib/format";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -235,7 +236,11 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       refreshPage();
     },
     onError: (err: BccApiError | Error) => {
-      setNameError(uploadErrorCopy(err));
+      setNameError(
+        isCode(err, "bcc_display_name_reserved")
+          ? 'Display names can\'t use the words "admin" or "support".'
+          : uploadErrorCopy(err),
+      );
     },
   });
 
