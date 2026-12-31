@@ -46,8 +46,8 @@ export interface ConfirmDialogProps {
    * question without asking it. Off, the title is only the dialog's name.
    */
   showTitle?: boolean;
-  /** Plain sentence explaining what happens. No markup. */
-  body: string;
+  /** What happens, in plain sentences. No markup. A list is one paragraph each. */
+  body: string | readonly string[];
   confirmLabel: string;
   cancelLabel: string;
   /**
@@ -121,11 +121,16 @@ export function ConfirmDialog({
       {/* The Dialog's 44px close target sits in the panel's top-right corner
           (right-3 top-3) and the title is an aria-label only, unless asked
           for, so this body is the first line on screen. At phone width (p-6)
-          the right padding keeps the text clear of the whole target. */}
+          the right padding keeps the text clear of the whole target; a later
+          paragraph starts below it. */}
       {showTitle && (
         <h2 className="bcc-stencil pr-10 text-xl leading-tight text-bcc-text">{title}</h2>
       )}
-      <p className="pr-10 font-serif text-base text-bcc-text">{body}</p>
+      {(typeof body === "string" ? [body] : body).map((paragraph, i) => (
+        <p key={i} className={`${i === 0 ? "pr-10 " : ""}break-words font-serif text-base text-bcc-text`}>
+          {paragraph}
+        </p>
+      ))}
 
       {failed && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
