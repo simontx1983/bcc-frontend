@@ -132,10 +132,8 @@ export default async function RootLayout({
       className={fontVars}
       data-theme="dark"
       data-accent="primary"
-      // Inline bg prevents the black flash that appears before the stylesheet
-      // loads on a hard refresh. Matches --bcc-bg in dark mode (var(--bcc-night)).
-      // Once CSS loads this value is superseded by var(--bcc-bg).
-      style={{ backgroundColor: "var(--bcc-night)" }}
+      // No background here: the browser then takes <body>'s for everything
+      // around the page, such as the strip behind the window's scroll bar.
     >
       <body>
         {/* Decides before the first paint whether the logo animation plays

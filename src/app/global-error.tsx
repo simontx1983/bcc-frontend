@@ -56,7 +56,7 @@ export default function GlobalError({
       lang="en"
       data-theme="dark"
       data-accent="primary"
-      style={{ backgroundColor: "var(--bcc-night)", ...FALLBACK_FONT_VARS }}
+      style={FALLBACK_FONT_VARS}
     >
       <body>
         <AppErrorPage error={error} reset={reset} />
