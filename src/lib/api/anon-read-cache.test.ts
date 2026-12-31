@@ -50,6 +50,16 @@ vi.mock("next/cache", async (importOriginal) => {
   return { ...real, unstable_cache: spy };
 });
 
+// The share pictures below: what a picture is told to draw, not the drawing.
+vi.mock("@/lib/og/card-image", () => ({
+  OG_SIZE: {},
+  OG_CONTENT_TYPE: "image/png",
+  loadBrandFonts: async () => ({}),
+  renderOgCard: (card: { name: string }) => ({ name: card.name }),
+  renderGenericCard: () => ({ name: "(the general card)" }),
+}));
+
+import { ANON_SSR_REVALIDATE_SECONDS, maxCopyAgeSeconds } from "@/lib/api/cache-policy";
 import { BccApiError } from "@/lib/api/types";
 
 // ── The counting origin ───────────────────────────────────────────────
@@ -927,6 +937,256 @@ describe("what the cache key is made of", () => {
     await request(() => outcomeOf(readWith({ headers: { "Accept-Language": "en", "X-Probe": "1" } })));
     await request(() => outcomeOf(readWith({ headers: { "x-probe": "1", "accept-language": "en" } })));
     expect(origin.reads).toHaveLength(1);
+  });
+});
+
+// ── The greatest age, also while the API isn't answering ──────────────
+
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
+
+/** One read of any path, as its reader sees it: data, a "gone" answer, or the error's code and status. */
+async function readerSees(apiPath: string): Promise<unknown> {
+  const { bccFetch } = await import("@/lib/api/client");
+  try {
+    return await bccFetch(apiPath, { token: null, revalidate: WINDOW });
+  } catch (err) {
+    // By its fields: a test above reloads the modules, and with them the class.
+    const { code, status } = err as BccApiError;
+    return { code, status };
+  }
+}
+
+/** Read `work`'s URLs now, and save the copies as if that had been `seconds` ago. */
+async function savedAgo<T>(seconds: number, work: () => Promise<T>): Promise<T> {
+  const realNow = Date.now.bind(Date);
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => realNow() - seconds * 1000);
+  try {
+    return await request(work);
+  } finally {
+    clock.mockRestore();
+  }
+}
+
+/** A member's address nobody has read yet, and the origin's URL for it. */
+function memberAddress(name = `member-${slug}`): { member: string; memberUrl: string } {
+  return { member: `users/${name}`, memberUrl: `https://wp.example/wp-json/bcc/v1/users/${name}` };
+}
+
+const UNAVAILABLE = { code: "bcc_unavailable", status: 503 };
+
+const FAILURES: Array<[string, Answer]> = [
+  ["a 500", fail(500, "bcc_internal")],
+  ["a 503", fail(503, "bcc_unavailable")],
+  ["a 429", fail(429, "bcc_rate_limited")],
+  ["a network error", "network-error"],
+  ["no proper answer", "html"],
+];
+
+describe("a saved copy has a greatest age, also while the API isn't answering", () => {
+  it.each(FAILURES)("past it, %s: the page's own \"unavailable\" error, not the copy", async (_name, answer) => {
+    const { member, memberUrl } = memberAddress();
+    origin.answers.set(memberUrl, ok({ name: "Anvil" }));
+    expect(await savedAgo(15 * MINUTE + 5, () => readerSees(member))).toEqual({ name: "Anvil" });
+
+    origin.answers.set(memberUrl, answer);
+    expect(await request(() => readerSees(member))).toEqual(UNAVAILABLE);
+    expect(origin.reads).toHaveLength(2);
+  });
+
+  it.each(FAILURES)("just inside it, %s: the copy", async (_name, answer) => {
+    const { member, memberUrl } = memberAddress();
+    origin.answers.set(memberUrl, ok({ name: "Anvil" }));
+    await savedAgo(15 * MINUTE - 5, () => readerSees(member));
+
+    origin.answers.set(memberUrl, answer);
+    expect(await request(() => readerSees(member))).toEqual({ name: "Anvil" });
+    expect(origin.reads).toHaveLength(2);
+  });
+
+  it.each([
+    ["private", 403, "bcc_forbidden"],
+    ["not found", 404, "bcc_not_found"],
+  ])("past it, the API says %s: that answer", async (_name, status, code) => {
+    const { member, memberUrl } = memberAddress();
+    origin.answers.set(memberUrl, ok({ name: "Anvil" }));
+    await savedAgo(48 * HOUR, () => readerSees(member));
+
+    origin.answers.set(memberUrl, fail(status, code));
+    expect(await request(() => readerSees(member))).toEqual({ code, status });
+    expect(origin.reads).toHaveLength(2);
+  });
+
+  it("a saved \"not found\" stays one at any age", async () => {
+    const { member, memberUrl } = memberAddress();
+    origin.answers.set(memberUrl, fail(404));
+    await savedAgo(30 * 24 * HOUR, () => readerSees(member));
+
+    origin.answers.set(memberUrl, "network-error");
+    expect(await request(() => readerSees(member))).toEqual({ code: "bcc_not_found", status: 404 });
+  });
+
+  it("a visit right after a failure asks again, and gets the new answer", async () => {
+    const { member, memberUrl } = memberAddress();
+    origin.answers.set(memberUrl, ok({ name: "Anvil" }));
+    await savedAgo(HOUR, () => readerSees(member));
+    origin.answers.set(memberUrl, "network-error");
+    expect(await request(() => readerSees(member))).toEqual(UNAVAILABLE);
+
+    origin.answers.set(memberUrl, ok({ name: "Anvil v2" }));
+    expect(await request(() => readerSees(member))).toEqual({ name: "Anvil v2" });
+    expect(origin.reads).toHaveLength(3);
+  });
+
+  it("a slow API: the reader waits up to ten seconds, not three, and the late answer is the new copy", async () => {
+    const { member, memberUrl } = memberAddress();
+    origin.answers.set(memberUrl, ok({ name: "Anvil" }));
+    await savedAgo(HOUR, () => readerSees(member));
+    const slow = heldAnswer();
+    origin.answers.set(memberUrl, slow.answer);
+
+    const waits: number[] = [];
+    const timed = async () => {
+      const started = Date.now();
+      const seen = await readerSees(member);
+      waits.push(Date.now() - started);
+      return seen;
+    };
+    // One visit that reads the URL twice, one after the other.
+    const first = visit(async () => [await timed(), await timed()]);
+    expect(await first.served).toEqual([UNAVAILABLE, UNAVAILABLE]);
+    expect(waits[0]).toBeGreaterThanOrEqual(9_800);
+    expect(waits[0]).toBeLessThan(11_500);
+    // The second gets the first one's answer: no second wait, no second read.
+    expect(waits[1]).toBeLessThan(500);
+    expect(origin.reads).toHaveLength(2);
+
+    slow.give(ok({ name: "Anvil v2" }));
+    await first.done;
+    expect(await request(() => readerSees(member))).toEqual({ name: "Anvil v2" });
+    expect(origin.reads).toHaveLength(2);
+  }, 20_000);
+
+  it("a slow API that answers within the ten seconds is served", async () => {
+    const { member, memberUrl } = memberAddress();
+    origin.answers.set(memberUrl, ok({ name: "Anvil" }));
+    await savedAgo(HOUR, () => readerSees(member));
+    const slow = heldAnswer();
+    origin.answers.set(memberUrl, slow.answer);
+
+    const reader = request(() => readerSees(member));
+    await sleep(3_500);
+    slow.give(ok({ name: "Anvil v2" }));
+    expect(await reader).toEqual({ name: "Anvil v2" });
+    expect(origin.reads).toHaveLength(2);
+  }, SLOW_TEST_MS);
+
+  it("a validator's card keeps its copy past a member's limit, and not past a day", async () => {
+    const card = `cards/validator/v-${slug}`;
+    const cardUrl = `https://wp.example/wp-json/bcc/v1/${card}`;
+    origin.answers.set(cardUrl, ok({ name: "Anvil" }));
+    await savedAgo(24 * HOUR - 5, () => readerSees(card));
+    origin.answers.set(cardUrl, "network-error");
+    expect(await request(() => readerSees(card))).toEqual({ name: "Anvil" });
+
+    const other = `${card}-old`;
+    origin.answers.set(`${cardUrl}-old`, ok({ name: "Anvil" }));
+    await savedAgo(24 * HOUR + 5, () => readerSees(other));
+    origin.answers.set(`${cardUrl}-old`, "network-error");
+    expect(await request(() => readerSees(other))).toEqual(UNAVAILABLE);
+  });
+});
+
+describe("the greatest age costs no reads: an outage asks the API as often as before", () => {
+  /** How often the origin is asked, by copies on either side of the limit. */
+  async function readsInOutage(ageSeconds: number, name: string, work: (member: string) => Promise<unknown>): Promise<number> {
+    const { member, memberUrl } = memberAddress(`${name}-${slug}`);
+    origin.answers.set(memberUrl, ok({ name: "Anvil" }));
+    await savedAgo(ageSeconds, () => readerSees(member));
+    origin.answers.set(memberUrl, fail(503, "bcc_unavailable"));
+    const before = origin.reads.length;
+    await work(member);
+    return origin.reads.length - before;
+  }
+
+  it.each<[string, number, (member: string) => Promise<unknown>]>([
+    ["five visits, one after the other", 5, async (member) => {
+      for (let i = 0; i < 5; i += 1) await request(() => readerSees(member));
+    }],
+    ["one visit that reads the URL twice (a post's title, then the post)", 1, (member) =>
+      request(async () => [await readerSees(member), await readerSees(member)])],
+    ["one visit that reads it twice at once", 1, (member) =>
+      request(() => Promise.all([readerSees(member), readerSees(member)]))],
+    ["five visits at once", 1, (member) =>
+      Promise.all([1, 2, 3, 4, 5].map(() => request(() => readerSees(member))))],
+  ])("%s", async (_name, reads, work) => {
+    expect(await readsInOutage(10 * MINUTE, "inside", work)).toBe(reads);
+    expect(await readsInOutage(HOUR, "past", work)).toBe(reads);
+  });
+});
+
+describe("which reads may keep a copy for longer", () => {
+  it.each([
+    "cards",
+    "cards?kind=validator&page=2",
+    "cards/validator/anvil",
+    "/cards/project/anvil",
+    "cards/creator/anvil?x=1",
+    "halls",
+    "halls?page_size=50",
+    "halls/cosmos-hall",
+    "hashtags/trending?limit=5",
+  ])("%s: a day", (apiPath) => {
+    expect(maxCopyAgeSeconds(apiPath)).toBe(24 * HOUR);
+  });
+
+  it.each([
+    "users/anvil",
+    "users/anvil/activity?limit=20",
+    "feed/42",
+    "feed/tag?tag=halls",
+    "feed/hot?limit=3",
+    "articles?limit=20",
+    "groups/anvil",
+    "groups?kind=hall",
+    "members?page=1",
+    "floor/ledger?limit=8",
+    "entities/validator/7/attestations",
+    // A member's own card, and addresses below or beside the listed ones.
+    "cards/member/anvil",
+    "cards/validator/anvil/backers",
+    "halls/cosmos-hall/members",
+    "hallsoffame",
+    "users/cards",
+    "something/nobody/has/written/yet",
+  ])("%s: a quarter of an hour", (apiPath) => {
+    expect(maxCopyAgeSeconds(apiPath)).toBe(15 * MINUTE);
+  });
+});
+
+describe("a new share picture shows what the page shows", () => {
+  const crest = { initials: "AN", monogram_color: "#123456" };
+  const card = (name: string, kind: string) => ({ id: 7, name, handle: "anvil", card_kind: kind, crest, trust_score: 50, is_claimed: false });
+  const PICTURES: Array<[string, string, (name: string) => unknown, () => Promise<{ default: unknown }>]> = [
+    ["a member", "users/", (name) => ({ id: 7, display_name: name, handle: "anvil", trust_score: 50, card: { crest } }),
+      () => import("@/app/(main)/(app)/u/[handle]/opengraph-image")],
+    ["a validator", "cards/validator/", (name) => card(name, "validator"), () => import("@/app/(main)/(app)/v/[slug]/opengraph-image")],
+    ["a project", "cards/project/", (name) => card(name, "project"), () => import("@/app/(main)/(app)/p/[slug]/opengraph-image")],
+    ["a creator", "cards/creator/", (name) => card(name, "creator"), () => import("@/app/(main)/(app)/c/[slug]/opengraph-image")],
+    ["a community", "groups/", (name) => ({ id: 7, name, slug: "anvil", type: "user", member_count: 1, verification: null, privacy: "open" }),
+      () => import("@/app/(main)/(app)/communities/[slug]/opengraph-image")],
+  ];
+
+  it.each(PICTURES)("%s: a change is in a picture made more than two minutes later", async (_kind, prefix, view, load) => {
+    const id = `picture-${slug}`;
+    const pictureUrl = `https://wp.example/wp-json/bcc/v1/${prefix}${id}`;
+    const { default: route } = await load();
+    const picture = () => (route as (props: unknown) => Promise<unknown>)({ params: Promise.resolve({ handle: id, slug: id }) });
+
+    origin.answers.set(pictureUrl, ok(view("Anvil")));
+    expect(await savedAgo(2 * ANON_SSR_REVALIDATE_SECONDS + 5, picture)).toEqual({ name: "Anvil" });
+    origin.answers.set(pictureUrl, ok(view("Hammer")));
+    expect(await request(picture)).toEqual({ name: "Hammer" });
   });
 });
 

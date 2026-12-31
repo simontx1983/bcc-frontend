@@ -19,12 +19,12 @@ import {
 import { EDUCATION_PATH, GUIDE_GROUPS } from "@/lib/education/guides";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
-const HEADING = "Crypto staking guides: start here, then pick your chain";
+const HEADING = "Crypto guides: wallets and staking in plain English";
 
 export const metadata = staticPageMetadata({
   title: HEADING,
   description:
-    "Plain guides to crypto staking: what validators do, how you get your coins back, what you could lose, and what's different from one chain to the next.",
+    "Plain guides to crypto wallets and staking: how to keep your coins safe, what validators do, what you could lose, and what's different from chain to chain.",
   path: EDUCATION_PATH,
   absoluteTitle: true,
 });
@@ -41,9 +41,9 @@ export default function EducationPage() {
           {HEADING}
         </h1>
         <p className="mt-4 max-w-3xl font-serif text-base leading-relaxed text-bcc-text-secondary">
-          Staking means putting your coins behind an operator who helps run a blockchain, usually to earn
-          rewards. These guides explain how it works, how you get your coins back and what can go wrong, so
-          you know before you start.
+          A wallet holds the keys to your coins. Staking means putting your coins behind an operator who helps
+          run a blockchain, usually to earn rewards. These guides explain how both work, how you get your
+          coins back and what can go wrong, so you know before you start.
         </p>
 
         {GUIDE_GROUPS.map((group, g) => (
