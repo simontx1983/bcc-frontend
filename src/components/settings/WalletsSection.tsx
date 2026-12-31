@@ -150,11 +150,14 @@ export function WalletsSection() {
 
   const verifiedWallets =
     wallets.data?.items.filter((w) => w.verified) ?? [];
-  // A suspended member may add neither an email nor a wallet.
-  const showRecoveryBanner =
-    wallets.data?.recovery?.has_recovery_email === false && !sessionSuspended(session);
   const verifiedWalletCount =
     wallets.data?.recovery?.verified_wallet_count ?? 0;
+  // A verified wallet signs for the new email: without one the banner could
+  // only refuse. A suspended member may add neither an email nor a wallet.
+  const showRecoveryBanner =
+    wallets.data?.recovery?.has_recovery_email === false &&
+    verifiedWalletCount > 0 &&
+    !sessionSuspended(session);
 
   return (
     <div className="bcc-panel flex flex-col gap-4 p-6">

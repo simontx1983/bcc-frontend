@@ -21,8 +21,8 @@
  * wallet-signed add path is not open yet (`recovery.available_at` /
  * `available_reason`, bcc-trust #658, mapped by recoveryAvailability() —
  * the same reading the onboarding step uses), the line says when or how
- * instead, with no link. A suspended member may not add one at all, so
- * nothing shows.
+ * instead, with no link. A suspended member may not add one at all, and one
+ * without a verified wallet has nothing to sign with, so nothing shows.
  */
 
 import type { Route } from "next";
@@ -53,6 +53,7 @@ export function RecoveryEmailNudge({
   const wallets = useMyWallets();
   const recovery = wallets.data?.recovery;
   if (recovery?.has_recovery_email !== false || sessionSuspended(session)) return null;
+  if (!(recovery.verified_wallet_count > 0)) return null;
 
   // Evaluated at render with the current clock (see recovery-availability).
   const availability = recoveryAvailability(recovery, Date.now());
