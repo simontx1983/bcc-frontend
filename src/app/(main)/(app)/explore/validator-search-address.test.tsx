@@ -1,5 +1,5 @@
 /**
- * Explore ▸ Validators: a searched text that looks like a whole address is
+ * Explore ▸ Validators: a searched text that holds a whole address is
  * searched and stays in the box, and never gets into the page's URL. Names
  * keep their shareable URL.
  */
@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 describe("a whole address", () => {
-  it.each([ADDRESS, WALLET, ` ${ADDRESS} `])("%j is searched and stays in the box, not in the URL", (text) => {
+  it.each([ADDRESS, WALLET, ` ${ADDRESS} `, `https://explorer.example/validators/${ADDRESS}`])("%j is searched and stays in the box, not in the URL", (text) => {
     open("/explore/validators?chain=cosmos");
     search(text);
     expect(box().value).toBe(text);

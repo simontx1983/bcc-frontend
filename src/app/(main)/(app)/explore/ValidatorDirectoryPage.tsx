@@ -21,7 +21,7 @@
  * URL searchParams are the single source of truth (sharable +
  * back-button navigable), mirroring the Projects and Creators tabs;
  * lib/directory/validator-list-url.ts reads and writes them. One exception:
- * a searched text that looks like a whole address is searched, but kept only
+ * a searched text that holds a whole address is searched, but kept only
  * here, so a reload forgets it.
  * `kind` is NOT in the URL — it's implied by the route and always sent
  * as "validator".
@@ -48,7 +48,7 @@ import {
   validatorListHref,
   validatorListTitle,
 } from "@/lib/directory/validator-list-url";
-import { looksLikeWholeAddress } from "@/lib/directory/whole-address";
+import { holdsWholeAddress } from "@/lib/directory/whole-address";
 import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { stakingPageHref } from "@/lib/staking/chain-pages";
@@ -90,8 +90,8 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
     const text = next.q.trim();
     // A piece of the address, left over while somebody shortens or empties
     // the box, stays out as well.
-    const staysOut = looksLikeWholeAddress(text) || (text !== "" && addressRef.current.includes(text));
-    if (looksLikeWholeAddress(text)) addressRef.current = text;
+    const staysOut = holdsWholeAddress(text) || (text !== "" && addressRef.current.includes(text));
+    if (holdsWholeAddress(text)) addressRef.current = text;
     if (!staysOut) addressRef.current = "";
     // A text on its way to the URL gets there a moment later: until then the
     // held one stays, or the box would be empty in between.
@@ -101,7 +101,7 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
 
   // After every change of the URL.
   useEffect(() => {
-    if (looksLikeWholeAddress(filtersFromUrl.q)) {
+    if (holdsWholeAddress(filtersFromUrl.q)) {
       // An old link: into the box, out of the URL.
       apply(filtersFromUrl);
       return;
