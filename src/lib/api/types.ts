@@ -1141,7 +1141,8 @@ export interface FeedAuthor {
 
   /**
    * §N8 operator badge — true when the author holds a verified
-   * operator/creator claim on any entity. Drives the OPERATOR chip
+   * operator/creator claim on any entity and (v1.371) shows the pages
+   * they run (`show_operator_on_profile`). Drives the OPERATOR chip
    * next to the author name in feed cards. Server-resolved per §A2.
    */
   is_operator?: boolean;
@@ -1622,9 +1623,9 @@ export interface FeedItem {
    * The validator page this post was written for. Null when the post has
    * no page marker or the page no longer resolves to a published page;
    * absent on a backend that predates the field. `label` and `url` are
-   * server-rendered and shown verbatim. It stays on a post after its
-   * author stops being the operator, so it records who wrote the post
-   * then and is not a statement about who operates the validator now.
+   * server-rendered and shown verbatim. Since v1.371 it is there only
+   * while the author is the page's one verified operator and shows the
+   * pages they run (`show_operator_on_profile`). The post itself stays.
    */
   page_context?: FeedPageContext | null;
 }
@@ -8463,6 +8464,17 @@ export interface AnnouncementDetail extends Announcement {
   body: string;
   status: AnnouncementStatus;
   capabilities: AnnouncementCapabilities;
+}
+
+/**
+ * What create, edit, publish, archive and pin answer: the row's id and stored
+ * state, and the PAGE's capabilities. Never the announcement itself, so it
+ * can't stand in for a read.
+ */
+export interface AnnouncementWriteResult {
+  id: number;
+  state: string;
+  capabilities: AnnouncementFeatureCapabilities;
 }
 
 /** §1.5 cursor envelope. */

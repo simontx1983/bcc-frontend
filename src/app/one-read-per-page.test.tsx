@@ -171,7 +171,7 @@ describe("one read for the page and its title", () => {
     signIn();
     serve(api.card, card());
     serve(api.announcement, { id: "ann_1", title: "Upgrade tonight", summary: "We restart at nine." });
-    const view = await open(() => announcement.generateMetadata({ params: notice }), () => announcement.default({ params: notice }));
+    const view = await open(() => announcement.generateMetadata({ params: notice }), () => announcement.default({ params: notice, searchParams: Promise.resolve({}) }));
     expect(view.page.status).toBe("fulfilled");
     expect(view.title).toBe("Upgrade tonight — Iron Forge");
     expect([readsOf(api.card), readsOf(api.announcement)]).toEqual([["member"], ["member"]]);
