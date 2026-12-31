@@ -92,25 +92,20 @@ function pageKindFrom(raw: string | null): DirectoryKind | null {
   return PAGE_KINDS.find((k) => k.value === raw)?.value ?? KIND_BY_OLD_CATEGORY.get(raw) ?? null;
 }
 
-interface SearchResultsPageProps {
-  query: string;
-}
-
 /**
  * What /search searches for: the URL's text, or the one the URL leaves out.
- * `query` is the page's `?q=` as the server read it. An address from an old
- * link counts only until it has moved out of the URL.
+ * Read here and not passed down by the server, whose page for a new URL can
+ * come late or not at all. The header's box reads the same two.
  */
-function useSearchedText(query: string): string {
-  const searchParams = useSearchParams();
+function useSearchedText(): string {
+  const inUrl = useSearchParams().get("q") ?? "";
   const held = useHeldText();
-  const moved = holdsWholeAddress(query) && !searchParams.has("q");
-  return ((moved ? "" : query.trim()) || held).trim();
+  return (inUrl.trim() || held).trim();
 }
 
 /** The line under the page's heading, while nothing is searched. */
-export function SearchIntro({ query }: SearchResultsPageProps) {
-  if (useSearchedText(query) !== "") return null;
+export function SearchIntro() {
+  if (useSearchedText() !== "") return null;
   return (
     <p className="mt-3 max-w-2xl font-serif leading-relaxed text-bcc-text-secondary">
       Find pages, members and communities.
@@ -118,22 +113,23 @@ export function SearchIntro({ query }: SearchResultsPageProps) {
   );
 }
 
-export function SearchResultsPage({ query }: SearchResultsPageProps) {
+export function SearchResultsPage() {
   const searchParams = useSearchParams();
-  const trimmed = useSearchedText(query);
+  const trimmed = useSearchedText();
 
   useEffect(() => {
-    if (query.trim() === "" || !searchParams.has("q")) return;
-    if (!holdsWholeAddress(query)) {
+    const inUrl = (searchParams.get("q") ?? "").trim();
+    if (inUrl === "") return;
+    if (!holdsWholeAddress(inUrl)) {
       forgetHeldText();
       return;
     }
     // An old link: out of the URL, with no new step for Back.
-    startSearch(query.trim());
+    startSearch(inUrl);
     const rest = new URLSearchParams(searchParams.toString());
     rest.delete("q");
     window.history.replaceState(null, "", rest.size > 0 ? `/search?${rest}` : "/search");
-  }, [query, searchParams]);
+  }, [searchParams]);
 
   useEffect(
     () => () => {

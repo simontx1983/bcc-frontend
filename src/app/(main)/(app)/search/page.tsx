@@ -1,9 +1,9 @@
 /**
  * /search — multi-vertical search results page (§G1 page-level).
  *
- * Server component shell. Reads `?q=` from searchParams and hands it
- * to <SearchResultsPage>, which owns the interactive tab state +
- * per-vertical React Query hooks.
+ * Server component shell. <SearchResultsPage> reads `?q=` itself, on the
+ * server too, and owns the interactive tab state + per-vertical React
+ * Query hooks.
  *
  * Why a server shell with a client body:
  *   - Title rendering (`Results for "{q}"`) happens before JS hydrates,
@@ -44,8 +44,8 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 }
 
 export default async function SearchPage({ searchParams }: PageProps) {
-  const { q } = await searchParams;
-  const query = typeof q === "string" ? q : "";
+  // Rendered per request, so useSearchParams has the URL on the server too.
+  await searchParams;
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 pb-24 pt-6 sm:px-7">
@@ -64,11 +64,11 @@ export default async function SearchPage({ searchParams }: PageProps) {
         >
           Search
         </h1>
-        <SearchIntro query={query} />
+        <SearchIntro />
       </header>
 
       <div className="mt-4 sm:mt-6">
-        <SearchResultsPage query={query} />
+        <SearchResultsPage />
       </div>
     </div>
   );

@@ -183,6 +183,44 @@ describe.each(PATHS)("%s", (path) => {
     expect([box().value, found(), url()]).toEqual(["Iron works", ["Iron works", "cosmos", 1], `${path}?${chain}=cosmos&${key}=Iron%20works`]);
   });
 
+  it("a search counts at once, also when its page never comes", () => {
+    open(path);
+    wire.slow = { href: "" };
+    for (const text of [ADDRESS, "Iron works", ADDRESS, ADDRESS.slice(0, 20), "Steel", OTHER, "Iron works"]) {
+      search(text);
+      expect([box().value, found()]).toEqual([text, [text, null, 1]]);
+    }
+    // With the chain picked beside it; its results' own pages turn here.
+    fireEvent.change(screen.getByRole("combobox", { name: "CHAIN" }), { target: { value: "cosmos" } });
+    expect(found()).toEqual(["Iron works", "cosmos", 1]);
+    fireEvent.click(screen.getByRole("button", { name: "NEXT" }));
+    expect(found()).toEqual(["Iron works", "cosmos", 2]);
+    expect(url()).toBe(path);
+
+    // The page came after all: from here on its URL says everything.
+    answer();
+    expect([box().value, found(), url()]).toEqual(["Iron works", ["Iron works", "cosmos", 1], `${path}?${chain}=cosmos&${key}=Iron%20works`]);
+    expect(screen.queryByRole("button", { name: "NEXT" })).toBeNull();
+
+    // Another chain for the same name counts at once too.
+    wire.slow = { href: "" };
+    fireEvent.change(screen.getByRole("combobox", { name: "CHAIN" }), { target: { value: "" } });
+    expect(found()).toEqual(["Iron works", null, 1]);
+    // The whole list is the server's: the results stay until it is there.
+    search("");
+    expect(screen.getByTestId("found")).toBeInTheDocument();
+    answer();
+    expect([box().value, found(), url()]).toEqual(["", "the whole list", path]);
+  });
+
+  it("the same name sent again keeps its page's links", () => {
+    open(path, `?${key}=Steel&${groupListKeys(path).page}=3`);
+    expect(found()).toEqual(["Steel", null, 3]);
+    search("Steel");
+    expect([found(), url()]).toEqual([["Steel", null, 1], `${path}?${key}=Steel`]);
+    expect(screen.queryByRole("button", { name: "NEXT" })).toBeNull();
+  });
+
   it("a name is in the URL, and survives a reload and Back", () => {
     const { unmount } = open(path, `?${chain}=cosmos&page=1`);
     search("  Iron works ");

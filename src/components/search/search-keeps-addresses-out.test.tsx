@@ -13,13 +13,14 @@ const wire = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
   // As in Next: a navigation asks the server for its page, the page's own replaceState doesn't.
   visit: () => {},
+  stuck: false,
   pushed: [] as string[],
   asked: [] as string[],
 }));
 const tell = () => act(() => wire.listeners.forEach((read) => read()));
-/** A navigation arrived: a link, Back, or the router. */
+/** A navigation arrived: a link, Back, or the router. The server's page for it can be stuck. */
 const arrive = () => act(() => {
-  wire.visit();
+  if (!wire.stuck) wire.visit();
   wire.listeners.forEach((read) => read());
 });
 
@@ -128,6 +129,7 @@ beforeEach(() => {
   // A fresh tab.
   forgetHeldText();
   window.localStorage.clear();
+  wire.stuck = false;
   wire.pushed = [];
   wire.asked = [];
 });
@@ -206,13 +208,26 @@ it("a name is in the URL, and survives a reload and Back", async () => {
   expect([resultsFor(), url()]).toEqual([`RESULTS FOR “${ADDRESS}”`, "/search"]);
   act(() => window.history.back());
   await waitFor(() => expect(url()).toBe("/search?q=Ever%20stake"));
+  wire.asked = [];
   arrive();
   await settle();
+  expect(new Set(wire.asked)).toEqual(new Set(["Ever stake"]));
   expect([box().value, resultsFor()]).toEqual(["Ever stake", "RESULTS FOR “Ever stake”"]);
 
   // The address is gone: a piece of it is a word like any other now.
   await search("cosmos");
   expect([resultsFor(), url()]).toEqual(["RESULTS FOR “cosmos”", "/search?q=cosmos"]);
+});
+
+it("the results follow the box, also when the server's page for a search never comes", async () => {
+  await open("/search");
+  wire.stuck = true;
+  for (const text of [ADDRESS, "Everstake", ADDRESS, "cosmos", "Ever stake"]) {
+    await search(text);
+    expect([box().value, resultsFor(), wire.asked.at(-1)]).toEqual([text, `RESULTS FOR “${text}”`, text]);
+    expect(screen.queryByText(INTRO)).toBeNull();
+  }
+  expect(url()).toBe("/search?q=Ever%20stake");
 });
 
 it("the box never shows the old address on the way to a name", async () => {

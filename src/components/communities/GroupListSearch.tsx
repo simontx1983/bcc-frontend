@@ -43,7 +43,12 @@ export function GroupListSearch({ chains, children, ...list }: GroupListSearchPr
   // URL stays the same: the page on screen may still be an older one, from an
   // old link or while another search is loading, and that one must not win.
   const open = useCallback((href: string) => router.push(href as ReturnType<typeof groupListHref>), [router]);
-  const { applied, write, forget } = useHeldSearch(fromUrl, hrefOf, open);
+  const { applied: settled, write, forget } = useHeldSearch(fromUrl, hrefOf, open);
+
+  // The search sent last counts at once. The server's page for its URL can
+  // come late, or not at all, and `fromUrl` only changes with it.
+  const [sent, setSent] = useState<{ search: GroupListState; before: GroupListState } | null>(null);
+  const applied = sent !== null && sent.before === fromUrl ? sent.search : settled;
 
   // The page of a held search. In the URL it would be a page of the whole list.
   const [heldPage, setHeldPage] = useState(1);
@@ -57,8 +62,17 @@ export function GroupListSearch({ chains, children, ...list }: GroupListSearchPr
       return typeof value === "string" ? value : "";
     };
     const keys = groupListKeys(path);
+    const search = { q: readGroupSearch(field(keys.q)), chain: field(keys.chain) || null, mine: mineOnly };
     setHeldPage(1);
-    write({ q: readGroupSearch(field(keys.q)), chain: field(keys.chain) || null, mine: mineOnly });
+    // Not without a text: the whole list is the server's. Nor for the search
+    // `fromUrl` already has, whose pages are links.
+    setSent(search.q === "" || (search.q === q && search.chain === chain) ? null : { search, before: fromUrl });
+    write(search);
+  };
+
+  const clear = () => {
+    setSent(null);
+    forget();
   };
 
   return (
@@ -71,7 +85,7 @@ export function GroupListSearch({ chains, children, ...list }: GroupListSearchPr
           q={applied.q}
           {...(chains !== undefined ? { chains } : {})}
           onSubmit={submit}
-          onClear={forget}
+          onClear={clear}
         />
       </section>
       {applied.q === "" ? (
@@ -80,6 +94,7 @@ export function GroupListSearch({ chains, children, ...list }: GroupListSearchPr
         <CommunitySearchResults
           {...list}
           q={applied.q}
+          chain={applied.chain}
           {...(held ? { page: heldPage, onPageChange: setHeldPage } : {})}
         />
       )}
