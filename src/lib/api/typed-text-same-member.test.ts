@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Text a member typed is sent only as that member. The browser can be signed
- * in as somebody else before this tab is told; then nothing goes out. The
- * functions that send typed text are in the table. The real API client; only
- * `fetch` and the session are stand-ins.
+ * Text a member typed, anything done to the account itself, and the question
+ * for its email address are sent only as that member. The browser can be signed in as somebody else before this
+ * tab is told; then nothing goes out. The functions are in the table. The real
+ * API clients; only `fetch` and the session are stand-ins.
  */
 
 const browser = vi.hoisted(() => ({
@@ -33,16 +33,34 @@ vi.mock("next-auth/react", () => ({
 }));
 
 import {
+  deleteAccount,
+  getMyAccountEmail,
+  logoutEverywhere,
+  patchAccountEmail,
+  patchAccountPassword,
+  requestRecoveryEmail,
+  verifyAccountEmailChange,
+  verifyRecoveryEmail,
+} from "@/lib/api/account-endpoints";
+import {
   createAnnouncement,
   createAnnouncementComment,
   updateAnnouncement,
 } from "@/lib/api/announcement-endpoints";
+import { getWalletNonce, linkWallet } from "@/lib/api/auth-endpoints";
 import { StaleViewerError } from "@/lib/api/client";
 import { createComment, setCommentStoke } from "@/lib/api/comment-endpoints";
 import { sendFeedback } from "@/lib/api/feedback-endpoints";
-import { updateMeOperatorBioAsClient } from "@/lib/api/me-operator-profile-endpoints";
+import { updateMeOperatorBioAsClient, updateMeOperatorLinksAsClient } from "@/lib/api/me-operator-profile-endpoints";
 import { replyInConversation, startConversation } from "@/lib/api/messages-endpoints";
 import { createPlainGroup } from "@/lib/api/my-groups-endpoints";
+import {
+  disconnectGitHub,
+  disconnectX,
+  getGitHubAuthUrl,
+  getXAuthUrl,
+  verifyXShare,
+} from "@/lib/api/oauth-endpoints";
 import { updateHandle } from "@/lib/api/onboarding-endpoints";
 import {
   createBlog,
@@ -59,6 +77,7 @@ import { patchProfile } from "@/lib/api/profile-endpoints";
 import { patchProfileFieldValue } from "@/lib/api/profile-fields-endpoints";
 import { reportUser } from "@/lib/api/report-user-endpoints";
 import { createContentReport } from "@/lib/api/reports-endpoints";
+import { unlinkWallet } from "@/lib/api/wallets-endpoints";
 import { __resetSessionIdentityForTests, noteEstablishedViewer } from "@/lib/auth/session-identity";
 
 const sent: (string | null)[] = [];
@@ -77,7 +96,7 @@ beforeEach(() => {
     return new Response(
       JSON.stringify(
         status === 200
-          ? { data: { ok: true }, _meta: {} }
+          ? { success: true, data: { ok: true }, _meta: {} }
           : { error: { code: "bcc_unauthorized", message: "Sign in.", status }, _meta: {} },
       ),
       { status, headers: { "Content-Type": "application/json" } },
@@ -91,6 +110,8 @@ afterEach(() => {
 });
 
 const ANNOUNCEMENT = { title: "T", summary: "S", body: "Hello", mode: "publish", comments_enabled: true } as const;
+const PASSWORD = { current_password: "old password" };
+const PROOF = { chain_slug: "cosmos", wallet_address: "cosmos1abc", signature: "sig", extra: {} };
 const FEEDBACK = {
   kind: "good",
   message: "Hello",
@@ -128,12 +149,28 @@ describe.each<[string, () => Promise<unknown>]>([
   ["an answer in About", () => patchProfileFieldValue("work", "Hello")],
   ["a handle", () => updateHandle("hello")],
   ["the description of a validator", () => updateMeOperatorBioAsClient("Hello")],
+  ["the links of a validator", () => updateMeOperatorLinksAsClient({ x_url: "https://x.com/mara" })],
   ["a new community", () => createPlainGroup({ name: "Hello", chain: "cosmos" })],
   ["a report about a post", () => createContentReport({ target_kind: "feed_item", target_id: 3, reason_code: "other", comment: "Hello" })],
   ["a report about a member", () => reportUser({ reported_user_id: 5, reason_key: "other", reason_detail: "Hello" })],
   ["a message to the team", () => sendFeedback(FEEDBACK)],
   ["an announcement", () => createAnnouncement(3, ANNOUNCEMENT)],
   ["a changed announcement", () => updateAnnouncement(3, "4", { body: "Hello" })],
+  ["the question for the member's own email address", () => getMyAccountEmail()],
+  ["a new email address", () => patchAccountEmail({ ...PASSWORD, email: "new@example.com" })],
+  ["the code for a new email address", () => verifyAccountEmailChange({ code: "123456" })],
+  ["a new password", () => patchAccountPassword({ ...PASSWORD, password: "new password" })],
+  ["the deletion of the account", () => deleteAccount({ ...PASSWORD, confirm: "DELETE" })],
+  ["a recovery email", () => requestRecoveryEmail({ ...PROOF, email: "new@example.com" })],
+  ["the code for a recovery email", () => verifyRecoveryEmail({ code: "123456" })],
+  ["signing out everywhere", () => logoutEverywhere()],
+  ["the message a wallet signs", () => getWalletNonce({ chain_slug: "cosmos", wallet_address: "cosmos1abc" })],
+  ["linking a wallet", () => linkWallet(PROOF)],
+  ["unlinking a wallet", () => unlinkWallet(3)],
+  ["the start of connecting X", () => getXAuthUrl()],
+  ["the start of connecting GitHub", () => getGitHubAuthUrl()],
+  ["disconnecting X", () => disconnectX()],
+  ["disconnecting GitHub", () => disconnectGitHub()],
 ])("%s", (_name, send) => {
   it("is sent as the member who wrote it", async () => {
     await send();
@@ -148,7 +185,7 @@ describe.each<[string, () => Promise<unknown>]>([
   });
 });
 
-describe("the check compares the member, and only for typed text", () => {
+describe("the check compares the member, and only for the requests that ask for it", () => {
   const send = () => createPost({ content: "Hello" });
 
   it("sends after the sign-in of the same member was renewed", async () => {
@@ -185,10 +222,25 @@ describe("the check compares the member, and only for typed text", () => {
     expect(sent).toEqual(["Bearer token-7"]);
   });
 
-  it("leaves every other request as it was", async () => {
+  // Right after a sign-up or sign-in the tab may not have noted its member.
+  it.each<[string, () => Promise<unknown>]>([
+    ["asks for the message a wallet signs", () => getWalletNonce({ chain_slug: "cosmos", wallet_address: "cosmos1abc" })],
+    ["links the wallet", () => linkWallet(PROOF)],
+    ["unlinks a wallet", () => unlinkWallet(3)],
+    ["starts connecting X", () => getXAuthUrl()],
+  ])("%s right after signing in", async (_name, act) => {
+    __resetSessionIdentityForTests();
+    await act();
+    expect(sent).toEqual(["Bearer token-7"]);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["bcc/v1", () => setCommentStoke("comment_1")],
+    ["bcc-trust/v1", () => verifyXShare()],
+  ])("leaves every other %s request as it was", async (_api, act) => {
     browser.id = "8";
     browser.token = "token-8";
-    await setCommentStoke("comment_1");
+    await act();
     expect(sent).toEqual(["Bearer token-8"]);
   });
 });

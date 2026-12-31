@@ -717,7 +717,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     description: "Kiln2 is the Kiln validator that takes the same share of both kinds of rewards. See how to tell it from Kiln1 and what happened in 2025.",
     paragraphs: [
       { text: "With Kiln2 there's only one number to remember. On 30 December 2026, it took 7% of the new SOL and 7% of the tips that traders pay to go first. Kiln's documentation gives the same figures." },
-      { text: "Its sister, Kiln1, takes less of the new SOL but all of the tips. Kiln mentions rebates there, but not who gets them. The two names look alike in a wallet, so check the vote address: Kiln2's ends in vAVzin." },
+      { text: "Its sister, Kiln1, takes less of the new SOL but all of the tips. Kiln mentions rebates there, but not who gets them. The two names look alike in a wallet, so check the vote address: Kiln2's ends in vAVzin. After a break-in at Kiln in 2025, one customer, the company SwissBorg, lost SOL. Kiln says it found no sign of other losses." },
     ],
     questions: [
       {

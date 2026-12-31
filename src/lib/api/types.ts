@@ -2080,6 +2080,9 @@ export type NotificationKind =
   // Validator team. To the invitee: a member or BCC staff invited them to
   // join a validator page's team. Bell only; the link opens their validator pages.
   | "bcc_validator_team_invited"
+  // To a member whose accepted role on such a team ended. Bell only; the
+  // link opens the page.
+  | "bcc_validator_team_ended"
   // To a member whom staff made the owner of a community that had none. Bell
   // only; the link opens the community.
   | "bcc_community_owner_appointed";
@@ -6948,6 +6951,15 @@ export interface LinkedWallet {
   is_primary: boolean;
   verified: boolean;
   created_at: string | null;
+  /**
+   * v1.NEXT (bcc-trust, "the member's wallet list names the pages that end
+   * with a wallet"): the validator pages the member would no longer own
+   * without this wallet. `team_ends`: the page has team members or open
+   * invitations, which end with it. `[]` for nearly every wallet. `null`, or
+   * absent on an older backend, means NOT KNOWN, never "no page ends". Shown
+   * by `unlinkQuestion` (components/settings/unlink-question).
+   */
+  ends_pages?: { name: string; team_ends: boolean }[] | null;
 }
 
 export interface MyWalletsResponse {
@@ -6981,10 +6993,10 @@ export interface MyWalletsResponse {
     has_password?: boolean | null;
     /**
      * Is the address on the account confirmed by a code? `true`: confirmed.
-     * `false`: a real address that was never confirmed (a code is pending,
-     * or a legacy account), so the member gets no account notices — Settings
-     * offers "Confirm your email". `null`: nothing to confirm (a placeholder
-     * or no address). Optional for deploy skew; absent behaves like `null`.
+     * `false`: a real address that was never confirmed (it still waits for
+     * its code, or a legacy account), so the member gets no account notices —
+     * Settings offers "Confirm your email". `null`: nothing to confirm (no
+     * address, and none waiting). Optional for deploy skew; absent behaves like `null`.
      */
     email_confirmed?: boolean | null;
   };
@@ -7065,6 +7077,18 @@ export interface VerifyRecoveryEmailResponse {
 //      carries a replacement the client MUST swap to (same as the
 //      password change).
 // ────────────────────────────────────────────────────────────────────────
+
+/**
+ * GET /me/account/email — the caller's own address, in full. Private: it is
+ * read only on Settings → Account and never logged, stored or put in an
+ * address line. Both fields null = no usable address on the account;
+ * `email_confirmed: false` = a real address still waiting for its code. A
+ * database error is an error answer, never null.
+ */
+export interface MyAccountEmail {
+  email: string | null;
+  email_confirmed: boolean | null;
+}
 
 /** PATCH /me/account/email — a new address: held pending, code sent. */
 export interface AccountEmailChangePending {
@@ -7169,7 +7193,10 @@ export type BellEventType =
   | "bcc_validator_ownership_removed"
   // Validator team. To the invitee: a member or BCC staff invited them to
   // join a validator page's team. Bell only; the link opens their validator pages.
-  | "bcc_validator_team_invited";
+  | "bcc_validator_team_invited"
+  // To a member whose accepted role on such a team ended. Bell only; the
+  // link opens the page.
+  | "bcc_validator_team_ended";
 
 export interface NotificationPrefs {
   email_digest: boolean;

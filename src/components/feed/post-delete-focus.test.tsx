@@ -130,3 +130,19 @@ describe("after deleting a post from a list, the focus goes to", () => {
     kept.remove();
   });
 });
+
+describe("too many deletions", () => {
+  it.each([
+    ["the server's wait", 500, "This post wasn't deleted. Try again in 9 minutes."],
+    ["no wait sent", null, "This post wasn't deleted. Try again in a few minutes."],
+  ])("%s", async (_, wait, words) => {
+    const data = wait === null ? {} : { retry_after_seconds: wait };
+    const body = {
+      error: { code: "bcc_rate_limited", message: "raw", status: 429, data },
+      _meta: { version: "1", fetched_at: "2026-12-29T00:00:00Z" },
+    };
+    deleteFeedItem.mockRejectedValue(new BccApiError("bcc_rate_limited", "raw", 429, body));
+    ask(1, 2);
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+  });
+});

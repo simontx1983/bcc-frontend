@@ -100,3 +100,21 @@ it("a save stops a read under way, so its older answer can't put anything back",
   expect(page.current.list.data?.fields[0]).toMatchObject({ value: "Rigger", visibility: "public" });
   expect(api.read).toHaveBeenCalledTimes(3);
 });
+
+it.each(["value", "visibility"] as const)("a save of the %s alone stops a read under way before it is sent", async (kind) => {
+  const page = await open();
+  api.read.mockImplementationOnce(() => new Promise(() => undefined));
+  act(() => void page.current.list.refetch());
+  await waitFor(() => expect(api.read).toHaveBeenCalledTimes(2));
+  const underWay = api.read.mock.calls[1]?.[0] as AbortSignal;
+  expect(underWay.aborted).toBe(false);
+
+  let stoppedWhenSent = false;
+  api[kind].mockImplementation(async () => { stoppedWhenSent = underWay.aborted; return field(); });
+  act(() => {
+    if (kind === "value") page.current.value.mutate({ key: "trade", value: "Welder" });
+    else page.current.visibility.mutate({ key: "trade", visibility: "public" });
+  });
+  await waitFor(() => expect(page.current[kind].isSuccess).toBe(true));
+  expect(stoppedWhenSent).toBe(true);
+});

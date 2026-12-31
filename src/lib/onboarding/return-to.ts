@@ -32,7 +32,8 @@
  * email also leaves a copy in localStorage (`keepForEmailLink`). That one
  * is for one person and one day: it carries a check value made from the
  * path and the handle, never the handle itself, and is used only when the
- * confirmed account has that handle. It goes when it is used, when anybody
+ * confirmed account has that handle, or the one that signs in with a password
+ * (`readEmailLinkReturnTo`). It goes when it is used, when anybody
  * signs in on this browser (`clearCrossViewerStorage`) or loads a page signed
  * in, when another sign-up starts, and once the day is over
  * (`tidySignupReturnTo`). A signed-out page load leaves it alone.
@@ -134,6 +135,15 @@ async function ownerOf(path: string, handle: string): Promise<string> {
   return Array.from(new Uint8Array(digest).slice(0, 8), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** Made for this handle? "No" also when it can't be worked out. */
+async function belongsTo(kept: Kept, handle: string): Promise<boolean> {
+  try {
+    return (await ownerOf(kept.path, handle)) === kept.owner;
+  } catch {
+    return false;
+  }
+}
+
 /** A sign-up starts: this tab remembers its page, and an earlier sign-up's is forgotten. */
 export function rememberSignupReturnTo(path: string | null): void {
   keep("localStorage", null);
@@ -191,9 +201,19 @@ export async function takeSignupReturnTo(handle: string): Promise<Route | null> 
   const kept = readKept("localStorage");
   rememberSignupReturnTo(null);
   if (kept === null) return inTab;
-  try {
-    return (await ownerOf(kept.path, handle)) === kept.owner ? (inTab ?? kept.path) : null;
-  } catch {
-    return null;
-  }
+  return (await belongsTo(kept, handle)) ? (inTab ?? kept.path) : null;
+}
+
+/**
+ * For a sign-in with a password: the page this account signed up from, when
+ * the link in its email opened another tab and didn't sign it in. Only the
+ * copy that says whose it is. This tab's own page doesn't: it may be from
+ * whoever used the tab before.
+ *
+ * Call it before signing in, which clears the copy. It never throws, and
+ * leaves the copy alone: a sign-in that fails can be tried again.
+ */
+export async function readEmailLinkReturnTo(handle: string): Promise<Route | null> {
+  const kept = readKept("localStorage");
+  return kept !== null && (await belongsTo(kept, handle)) ? kept.path : null;
 }

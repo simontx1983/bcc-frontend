@@ -16,8 +16,6 @@ export const OPERATOR_DESCRIPTION_COPY = {
   emptyPrompt: "Tell delegators who you are and how you run this validator.",
   add: "Add a description",
   edit: "Edit description",
-  showAll: "Show all",
-  showLess: "Show less",
 } as const;
 
 /** The editor's place on the operator's dashboard. */
@@ -31,20 +29,4 @@ export function readOperatorText(stored: string | null | undefined): string {
 /** Characters as the server counts them, not UTF-16 units. */
 export function operatorTextLength(text: string): number {
   return [...text].length;
-}
-
-/** A phone shows this many lines before "Show all". */
-const FOLD_LINES = 6;
-/** Characters on one line of the narrowest screen we support. */
-const CHARS_PER_LINE = 32;
-
-/**
- * Whether a phone would need more than the folded lines. It errs towards
- * folding, so text is never cut off without the button that opens it.
- */
-export function needsFolding(text: string): boolean {
-  const lines = text
-    .split("\n")
-    .reduce((sum, line) => sum + Math.max(1, Math.ceil(operatorTextLength(line) / CHARS_PER_LINE)), 0);
-  return lines > FOLD_LINES;
 }

@@ -40,6 +40,8 @@ export interface BccTrustFetchOptions {
   method?: "GET" | "POST" | "DELETE" | undefined;
   body?: unknown;
   signal?: AbortSignal | undefined;
+  /** Send it only as the member this tab shows: see `bccFetchAsClient`. */
+  onlyAsShownMember?: true;
 }
 
 export async function bccTrustFetch<T>(
@@ -86,7 +88,7 @@ async function bccTrustFetchOnce<T>(
     token: effectiveToken,
     epoch: epochAtDispatch,
     renewed,
-  } = retryWith !== null ? { ...retryWith, renewed: false } : await bearerForRequest();
+  } = retryWith !== null ? { ...retryWith, renewed: false } : await bearerForRequest(options);
 
   const headers: Record<string, string> = {
     Accept: "application/json",
