@@ -72,7 +72,7 @@ describe("capability absent — the state of every backend today", () => {
   it("404s instead of rendering a blank or half-built page", async () => {
     getCardEntity.mockResolvedValue(CARD_WITHOUT_FEATURE);
 
-    await expect(AnnouncementDetailPage({ params })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(AnnouncementDetailPage({ params, searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
   });
 
@@ -84,7 +84,7 @@ describe("capability absent — the state of every backend today", () => {
   it("never requests an announcement the backend cannot serve", async () => {
     getCardEntity.mockResolvedValue(CARD_WITHOUT_FEATURE);
 
-    await expect(AnnouncementDetailPage({ params })).rejects.toThrow();
+    await expect(AnnouncementDetailPage({ params, searchParams: Promise.resolve({}) })).rejects.toThrow();
     expect(getAnnouncement).not.toHaveBeenCalled();
   });
 
@@ -92,7 +92,7 @@ describe("capability absent — the state of every backend today", () => {
     const { BccApiError } = await import("@/lib/api/types");
     getCardEntity.mockRejectedValue(new BccApiError("bcc_not_found", "", 404, null));
 
-    await expect(AnnouncementDetailPage({ params })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(AnnouncementDetailPage({ params, searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
     expect(getAnnouncement).not.toHaveBeenCalled();
   });
 });
@@ -102,7 +102,7 @@ describe("capability present — the gate opens only then", () => {
     getCardEntity.mockResolvedValue(CARD_WITH_FEATURE);
     getAnnouncement.mockResolvedValue({ id: "ann_4471", title: "t" });
 
-    await AnnouncementDetailPage({ params });
+    await AnnouncementDetailPage({ params, searchParams: Promise.resolve({}) });
     expect(getAnnouncement).toHaveBeenCalledWith(1842, "ann_4471", null);
     expect(notFound).not.toHaveBeenCalled();
   });
@@ -112,7 +112,7 @@ describe("capability present — the gate opens only then", () => {
     getCardEntity.mockResolvedValue(CARD_WITH_FEATURE);
     getAnnouncement.mockRejectedValue(new BccApiError("bcc_not_found", "", 404, null));
 
-    await expect(AnnouncementDetailPage({ params })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(AnnouncementDetailPage({ params, searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("also 404s a 403, so a draft's existence is never confirmed", async () => {
@@ -120,7 +120,7 @@ describe("capability present — the gate opens only then", () => {
     getCardEntity.mockResolvedValue(CARD_WITH_FEATURE);
     getAnnouncement.mockRejectedValue(new BccApiError("bcc_forbidden", "", 403, null));
 
-    await expect(AnnouncementDetailPage({ params })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(AnnouncementDetailPage({ params, searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });
 
