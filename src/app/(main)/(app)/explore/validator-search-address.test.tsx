@@ -25,7 +25,9 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => {
     const [params, setParams] = useState(() => new URLSearchParams(window.location.search));
     useEffect(() => {
-      const read = () => setParams(new URLSearchParams(window.location.search));
+      // As in Next: a URL that stays the same tells the page nothing.
+      const read = () =>
+        setParams((now) => (`${now.size ? "?" : ""}${now}` === window.location.search ? now : new URLSearchParams(window.location.search)));
       wire.listeners.add(read);
       return () => void wire.listeners.delete(read);
     }, []);
@@ -146,7 +148,10 @@ describe("a whole address", () => {
     fireEvent.change(box(), { target: { value: "Everstake" } });
     wait(310);
     expect(box().value).toBe("Everstake");
+    wire.lists = [];
     wait();
+    // Once the URL has the name, not even one render goes back to the address.
+    expect(new Set(wire.lists.map(({ filters }) => filters.q))).toEqual(new Set(["Everstake"]));
     expect([box().value, url()]).toEqual(["Everstake", "/explore/validators?q=Everstake"]);
     wire.delay = 5;
   });
