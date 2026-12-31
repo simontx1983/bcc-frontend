@@ -16,6 +16,9 @@ jobs:
   node:
     name: Frontend — tsc · lint · vitest
     runs-on: ubuntu-latest
+    # A good run takes 8 to 14 minutes. Without a limit GitHub would let a
+    # stuck one hold a machine for six hours.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
 

@@ -1,3 +1,5 @@
+import { graphemes } from "@/lib/format";
+
 /**
  * deriveInitials — shared 2-char monogram helper.
  *
@@ -21,6 +23,8 @@
  *   - One-char token → that single char (no padding — caller can
  *     decide whether to render a single letter or a placeholder).
  *   - Both inputs empty → "" (component branches on empty, not us).
+ *   - A char is what a reader counts as one, so an emoji or a flag is
+ *     never cut in half.
  *
  * Output is always uppercase ASCII when input is ASCII; for non-ASCII
  * (e.g., emoji handles, Cyrillic display names) we still uppercase via
@@ -50,12 +54,15 @@ export function deriveInitials(
   if (tokens.length >= 2) {
     const first = tokens[0] ?? "";
     const second = tokens[1] ?? "";
-    const a = first.charAt(0);
-    const b = second.charAt(0);
-    return (a + b).toUpperCase();
+    return (firstChars(first, 1) + firstChars(second, 1)).toUpperCase();
   }
 
   // Single token — take up to two chars.
   const only = tokens[0] ?? "";
-  return only.slice(0, 2).toUpperCase();
+  return firstChars(only, 2).toUpperCase();
+}
+
+/** The first `count` characters of `text`, as a reader counts them. */
+export function firstChars(text: string, count: number): string {
+  return graphemes(text).slice(0, count).join("");
 }

@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   conversation: null as unknown,
   memberPin: { data: undefined, isPending: false, isError: false, error: null } as Record<string, unknown>,
   members: [] as unknown[],
+  search: null as unknown,
   startOptions: null as StartOptions | null,
   start: vi.fn(),
   reply: vi.fn(),
@@ -56,7 +57,7 @@ vi.mock("@/hooks/useCardEntity", () => ({
       : { data: undefined, isPending: false, isError: false, error: null },
 }));
 vi.mock("@/hooks/useMembers", () => ({
-  useMembers: () => ({ isPending: false, isSuccess: true, isError: false, data: { items: state.members } }),
+  useMembers: () => state.search ?? { isPending: false, isSuccess: true, isError: false, data: { items: state.members } },
 }));
 vi.mock("@/hooks/useStartConversation", () => ({
   useStartConversationMutation: (opts: StartOptions) => {
@@ -102,6 +103,7 @@ beforeEach(() => {
   state.conversation = null;
   state.memberPin = { data: undefined, isPending: false, isError: false, error: null };
   state.members = [];
+  state.search = null;
   state.startOptions = null;
   state.start.mockReset();
   state.reply.mockReset();
@@ -365,6 +367,54 @@ describe("M-me6: the ?to_handle pin", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Messaging isn't available for this recipient.");
     fireEvent.click(screen.getByRole("button", { name: "CHANGE" }));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a refused send reads the same whatever the server's reason, and as the picker does", () => {
+    state.params = new URLSearchParams("to_handle=pinned");
+    state.memberPin = { data: member(42, "pinned"), isPending: false, isError: false, error: null };
+    wrap(<NewMessagePage />);
+    const said = [["bcc_not_found", 404], ["bcc_forbidden", 403]].map(([code, status]) => {
+      act(() => state.startOptions?.onError?.(new BccApiError(code as string, "RAW", status as number, null)));
+      return screen.getByRole("alert").textContent;
+    });
+    cleanup();
+
+    state.memberPin = {
+      data: { ...member(42, "pinned"), permissions: { can_message: { allowed: false, unlock_hint: null, reason_code: "messaging_unavailable" } } },
+      isPending: false, isError: false, error: null,
+    };
+    wrap(<NewMessagePage />);
+    expect(said).toEqual(Array(2).fill("You can't message this person."));
+    expect(screen.getByRole("status")).toHaveTextContent(said[0]!);
+  });
+
+  it("a refused reply reads the same whatever the server's reason, and as the closed box does", async () => {
+    const said: (string | null)[] = [];
+    for (const [code, status] of [["bcc_not_found", 404], ["bcc_forbidden", 403]] as const) {
+      state.reply.mockRejectedValue(new BccApiError(code, "RAW", status, null));
+      wrap(<MessageComposer conversationId={5} />);
+      fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "hi" } });
+      fireEvent.click(screen.getByRole("button", { name: "SEND" }));
+      said.push((await screen.findByRole("alert")).textContent);
+      cleanup();
+    }
+    wrap(
+      <MessageComposer conversationId={5} canReply={{ allowed: false, unlock_hint: null, reason_code: "messaging_unavailable" }} />,
+    );
+    expect(said).toEqual(Array(2).fill("You can't reply in this conversation."));
+    expect(screen.getByRole("status")).toHaveTextContent(said[0]!);
+  });
+
+  it("a failed member search says so and can be tried again", () => {
+    const refetch = vi.fn();
+    state.search = { isPending: false, isSuccess: false, isError: true, error: new BccApiError("bcc_unavailable", "RAW", 503, null), refetch };
+    wrap(<NewMessagePage />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "pi" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't search members.");
+    expect(screen.queryByText("No members match.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it("signed out: a link to sign in and come back", () => {

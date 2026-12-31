@@ -58,7 +58,7 @@ vi.mock("@/lib/api/account-endpoints", async (orig) => ({
 // `useLogoutEverywhere` calls signOut on success. Left real, it posts to a
 // relative /api/auth/* URL that Node's fetch cannot parse — noise from the
 // auth library, unrelated to what is being asserted.
-vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
+vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null }) }));
 
 import { SessionsRevokeSection } from "@/components/settings/SessionsRevokeSection";
 import { WalletsSection } from "@/components/settings/WalletsSection";
