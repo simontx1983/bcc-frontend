@@ -17,6 +17,7 @@ import {
   renderOgCard,
 } from "@/lib/og/card-image";
 import { entityCardData } from "@/lib/og/entity-card-data";
+import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { getCardEntity } from "@/lib/api/card-endpoints";
 
 export const size = OG_SIZE;
@@ -24,6 +25,7 @@ export const contentType = OG_CONTENT_TYPE;
 export const alt = "Blue Collar Crypto creator file";
 // ISR (F2): anonymous + deterministic per slug — cache the rendered PNG for
 // 1h so crawler re-fetch / re-share storms skip the satori render + fetch.
+// The read itself uses the page's window, so a new picture shows what the page shows.
 // A literal is required — route-segment config can't reference an import.
 export const revalidate = 3600;
 
@@ -38,7 +40,7 @@ export default async function OpengraphImage({ params }: OgImageProps) {
 
   let card;
   try {
-    card = await getCardEntity("creator", slug, null, { revalidate });
+    card = await getCardEntity("creator", slug, null, { revalidate: ANON_SSR_REVALIDATE_SECONDS });
   } catch {
     return renderGenericCard(fonts);
   }

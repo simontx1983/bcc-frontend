@@ -39,6 +39,7 @@ import {
   renderOgCard,
   type OgCardData,
 } from "@/lib/og/card-image";
+import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { getUser } from "@/lib/api/user-endpoints";
 import { deriveInitials } from "@/lib/format/initials";
 import { presentationTitle } from "@/lib/format";
@@ -51,6 +52,7 @@ export const alt = "Blue Collar Crypto member file";
 // ISR (F2): the card is anonymous + deterministic per handle, so cache the
 // rendered PNG for 1h. Crawler re-fetch / re-share storms then serve the
 // cached image instead of re-running satori + re-fetching the view-model.
+// The read itself uses the page's window, so a new picture shows what the page shows.
 // A literal is required — route-segment config can't reference an import.
 export const revalidate = 3600;
 
@@ -68,7 +70,7 @@ export default async function OpengraphImage({ params }: OgImageProps) {
   // session anyway. Any failure → generic branded card.
   let profile;
   try {
-    profile = await getUser(handle, null, { revalidate });
+    profile = await getUser(handle, null, { revalidate: ANON_SSR_REVALIDATE_SECONDS });
   } catch {
     return renderGenericCard(fonts);
   }
