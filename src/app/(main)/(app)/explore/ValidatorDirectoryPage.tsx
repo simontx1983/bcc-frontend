@@ -20,14 +20,16 @@
  *
  * URL searchParams are the single source of truth (sharable +
  * back-button navigable), mirroring the Projects and Creators tabs;
- * lib/directory/validator-list-url.ts reads and writes them.
+ * lib/directory/validator-list-url.ts reads and writes them. One exception:
+ * a searched text that looks like a whole address is searched, but kept only
+ * here, so a reload forgets it.
  * `kind` is NOT in the URL — it's implied by the route and always sent
  * as "validator".
  */
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
@@ -46,6 +48,7 @@ import {
   validatorListHref,
   validatorListTitle,
 } from "@/lib/directory/validator-list-url";
+import { looksLikeWholeAddress } from "@/lib/directory/whole-address";
 import { SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 import { StakingPageLink } from "@/components/staking/StakingPageLink";
 import { stakingPageHref } from "@/lib/staking/chain-pages";
@@ -60,39 +63,69 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
 
   const filtersFromUrl = useMemo<Filters>(() => parseValidatorFilters(searchParams), [searchParams]);
 
-  // Local filter state mirrors the URL but lets the search box stay
-  // responsive while the URL update is debounced. Non-search axes write
+  // The searched text the URL leaves out ("" when it left nothing out).
+  const [heldQ, setHeldQ] = useState("");
+  const addressRef = useRef("");
+  const writtenHrefRef = useRef<string | null>(null);
+
+  /** What the list shows. A text in the URL is newer than a held one. */
+  const applied = useMemo<Filters>(
+    () => (filtersFromUrl.q === "" && heldQ !== "" ? { ...filtersFromUrl, q: heldQ } : filtersFromUrl),
+    [filtersFromUrl, heldQ],
+  );
+
+  // Local filter state mirrors the applied filters but lets the search box
+  // stay responsive while the URL update is debounced. Non-search axes write
   // the URL synchronously inside handleChange.
-  const [filters, setFilters] = useState<Filters>(filtersFromUrl);
+  const [filters, setFilters] = useState<Filters>(applied);
 
   useEffect(() => {
-    setFilters(filtersFromUrl);
-  }, [filtersFromUrl]);
+    setFilters(applied);
+  }, [applied]);
 
-  const lastUrlQRef = useRef<string>(filtersFromUrl.q);
+  const lastAppliedQRef = useRef<string>(filtersFromUrl.q);
+
+  const apply = useCallback((next: Filters) => {
+    lastAppliedQRef.current = next.q;
+    const text = next.q.trim();
+    // A piece of the address, left over while somebody shortens or empties
+    // the box, stays out as well.
+    const staysOut = looksLikeWholeAddress(text) || (text !== "" && addressRef.current.includes(text));
+    if (looksLikeWholeAddress(text)) addressRef.current = text;
+    if (!staysOut) addressRef.current = "";
+    // A text on its way to the URL gets there a moment later: until then the
+    // held one stays, or the box would be empty in between.
+    if (staysOut || text === "") setHeldQ(staysOut ? next.q : "");
+    writtenHrefRef.current = pushFiltersToUrl(staysOut ? { ...next, q: "" } : next);
+  }, []);
+
+  // After every change of the URL.
   useEffect(() => {
-    if (filters.q === lastUrlQRef.current) {
+    if (looksLikeWholeAddress(filtersFromUrl.q)) {
+      // An old link: into the box, out of the URL.
+      apply(filtersFromUrl);
       return;
     }
-    const t = window.setTimeout(() => {
-      lastUrlQRef.current = filters.q;
-      pushFiltersToUrl(filters);
-    }, SEARCH_DEBOUNCE_MS);
+    const byUs = `${window.location.pathname}${window.location.search}` === writtenHrefRef.current;
+    if (!byUs || filtersFromUrl.q === lastAppliedQRef.current) setHeldQ("");
+  }, [filtersFromUrl, apply]);
+
+  useEffect(() => {
+    if (filters.q === lastAppliedQRef.current) {
+      return;
+    }
+    const t = window.setTimeout(() => apply(filters), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [filters]);
+  }, [filters, apply]);
 
   const handleChange = (next: Filters) => {
     setFilters(next);
-    if (next.q === filters.q) {
-      lastUrlQRef.current = next.q;
-      pushFiltersToUrl(next);
-    }
+    if (next.q === filters.q) apply(next);
   };
 
   const handleClearAll = () => {
     setFilters(DEFAULT_VALIDATOR_FILTERS);
-    lastUrlQRef.current = DEFAULT_VALIDATOR_FILTERS.q;
-    pushFiltersToUrl(DEFAULT_VALIDATOR_FILTERS);
+    apply(DEFAULT_VALIDATOR_FILTERS);
   };
 
   // The server titled the tab for the address it was opened on. A filter
@@ -103,7 +136,7 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
     document.title = SITE_TITLE_TEMPLATE.replace("%s", listTitle);
   }, [listTitle]);
 
-  // Drive the query off URL-derived filters so a typing user doesn't burn
+  // Drive the query off the applied filters so a typing user doesn't burn
   // API calls per keystroke. `kind` is always "validator" here.
 
   return (
@@ -139,8 +172,8 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
         <section aria-labelledby="explore-results-heading">
           <h2 id="explore-results-heading" className="sr-only">Validator results</h2>
           <DirectoryResults
-            filters={filtersFromUrl}
-            pageHref={(page) => validatorListHref(filtersFromUrl, page)}
+            filters={applied}
+            pageHref={(page) => validatorListHref(applied, page)}
             {...(seed !== undefined ? { seed } : {})}
           />
         </section>
@@ -259,8 +292,10 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
  * through the router instead would ask the server for this page on every
  * filter change and hold the new results back until it answered.
  */
-function pushFiltersToUrl(filters: Filters): void {
-  window.history.replaceState(null, "", validatorListHref(filters));
+function pushFiltersToUrl(filters: Filters): string {
+  const href = validatorListHref(filters);
+  window.history.replaceState(null, "", href);
+  return href;
 }
 
 /**

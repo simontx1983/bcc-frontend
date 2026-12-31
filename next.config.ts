@@ -52,6 +52,8 @@ const nextConfig: NextConfig = {
       // After the rule above: for the same header key, the last match wins.
       { source: "/reset-password", headers: buildCredentialLinkHeaders(env) },
       { source: "/verify-email", headers: buildCredentialLinkHeaders(env) },
+      // An old link to the list can still hold a whole address in its search.
+      { source: "/explore/validators", headers: buildCredentialLinkHeaders(env) },
     ];
   },
   // Permanent (308) route moves: the retired /settings/* space and the

@@ -30,6 +30,7 @@ import {
   type DirectoryEmptyCopy,
 } from "@/components/directory/DirectoryGrid";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { looksLikeWholeAddress } from "@/lib/directory/whole-address";
 import {
   shouldWithdrawOnDenial,
   useDenialGate,
@@ -92,7 +93,8 @@ function DirectoryResultsData({
   return (
     <>
       <DirectoryThrottleNotice throttled={isDirectoryThrottled(query)} />
-      <DirectoryGrid query={query} searchQuery={filters.q} {...(pageHref !== undefined ? { pageHref } : {})} {...(empty !== undefined ? { empty } : {})} />
+      {/* "Search everywhere" is a link with the text in it: no whole address. */}
+      <DirectoryGrid query={query} searchQuery={looksLikeWholeAddress(filters.q) ? "" : filters.q} {...(pageHref !== undefined ? { pageHref } : {})} {...(empty !== undefined ? { empty } : {})} />
     </>
   );
 }

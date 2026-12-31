@@ -53,6 +53,11 @@ describe("Explore results hand the active search to the empty state", () => {
     );
   });
 
+  it("puts no whole address into a link", () => {
+    renderResults(`0x${"ab".repeat(20)}`);
+    expect(screen.queryByRole("link", { name: /Search everywhere/ })).toBeNull();
+  });
+
   it("offers nothing when the page has no search", () => {
     renderResults("");
     expect(screen.queryByRole("link", { name: /Search everywhere/ })).toBeNull();
