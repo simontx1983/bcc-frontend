@@ -54,11 +54,13 @@ import {
   humanizeConfirmError,
   isWalletRefusal,
   useAccountConfirm,
+  type ConfirmMode,
 } from "@/components/settings/profile/AccountConfirm";
 import { useDeleteAccount } from "@/hooks/useAccount";
 import { humanizeCode } from "@/lib/api/errors";
-import type { BccApiError } from "@/lib/api/types";
+import { BccApiError } from "@/lib/api/types";
 import { endSession } from "@/lib/auth/session-boundary";
+import { WRONG_PASSWORD_COPY } from "@/lib/copy/wrong-password";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Check the values and try again.",
@@ -72,7 +74,18 @@ const ERROR_COPY: Record<string, string> = {
   bcc_rate_limited:    "Too many attempts. Wait a minute and try again.",
 };
 
-function humanizeError(err: BccApiError | Error): string {
+function humanizeError(err: BccApiError | Error, mode: ConfirmMode): string {
+  // The server refuses three things with this answer: a word other than
+  // DELETE, no password, and a wrong one. The form sends neither of the
+  // first two, so with a password it means the password.
+  if (
+    mode === "password" &&
+    err instanceof BccApiError &&
+    err.code === "bcc_invalid_request" &&
+    err.status === 422
+  ) {
+    return WRONG_PASSWORD_COPY;
+  }
   // §γ — keyed on err.code; unmapped codes fall back to generic copy,
   // never the server's raw err.message.
   return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
@@ -109,7 +122,7 @@ export function DeleteAccountCard() {
     onError: (err) => {
       firedRef.current = false;
       if (isWalletRefusal(err, confirm.mode)) confirm.refresh();
-      setServerError(humanizeConfirmError(err, confirm.mode) ?? humanizeError(err));
+      setServerError(humanizeConfirmError(err, confirm.mode) ?? humanizeError(err, confirm.mode));
     },
   });
 

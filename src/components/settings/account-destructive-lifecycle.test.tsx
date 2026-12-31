@@ -433,6 +433,20 @@ describe("delete account", () => {
     });
   });
 
+  it.each([
+    ["a wrong password is named", "bcc_invalid_request", 422, "That password isn't right."],
+    ["any other refusal isn't called a wrong password", "bcc_invalid_request", 400, "Check the values and try again."],
+    ["nor is another answer with the same status", "bcc_other", 422, "Something went wrong. Try again."],
+  ])("%s", async (_what, code, status, words) => {
+    seams.deleteAccount.mockRejectedValue(new BccApiError(code, "RAW DELETE TEXT", status, null));
+    renderWith(<DeleteAccountCard />);
+    openForm();
+    type(/TYPE DELETE TO CONFIRM/i, "DELETE");
+    type(/CURRENT PASSWORD/i, "wrong");
+    fireEvent.click(screen.getByRole("button", { name: /Delete forever/ }));
+    expect((await screen.findByRole("alert")).textContent).toBe(words);
+  });
+
   it("Cancel wipes the password rather than parking it behind a collapsed form", () => {
     renderWith(<DeleteAccountCard />);
     openForm();
