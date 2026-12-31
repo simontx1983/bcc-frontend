@@ -74,7 +74,7 @@ export const WHICH_WALLET: LongPage = {
           rows: [
             [[{ label: "Keplr", href: "https://www.keplr.app/" }], "Yes", "Yes, with the operator account"],
             [[{ label: "Phantom", href: "https://phantom.com/" }], "Yes", "Yes, with the withdraw authority of the vote account"],
-            [[{ label: "Nova Wallet", href: "https://novawallet.io/" }, ", ", { label: "Polkadot.js", href: "https://polkadot.js.org/extension/" }, ", ", { label: "SubWallet", href: "https://www.subwallet.app/" }, ", ", { label: "Talisman", href: "https://talisman.xyz/" }], "Yes", "Yes, with the stash account itself"],
+            [[{ label: "Polkadot.js", href: "https://polkadot.js.org/extension/" }, ", ", { label: "SubWallet", href: "https://www.subwallet.app/" }, ", ", { label: "Talisman", href: "https://talisman.xyz/" }], "Yes", "Yes, with the stash account itself"],
             [[{ label: "MetaMask", href: "https://metamask.io/" }], "Yes", "No. The chains it's used for here have no validator pages"],
             ["NEAR wallets", "Not yet", "Not yet"],
           ],
