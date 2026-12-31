@@ -238,7 +238,7 @@ function AllCollections({ hall }: { hall: HallDetailResponse }) {
 
 /** What a Hall's membership controls mean. */
 const HALL_STATUS_COPY =
-  "Join a Hall to vote in its stream and bias your Floor feed. You can hold membership in many Halls at once; designate one as your primary to show it on your card. Switch any time.";
+  "Join a Hall to post, comment and react there. You can be in many Halls at once. Make one your primary Hall to show it on your card and get a notification when somebody posts there. You can change it any time.";
 
 /** "Your status here" as one panel: the degraded view, which has no header. */
 function HallStatusPanel({ hall }: { hall: HallDetailResponse }) {

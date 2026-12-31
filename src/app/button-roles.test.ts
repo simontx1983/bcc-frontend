@@ -338,7 +338,7 @@ describe("2d. phase 3's surfaces (settings) use the roles", () => {
     "RefreshHoldingsControl.tsx": { quiet: 1 },
     "SessionsRevokeSection.tsx": { quiet: 1 },
     "WalletsSection.tsx": { primary: 1, quiet: 3 },
-    "profile/AccountSection.tsx": { primary: 2 },
+    "profile/AccountSection.tsx": { primary: 2, secondary: 4 },
     "profile/BioEditor.tsx": { primary: 1 },
     "profile/ProfileFieldsList.tsx": { secondary: 1 },
     "profile/ProfileHero.tsx": { primary: 1, secondary: 1 },
@@ -374,7 +374,7 @@ describe("2d. phase 3's surfaces (settings) use the roles", () => {
       /onClick=\{\(\) => askDisconnect\(true\)\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*\{isDisconnecting \? "Disconnecting…" : "Disconnect"\}/,
     );
     expect(read("src/components/settings/WalletsSection.tsx")).toMatch(
-      /onClick=\{onAskConfirm\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*Unlink/,
+      /onClick=\{onAskConfirm\}[\s\S]{0,400}?hover:text-bcc-text-safety[^`]*`\}\s*>\s*\{checking \? "Checking…" : "Unlink"\}/,
     );
     // Its ground is the panel: the quiet role no longer fills on hover (grey
     // means locked), so the label and edge read on --bcc-surface.

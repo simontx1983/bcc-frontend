@@ -12,8 +12,8 @@
  *
  * That file stubs every panel, though — deliberately, because it is about
  * routing. So it cannot see WHAT the Account panel would render, and this
- * slice changed exactly that: a new six-section IA, a Danger Zone, and a
- * `viewerEmail` prop threaded down from the server session.
+ * slice changed exactly that: a new six-section IA, a Danger Zone, and the
+ * member's own address, which the Account section reads for itself.
  *
  * ## What this file adds
  *
@@ -24,9 +24,9 @@
  *      destructive controls and the address are all proven absent from a
  *      non-owner's DOM, and present in an owner's.
  *   2. The ANONYMOUS case — `isSignedIn` false.
- *   3. The `viewerEmail` gate at the one expression that decides it,
- *      since a server component cannot be rendered in jsdom.
- *   4. The panel invents no address when handed the non-owner value.
+ *   3. The page never touches the session's address: only the Account
+ *      section reads one, and a visitor's page never asks for it.
+ *   4. The panel invents no address when the account has none.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -36,9 +36,15 @@ import { resolve } from "node:path";
 import { Suspense, lazy, type ComponentType } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
+import type { MyAccountEmail } from "@/lib/api/types";
+
 const searchParamsState = vi.hoisted(() => ({ tab: null as string | null }));
 
-vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }));
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ data: null, status: "unauthenticated" }),
+  getSession: () => Promise.resolve({ user: { handle: "dana" }, bccToken: "test-bearer" }),
+}));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -112,7 +118,12 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
 });
 
+let address: MyAccountEmail;
+const askedForTheAddress = () =>
+  vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/me/account/email"));
+
 beforeEach(() => {
+  address = { email: OWNER_EMAIL, email_confirmed: true };
   // Real hooks, real React Query, no real network. Every Account read
   // therefore settles into its error branch — which is itself worth
   // rendering here: a failed load must not leak either.
@@ -123,14 +134,19 @@ beforeEach(() => {
   // to do with the assertions.
   vi.stubGlobal(
     "fetch",
-    vi.fn(() =>
-      Promise.resolve(
-        new Response(JSON.stringify({ code: "bcc_internal_error", message: "" }), {
-          status: 500,
-          headers: { "content-type": "application/json" },
-        }),
-      ),
-    ),
+    vi.fn((url: RequestInfo | URL) => {
+      // The address read answers whoever asks, so a page that asks for a
+      // visitor is caught by the tests below.
+      const own = String(url).endsWith("/me/account/email");
+      return Promise.resolve(
+        new Response(
+          JSON.stringify(
+            own ? { data: address, _meta: {} } : { code: "bcc_internal_error", message: "" },
+          ),
+          { status: own ? 200 : 500, headers: { "content-type": "application/json" } },
+        ),
+      );
+    }),
   );
 });
 
@@ -159,9 +175,6 @@ function renderTabs(opts: { isOwner: boolean; isSignedIn?: boolean; tab?: string
         viewerHandle={opts.isOwner ? "dana" : "someone-else"}
         receivedCount={0}
         writtenCount={0}
-        // What the server would forward. The gate producing it is pinned
-        // separately below.
-        viewerEmail={opts.isOwner ? OWNER_EMAIL : ""}
       />
     </QueryClientProvider>,
   );
@@ -218,6 +231,7 @@ describe("a signed-in NON-owner reaches none of it", () => {
     await settled();
     expect(document.body.innerHTML).not.toContain(OWNER_EMAIL);
     expect(document.body.innerHTML).not.toContain("owner-secret-address");
+    expect(askedForTheAddress()).toBe(false);
   });
 });
 
@@ -235,29 +249,32 @@ describe("an ANONYMOUS viewer reaches none of it either", () => {
     for (const s of OWNER_ONLY_STRINGS) {
       expect(body, `"${s}" leaked to an anonymous viewer`).not.toContain(s);
     }
+    expect(askedForTheAddress()).toBe(false);
   });
 });
 
 // ─────────────────────────────────────────────────────────────────────
-// 2. Where viewerEmail comes from
+// 2. Where the address comes from
 // ─────────────────────────────────────────────────────────────────────
 
-describe("viewerEmail is gated at its source", () => {
+describe("the address is read in one place", () => {
+  const SOURCES = sourceFiles().filter((f) => isScript(f.rel) && !isTestFile(f.rel));
   const PAGE = readFileSync(
     resolve(process.cwd(), "src/app/(main)/(app)/u/[handle]/page.tsx"),
     "utf-8",
   );
 
-  it("the page forwards an address ONLY when the viewer is the owner", () => {
-    // A server component cannot be rendered in jsdom, so the single
-    // expression that decides is pinned. What is done with the value is
-    // covered behaviourally above.
-    expect(PAGE).toMatch(/viewerEmail=\{[\s\S]{0,200}isOwner[\s\S]{0,140}:\s*""/);
+  it("the profile page, whose HTML is built on the server, never holds it", () => {
+    expect(PAGE).not.toMatch(/\.email\b|viewerEmail/);
   });
 
-  it("the session address is read in exactly one place", () => {
-    const hits = [...PAGE.matchAll(/session\?\.user\??\.email/g)];
-    expect(hits, "email referenced outside the gated expression").toHaveLength(1);
+  it("only the Account section asks for it", () => {
+    const users = SOURCES.filter(({ code }) => /\b(?:use|get)MyAccountEmail\(/.test(code));
+    expect(users.map((f) => f.rel).sort()).toEqual([
+      "components/settings/profile/AccountSection.tsx",
+      "hooks/useAccount.ts",
+      "lib/api/account-endpoints.ts",
+    ]);
   });
 });
 
@@ -266,14 +283,13 @@ describe("viewerEmail is gated at its source", () => {
 // ─────────────────────────────────────────────────────────────────────
 
 describe("the panel does not fabricate owner data", () => {
-  it('renders an empty email field when handed the non-owner ""', async () => {
-    // Defence in depth behind the resolver: were the panel ever mounted
-    // without an address, it must show none rather than a placeholder that
-    // reads like one.
+  it("renders an empty email field for an account without an address", async () => {
+    // It must show none rather than a placeholder that reads like one.
+    address = { email: null, email_confirmed: null };
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <AccountSettingsPanel currentEmail="" />
+        <AccountSettingsPanel />
       </QueryClientProvider>,
     );
     await screen.findByText("DANGER ZONE");

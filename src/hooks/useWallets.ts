@@ -8,8 +8,8 @@
  * email, so one confirmed elsewhere (the link in the email opens its own
  * tab) is seen at once.
  *
- * `useUnlinkWallet` invalidates on success — also bumps the user
- * view-model query so any wallet badge on the profile header refreshes.
+ * Linking and unlinking read the wallet list again, and everything built
+ * from the wallets (hooks/refresh-after-wallet-change.ts).
  */
 
 import {
@@ -20,6 +20,7 @@ import {
 } from "@tanstack/react-query";
 
 import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
+import { refreshAfterWalletChange } from "@/hooks/refresh-after-wallet-change";
 import { linkWallet } from "@/lib/api/auth-endpoints";
 import { getMyWallets, unlinkWallet } from "@/lib/api/wallets-endpoints";
 import { updateSessionBearer } from "@/lib/auth/session-update";
@@ -61,7 +62,7 @@ export function useMyWallets(
  * Connect → sign → link a wallet, all in one mutation. Wraps the shared
  * {@link runLinkFlow} (wallet popup + signature) followed by the
  * `POST /auth/wallet-link` call, then invalidates the linked-wallets query
- * and the user view-model (profile wallet badges) — mirroring what
+ * and what is built from the wallets — mirroring what
  * WalletsSection does on a successful link. Errors (provider/user-cancel OR
  * server BccApiError) propagate raw; callers humanize via `humanizeLinkError`.
  */
@@ -88,11 +89,7 @@ export function useLinkWalletMutation(
     },
     onSuccess: (data, vars) => {
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
-      // The user view-model holds wallet badges; refresh them too.
-      // useUser keys on ["user", handle]; ["users", …] is the per-profile
-      // panel namespace (activity, groups, …), kept so those refresh too.
-      void queryClient.invalidateQueries({ queryKey: ["user"] });
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      refreshAfterWalletChange(queryClient);
       callerOnSuccess?.(data, vars);
     },
     ...rest,
@@ -142,11 +139,7 @@ export function useUnlinkWallet(
     },
     onSuccess: (data, walletId) => {
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
-      // Also invalidate the user view-model — wallet count + verified
-      // badges live there too. useUser keys on ["user", handle];
-      // ["users", …] is the per-profile panel namespace, kept as well.
-      void queryClient.invalidateQueries({ queryKey: ["user"] });
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      refreshAfterWalletChange(queryClient);
       // The server ended the claims that rested on this wallet.
       void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
       callerOnSuccess?.(data, walletId);

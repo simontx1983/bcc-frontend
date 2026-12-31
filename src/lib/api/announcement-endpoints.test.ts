@@ -217,7 +217,7 @@ describe("comments", () => {
       body: "hello",
     });
     const body = lastOptions(bccFetchAsClient).body ?? {};
-    expect(body).toEqual({ body: "hello" });
+    expect(body).toEqual({ body: "hello", send_id: expect.any(String) });
     expect(body).not.toHaveProperty("parent_id");
   });
 

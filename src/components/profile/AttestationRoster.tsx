@@ -248,8 +248,9 @@ function RosterRow({ item }: { item: AttestationRosterItem }) {
   const isRevoked = item.revoked_at !== null;
   // Revoked dims more than dormant — revocation is a stronger "no
   // longer active" signal. Both stay visible (no hiding the past
-  // per §J.7 edge-case heuristic); both stay readable.
-  const rowToneClass = isRevoked
+  // per §J.7 edge-case heuristic). Only the picture fades: a faded name,
+  // date or note is too pale to read, and INACTIVE / REVOKED say it in words.
+  const pictureToneClass = isRevoked
     ? "opacity-40"
     : isDormant
       ? "opacity-50"
@@ -270,7 +271,7 @@ function RosterRow({ item }: { item: AttestationRosterItem }) {
 
   return (
     <li
-      className={`flex items-start gap-3 border-b border-bcc-border py-3 last:border-b-0 ${rowToneClass}`}
+      className={`flex items-start gap-3 border-b border-bcc-border py-3 last:border-b-0`}
     >
       <Avatar
         avatarUrl={item.attestor.avatar_url}
@@ -278,6 +279,7 @@ function RosterRow({ item }: { item: AttestationRosterItem }) {
         displayName={item.attestor.display_name}
         size="md"
         variant="rounded"
+        className={pictureToneClass}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -336,7 +338,7 @@ function RosterRow({ item }: { item: AttestationRosterItem }) {
 // ─────────────────────────────────────────────────────────────────────
 // Revoked section — hidden behind a toggle by default per §J.7
 // edge-case heuristic. Preserves "no hiding the past" while keeping
-// the active roster clean. Revoked rows render dimmed when revealed
+// the active roster clean. Revoked rows show a dimmed picture when revealed
 // — the attestation is part of the historical record, not erased.
 // ─────────────────────────────────────────────────────────────────────
 

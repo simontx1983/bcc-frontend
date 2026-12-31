@@ -7,6 +7,8 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }
 const { VALIDATOR_INTRODUCTIONS: ENTRIES, validatorIntroduction, LOCKOUTS_BLOCK_IS_LIVE } = await import(
   "@/lib/validators/introductions"
 );
+const { HALL_INTRODUCTIONS } = await import("@/lib/communities/hall-introductions");
+const { NFT_INTRODUCTIONS } = await import("@/lib/communities/nft-introductions");
 const { validatorSearchText } = await import("@/lib/og/validator-search-text");
 const { validatorChainLabel } = await import("@/lib/validators/chain-catalog");
 const { STAKING_CHAIN_PAGES, stakingPageAt } = await import("@/lib/staking/chain-pages");
@@ -120,6 +122,48 @@ describe("the record", () => {
       else if (href.startsWith("/staking/")) expect(stakingPageAt(href.slice("/staking/".length))).not.toBeNull();
       else expect(href).toMatch(/^\/v\/.+-[a-z0-9]{4,6}$/u);
     }
+  });
+});
+
+/** Words for harm that people suffered: coins or rewards taken, lost or sent astray, or a service that failed them. */
+const INCIDENT =
+  /\b(?:hack\w*|thefts?|thie(?:f|ves)|stole|stolen|steal(?:s|ing)?|break-ins?|brok(?:e|en) in(?:to)?|got into|attack\w*|exploit\w*|breach\w*|compromised|drained|phishing|misdirected|to the wrong (?:place|address)|lost (?:sol(?:ana)?|eth|atom|coins|their)|outages?)\b/i;
+
+/** Questions that use such a word and aren't about an incident. */
+const NOT_AN_INCIDENT = new Set([
+  "Why did small networks want to borrow validators?", // PRO Delegators: why a small network is easier to attack
+]);
+
+describe("a known incident", () => {
+  // The questions wait behind a button, so what happened has to stand in the text above it. This finds words,
+  // not meaning: one such word anywhere in the paragraphs is enough, even about something else, and an incident
+  // told in other words slips through. A green run is no check of the content.
+  it("stands in a visible paragraph, not only in a question (validators, Halls, NFT collections)", () => {
+    const validators = ENTRIES.map((e) => ({
+      path: e.path,
+      questions: e.questions,
+      visible: e.paragraphs.filter((p) => p.onlyAtFullCommission !== true).map((p) => p.text),
+    }));
+    const communities = [...HALL_INTRODUCTIONS, ...NFT_INTRODUCTIONS].map((e) => ({
+      path: e.path,
+      questions: e.questions,
+      visible: e.paragraphs,
+    }));
+    const pages = [...validators, ...communities];
+    const onlyInAQuestion = pages
+      .filter((e) => !e.visible.some((text) => INCIDENT.test(text)))
+      .flatMap((e) =>
+        e.questions.flatMap((q) => {
+          const word = NOT_AN_INCIDENT.has(q.question) ? undefined : INCIDENT.exec(`${q.question} ${q.answer}`)?.[0];
+          return word === undefined
+            ? []
+            : [`${e.path}: "${word}" stands only in the question "${q.question}". Say it in a paragraph too.`];
+        }),
+      );
+    expect(onlyInAQuestion).toEqual([]);
+
+    const asked = new Set(pages.flatMap((e) => e.questions.map((q) => q.question)));
+    expect([...NOT_AN_INCIDENT].filter((question) => !asked.has(question)), "exceptions no page needs any more").toEqual([]);
   });
 });
 

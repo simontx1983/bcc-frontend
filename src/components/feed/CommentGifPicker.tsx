@@ -21,6 +21,7 @@ import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useGiphySearch } from "@/hooks/useGiphySearch";
 import type { GiphyIntegrationConfig, GiphySearchResult } from "@/lib/api/types";
+import { enterSendsNothing } from "@/lib/dom/enter-sends-nothing";
 
 export interface CommentGifPickerProps {
   config: GiphyIntegrationConfig;
@@ -55,6 +56,7 @@ export function CommentGifPicker({ config, onSelect, onClose }: CommentGifPicker
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={enterSendsNothing}
           placeholder="Search GIFs…"
           aria-label="Search GIFs"
           className="bcc-mono flex-1 rounded-lg border border-[var(--bcc-border)] bg-transparent px-3 py-1.5 text-[12px] text-[var(--bcc-text)] placeholder:text-[var(--bcc-text-placeholder)] focus:border-[var(--bcc-accent)]"
@@ -95,7 +97,8 @@ export function CommentGifPicker({ config, onSelect, onClose }: CommentGifPicker
                   onClick={() => onSelect(gif)}
                   // Inset focus ring (UI audit B-15): the grid scrolls,
                   // so the global ring's offset is clipped at its edges.
-                  className="block w-full overflow-hidden rounded-lg border border-[var(--bcc-border)] transition hover:border-[var(--bcc-accent)] focus:border-[var(--bcc-accent)] focus-visible:outline-offset-[-2px]"
+                  // No room for the page's bars either: it would cut a tall GIF off.
+                  className="block w-full scroll-my-0 overflow-hidden rounded-lg border border-[var(--bcc-border)] transition hover:border-[var(--bcc-accent)] focus:border-[var(--bcc-accent)] focus-visible:outline-offset-[-2px]"
                   aria-label={gif.title !== "" ? gif.title : "Select GIF"}
                   title={gif.title}
                 >

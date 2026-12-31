@@ -8,9 +8,9 @@
  * GitHub, such as `OAuthCallback`, go to /login instead; both pages use
  * lib/auth/sign-in-errors.) The most common case is
  * AccessDenied — returned by our `signIn` callback when /auth/oauth
- * rejects the bridge request (e.g. a BCC_OAUTH_BRIDGE_SECRET mismatch, or
- * the bridge being unreachable). Without this page NextAuth falls back to
- * its unbranded default error screen.
+ * refuses the sign-in. When it never answered, or had too many tries, the
+ * callback sends one of our own two codes instead. Without this page
+ * NextAuth falls back to its unbranded default error screen.
  */
 
 import Link from "next/link";
