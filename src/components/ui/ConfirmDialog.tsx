@@ -41,8 +41,8 @@ import { ACCOUNT_SUSPENDED_COPY } from "@/lib/api/errors";
 
 export interface ConfirmDialogProps {
   title: string;
-  /** Plain sentence explaining what happens. No markup. */
-  body: string;
+  /** What happens, in plain sentences. No markup. A list is one paragraph each. */
+  body: string | readonly string[];
   /**
    * What else happens, above `body`. It may arrive while the dialog is open:
    * then it is read out, and nothing is sent until the next press.
@@ -132,16 +132,24 @@ export function ConfirmDialog({
       {/* The Dialog's 44px close target sits in the panel's top-right corner
           (right-3 top-3) and the title is an aria-label only, so
           the first line on screen is the warning or this body. At phone
-          width (p-6) the right padding keeps it clear of the whole target. */}
+          width (p-6) the right padding keeps it clear of the whole target; a
+          later paragraph starts below it. */}
       {warning !== undefined && (
         <p
           role={arrived ? "alert" : undefined}
-          className="pr-10 font-serif text-base text-bcc-text"
+          className="break-words pr-10 font-serif text-base text-bcc-text"
         >
           {warning}
         </p>
       )}
-      <p className={`${warning === undefined ? "pr-10 " : ""}font-serif text-base text-bcc-text`}>{body}</p>
+      {(typeof body === "string" ? [body] : body).map((paragraph, i) => (
+        <p
+          key={i}
+          className={`${i === 0 && warning === undefined ? "pr-10 " : ""}break-words font-serif text-base text-bcc-text`}
+        >
+          {paragraph}
+        </p>
+      ))}
 
       {failed && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">

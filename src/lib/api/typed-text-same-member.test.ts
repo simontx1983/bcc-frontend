@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Text a member typed, and anything done to the account itself, is sent only
- * as that member, and so is the removal of their review, whose address names
- * the page and not the review. The browser can be signed in as somebody else
- * before this tab is told; then nothing goes out. The functions are in the
- * table. The real API clients; only `fetch` and the session are stand-ins.
+ * Text a member typed, anything done to the account itself, the question for
+ * its email address, and the removal of a review, whose address names the page
+ * and not the review, are sent only as that member. The browser can be signed
+ * in as somebody else before this tab is told; then nothing goes out. The
+ * functions are in the table. The real API clients; only `fetch` and the
+ * session are stand-ins.
  */
 
 const browser = vi.hoisted(() => ({
@@ -35,6 +36,7 @@ vi.mock("next-auth/react", () => ({
 
 import {
   deleteAccount,
+  getMyAccountEmail,
   logoutEverywhere,
   patchAccountEmail,
   patchAccountPassword,
@@ -51,7 +53,7 @@ import { getWalletNonce, linkWallet } from "@/lib/api/auth-endpoints";
 import { StaleViewerError } from "@/lib/api/client";
 import { createComment, setCommentStoke } from "@/lib/api/comment-endpoints";
 import { sendFeedback } from "@/lib/api/feedback-endpoints";
-import { updateMeOperatorBioAsClient } from "@/lib/api/me-operator-profile-endpoints";
+import { updateMeOperatorBioAsClient, updateMeOperatorLinksAsClient } from "@/lib/api/me-operator-profile-endpoints";
 import { replyInConversation, startConversation } from "@/lib/api/messages-endpoints";
 import { createPlainGroup } from "@/lib/api/my-groups-endpoints";
 import {
@@ -152,12 +154,14 @@ describe.each<[string, () => Promise<unknown>]>([
   ["an answer in About", () => patchProfileFieldValue("work", "Hello")],
   ["a handle", () => updateHandle("hello")],
   ["the description of a validator", () => updateMeOperatorBioAsClient("Hello")],
+  ["the links of a validator", () => updateMeOperatorLinksAsClient({ x_url: "https://x.com/mara" })],
   ["a new community", () => createPlainGroup({ name: "Hello", chain: "cosmos" })],
   ["a report about a post", () => createContentReport({ target_kind: "feed_item", target_id: 3, reason_code: "other", comment: "Hello" })],
   ["a report about a member", () => reportUser({ reported_user_id: 5, reason_key: "other", reason_detail: "Hello" })],
   ["a message to the team", () => sendFeedback(FEEDBACK)],
   ["an announcement", () => createAnnouncement(3, ANNOUNCEMENT)],
   ["a changed announcement", () => updateAnnouncement(3, "4", { body: "Hello" })],
+  ["the question for the member's own email address", () => getMyAccountEmail()],
   ["a new email address", () => patchAccountEmail({ ...PASSWORD, email: "new@example.com" })],
   ["the code for a new email address", () => verifyAccountEmailChange({ code: "123456" })],
   ["a new password", () => patchAccountPassword({ ...PASSWORD, password: "new password" })],

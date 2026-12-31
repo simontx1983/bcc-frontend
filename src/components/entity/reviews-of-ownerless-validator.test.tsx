@@ -52,7 +52,7 @@ vi.mock("@/components/claim/ClaimCallout", () => none("ClaimCallout"));
 vi.mock("@/components/common/ShareButton", () => none("ShareButton"));
 vi.mock("@/components/disputes/DisputeCallout", () => none("DisputeCallout"));
 vi.mock("@/components/entity/EntityWatchButton", () => none("EntityWatchButton"));
-vi.mock("@/components/entity/OperatorDescription", () => none("OperatorDescription"));
+vi.mock("@/hooks/useOperatesPage", () => ({ useOperatesPage: () => false }));
 vi.mock("@/components/messages/MessageValidatorButton", async (original) => ({
   ...(await original<object>()),
   ...none("MessageValidatorButton"),

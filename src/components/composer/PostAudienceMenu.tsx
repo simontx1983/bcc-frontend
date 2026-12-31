@@ -125,7 +125,7 @@ export function PostAudienceMenu<K extends string>({
                   </span>
                   <span>
                     <span
-                      className={`bcc-mono block text-[13px] font-semibold ${locked ? "text-bcc-text opacity-50" : "text-bcc-text"}`}
+                      className={`bcc-mono block text-[13px] font-semibold ${locked ? "text-bcc-text-secondary" : "text-bcc-text"}`}
                     >
                       {option.label}
                     </span>
