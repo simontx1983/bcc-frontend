@@ -423,7 +423,7 @@ function NftTile({
             className="bcc-stencil absolute right-2 top-2 px-2 py-0.5 text-[12px] tracking-[0.18em]"
             style={{
               background: "var(--safety)",
-              color: "var(--cardstock)",
+              color: "var(--ink)",
             }}
           >
             ✓ ON FLOOR

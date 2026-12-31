@@ -370,6 +370,8 @@
      is only marginally lighter than --bcc-bg and the card reads as a hole
      punched in the page instead of an object on top of it. */
   --card-surface:        #ffffff;
+  /* The chain's name on a card: one step brighter in the dark scopes. */
+  --chain-label-text:    var(--bcc-text-secondary);
   --card-dot:            rgba(0,0,0,0.07);
   --card-lift:           rgba(255,255,255,0.70);
   --card-shadow:         0 18px 40px -20px rgba(0,0,0,0.38), 0 3px 10px -4px rgba(0,0,0,0.16);
@@ -472,6 +474,7 @@
 
     /* See the light-theme block for why this is surface-raised, not surface. */
     --card-surface:        #1c2128;
+    --chain-label-text:    var(--bcc-text);
     --card-dot:            rgba(255,255,255,0.10);
     --card-lift:           rgba(255,255,255,0.06);
     --card-shadow:         0 22px 48px -24px rgba(0,0,0,0.72), 0 6px 16px -8px rgba(0,0,0,0.50);
@@ -557,6 +560,7 @@
 
   /* See the light-theme block for why this is surface-raised, not surface. */
   --card-surface:        #1c2128;
+  --chain-label-text:    var(--bcc-text);
   --card-dot:            rgba(255,255,255,0.10);
   --card-lift:           rgba(255,255,255,0.06);
   --card-shadow:         0 22px 48px -24px rgba(0,0,0,0.72), 0 6px 16px -8px rgba(0,0,0,0.50);
@@ -601,6 +605,14 @@
 @layer base {
   *, *::before, *::after {
     box-sizing: border-box;
+  }
+
+  /* The hint in an empty field. Tailwind's own default is a fixed grey that
+     reads 2.3:1 on a light field; a field may still set its own. */
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--bcc-text-placeholder);
+    opacity: 1;
   }
 
   html {
@@ -2519,10 +2531,6 @@
   outline: 2px solid var(--bcc-focus-ring);
   outline-offset: 2px;
 }
-.bcc-auth-input::placeholder {
-  color: var(--bcc-text-secondary);
-  opacity: 0.5;
-}
 
 /* Submit button */
 .bcc-auth-submit {
@@ -2662,7 +2670,6 @@
 /* Optional label suffix */
 .bcc-auth-label-optional {
   font-weight: 400;
-  opacity: 0.6;
 }
 
 .bcc-auth-submit--outline {

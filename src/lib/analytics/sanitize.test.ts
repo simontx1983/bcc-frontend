@@ -304,10 +304,38 @@ describe("person-identifying paths are generalised (user decision)", () => {
     expect(out?.properties).not.toHaveProperty("title");
     expect(JSON.stringify(out)).not.toMatch(/alice|bob|Z9/i);
   });
+});
 
-  it("keeps the title on a non-person page", () => {
-    const out = sanitizeAnalyticsEvent(event({ $pathname: "/feed", $current_url: "https://x.io/feed", title: "Feed" }));
-    expect(out?.properties["title"]).toBe("Feed");
+describe("page titles", () => {
+  it.each([
+    ["a plain page", "/feed", "Feed"],
+    ["the search page", "/search", "Search: cosmos"],
+    ["a settings page", "/settings", "Settings"],
+    ["a page reached from another one, whose title is still there", "/feed", "Search: cosmos"],
+    ["a person's page", "/u/alice", "Alice Example (@alice)"],
+  ])("sends no title on %s", (_label, path, title) => {
+    const out = sanitizeAnalyticsEvent(event({ $pathname: path, $current_url: `https://x.io${path}`, title }));
+    expect(out).not.toBeNull();
+    expect(out?.properties).not.toHaveProperty("title");
+    expect(JSON.stringify(out)).not.toContain(title);
+  });
+
+  it("sends nothing at all on a conversation, title included", () => {
+    expect(
+      sanitizeAnalyticsEvent(event({ $pathname: "/messages/42", $current_url: "https://x.io/messages/42", title: "Alice Example" })),
+    ).toBeNull();
+  });
+
+  it("sends no title on an event without a path, on a named event, or as a person property", () => {
+    const out = sanitizeAnalyticsEvent({
+      event: "community_joined",
+      properties: { title: "Search: cosmos", kind: "hall" },
+      $set: { title: "Search: cosmos", plan: "a" },
+      $set_once: { title: "Search: cosmos", first: "b" },
+    });
+    expect(out?.properties).toEqual({ kind: "hall" });
+    expect(out?.$set).toEqual({ plan: "a" });
+    expect(out?.$set_once).toEqual({ first: "b" });
   });
 });
 
