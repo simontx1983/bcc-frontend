@@ -51,6 +51,20 @@ describe("AuthorCard — private profile with stale cached data", () => {
     expect(screen.queryByText(/5,?678/)).toBeNull();
   });
 
+  it("a profile that couldn't be read says nothing about a bio", () => {
+    state.value = { data: undefined, isLoading: false, error: new Error("down") };
+    render(<AuthorCard handle="alice" rankLabel="" userId={7} />);
+    expect(screen.queryByText(/No bio yet/)).toBeNull();
+    expect(screen.queryByText("Private profile")).toBeNull();
+    expect(screen.getAllByText("@alice").length).toBeGreaterThan(0);
+  });
+
+  it("a profile that was read and has no bio says so", () => {
+    state.value = { data: { ...CACHED, bio: "" }, isLoading: false, error: null };
+    render(<AuthorCard handle="alice" rankLabel="" userId={7} />);
+    expect(screen.getByText(/No bio yet/)).toBeInTheDocument();
+  });
+
   it("control: the same cached data without the error renders normally", () => {
     state.value = { data: CACHED, isLoading: false, error: null };
     render(<AuthorCard handle="alice" rankLabel="" userId={7} />);

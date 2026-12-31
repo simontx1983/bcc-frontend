@@ -8,6 +8,7 @@
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
+import { sendOnce } from "@/lib/api/send-once";
 import type {
   CreateBlogRequest,
   CreateGifPostRequest,
@@ -56,11 +57,7 @@ export function createPost(
       ? request
       : { kind: "status" as const, ...request };
 
-  return bccFetchAsClient<CreatePostResponse>("posts", {
-    method: "POST",
-    body,
-    onlyAsShownMember: true,
-  });
+  return sendOnce<CreatePostResponse>("posts", body);
 }
 
 /**
@@ -95,7 +92,6 @@ export function createReviewReply(
   return bccFetchAsClient<ReviewReplyResponse>(`reviews/${reviewId}/reply`, {
     method: "POST",
     body: request,
-    onlyAsShownMember: true,
   });
 }
 
@@ -107,7 +103,6 @@ export function updateReviewReply(
   return bccFetchAsClient<ReviewReplyResponse>(`reviews/${reviewId}/reply`, {
     method: "PATCH",
     body: request,
-    onlyAsShownMember: true,
   });
 }
 
@@ -168,7 +163,6 @@ export function updateBlog(
   return bccFetchAsClient<CreatePostResponse>(`posts/${id}`, {
     method: "PATCH",
     body: changes,
-    onlyAsShownMember: true,
   });
 }
 
@@ -214,11 +208,7 @@ export function createPhotoPost(
   if (request.hall_feed === "ranked") {
     fd.append("hall_feed", request.hall_feed);
   }
-  return bccFetchAsClient<CreatePhotoPostResponse>("posts/photo", {
-    method: "POST",
-    body: fd,
-    onlyAsShownMember: true,
-  });
+  return sendOnce<CreatePhotoPostResponse>("posts/photo", fd);
 }
 
 /**
@@ -264,11 +254,7 @@ export function createGifPost(
   if (request.hall_feed === "ranked") {
     body.hall_feed = request.hall_feed;
   }
-  return bccFetchAsClient<CreateGifPostResponse>("posts/gif", {
-    method: "POST",
-    body,
-    onlyAsShownMember: true,
-  });
+  return sendOnce<CreateGifPostResponse>("posts/gif", body);
 }
 
 /**
@@ -317,7 +303,6 @@ export function setPhotoAlt(
     {
       method: "PATCH",
       body: { alt },
-      onlyAsShownMember: true,
     }
   );
 }

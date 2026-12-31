@@ -56,10 +56,10 @@ import type { HighlightItem, HighlightSlot } from "@/lib/api/types";
 // the signal as "things you'd reasonably want to know" — a journalistic
 // posture, not an algorithmic one. The slot still surfaces the same
 // §O2.1 server-resolved positive bucket; only the label changes.
-const SLOT_ACCENT: Record<HighlightSlot, { bar: string; label: string }> = {
-  negative: { bar: "var(--safety)",    label: "WATCH" },
-  positive: { bar: "var(--verified)",  label: "WORTH KNOWING" },
-  external: { bar: "var(--bcc-accent-text)", label: "ON THE FLOOR" },
+const SLOT_ACCENT: Record<HighlightSlot, { bar: string; text: string; label: string }> = {
+  negative: { bar: "var(--safety)",    text: "var(--bcc-text-safety)",  label: "WATCH" },
+  positive: { bar: "var(--verified)",  text: "var(--verified)",         label: "WORTH KNOWING" },
+  external: { bar: "var(--bcc-accent-text)", text: "var(--bcc-accent-text)", label: "ON THE FLOOR" },
 };
 
 // Match the CSS transition window below; the cache update fires after
@@ -187,7 +187,7 @@ function HighlightCard({
         <div className="flex items-baseline justify-between gap-3">
           <span
             className="bcc-mono text-[10px] tracking-[0.18em]"
-            style={{ color: accent.bar }}
+            style={{ color: accent.text }}
           >
             {accent.label}
           </span>

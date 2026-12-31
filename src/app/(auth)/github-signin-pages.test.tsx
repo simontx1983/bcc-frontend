@@ -44,9 +44,9 @@ afterEach(() => {
 });
 
 /** What the page asked the client form to render, from its element. */
-async function propsOf(page: () => Promise<{ props: unknown }>) {
+async function propsOf(page: (props: unknown) => Promise<{ props: unknown }>) {
   h.getServerSession.mockResolvedValue(null);
-  return (await page()).props;
+  return (await page({ searchParams: Promise.resolve({}) })).props;
 }
 
 describe.each([
@@ -56,7 +56,7 @@ describe.each([
   it("is enabled with both settings", async () => {
     vi.stubEnv("GITHUB_CLIENT_ID", "id");
     vi.stubEnv("GITHUB_CLIENT_SECRET", "secret");
-    expect(await propsOf(Page as never)).toEqual({ githubEnabled: true });
+    expect(await propsOf(Page as never)).toMatchObject({ githubEnabled: true });
   });
 
   it.each([
@@ -66,6 +66,6 @@ describe.each([
   ])("is not enabled with %s", async (_label, id, secret) => {
     vi.stubEnv("GITHUB_CLIENT_ID", id);
     vi.stubEnv("GITHUB_CLIENT_SECRET", secret);
-    expect(await propsOf(Page as never)).toEqual({ githubEnabled: false });
+    expect(await propsOf(Page as never)).toMatchObject({ githubEnabled: false });
   });
 });

@@ -19,6 +19,7 @@ vi.mock("@/lib/auth/session-boundary", () => ({
     return Promise.resolve({});
   },
   currentViewerEpoch: () => 0,
+  isPrivateRenderBlocked: () => false,
   isStaleEpoch: () => false,
 }));
 

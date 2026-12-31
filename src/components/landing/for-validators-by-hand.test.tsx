@@ -76,6 +76,13 @@ describe("linking a page by hand", () => {
     expect(document.getElementById("by-hand")).toHaveTextContent("Rather not sign?");
   });
 
+  it("is where the wallet step leads", () => {
+    render(<ForValidators />);
+    const link = screen.getByRole("link", { name: "our team can link the page by hand" });
+    expect(link.closest("li")).toHaveTextContent("If you’d rather not use it, our team can link the page by hand.");
+    expect(link).toHaveAttribute("href", "#by-hand");
+  });
+
   it("is where the sentence on /who-we-are leads", () => {
     render(<WhoWeArePage />);
     const link = screen.getByRole("link", { name: "our team can link the page by hand" });

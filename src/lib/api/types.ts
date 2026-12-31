@@ -1141,7 +1141,8 @@ export interface FeedAuthor {
 
   /**
    * §N8 operator badge — true when the author holds a verified
-   * operator/creator claim on any entity. Drives the OPERATOR chip
+   * operator/creator claim on any entity and (v1.371) shows the pages
+   * they run (`show_operator_on_profile`). Drives the OPERATOR chip
    * next to the author name in feed cards. Server-resolved per §A2.
    */
   is_operator?: boolean;
@@ -1622,9 +1623,9 @@ export interface FeedItem {
    * The validator page this post was written for. Null when the post has
    * no page marker or the page no longer resolves to a published page;
    * absent on a backend that predates the field. `label` and `url` are
-   * server-rendered and shown verbatim. It stays on a post after its
-   * author stops being the operator, so it records who wrote the post
-   * then and is not a statement about who operates the validator now.
+   * server-rendered and shown verbatim. Since v1.371 it is there only
+   * while the author is the page's one verified operator and shows the
+   * pages they run (`show_operator_on_profile`). The post itself stays.
    */
   page_context?: FeedPageContext | null;
 }
@@ -2079,7 +2080,13 @@ export type NotificationKind =
   | "bcc_validator_ownership_removed"
   // Validator team. To the invitee: a member or BCC staff invited them to
   // join a validator page's team. Bell only; the link opens their validator pages.
-  | "bcc_validator_team_invited";
+  | "bcc_validator_team_invited"
+  // To a member whose accepted role on such a team ended. Bell only; the
+  // link opens the page.
+  | "bcc_validator_team_ended"
+  // To a member whom staff made the owner of a community that had none. Bell
+  // only; the link opens the community.
+  | "bcc_community_owner_appointed";
 
 export interface NotificationActor {
   id: number;
@@ -4230,19 +4237,21 @@ export const MENTIONS_PER_POST_MAX = 10;
  *
  * Source of truth: `peepso/classes/tags.php` `get_tag_template`.
  *
- * The name goes in without round brackets: every parser ends the token at the
- * first ")", so the rest of "Jane (CEO) Doe" would stay in the text. Only the
- * id says who is meant (notification and overlay), and the overlay brings the
- * full name back. The name can't be empty either, or the token isn't read.
+ * The handle goes in, not the display name. Only the id says who is meant
+ * (notification and overlay), and the overlay brings today's name.
+ *
+ * Round brackets are taken out, because every parser ends the token at the
+ * first ")". It can't be empty either, or the token isn't read.
  */
-export function buildMentionToken(userId: number, displayName: string): string {
-  const name = displayName.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+export function buildMentionToken(userId: number, handle: string): string {
+  const name = handle.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
   return `@peepso_user_${userId}(${name || `member-${userId}`})`;
 }
 
 /**
  * Reads those tokens: every one in a text, as PeepSo's parser finds them
- * (peepso/classes/tags.php). Captures the user id and the name literal.
+ * (peepso/classes/tags.php). Captures the user id and what stands in the
+ * brackets: a handle, or a name in older posts.
  */
 export const MENTION_TOKEN_RE = /@peepso_user_[a-z]*(\d+)\(([^)]+)\)/gi;
 
@@ -5545,8 +5554,19 @@ export interface AdminHall {
   /** Chain Halls only: the chain's slug. */
   chain: string | null;
   member_count: number;
+  /** Absent on a server before §4.34.1. */
+  owner?: AdminHallOwner;
   editable: AdminHallEditable;
   links: { self: string };
+}
+
+/**
+ * Who owns a Hall. `none`: the owner's account doesn't exist. `unknown`:
+ * the owner couldn't be read just now; never show it as "no owner".
+ */
+export interface AdminHallOwner {
+  state: "ok" | "none" | "unknown";
+  user: AdminUserRef | null;
 }
 
 /** GET /admin/halls — page-numbered, not a cursor. */
@@ -5593,6 +5613,48 @@ export interface UpdateAdminHallRequest {
 
 export interface UpdateAdminHallResponse {
   hall: AdminHall;
+  audit_degraded: boolean;
+}
+
+/**
+ * A row of GET /admin/communities/without-owner (contract §4.34.1): a
+ * community of any kind whose owner's account doesn't exist.
+ */
+export interface OwnerlessCommunity {
+  id: number;
+  /** Null, like `links.self`, for a secret community and when the privacy couldn't be read. */
+  slug: string | null;
+  name: string;
+  /** Null when it couldn't be read. */
+  kind: "user" | "hall" | "nft" | "validator" | "system" | null;
+  /** Null when it couldn't be read. Administrators can't open a secret one. */
+  privacy: "open" | "closed" | "secret" | null;
+  member_count: number;
+  can_appoint: {
+    allowed: boolean;
+    reason_code: "kind_not_supported" | "kind_unknown" | "several_owners" | null;
+  };
+  /** An earlier appointment stopped halfway; only this member's can finish it. */
+  unfinished_for: AdminUserRef | null;
+  links: { self: string | null };
+}
+
+/** Cursor-paged by community number. A page can be short while `has_more`. */
+export interface OwnerlessCommunitiesResponse {
+  items: OwnerlessCommunity[];
+  pagination: { has_more: boolean; next_cursor: number | null };
+}
+
+/** POST /admin/communities/:id/owner — the administrator's own password. */
+export interface AppointCommunityOwnerRequest {
+  user_id: number;
+  current_password: string;
+}
+
+export interface AppointCommunityOwnerResponse {
+  group_id: number;
+  /** Null only when the name couldn't be read; the appointment stands. */
+  owner: AdminUserRef | null;
   audit_degraded: boolean;
 }
 
@@ -6641,7 +6703,8 @@ export interface MemberProfile {
    */
   indexable?: boolean;
   /** Plain string. Server-sanitized. §3.1 contract. */
-  bio: string;
+  /** `null` when the member keeps it off their profile and the reader is somebody else. */
+  bio: string | null;
   /**
    * Pre-shaped bio for the rich profile components — paragraphs,
    * signature line, and viewer-aware edit flag. Server reshapes
@@ -6889,6 +6952,15 @@ export interface LinkedWallet {
   is_primary: boolean;
   verified: boolean;
   created_at: string | null;
+  /**
+   * v1.NEXT (bcc-trust, "the member's wallet list names the pages that end
+   * with a wallet"): the validator pages the member would no longer own
+   * without this wallet. `team_ends`: the page has team members or open
+   * invitations, which end with it. `[]` for nearly every wallet. `null`, or
+   * absent on an older backend, means NOT KNOWN, never "no page ends". Shown
+   * by `unlinkQuestion` (components/settings/unlink-question).
+   */
+  ends_pages?: { name: string; team_ends: boolean }[] | null;
 }
 
 export interface MyWalletsResponse {
@@ -6922,10 +6994,10 @@ export interface MyWalletsResponse {
     has_password?: boolean | null;
     /**
      * Is the address on the account confirmed by a code? `true`: confirmed.
-     * `false`: a real address that was never confirmed (a code is pending,
-     * or a legacy account), so the member gets no account notices — Settings
-     * offers "Confirm your email". `null`: nothing to confirm (a placeholder
-     * or no address). Optional for deploy skew; absent behaves like `null`.
+     * `false`: a real address that was never confirmed (it still waits for
+     * its code, or a legacy account), so the member gets no account notices —
+     * Settings offers "Confirm your email". `null`: nothing to confirm (no
+     * address, and none waiting). Optional for deploy skew; absent behaves like `null`.
      */
     email_confirmed?: boolean | null;
   };
@@ -7006,6 +7078,18 @@ export interface VerifyRecoveryEmailResponse {
 //      carries a replacement the client MUST swap to (same as the
 //      password change).
 // ────────────────────────────────────────────────────────────────────────
+
+/**
+ * GET /me/account/email — the caller's own address, in full. Private: it is
+ * read only on Settings → Account and never logged, stored or put in an
+ * address line. Both fields null = no usable address on the account;
+ * `email_confirmed: false` = a real address still waiting for its code. A
+ * database error is an error answer, never null.
+ */
+export interface MyAccountEmail {
+  email: string | null;
+  email_confirmed: boolean | null;
+}
 
 /** PATCH /me/account/email — a new address: held pending, code sent. */
 export interface AccountEmailChangePending {
@@ -7110,7 +7194,10 @@ export type BellEventType =
   | "bcc_validator_ownership_removed"
   // Validator team. To the invitee: a member or BCC staff invited them to
   // join a validator page's team. Bell only; the link opens their validator pages.
-  | "bcc_validator_team_invited";
+  | "bcc_validator_team_invited"
+  // To a member whose accepted role on such a team ended. Bell only; the
+  // link opens the page.
+  | "bcc_validator_team_ended";
 
 export interface NotificationPrefs {
   email_digest: boolean;
@@ -8378,6 +8465,17 @@ export interface AnnouncementDetail extends Announcement {
   capabilities: AnnouncementCapabilities;
 }
 
+/**
+ * What create, edit, publish, archive and pin answer: the row's id and stored
+ * state, and the PAGE's capabilities. Never the announcement itself, so it
+ * can't stand in for a read.
+ */
+export interface AnnouncementWriteResult {
+  id: number;
+  state: string;
+  capabilities: AnnouncementFeatureCapabilities;
+}
+
 /** §1.5 cursor envelope. */
 export interface AnnouncementListResponse {
   items: Announcement[];
@@ -8443,7 +8541,8 @@ export type AnnouncementComment =
       id: string;
       is_removed: false;
       body: string;
-      author: { id: number; handle: string; display_name: string; avatar_url: string | null };
+      /** Handle and name are `null` once the account is deleted; the comment stays. */
+      author: { id: number; handle: string | null; display_name: string | null; avatar_url: string | null };
       posted_at: string;
       permissions: { can_remove: CardPermissionEntry };
     }

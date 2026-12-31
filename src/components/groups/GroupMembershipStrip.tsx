@@ -61,7 +61,7 @@ import {
 } from "@/hooks/useMyGroups";
 import {
   humanizeValidatorJoinError,
-  isJoinCooldown,
+  isModeratorRemoval,
   useJoinValidatorGroupMutation,
 } from "@/hooks/useValidatorGroups";
 import type {
@@ -500,8 +500,8 @@ function NftJoin({ group, onActionError }: ActionDispatchProps) {
  * CHECK & JOIN for a delegator community. Same no-optimistic reasoning as
  * NftJoin, against the verified route. Another
  * wallet is only offered after a real "not enough delegation" answer: when
- * the LCD couldn't be read or a cooldown is running, linking one more wallet
- * changes nothing.
+ * the LCD couldn't be read or a moderator removed the member, linking one
+ * more wallet changes nothing.
  */
 function ValidatorEligibilityCheck({ group, onActionStart, onActionError }: ActionDispatchProps) {
   void onActionStart; // intentionally unused — no optimistic flip on a speculative check
@@ -516,7 +516,7 @@ function ValidatorEligibilityCheck({ group, onActionStart, onActionError }: Acti
       }
       fallbackHint="Delegate to this validator to join its community."
       humanizeJoinError={humanizeValidatorJoinError}
-      offerAnotherWallet={(err) => err.code === "bcc_permission_denied" && !isJoinCooldown(err)}
+      offerAnotherWallet={(err) => err.code === "bcc_permission_denied" && !isModeratorRemoval(err)}
     />
   );
 }

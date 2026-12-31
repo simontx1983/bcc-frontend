@@ -58,7 +58,7 @@ describe("an NFT collection's introduction", () => {
       SLOTHS.links.flatMap((row) => row.links.map((link) => link.href)),
     );
     expect(
-      within(section).getByText("Written by Blue Collar Crypto from public sources, 25 December 2026. The project didn't write or check it."),
+      within(section).getByText("Written by Blue Collar Crypto from public sources, last changed 26 December 2026. The project didn't write or check it."),
     ).toBeInTheDocument();
   });
 

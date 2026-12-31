@@ -1,7 +1,7 @@
 /**
  * The day our own words on a page last changed, for `<lastmod>` in the
  * sitemap: the introductions of validators, Halls and NFT collections, and the
- * staking guides. The introductions carry the day themselves (`changed`), the
+ * guides on /education. The introductions carry the day themselves (`changed`), the
  * guides have it here. A page that isn't ours, or that isn't listed, has none:
  * a made-up day would teach search engines to ignore all of them.
  *
@@ -25,6 +25,10 @@ export const GUIDE_DATES: Readonly<Record<string, string>> = {
   "/how-to-choose-a-validator": "2026-12-17",
   "/unstaking-times": "2026-12-27",
   "/staking-risks": "2026-12-27",
+  "/what-is-a-crypto-wallet": "2026-12-31",
+  "/keep-your-wallet-safe": "2026-12-31",
+  "/what-your-wallet-asks": "2026-12-31",
+  "/which-wallet-for-which-chain": "2026-12-31",
   "/staking/cosmos": "2026-12-16",
   "/staking/osmosis": "2026-12-25",
   "/staking/akash": "2026-12-27",

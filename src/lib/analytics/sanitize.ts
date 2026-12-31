@@ -5,7 +5,7 @@
  * every event the SDK would send: manual captures, the manual $pageview,
  * $identify, and exceptions.
  *
- * Three jobs:
+ * Five jobs:
  *
  *   1. DROP every event raised on a sensitive route. Those pages carry
  *      emails, single-use verification and reset tokens, the provider
@@ -21,8 +21,9 @@
  *      ad-click id is dropped, in every prefixed variant.
  *   4. GENERALISE person-identifying paths to their route pattern
  *      (`/u/alice` → `/u/[handle]`), so the pseudonymous id is never
- *      linked to a handle, post or dispute through a URL. `title` is
- *      dropped on those pages too, because it carries the person's name.
+ *      linked to a handle, post or dispute through a URL.
+ *   5. DROP the page title, on every page. posthog-js adds it to each
+ *      pageview by itself, and a title repeats what the page is about.
  *
  * Pure and dependency-free so it can be tested without the SDK.
  */
@@ -209,11 +210,6 @@ export function generaliseUrlPath(value: string): string {
   return value;
 }
 
-/** True when the event's page is a person-identifying route. */
-function isPersonPath(path: string): boolean {
-  return generalisedPath(stripQueryAndHash(path)) !== null;
-}
-
 /** Cut a single URL or path at the first `?` or `#`. */
 export function stripQueryAndHash(value: string): string {
   const cut = value.search(/[?#]/);
@@ -296,6 +292,7 @@ function sanitiseProperties(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(props)) {
+    if (key === "title") continue;
     const campaign = campaignKeyOf(key);
     if (campaign !== null) {
       // Allowlist: anything not kept is dropped. Kept values are capped.
@@ -346,8 +343,6 @@ export function sanitizeAnalyticsEvent<T extends SanitizableEvent>(
   if (path !== null && isDeniedAnalyticsPath(path)) return null;
 
   const properties = sanitiseProperties(event.properties);
-  // The page title on a person's page carries their name and handle.
-  if (path !== null && isPersonPath(path)) delete properties["title"];
   const next: T = { ...event, properties };
   if (event.$set !== undefined) next.$set = sanitiseProperties(event.$set);
   if (event.$set_once !== undefined) {

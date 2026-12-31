@@ -10,12 +10,24 @@
  * record, not a deletion. The permalink keeps working, the original
  * publication date is preserved, the body is intact and the existing
  * discussion stays readable. Only new writes are closed.
+ *
+ * EDIT and ARCHIVE stand under the title, for whom the server allows them.
+ * The writing box takes the place of the title and text; the discussion stays.
  */
+
+import { useEffect, useRef, useState } from "react";
 
 import { BlogMarkdownRenderer } from "@/components/blog/markdown/BlogMarkdownRenderer";
 import { AnnouncementComments } from "@/components/announcements/AnnouncementComments";
+import { useFocusOpenerOnClose } from "@/components/announcements/AnnouncementComposer";
+import {
+  AnnouncementPageActions,
+  AnnouncementPageEditBox,
+} from "@/components/announcements/AnnouncementPageOwnerControls";
 import { AnnouncementReportControl } from "@/components/announcements/AnnouncementReportControl";
+import { EDIT_PARAM } from "@/lib/announcements/edit-link";
 import { formatAbsoluteDateTime, formatShortDate } from "@/lib/format";
+import { isAllowed } from "@/lib/permissions";
 import type { AnnouncementDetail } from "@/lib/api/types";
 
 /**
@@ -38,14 +50,20 @@ export function isMateriallyUpdated(
 
 interface AnnouncementDetailViewProps {
   announcement: AnnouncementDetail;
+  /** The validator page's id: the write routes are under it. */
+  pageId: number;
   validatorName: string;
   viewerAuthed: boolean;
+  /** Arrived through EDIT on the validator's page. Counts only with the permission. */
+  startEditing?: boolean;
 }
 
 export function AnnouncementDetailView({
   announcement,
+  pageId,
   validatorName,
   viewerAuthed,
+  startEditing = false,
 }: AnnouncementDetailViewProps) {
   const {
     id,
@@ -65,6 +83,38 @@ export function AnnouncementDetailView({
   // F-307 B2 — only the operator ever gets a taken-down row (everyone else
   // gets a 404), so this notice is always addressed to them.
   const takenDown = moderation?.hidden === true;
+
+  const canEdit = isAllowed(capabilities, "can_edit");
+  // The server lets a hidden one be archived too. Not offered: it is off the
+  // page already, and the question's promise that it stays readable for
+  // everybody would be untrue.
+  const canArchive = isAllowed(capabilities, "can_archive") && !takenDown;
+
+  const [editing, setEditing] = useState(startEditing && canEdit);
+  const editRef = useRef<HTMLButtonElement>(null);
+  useFocusOpenerOnClose(editing, editRef);
+
+  // Read once. Left in the address, a reload would open the box again. One
+  // tick later, because Next's router only hears of a new address through the
+  // replaceState it installs in its own effect, after this one. Unheard, the
+  // old address would come back with the refresh after a save.
+  useEffect(() => {
+    if (!startEditing) return;
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(EDIT_PARAM);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [startEditing]);
+
+  // Archiving takes its own button away, and the focus with it.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const wasArchived = useRef(is_archived);
+  useEffect(() => {
+    if (!wasArchived.current && is_archived) titleRef.current?.focus();
+    wasArchived.current = is_archived;
+  }, [is_archived]);
 
   return (
     <article className="bcc-panel mx-auto max-w-3xl">
@@ -105,41 +155,65 @@ export function AnnouncementDetailView({
           )}
         </div>
 
-        <h1
-          className="bcc-stencil text-bcc-text"
-          style={{ fontSize: "clamp(1.6rem, 5vw, 2.6rem)", lineHeight: 1.05 }}
-        >
-          {title}
-        </h1>
-
-        <p
-          className="font-serif italic text-bcc-text-secondary"
-          style={{ fontSize: "17px", lineHeight: 1.5, marginTop: "10px" }}
-        >
-          {summary}
-        </p>
-
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-          {published_at !== null && (
-            <time
-              dateTime={published_at}
-              title={formatAbsoluteDateTime(published_at)}
-              className="bcc-mono text-bcc-text-secondary"
-              style={{ fontSize: "11px" }}
+        {editing ? (
+          <AnnouncementPageEditBox
+            pageId={pageId}
+            announcement={announcement}
+            canEdit={canEdit}
+            onClose={() => setEditing(false)}
+          />
+        ) : (
+          <>
+            <h1
+              ref={titleRef}
+              tabIndex={-1}
+              className="bcc-stencil text-bcc-text outline-none"
+              style={{ fontSize: "clamp(1.6rem, 5vw, 2.6rem)", lineHeight: 1.05 }}
             >
-              {formatShortDate(published_at)}
-            </time>
-          )}
-          {showUpdated && updated_at !== null && (
-            <span
-              className="bcc-mono text-bcc-text-secondary"
-              style={{ fontSize: "11px" }}
-              data-testid="announcement-updated-at"
+              {title}
+            </h1>
+
+            <p
+              className="font-serif italic text-bcc-text-secondary"
+              style={{ fontSize: "17px", lineHeight: 1.5, marginTop: "10px" }}
             >
-              Updated {formatShortDate(updated_at)}
-            </span>
-          )}
-        </div>
+              {summary}
+            </p>
+
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+              {published_at !== null && (
+                <time
+                  dateTime={published_at}
+                  title={formatAbsoluteDateTime(published_at)}
+                  className="bcc-mono text-bcc-text-secondary"
+                  style={{ fontSize: "11px" }}
+                >
+                  {formatShortDate(published_at)}
+                </time>
+              )}
+              {showUpdated && updated_at !== null && (
+                <span
+                  className="bcc-mono text-bcc-text-secondary"
+                  style={{ fontSize: "11px" }}
+                  data-testid="announcement-updated-at"
+                >
+                  Updated {formatShortDate(updated_at)}
+                </span>
+              )}
+            </div>
+
+            {(canEdit || canArchive) && (
+              <AnnouncementPageActions
+                pageId={pageId}
+                announcementId={id}
+                canEdit={canEdit}
+                canArchive={canArchive}
+                editRef={editRef}
+                onEdit={() => setEditing(true)}
+              />
+            )}
+          </>
+        )}
       </header>
 
       {is_archived && (
@@ -169,24 +243,28 @@ export function AnnouncementDetailView({
         </p>
       )}
 
-      <div className="px-5 py-6 sm:px-8">
-        {/* Markdown SOURCE from the server. BlogMarkdownRenderer escapes
-            raw HTML (no rehype-raw) and scheme-filters every URL, so an
-            operator typing markup gets literal text, never execution. */}
-        <BlogMarkdownRenderer body={body} />
-      </div>
+      {!editing && (
+        <>
+          <div className="px-5 py-6 sm:px-8">
+            {/* Markdown SOURCE from the server. BlogMarkdownRenderer escapes
+                raw HTML (no rehype-raw) and scheme-filters every URL, so an
+                operator typing markup gets literal text, never execution. */}
+            <BlogMarkdownRenderer body={body} />
+          </div>
 
-      {/* Reporting lives here, below the content it concerns and above the
-          discussion — deliberately NOT beside a reaction, because there are
-          none on this surface and a report is not one. The control renders
-          itself away unless the server said this viewer may report this
-          notice; an archived notice stays reportable, since archival closes
-          authoring, not challenge. */}
-      <div className="flex justify-end px-5 pb-6 sm:px-8">
-        <AnnouncementReportControl
-          announcement={{ id, title, capabilities }}
-        />
-      </div>
+          {/* Reporting lives here, below the content it concerns and above the
+              discussion — deliberately NOT beside a reaction, because there are
+              none on this surface and a report is not one. The control renders
+              itself away unless the server said this viewer may report this
+              notice; an archived notice stays reportable, since archival closes
+              authoring, not challenge. */}
+          <div className="flex justify-end px-5 pb-6 sm:px-8">
+            <AnnouncementReportControl
+              announcement={{ id, title, capabilities }}
+            />
+          </div>
+        </>
+      )}
 
       <AnnouncementComments announcementId={id} viewerAuthed={viewerAuthed} />
     </article>

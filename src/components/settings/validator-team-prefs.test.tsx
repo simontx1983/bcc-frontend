@@ -1,10 +1,10 @@
 /**
- * The validator team invitation bell kind.
+ * The two validator team bell kinds: invited to a team, and no longer on it.
  *
- * `bcc_validator_team_invited` is a bell-only member kind: one bell toggle,
- * shown ONLY once the server's prefs carry its key. Against a server that
- * does not send the validator-team bell, a row would be a toggle the server
- * drops on save. It never gets a push toggle. Fixtures only.
+ * Both are bell-only member kinds: one bell toggle each, shown ONLY once the
+ * server's prefs carry its key. Against a server that does not send that
+ * bell, a row would be a toggle the server drops on save. Neither gets a push
+ * toggle. Fixtures only.
  */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -50,16 +50,25 @@ vi.mock("@/hooks/usePushSubscription", () => ({
 
 import { NotificationPrefsForm } from "@/components/settings/NotificationPrefsForm";
 
-const KEY = "bcc_validator_team_invited";
-const LABEL = "Validator team invitation";
-
-beforeEach(() => {
-  mutate.mockReset();
-  setBell({ [KEY]: true });
-});
 afterEach(cleanup);
 
-describe("validator team invitation bell preference", () => {
+describe.each([
+  {
+    KEY: "bcc_validator_team_invited",
+    LABEL: "Validator team invitation",
+    BLURB: "Someone invited you to join a validator page's team. The notice links to your validator pages.",
+  },
+  {
+    KEY: "bcc_validator_team_ended",
+    LABEL: "Removed from a validator team",
+    BLURB: "You were removed from a validator page's team, or the team ended. The notice links to the page.",
+  },
+])("the switch $LABEL", ({ KEY, LABEL, BLURB }) => {
+  beforeEach(() => {
+    mutate.mockReset();
+    setBell({ [KEY]: true });
+  });
+
   it("appears exactly once when the server sends its key, and never as a push toggle", () => {
     render(<NotificationPrefsForm />);
     // The push section is rendering its event rows, or this proves nothing.
@@ -92,8 +101,6 @@ describe("validator team invitation bell preference", () => {
 
   it("the row's explanation says what the notice does and where it links", () => {
     render(<NotificationPrefsForm />);
-    expect(
-      screen.getByText("Someone invited you to join a validator page's team. The notice links to your validator pages."),
-    ).toBeInTheDocument();
+    expect(screen.getByText(BLURB)).toBeInTheDocument();
   });
 });

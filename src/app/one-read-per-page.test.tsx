@@ -171,7 +171,7 @@ describe("one read for the page and its title", () => {
     signIn();
     serve(api.card, card());
     serve(api.announcement, { id: "ann_1", title: "Upgrade tonight", summary: "We restart at nine." });
-    const view = await open(() => announcement.generateMetadata({ params: notice }), () => announcement.default({ params: notice }));
+    const view = await open(() => announcement.generateMetadata({ params: notice }), () => announcement.default({ params: notice, searchParams: Promise.resolve({}) }));
     expect(view.page.status).toBe("fulfilled");
     expect(view.title).toBe("Upgrade tonight — Iron Forge");
     expect([readsOf(api.card), readsOf(api.announcement)]).toEqual([["member"], ["member"]]);
@@ -217,6 +217,29 @@ describe("a title never says more than a guest may know", () => {
     serve(api.user, profile(), profile({ is_self: true, privacy: { real_name_hidden: false } }));
     expect((await openMember()).title).toBe("Ada Byron (@ada) on Blue Collar Crypto");
     expect(readsOf(api.user)).toEqual(["member"]);
+  });
+
+  it.each([
+    ["a visitor", false],
+    ["another member", true],
+  ])("a hidden bio (null) opens the page for %s, and looks like no bio", async (_who, signedIn) => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("NEXTAUTH_URL", "https://bluecollarcrypto.io");
+    if (signedIn) signIn();
+    const opened = async (bio: string | null) => {
+      serve(api.user, profile({ bio, avatar_url: null }));
+      const view = await openMember();
+      expect(view.page.status).toBe("fulfilled");
+      const root = (view.page as PromiseFulfilledResult<{ props: { children: unknown[] } }>).value;
+      const person = root.props.children.find(
+        (el) => (el as { type?: unknown } | null)?.type === "script",
+      ) as { props: { dangerouslySetInnerHTML: { __html: string } } };
+      return { head: view.head, person: JSON.parse(person.props.dangerouslySetInnerHTML.__html) as unknown };
+    };
+    const hidden = await opened(null);
+    expect(JSON.stringify(hidden.person)).toContain("Ada Byron");
+    expect(hidden).toEqual(await opened(""));
+    vi.unstubAllEnvs();
   });
 
   it("a bio that others can't see stays out of the description", async () => {
