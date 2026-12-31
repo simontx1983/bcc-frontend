@@ -31,6 +31,7 @@ vi.mock("@/lib/api/auth-endpoints", () => ({
 
 const { default: VerifyEmailPage } = await import("@/app/(auth)/verify-email/page");
 const { BccApiError } = await import("@/lib/api/types");
+const { StaleViewerError } = await import("@/lib/api/client");
 const { stashPendingVerificationEmail } = await import("@/lib/auth/pending-verification-email");
 
 const api = (code: string, status: number, wait?: number) =>
@@ -279,6 +280,15 @@ describe("the code", () => {
     await send("123456", api("bcc_invalid_response", 403));
     expect(h.verifyEmail).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("alert").textContent).toBe("Couldn't reach BCC. Check your connection and try again.");
+    await send("123456", api("bcc_invalid_otp", 400));
+    expect(screen.getByRole("alert").textContent).toBe(MAYBE);
+  });
+
+  it("the sign-in changed meanwhile: not the connection, no second try, and the code may be used", async () => {
+    await openForm();
+    await send("123456", new StaleViewerError("auth/verify-email"));
+    expect(h.verifyEmail).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alert").textContent).toBe("Verification failed. Try again.");
     await send("123456", api("bcc_invalid_otp", 400));
     expect(screen.getByRole("alert").textContent).toBe(MAYBE);
   });

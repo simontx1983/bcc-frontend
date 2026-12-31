@@ -5,36 +5,29 @@
  * menu (avatar menu and phone Menu).
  *
  * True for a member who holds a verified validator claim, sits on an
- * active team, OR has a waiting invitation to one. No new route and no
- * flag on the session or the badges poll: it asks three existing routes,
- * the ones the dashboard and the invites page already read:
- *   - `me/validator-pages` (claims),
- *   - `me/validator-teams` (active teams),
- *   - `me/team-invites` (pending, unexpired invitations).
+ * active team, OR has a waiting invitation to one. It asks two existing
+ * routes, the second only when the first shows nothing:
+ *   1. `me/validator-pages`: any row shows the entry. An owner row is a
+ *      verified operator claim, a team-member row is an active team seat.
+ *      Both this route and `me/validator-teams` list a seat only on a page
+ *      the member may see, so the teams route has nothing to add here.
+ *   2. `me/team-invites`, when the first answer has no row or failed: any
+ *      row is a waiting invitation (the server lists only pending,
+ *      unexpired ones, contract §4.37).
  *
- * Any row of `me/validator-pages` shows the entry: an owner row is a
- * verified operator claim (ClaimRepository::listVerifiedValidatorPagesForUser
- * filters on role `operator` and status `verified`), and a team-member row
- * (v1.NEXT) is an active team seat, which `me/validator-teams` reports as
- * well. Any row of `me/team-invites` is a waiting invite:
- * the server lists only the viewer's pending, unexpired invitations
- * (contract §4.37).
- *
- * A teams or invites page can come back empty with `has_more` true (page
- * privacy can hide rows from a page; contract §4.37), so while every page
- * loaded so far is empty, and nothing else has already shown the entry,
- * the next page of that list is fetched: at most MAX_EMPTY_PAGES pages
- * per list, and never after an error. The two lists follow independently,
- * so the worst case is ten pages of each, one at a time, after the three
- * first reads.
+ * An invites page can come back empty with `has_more` true (page privacy
+ * can hide rows from a page; contract §4.37), so while every page loaded so
+ * far is empty the next one is fetched: at most MAX_EMPTY_PAGES pages, one
+ * at a time, and never after an error.
  *
  * Cost: nothing until `enabled` is true, and the menus pass the moment
- * they open, so no page load pays for it. After that, one GET of each of
- * the three routes per menu open: claims cached for five minutes, teams
- * and invites for the shared 15 s, and the teams and invites reads are
- * the same cached queries the dashboard and the invites page use. While
- * any answer is pending, or if a read fails, the entry is decided by the
- * answers that did arrive: it is never shown on a guess.
+ * they open, so no page load pays for it. Then one GET for a member who runs
+ * a page, two for everybody else, and both answers are kept for five
+ * minutes. A new invitation can therefore show in the menu up to five
+ * minutes late; its notification doesn't wait. The invites page shares this
+ * cached list and still asks again after 15 s. While an answer is pending,
+ * or if a read fails, the entry is decided by the answer that did arrive:
+ * it is never shown on a guess.
  */
 
 import { useQuery, type InfiniteData, type UseInfiniteQueryResult } from "@tanstack/react-query";
@@ -43,9 +36,11 @@ import { useEffect } from "react";
 import { getMeValidatorPagesAsClient, type MeValidatorPagesResponse } from "@/lib/api/me-validator-pages-endpoints";
 import type { BccApiError } from "@/lib/api/types";
 import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
-import { useMyTeamInvites, useMyValidatorTeams } from "@/hooks/useValidatorTeam";
+import { useMyTeamInvites } from "@/hooks/useValidatorTeam";
 
-const CLAIMS_STALE_MS = 5 * 60_000;
+const MENU_STALE_MS = 5 * 60_000;
+/** The avatar menu unmounts when it closes; the app's default would drop its answers after two minutes. */
+const MENU_KEPT_MS = MENU_STALE_MS;
 /** A stop for a server that keeps sending empty pages. */
 const MAX_EMPTY_PAGES = 10;
 
@@ -73,23 +68,23 @@ export function useMyValidatorClaims(enabled: boolean) {
     queryKey: MY_PAGES_QUERY_KEY,
     queryFn: ({ signal }) => getMeValidatorPagesAsClient(signal),
     enabled,
-    staleTime: CLAIMS_STALE_MS,
+    staleTime: MENU_STALE_MS,
+    gcTime: MENU_KEPT_MS,
     retry: false,
   });
 }
 
 export function useValidatorTeamsEntry(enabled: boolean): boolean {
   const claims = useMyValidatorClaims(enabled);
-  const teams = useMyValidatorTeams({ enabled });
-  const invites = useMyTeamInvites({ enabled });
+  const runsAPage = (claims.data?.items.length ?? 0) > 0;
+  // `isFetched` is true after a failure too: then the invitations still count.
+  const invites = useMyTeamInvites({
+    enabled: enabled && claims.isFetched && !runsAPage,
+    staleTime: MENU_STALE_MS,
+    gcTime: MENU_KEPT_MS,
+  });
+  const shown = enabled && (runsAPage || hasRows(invites));
 
-  const holdsAClaim = (claims.data?.items.length ?? 0) > 0;
-  const onATeam = hasRows(teams);
-  const hasAnInvite = hasRows(invites);
-  const shown = enabled && (holdsAClaim || onATeam || hasAnInvite);
-
-  // Once any source has shown the entry, no list is followed further.
-  useFollowEmptyPages(teams, enabled && !shown);
-  useFollowEmptyPages(invites, enabled && !shown);
+  useFollowEmptyPages(invites, enabled && claims.isFetched && !shown);
   return shown;
 }

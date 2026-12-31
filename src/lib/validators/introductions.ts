@@ -1,5 +1,5 @@
 /**
- * Introductions for 248 validator pages, written by Blue Collar Crypto
+ * Introductions for 290 validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
@@ -9,9 +9,10 @@
  * 2026-12-25), twenty for five other chains in `introductions-5.ts`,
  * sixteen for Polkadot, Jackal, Dungeon Chain and Juno in
  * `introductions-6.ts` (facts read 2026-12-27), eighteen for Akash,
- * Cronos POS, Osmosis and Injective in `introductions-7.ts` and 115 for
+ * Cronos POS, Osmosis and Injective in `introductions-7.ts`, 115 for
  * Cosmos Hub in `introductions-8.ts`, `introductions-9.ts` and
- * `introductions-10.ts` (facts read 2026-12-28).
+ * `introductions-10.ts`, and 42 for Injective and Osmosis in
+ * `introductions-11.ts` (facts read 2026-12-28).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -42,6 +43,7 @@ import { VALIDATOR_INTRODUCTIONS_7 } from "@/lib/validators/introductions-7";
 import { VALIDATOR_INTRODUCTIONS_8 } from "@/lib/validators/introductions-8";
 import { VALIDATOR_INTRODUCTIONS_9 } from "@/lib/validators/introductions-9";
 import { VALIDATOR_INTRODUCTIONS_10 } from "@/lib/validators/introductions-10";
+import { VALIDATOR_INTRODUCTIONS_11 } from "@/lib/validators/introductions-11";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -99,6 +101,12 @@ export interface ValidatorIntroductionEntry {
   readonly closedParagraphs?: readonly string[];
   /** It is closing, so the claim box offers no private group (project owner, 2026-12-16). */
   readonly noGroupOffer?: true;
+  /**
+   * The whole text rests on a commission of 100%. At any other rate, or an
+   * unknown one, the page keeps its standard title and description and shows
+   * no introduction until the text is read again.
+   */
+  readonly onlyAtFullCommission?: true;
 }
 
 /** The first twenty, all read on one day, and changed on it unless an entry says otherwise. */
@@ -618,6 +626,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_8,
   ...VALIDATOR_INTRODUCTIONS_9,
   ...VALIDATOR_INTRODUCTIONS_10,
+  ...VALIDATOR_INTRODUCTIONS_11,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
@@ -655,8 +664,9 @@ export function validatorIntroduction(card: Card): IntroductionView | null {
   return null;
 }
 
-function active(entry: ValidatorIntroductionEntry, card: Card): IntroductionView {
+function active(entry: ValidatorIntroductionEntry, card: Card): IntroductionView | null {
   const rate = card.onchain_signals?.commission_rate ?? null;
+  if (entry.onlyAtFullCommission === true && rate !== 1) return null;
   const rank = card.onchain_signals?.voting_power_rank ?? null;
   const percent = rate === null ? null : `${Number((rate * 100).toFixed(2))}%`;
   // Null when the text needs a commission the card does not have.

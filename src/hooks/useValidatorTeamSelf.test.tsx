@@ -1,10 +1,10 @@
 /**
  * What each of the member's own team writes refreshes (contract §4.37):
- * an accept refreshes the invites, that page's team and "my teams"; a
- * decline the invites; leaving drops the team read it can no longer make
- * and refreshes "my teams" and the pages the member runs, which lists a team
- * seat as well; an invite that changed under the viewer (409,
- * 404) refreshes the invites.
+ * an accept refreshes the invites, that page's team, "my teams" and the
+ * pages the member runs, which lists a team seat as well; a decline the
+ * invites; leaving drops the team read it can no longer make and refreshes
+ * "my teams" and the pages the member runs; an invite that changed under the
+ * viewer (409, 404) refreshes the invites.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -53,8 +53,8 @@ function setup() {
   return Wrapper;
 }
 
-function apiError(code: string, status: number) {
-  return new BccApiError(code, "raw", status, { error: { code, message: "raw", status }, _meta: { version: "v1" } });
+function apiError(code: string, status: number, data: Record<string, unknown> = {}) {
+  return new BccApiError(code, "raw", status, { error: { code, message: "raw", status, data }, _meta: { version: "v1" } });
 }
 
 beforeEach(() => {
@@ -62,13 +62,13 @@ beforeEach(() => {
 });
 
 describe("accept", () => {
-  it("refreshes the invites, that page's team and my teams", async () => {
+  it("refreshes the invites, that page's team, my teams and my pages", async () => {
     api.accept.mockResolvedValue({ membership: {} });
     const { result } = renderHook(() => useAcceptTeamInvite(), { wrapper: setup() });
     await result.current.mutateAsync({ membershipId: 301, pageId: 40 });
     expect(api.accept).toHaveBeenCalledWith(301);
-    expect(invalidated).toEqual(expect.arrayContaining([INVITES, TEAM_40, MY_TEAMS]));
-    expect(invalidated).toHaveLength(3);
+    expect(invalidated).toEqual(expect.arrayContaining([INVITES, TEAM_40, MY_TEAMS, MY_PAGES]));
+    expect(invalidated).toHaveLength(4);
   });
 
   it.each([["bcc_conflict", 409], ["bcc_not_found", 404]])("%s: only the invites refresh", async (code, status) => {
@@ -76,6 +76,13 @@ describe("accept", () => {
     const { result } = renderHook(() => useAcceptTeamInvite(), { wrapper: setup() });
     await expect(result.current.mutateAsync({ membershipId: 301, pageId: 40 })).rejects.toBeTruthy();
     expect(invalidated).toEqual([INVITES]);
+  });
+
+  it("an accept that was saved but whose answer got lost refreshes all four", async () => {
+    api.accept.mockRejectedValue(apiError("bcc_unavailable", 503, { reason: "result_unavailable", committed: true }));
+    const { result } = renderHook(() => useAcceptTeamInvite(), { wrapper: setup() });
+    await expect(result.current.mutateAsync({ membershipId: 301, pageId: 40 })).rejects.toBeTruthy();
+    expect(invalidated).toEqual([INVITES, TEAM_40, MY_TEAMS, MY_PAGES]);
   });
 
   it("a server error refreshes nothing", async () => {
@@ -114,11 +121,21 @@ describe("leave", () => {
     expect(invalidated).toEqual([MY_TEAMS, MY_PAGES]);
   });
 
-  it("a team that changed under the viewer (409) refreshes the team read", async () => {
-    api.leave.mockRejectedValue(apiError("bcc_conflict", 409));
+  it.each([
+    ["a team that changed under the viewer (409)", apiError("bcc_conflict", 409)],
+    ["a leave that was saved but whose answer got lost", apiError("bcc_unavailable", 503, { reason: "result_unavailable", committed: true })],
+  ])("%s refreshes the team read, my teams and my pages", async (_what, error) => {
+    api.leave.mockRejectedValue(error);
     const { result } = renderHook(() => useLeaveValidatorTeam(40), { wrapper: setup() });
     await expect(result.current.mutateAsync()).rejects.toBeTruthy();
-    expect(invalidated).toEqual([TEAM_40]);
+    expect(invalidated).toEqual([TEAM_40, MY_TEAMS, MY_PAGES]);
+  });
+
+  it("a refused leave refreshes nothing", async () => {
+    api.leave.mockRejectedValue(apiError("bcc_forbidden", 403));
+    const { result } = renderHook(() => useLeaveValidatorTeam(40), { wrapper: setup() });
+    await expect(result.current.mutateAsync()).rejects.toBeTruthy();
+    expect(invalidated).toEqual([]);
   });
 });
 
