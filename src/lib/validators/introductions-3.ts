@@ -122,17 +122,17 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     ],
   },
   {
-    path: "/v/evnrmn-qdo4-solana-jxqdo4",
-    operatorAddress: "EvnRmnMrd69kFdbLMxWkTn1icZ7DCceRhvmb2SJXqDo4",
+    path: "/v/everp5-tldt-solana-fztldt",
+    operatorAddress: "EverP5wPy5vUadUm9FFrw8LQJFMjNXnqvYuvzeFzTLDT",
     name: "Everstake",
     shortName: "Everstake",
-    written: "25 December 2026",
-    changed: "2026-12-26",
+    written: "30 December 2026",
+    changed: "2026-12-31",
     title: "Everstake: Solana validator commission and rank",
     description: "A Solana validator can take a share of two kinds of rewards. See what Everstake says about each one, and how to check its address on Solana.",
     paragraphs: [
-      { text: "The 7% you see for Everstake isn't its only commission on Solana. On 25 December 2026, it also kept all of the tips that traders pay to go first. Everstake's Solana page gives the 7%, but we didn't find the other one there." },
-      { text: "Tips are the smaller part. In an epoch we looked at in December 2026, they made up 2% to 3% of all rewards. Everstake's page shows the vote address you stake to, which ends in aM29mF." },
+      { text: "Everstake's own Solana page shows the vote address you stake to, which ends in aM29mF, so you can check that you have the right one. It also gives the commission you see here, 7%." },
+      { text: "That isn't its only commission on Solana. On 30 December 2026, it also kept all of the tips that traders pay to go first, and we didn't find that on its page. Tips are the smaller part. In an epoch we looked at in December 2026, they made up 2% to 3% of all rewards." },
     ],
     questions: [
       {
