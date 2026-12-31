@@ -1,5 +1,5 @@
 /**
- * Introductions for 406 validator pages, written by Blue Collar Crypto
+ * Introductions for 423 validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
@@ -14,9 +14,10 @@
  * `introductions-10.ts`, 42 for Injective and Osmosis in
  * `introductions-11.ts` (facts read 2026-12-28), 39 for Juno, Jackal,
  * Dungeon Chain and Cosmos Hub in `introductions-12.ts` (facts read
- * 2026-12-29 and 2026-12-30), and 77 more for Solana in
+ * 2026-12-29 and 2026-12-30), 77 more for Solana in
  * `introductions-13.ts` (facts read 2026-12-30 and 2026-12-31) and
- * `introductions-14.ts` (facts read 2026-12-31).
+ * `introductions-14.ts` (facts read 2026-12-31), and seventeen more for
+ * Polkadot in `introductions-15.ts` (facts read 2026-12-31).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -26,8 +27,9 @@
  *     is read again.
  *   - nobody has claimed the page.
  *   - the chain's record says the validator is active. Any other status
- *     shows the replacement text, except on Solana, NEAR and Polkadot; an
- *     unknown status shows neither.
+ *     shows the replacement text, on Solana, NEAR and Polkadot only where the
+ *     entry carries its own (`closedParagraphs`); an unknown status shows
+ *     neither.
  *
  * The texts name no live figure the server does not send, and nothing here
  * counts or compares anything (§A2). Don't reword a text here: the wording
@@ -51,6 +53,7 @@ import { VALIDATOR_INTRODUCTIONS_11 } from "@/lib/validators/introductions-11";
 import { VALIDATOR_INTRODUCTIONS_12 } from "@/lib/validators/introductions-12";
 import { VALIDATOR_INTRODUCTIONS_13 } from "@/lib/validators/introductions-13";
 import { VALIDATOR_INTRODUCTIONS_14 } from "@/lib/validators/introductions-14";
+import { VALIDATOR_INTRODUCTIONS_15 } from "@/lib/validators/introductions-15";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -648,6 +651,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_12,
   ...VALIDATOR_INTRODUCTIONS_13,
   ...VALIDATOR_INTRODUCTIONS_14,
+  ...VALIDATOR_INTRODUCTIONS_15,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));

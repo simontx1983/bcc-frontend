@@ -68,10 +68,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 406 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(406);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(406);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(406);
+  it("has 423 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(423);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(423);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(423);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -94,7 +94,20 @@ describe("the record", () => {
         on("30 December 2026"),
         ...Array<string | undefined>(39).fill(status === "active" ? on("30 December 2026") : undefined),
         ...Array<string | undefined>(38).fill(status === "active" ? on("31 December 2026") : undefined),
+        ...Array<string | undefined>(15).fill(status === "active" ? on("31 December 2026") : undefined),
+        ...Array<string>(2).fill(on("31 December 2026")), // ANAMIX and COSMOTRON/01 carry their own text while not active
       ]);
+    }
+  });
+
+  it("shows a Polkadot validator that isn't active its own text, and the question only once it is active", () => {
+    for (const path of ["/v/15kkg1-ferx-polkadot-29ferx", "/v/16kjnb-fj8y-polkadot-ntfj8y"]) {
+      const off = validatorIntroduction(card(path, { signals: { status: "inactive" } }));
+      const on = validatorIntroduction(card(path));
+      expect(off?.paragraphs).toEqual(entry(path).closedParagraphs);
+      expect(off?.paragraphs).toHaveLength(3);
+      expect(off?.paragraphs.slice(0, 2)).toEqual(on?.paragraphs);
+      expect([off?.questions.length, on?.questions.length]).toEqual([0, 1]);
     }
   });
 
@@ -135,6 +148,7 @@ const INCIDENT =
 /** Questions that use such a word and aren't about an incident. */
 const NOT_AN_INCIDENT = new Set([
   "Why did small networks want to borrow validators?", // PRO Delegators: why a small network is easier to attack
+  "Somebody in a group offers to fix my wallet. What should I do?", // Iceberg Nodes/V1: a general warning about scams
 ]);
 
 describe("a known incident", () => {
