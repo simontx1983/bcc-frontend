@@ -29,7 +29,7 @@ const STORAGE: StorageRow[] = [
   { name: "Fraud-check flag", type: "Session storage", purpose: "Records that this session already ran the once-per-session fraud-prevention device check, so it is not repeated.", category: "Functional" },
   { name: "Intro animation flag", type: "Session storage", purpose: "Records that this browser tab already showed the opening logo animation, so it isn't shown again.", category: "Functional" },
   // cadence-pressure-guard:allow — says what is stored; asks for nothing
-  { name: "Draft autosave", type: "Local and session storage", purpose: "Temporarily saves long-form drafts, changes to your About page or a validator page's introduction, and feedback you haven't sent yet, so you don't lose them.", category: "Functional" },
+  { name: "Draft autosave", type: "Local and session storage", purpose: "Temporarily saves long-form drafts, changes to your About page or a validator page's introduction or links, and feedback you haven't sent yet, so you don't lose them.", category: "Functional" },
   { name: "Analytics choice", type: "Local storage", purpose: "Remembers whether you allowed or declined product analytics on this browser.", category: "Functional" },
   { name: "Recent searches", type: "Local storage", purpose: "Your last 5 searches, so you can run one again.", category: "Functional" },
   { name: "Tours and setup progress", type: "Local and session storage", purpose: "Which tips and setup steps you have seen, finished or dismissed, so they aren't shown again.", category: "Functional" },
