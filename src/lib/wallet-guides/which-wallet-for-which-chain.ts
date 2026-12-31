@@ -24,7 +24,7 @@ export const WHICH_WALLET_DESCRIPTION =
 export const CHAIN_WALLETS: readonly (readonly [string, string, string, string])[] = [
   ["akash", "Akash (AKT)", "Cosmos wallet", "Keplr"],
   ["cosmos", "Cosmos Hub (ATOM)", "Cosmos wallet", "Cosmostation, Keplr"],
-  ["cryptoorgchain", "Cronos POS (CRO)", "Cosmos wallet", "Crypto.com Onchain Wallet, Keplr"],
+  ["cryptoorgchain", "Cronos POS (CRO)", "Cosmos wallet", "Keplr"],
   ["dungeon", "Dungeon Chain (DGN)", "Cosmos wallet", "Keplr, once you've added the chain to it"],
   ["injective", "Injective (INJ)", "Cosmos or Ethereum wallet", "Keplr, MetaMask"],
   ["jackal", "Jackal (JKL)", "Cosmos wallet", "Keplr"],
@@ -42,7 +42,7 @@ export const WHICH_WALLET: LongPage = {
   heading: "Which wallet works with which chain?",
   byline: "Written by Blue Collar Crypto from public sources, 31 December 2026. This is information, not advice.",
   intro: [
-    "A crypto wallet only works with the chains its maker supports. Of the 12 chains on this site, eight work with a Cosmos wallet such as Keplr. Solana, Polkadot and NEAR have wallets of their own, and for THORChain you need a wallet that names it.",
+    "A crypto wallet only works with the chains its maker supports. Most of the 12 chains on this site work with a Cosmos wallet such as Keplr. Solana, Polkadot and NEAR have wallets of their own. For THORChain, look for a wallet that names it.",
   ],
   introMore: [["New to wallets? Start with ", { label: "what a crypto wallet is", href: "/what-is-a-crypto-wallet" }, "."]],
   sections: [
@@ -74,7 +74,7 @@ export const WHICH_WALLET: LongPage = {
           rows: [
             [[{ label: "Keplr", href: "https://www.keplr.app/" }], "Yes", "Yes, with the operator account"],
             [[{ label: "Phantom", href: "https://phantom.com/" }], "Yes", "Yes, with the withdraw authority of the vote account"],
-            [[{ label: "Nova Wallet", href: "https://novawallet.io/" }, ", ", { label: "Polkadot.js", href: "https://polkadot.js.org/extension/" }, ", ", { label: "SubWallet", href: "https://www.subwallet.app/" }, ", ", { label: "Talisman", href: "https://talisman.xyz/" }], "Yes", "Yes, with the stash account"],
+            [[{ label: "Nova Wallet", href: "https://novawallet.io/" }, ", ", { label: "Polkadot.js", href: "https://polkadot.js.org/extension/" }, ", ", { label: "SubWallet", href: "https://www.subwallet.app/" }, ", ", { label: "Talisman", href: "https://talisman.xyz/" }], "Yes", "Yes, with the stash account itself"],
             [[{ label: "MetaMask", href: "https://metamask.io/" }], "Yes", "No. The chains it's used for here have no validator pages"],
             ["NEAR wallets", "Not yet", "Not yet"],
           ],
@@ -82,7 +82,7 @@ export const WHICH_WALLET: LongPage = {
         {
           kind: "list",
           items: [
-            [{ strong: "Keplr" }, " here covers Akash, Cosmos Hub, Cronos POS, Dungeon Chain, Injective, Jackal, Juno and Osmosis."],
+            [{ strong: "Keplr" }, " here covers Akash, Cosmos Hub, Cronos POS, Dungeon Chain, Jackal, Juno and Osmosis."],
             [{ strong: "MetaMask" }, " here covers Arbitrum One, Avalanche C-Chain, Base, BNB Smart Chain, Ethereum, Optimism and Polygon."],
           ],
         },
@@ -144,7 +144,7 @@ export const WHICH_WALLET: LongPage = {
     },
     {
       question: "Can other members here see my wallet address?",
-      answer: "We don't show other members which addresses you linked. Two things can be seen, though. Claiming a validator's page ties your account to that validator in public. And being in a community for NFT holders or for people who stake with a validator shows that you hold or stake at least what it asks for.",
+      answer: "We don't show other members which addresses you linked, or what they hold. Two things can be seen, though. Claiming a validator's page ties your account to that validator in public, and so to its public address and its own stake. And being in a community for NFT holders or for people who stake with a validator shows that you hold or stake at least what it asks for.",
     },
     {
       question: "Can I use a wallet on my phone?",
@@ -164,9 +164,8 @@ export const WHICH_WALLET: LongPage = {
         kind: "list",
         items: [
           ["Keplr: ", { label: "its list of chains", href: "https://github.com/chainapsis/keplr-chain-registry/tree/main/cosmos" }, " and ", { label: "exchanges and memos", href: "https://help.keplr.app/troubleshooting/5R3bMyjtr2Qj3TcLwuW7J6/resolve-a-missing-memo-issue/5So5gM41LifQhxiMqFUt9k" }],
-          ["Akash: ", { label: "using Keplr", href: "https://akash.network/docs/learn/akash-migrate/portal/" }],
           ["Cosmos Hub: ", { label: "wallets", href: "https://docs.cosmos.network/hub/latest/delegators/README" }, " and ", { label: "one phrase, many addresses", href: "https://docs.cosmos.network/hub/latest/resources/hd-wallets" }],
-          ["Cronos POS: ", { label: "staking with the Onchain Wallet", href: "https://docs.cronos-pos.org/for-users/tokenomics-and-inflation/base-delegation-guide" }, " and ", { label: "wallets", href: "https://docs.cronos-pos.org/for-users/wallets" }],
+          ["Cronos POS: ", { label: "using Keplr", href: "https://docs.cronos-pos.org/for-users/wallets/keplr_ibc_guide" }],
           ["Injective: ", { label: "adding it to your wallet", href: "https://docs.injective.network/add-network-to-wallet" }],
           ["NEAR: ", { label: "wallets", href: "https://wallet.near.org/" }],
           ["Polkadot: ", { label: "wallets", href: "https://docs.polkadot.com/parachains/integrations/wallets/" }],

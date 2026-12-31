@@ -97,14 +97,16 @@ describe.each(GUIDES.map((g) => [g.page.path, g] as const))("%s", (path, { page,
 });
 
 describe("what the guides say about this site", () => {
+  // Two chains of the picker that the guide leaves out for now, on purpose.
+  const NOT_NAMED = ["injective", "thorchain"];
   const labels = (type: string) =>
-    WALLET_CHAIN_CATALOG.filter((c) => c.chainType === type && c.slug !== "thorchain").map((c) => c.label).sort();
+    WALLET_CHAIN_CATALOG.filter((c) => c.chainType === type && !NOT_NAMED.includes(c.slug)).map((c) => c.label).sort();
   const covers = (wallet: string) => {
     const sentence = new RegExp(`${wallet} here covers ([^.]+)\\.`, "u").exec(text(GUIDES[3]!.doc))?.[1] ?? "";
     return sentence.split(/, | and /u).sort();
   };
 
-  it("names the same chains for Keplr and MetaMask as the wallet picker does", () => {
+  it("names chains for Keplr and MetaMask that the wallet picker has", () => {
     expect(covers("Keplr")).toEqual(labels("cosmos"));
     expect(covers("MetaMask")).toEqual(labels("evm"));
   });

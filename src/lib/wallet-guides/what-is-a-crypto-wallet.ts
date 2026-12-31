@@ -35,7 +35,7 @@ export const WHAT_IS_A_WALLET: LongPage = {
             [{ strong: "Address." }, " Where other people send coins to you, a bit like an email address. You can give it out. It doesn't let anyone move your coins."],
             [{ strong: "Private key." }, " The secret that approves what one account does. Whoever has it controls that account."],
             [{ strong: "Recovery phrase." }, " A list of words, usually 12 or 24, that can rebuild the wallet on another device. It's also called a seed phrase. Whoever has it controls every account in the wallet."],
-            [{ strong: "Password or PIN." }, " It usually opens the wallet on one device only. It can't rebuild a lost wallet."],
+            [{ strong: "Password or PIN." }, " In a wallet with a recovery phrase, it opens the wallet on one device only and can't rebuild it. In a wallet you open with a Google or Apple account, you may need it to get back in, so don't lose it."],
           ],
         },
         { kind: "p", text: ["So the recovery phrase is the one that matters most. Never give it to anyone: ", { label: "how to keep your wallet safe", href: "/keep-your-wallet-safe" }, "."] },
@@ -70,7 +70,7 @@ export const WHAT_IS_A_WALLET: LongPage = {
           ],
         },
         { kind: "p", text: ["Apps and add-ons are called ", { strong: "hot wallets" }, ", because they run on a device that is online. That makes them handy, and easier to attack. A hardware wallet is a ", { strong: "cold wallet" }, ". It's harder to attack, but it costs money, and a device can break or get lost. With the recovery phrase you can restore it on a new one."] },
-        { kind: "p", text: ["Some newer wallets don't start with a phrase. You get back in with a Google or Apple account, or with a passkey, which is a key your phone or computer keeps for you. Then that is what you have to protect. Find out how you'd get back in before you put coins in any wallet."] },
+        { kind: "p", text: ["Some newer wallets don't start with a phrase. You get back in with a Google or Apple account, often together with a password or PIN, or with a passkey, which is a key your phone or computer keeps for you. Then all of that is what you have to protect. Find out how you'd get back in before you put coins in any wallet."] },
       ],
     },
     {
@@ -105,7 +105,7 @@ export const WHAT_IS_A_WALLET: LongPage = {
     },
     {
       question: "Can I have more than one wallet?",
-      answer: "Yes. Some people keep one for their savings and another, with little in it, for trying out new websites. Then a mistake in one can't reach the other, as long as each has its own recovery phrase.",
+      answer: "Yes. Some people keep one for their savings and another, with little in it, for trying out new websites. Then a bad approval in one can't reach the other, as long as each has its own recovery phrase. A harmful program on your device still could.",
     },
     {
       question: "Can other people see what is in my wallet?",

@@ -23,7 +23,7 @@ export const WALLET_ASKS: LongPage = {
   heading: "What is your wallet asking you to agree to?",
   byline: "Written by Blue Collar Crypto from public sources, 31 December 2026. This is information, not advice.",
   intro: [
-    "When a website wants something from your crypto wallet, the wallet shows you a window first. There are four kinds of requests: connect, sign a message, send a transaction, and approve spending. Connecting only shows your address. The other three can do more, and an approval can keep working long after you've left the site.",
+    "When a website wants something from your crypto wallet, the wallet shows you a window first. There are four kinds of requests: connect, sign a message, send a transaction, and approve spending. Connecting normally only shows your address. The other three can do more, and an approval can keep working long after you've left the site.",
   ],
   introMore: [["New to wallets? Start with ", { label: "what a crypto wallet is", href: "/what-is-a-crypto-wallet" }, "."]],
   sections: [
@@ -47,6 +47,7 @@ export const WALLET_ASKS: LongPage = {
       heading: "What does connecting a wallet do?",
       blocks: [
         { kind: "p", text: ["The site learns your address. On most blockchains that also lets it see what the address holds and has done, because that record is public. Connecting is free and moves nothing."] },
+        { kind: "p", text: ["On NEAR, a site can also ask for a key when you connect. With it, the site can do certain things without asking you each time. Your wallet shows you that request, so read it before you agree."] },
         { kind: "p", text: ["It does open the door to the next request, so connect only to a site you meant to visit. Disconnecting later doesn't cancel anything you approved while you were there."] },
       ],
     },
@@ -54,7 +55,7 @@ export const WALLET_ASKS: LongPage = {
       heading: "What does signing a message do?",
       blocks: [
         { kind: "p", text: ["You put your signature under a text. Websites use it to sign you in, or to check that an address is yours. It's free. A good message says in plain words which site is asking and why."] },
-        { kind: "p", text: ["But a signature can also give something away. On Ethereum-type chains, some messages let a program spend a token of yours. They cost no fee and can look harmless. So read a message as carefully as a payment. If you see only a long row of letters and numbers and no plain words, don't sign."] },
+        { kind: "p", text: ["But a signature can also give something away. On Ethereum-type chains, some messages let a program spend a token of yours. They cost no fee and can look harmless. Others hand a program control of your whole account. Agree to that only if your wallet itself offers it. So read a message as carefully as a payment. If you see only a long row of letters and numbers and no plain words, don't sign."] },
       ],
     },
     {
@@ -99,7 +100,7 @@ export const WALLET_ASKS: LongPage = {
             ["Look at the list again after a few minutes to see that it's gone."],
           ],
         },
-        { kind: "p", text: ["This stops the program from taking more. It doesn't bring back what was already taken. If your recovery phrase got out, it isn't enough: you need ", { label: "a new wallet", href: "/keep-your-wallet-safe#page-your-phrase-got-out-what-now" }, "."] },
+        { kind: "p", text: ["This stops the program from using that approval again. It doesn't bring back what was already taken. A permission you gave by signing a message may not be on the list until somebody uses it. So if you signed something you don't trust, or if your recovery phrase got out, it isn't enough: you need ", { label: "a new wallet", href: "/keep-your-wallet-safe#page-your-phrase-got-out-what-now" }, "."] },
       ],
     },
     {
@@ -129,10 +130,10 @@ export const WALLET_ASKS: LongPage = {
             ["join or sign in with a wallet,"],
             ["link a wallet to your account, for example to join a group for holders of an NFT,"],
             ["claim the page of a validator you run,"],
-            ["change your email or password, or delete your account, if the account has no password."],
+            ["add an email address to an account that has none, or change your email or password or delete your account, if the account has no password."],
           ],
         },
-        { kind: "p", text: ["Each message names Blue Collar Crypto and bluecollarcrypto.io and says what it's for. It also says: \"This request will not trigger a transaction or cost any fees.\" On Ethereum-type chains, your wallet may first ask to switch to the network you chose. That moves nothing."] },
+        { kind: "p", text: ["Each message names Blue Collar Crypto and bluecollarcrypto.io and says whether you're signing in, verifying your wallet or changing your account. It also says: \"This request will not trigger a transaction or cost any fees.\" On Ethereum-type chains, your wallet may first ask to switch to the network you chose. That moves nothing."] },
         { kind: "p", text: ["If a window in our name asks for anything else, say no and please ", { label: "tell us", href: "/contact" }, "."] },
       ],
     },
@@ -170,6 +171,7 @@ export const WALLET_ASKS: LongPage = {
         items: [
           ["Ethereum: ", { label: "read before you sign", href: "https://ethereum.org/security/ethereum/" }, ", ", { label: "how to take back an approval", href: "https://ethereum.org/guides/how-to-revoke-token-access/" }, " and ", { label: "how to use a wallet", href: "https://ethereum.org/guides/how-to-use-a-wallet/" }],
           ["Ethereum's standards: ", { label: "tokens and approvals", href: "https://github.com/ethereum/ERCs/blob/master/ERCS/erc-20.md" }, ", ", { label: "approvals by signed message", href: "https://github.com/ethereum/ERCs/blob/master/ERCS/erc-2612.md" }, " and ", { label: "signing in with a wallet", href: "https://github.com/ethereum/ERCs/blob/master/ERCS/erc-4361.md" }],
+          ["NEAR: ", { label: "keys a site can ask for", href: "https://docs.near.org/web3-apps/tutorials/wallet-login" }],
           ["MetaMask: ", { label: "what a token approval is", href: "https://support.metamask.com/stay-safe/safety-in-web3/what-is-a-token-approval/" }],
           ["Solana: ", { label: "the token program, with its approvals", href: "https://github.com/solana-program/token/blob/main/interface/src/instruction.rs" }],
           ["Cosmos Hub: ", { label: "what a signature can allow", href: "https://docs.cosmos.network/hub/latest/delegators/delegator-security" }],
