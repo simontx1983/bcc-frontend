@@ -18,6 +18,8 @@
  * mis-associate the descriptions.
  */
 
+import Link from "next/link";
+import type { Route } from "next";
 import { useId, useRef, useState } from "react";
 import {
   AccountConfirmField,
@@ -50,6 +52,7 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ConfirmEmailCard } from "@/components/settings/profile/ConfirmEmailCard";
 import {
   CODE_LENGTH,
+  CONFIRM_EMAIL_ID,
   Field,
   fieldClass,
   textButtonClass,
@@ -579,6 +582,9 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
   // Every password sign-in sends a code by email, so a first password would
   // be of no use to a member who signs in by wallet and has no email yet.
   const needsEmail = noEmail && confirm.mode === "wallet";
+  // Nothing can confirm a password typed here, so no fields that could never
+  // be saved: the link from "forgot password" sets it.
+  const byEmailLink = confirm.mode === "no-wallet";
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -649,7 +655,7 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
     id: "account.password",
     label: "your password",
     isDirty:
-      !needsEmail && (confirm.password !== "" || newPassword !== "" || confirmPassword !== ""),
+      !needsEmail && !byEmailLink && (confirm.password !== "" || newPassword !== "" || confirmPassword !== ""),
     isSaving: mutation.isPending || confirm.signing,
   });
 
@@ -663,7 +669,7 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
     matches &&
     !mutation.isPending &&
     !confirm.signing;
-  const settingFirst = confirm.mode === "wallet" || confirm.mode === "no-wallet";
+  const settingFirst = confirm.mode === "wallet";
 
   if (sessionLost) {
     return (
@@ -715,6 +721,28 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
         >
           Add your email
         </button>
+      </section>
+    );
+  }
+
+  if (byEmailLink) {
+    return (
+      <section className="bcc-panel p-5">
+        <h3 className="bcc-stencil text-lg text-bcc-text">Set a password</h3>
+        <p className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
+          {confirm.emailUnconfirmed
+            ? "Your account has no password yet. Confirm your email first, then you can set one."
+            : "Your account has no password yet. To set one, get a link by email."}
+        </p>
+        {confirm.emailUnconfirmed ? (
+          <a href={`#${CONFIRM_EMAIL_ID}`} className={`${BUTTON_ROLE.secondary} mt-4`}>
+            Confirm your email
+          </a>
+        ) : (
+          <Link href={"/forgot-password" as Route} className={`${BUTTON_ROLE.secondary} mt-4`}>
+            Get the link
+          </Link>
+        )}
       </section>
     );
   }

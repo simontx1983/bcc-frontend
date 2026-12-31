@@ -144,7 +144,7 @@ describe("no password and no wallet: the words that send the member to that card
     let arrive: (a: unknown) => void = () => {};
     getMyAccountEmail.mockReturnValue(new Promise((r) => { arrive = r; }));
     const { container } = mount();
-    expect(screen.getAllByText(NOTE)).toHaveLength(2);
+    expect(screen.getAllByText(NOTE)).toHaveLength(1);
     expect(linksToCard(container)).toBe(0);
 
     arrive(answer(OWN, false));

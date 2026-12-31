@@ -10,7 +10,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -158,8 +158,7 @@ describe("which confirmation each account gets", () => {
   it("has_password false with no verified wallet → a forgot-password pointer, nothing to submit", () => {
     walletsWith(false, []);
     render(<AccountSection />);
-    const links = screen.getAllByRole("link", { name: "Set a password" });
-    expect(links[0]).toHaveAttribute("href", "/forgot-password");
+    expect(screen.getByRole("link", { name: "Set a password" })).toHaveAttribute("href", "/forgot-password");
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
     expect(screen.getByRole("button", { name: "Send code" })).toBeDisabled();
   });
@@ -167,6 +166,8 @@ describe("which confirmation each account gets", () => {
   describe("no password, no verified wallet, and the address isn't confirmed", () => {
     const NOTE = /Your account has no password and no verified wallet to confirm with/;
     const UNCONFIRMED = { email: "a@x.io", email_confirmed: false };
+    const passwordBox = () =>
+      screen.getByRole("heading", { name: "Set a password" }).closest("section") as HTMLElement;
     const show = () => {
       const { container } = render(
         <>
@@ -183,7 +184,7 @@ describe("which confirmation each account gets", () => {
       own.data = UNCONFIRMED;
       const container = show();
       const notes = screen.getAllByText(NOTE);
-      expect(notes).toHaveLength(3);
+      expect(notes).toHaveLength(2);
       for (const note of notes) {
         expect(note).toHaveTextContent(
           "Your account has no password and no verified wallet to confirm with. Confirm your email first, then set a password and come back.",
@@ -195,6 +196,10 @@ describe("which confirmation each account gets", () => {
         expect(card).toHaveAttribute("tabindex", "-1");
       }
       expect(screen.queryByRole("link", { name: "Set a password" })).toBeNull();
+      expect(passwordBox()).toHaveTextContent(
+        /^Set a passwordYour account has no password yet\. Confirm your email first, then you can set one\.Confirm your email$/,
+      );
+      expect(within(passwordBox()).getByRole("link")).toHaveAttribute("href", "#confirm-email");
     });
 
     it.each([
@@ -209,11 +214,35 @@ describe("which confirmation each account gets", () => {
       own.data = address;
       show();
       const notes = screen.getAllByText(NOTE);
-      expect(notes).toHaveLength(3);
+      expect(notes).toHaveLength(2);
       for (const note of notes) {
         expect(note).toHaveTextContent(/Set a password first, then come back\.$/);
         expect(note.querySelector('a[href^="#"]')).toBeNull();
       }
+      expect(passwordBox()).toHaveTextContent(
+        /^Set a passwordYour account has no password yet\. To set one, get a link by email\.Get the link$/,
+      );
+      expect(within(passwordBox()).getByRole("link")).toHaveAttribute("href", "/forgot-password");
+    });
+
+    it("the password box has no field or button that could never work", () => {
+      walletsWith(false, []);
+      show();
+      expect(passwordBox().querySelector("input, button")).toBeNull();
+    });
+
+    const passwordDirty = () =>
+      dirty.mock.calls.map(([r]) => r as { id: string; isDirty: boolean }).filter((r) => r.id === "account.password").at(-1)?.isDirty;
+
+    it("a password typed before the answer came doesn't hold the member on the page", () => {
+      walletsWith(null, []);
+      const view = render(<AccountSection />);
+      fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "typed early" } });
+      expect(passwordDirty()).toBe(true);
+      walletsWith(false, []);
+      view.rerender(<QueryClientProvider client={qc}><AccountSection /></QueryClientProvider>);
+      expect(passwordBox().querySelector("input")).toBeNull();
+      expect(passwordDirty()).toBe(false);
     });
   });
 });
@@ -462,7 +491,6 @@ describe("a first password needs an email first", () => {
     ["has an address that waits for its code", false, [KEPLR], { email: "a@x.io", email_confirmed: false }],
     ["has a password already", true, [KEPLR], NONE],
     ["may have a password (not known)", null, [KEPLR], NONE],
-    ["has no wallet to sign in with", false, [], NONE],
     ["gets no answer about the address", false, [KEPLR], undefined],
   ])("a member who %s sees both boxes as they were", (_who, hasPassword, items, address) => {
     walletsWith(hasPassword, items);
