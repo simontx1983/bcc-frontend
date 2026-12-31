@@ -61,3 +61,6 @@ export const FOLLOW_COPY = {
   /** Inline line for any other failed watch or unwatch. */
   failed: "Couldn't update this. Try again.",
 } as const;
+
+/** Stands where the name of a person was whose account no longer exists. */
+export const DELETED_ACCOUNT_COPY = "Deleted account";

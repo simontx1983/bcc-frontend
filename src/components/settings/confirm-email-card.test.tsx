@@ -42,6 +42,7 @@ import { ConfirmEmailCard } from "@/components/settings/profile/ConfirmEmailCard
 import { ACCOUNT_EMAIL_QUERY_KEY } from "@/hooks/useAccount";
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 import { BccApiError } from "@/lib/api/types";
+import { rateLimited } from "@/test-support/rate-limited";
 
 const EMAIL = "member@example.test";
 const VERIFIED = {
@@ -135,7 +136,7 @@ describe("sending the code", () => {
   });
 
   it.each([
-    ["bcc_rate_limited", 429, "Too many code requests. Wait a few minutes, then try again."],
+    ["bcc_rate_limited", 429, "We can't send another code yet. Check your spam folder, or try again later."],
     ["bcc_internal_error", 500, "Couldn't send a code just now. Check your connection and try again."],
   ])("a failed send (%s) stays on the first step with fixed words", async (code, status, words) => {
     resendVerification.mockRejectedValue(apiError(code, status));
@@ -144,6 +145,33 @@ describe("sending the code", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(words);
     expect(screen.queryByText(/RAW SERVER DETAIL/)).toBeNull();
     expect(screen.queryByText(/We sent a 6-digit code/)).toBeNull();
+  });
+});
+
+describe("a limit that names its wait", () => {
+  it("on the first code: the words name it, and Send code rests", async () => {
+    resendVerification.mockRejectedValue(rateLimited(700));
+    mount();
+    const send = screen.getByRole("button", { name: "Send code" }) as HTMLButtonElement;
+    fireEvent.click(send);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "We can't send another code yet. Check your spam folder, or try again in 12 minutes.",
+    );
+    expect(send.disabled).toBe(true);
+    fireEvent.click(send);
+    expect(resendVerification).toHaveBeenCalledTimes(1);
+  });
+
+  it("on a code: the words name it, and Confirm stays usable", async () => {
+    verifyEmail.mockRejectedValue(rateLimited(700));
+    mount();
+    await openCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: "Confirm email" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe("Too many attempts. Try again in 12 minutes."),
+    );
+    expect((screen.getByRole("button", { name: "Confirm email" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
 
@@ -206,9 +234,9 @@ describe("confirming", () => {
   });
 
   it.each([
-    ["bcc_invalid_otp", 400, "Incorrect or expired code. Check the email and try again."],
+    ["bcc_invalid_otp", 400, "That code is wrong or has expired. Try again, or press Resend code."],
     ["bcc_otp_exhausted", 429, "Too many attempts. Request a new code."],
-    ["bcc_rate_limited", 429, "Too many attempts. Wait a moment and try again."],
+    ["bcc_rate_limited", 429, "Too many attempts. Try again later."],
     ["bcc_conflict", 409, "Another account has this email now, so it can't be confirmed here. Change it below."],
     ["bcc_something_new", 500, "Verification failed. Try again."],
   ])("a refused code (%s) keeps the code form open with fixed words", async (code, status, words) => {

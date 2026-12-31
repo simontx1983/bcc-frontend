@@ -541,9 +541,9 @@ describe("DirectoryGrid", () => {
   });
 
   it("does not blame the viewer's filter when the request failed", () => {
-    // "Filter's too tight" told people to loosen a filter that was fine.
+    // "No validators match." would be a claim the failed read can't support.
     directory(inf([{ items: [], pagination: { page: 1, per_page: 20, total: 0, total_pages: 1, has_more: false } }], "refetch", "bcc_unavailable"));
-    expect(screen.queryByText(/too tight/i)).toBeNull();
+    expect(screen.queryByText(/validators match/i)).toBeNull();
   });
 });
 

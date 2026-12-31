@@ -470,6 +470,16 @@ describe("definite-ness, not a list of codes", () => {
     expect(typed.map((box) => box.value)).toEqual(["old-password", "a-new-password-10", "a-new-password-10"]);
   });
 
+  it("nothing was sent because the browser is signed in as somebody else: not changed", async () => {
+    const { StaleViewerError } = await import("@/lib/api/client");
+    patchAccountPassword.mockRejectedValue(new StaleViewerError("reading the session"));
+    mount();
+    submitPasswordChange();
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Couldn't save — Your password wasn't changed. Try again in a moment.",
+    );
+  });
+
   it("a 503 without our code stays indeterminate", async () => {
     const { BccApiError } = await import("@/lib/api/types");
     patchAccountPassword.mockRejectedValue(

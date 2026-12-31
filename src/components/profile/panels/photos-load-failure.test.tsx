@@ -33,9 +33,7 @@ const state = vi.hoisted(() => ({
   albumPhotos: {} as Record<number, unknown>,
 }));
 
-// PhotosPanel reads clientEnv directly to build the PeepSo album-create
-// URL, so the env module is a real product dependency here rather than a
-// transitive accident. Stubbed so the test does not need a live env.
+// Stubbed so the test does not need a live env.
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" },
 }));
@@ -307,10 +305,9 @@ describe("AlbumsGrid — first-load failure", () => {
     openAlbumsTab();
 
     expect(screen.queryByText(/no albums/i)).not.toBeInTheDocument();
-    // shell survives: both sub-tabs plus the owner NEW ALBUM control
+    // shell survives: both sub-tabs
     expect(screen.getByRole("tab", { name: /all/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /albums/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /new album/i })).toBeInTheDocument();
   });
 });
 

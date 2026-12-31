@@ -73,11 +73,11 @@ export function BioEditor({ profile }: BioEditorProps) {
   const fieldId = useId();
   const helpId = `${fieldId}-help`;
 
-  const [draft, setDraft] = useState(profile.bio);
+  const [draft, setDraft] = useState(profile.bio ?? "");
   // The last bio the server confirmed. Not the prop: `profile` is a
   // server-component prop refreshed asynchronously, so comparing against it
   // would report dirty for the whole refresh window after a save.
-  const [savedBio, setSavedBio] = useState(profile.bio);
+  const [savedBio, setSavedBio] = useState(profile.bio ?? "");
   const [serverError, setServerError] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -92,8 +92,8 @@ export function BioEditor({ profile }: BioEditorProps) {
       // stored value can differ from what was typed — setting only the
       // baseline would leave the field permanently dirty against a draft
       // the server never accepted.
-      setSavedBio(data.bio);
-      setDraft(data.bio);
+      setSavedBio(data.bio ?? "");
+      setDraft(data.bio ?? "");
       setServerError(null);
       // About and a reopened editor read the profile the server rendered
       // with the page, so have it rendered again.

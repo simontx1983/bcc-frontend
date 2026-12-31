@@ -31,38 +31,20 @@ import {
   useUploadAvatar,
   useUploadCover,
 } from "@/hooks/useUpdateProfile";
-import { humanizeCode } from "@/lib/api/errors";
 import type { BccApiError, MemberProfile } from "@/lib/api/types";
 import { deriveInitials } from "@/lib/format/initials";
 import { isWpMediaUrl } from "@/lib/media";
 import { CARD_BIO_HINT } from "@/lib/copy/card";
 import { imageAccept, UnusableImageError } from "@/lib/images/prepare-image";
+import { humanFileSize, uploadErrorCopy } from "@/lib/images/upload-error-copy";
 
 const BIO_MAX = 400;
 
-const ERROR_COPY: Record<string, string> = {
-  bcc_invalid_request:    "We couldn't accept that. Check the file and try again.",
-  bcc_unauthorized:       "Sign in first.",
-  bcc_upload_failed:      "Upload failed. Try again or pick a different file.",
-  bcc_peepso_unavailable: "Image storage isn't available right now. Try again later.",
-  bcc_internal_error:     "Server error. Try again.",
-};
-
-function humanize(err: BccApiError | Error): string {
-  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
-}
-
 /** A photo this browser couldn't get ready; anything else went to the server. */
 function humanizeUpload(err: BccApiError | Error, label: "Avatar" | "Cover photo"): string {
-  if (!(err instanceof UnusableImageError)) return humanize(err);
+  if (!(err instanceof UnusableImageError)) return uploadErrorCopy(err);
   if (err.reason === "unreadable") return `${label} must be JPEG, PNG, or WebP.`;
   return `${label} must be ${humanFileSize(err.maxBytes)} or smaller (yours is ${humanFileSize(err.fileBytes)}).`;
-}
-
-function humanFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /**
@@ -102,7 +84,8 @@ export function IdentityStep({
   onDone: () => void;
 }) {
   const current = draft.profile;
-  const bio = draft.bio ?? current.bio;
+  const saved = current.bio ?? "";
+  const bio = draft.bio ?? saved;
   const avatarChanged = draft.avatarChanged;
   const setBio = (next: string) => onDraftChange((prev) => ({ ...prev, bio: next }));
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +109,7 @@ export function IdentityStep({
   });
   const removeAvatar = useDeleteAvatar({
     onSuccess: (updated) => onMediaSuccess(updated, false),
-    onError: (err) => setError(humanize(err)),
+    onError: (err) => setError(uploadErrorCopy(err)),
   });
   const uploadCover = useUploadCover({
     onSuccess: (updated) => onMediaSuccess(updated),
@@ -153,7 +136,7 @@ export function IdentityStep({
 
   function handleContinue() {
     const trimmed = bio.trim();
-    if (trimmed === current.bio.trim()) {
+    if (trimmed === saved.trim()) {
       onDraftChange((prev) => ({ ...prev, bio: null }));
       onDone();
       return;
@@ -167,7 +150,7 @@ export function IdentityStep({
           onDraftChange((prev) => ({ ...prev, profile: { ...prev.profile, bio: trimmed }, bio: null }));
           onDone();
         },
-        onError: (err) => setError(humanize(err)),
+        onError: (err) => setError(uploadErrorCopy(err)),
       },
     );
   }

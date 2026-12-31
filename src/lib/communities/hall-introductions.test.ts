@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { GroupDetailResponse } from "@/lib/api/types";
-import { HALL_INTRODUCTIONS, hallIntroduction, type HallIntroductionEntry } from "@/lib/communities/hall-introductions";
+import { HALL_INTRODUCTIONS, hallIntroduction, hallIntroductionByline, type HallIntroductionEntry } from "@/lib/communities/hall-introductions";
 import { asHallGroup } from "@/lib/communities/hall-words";
 import { NFT_INTRODUCTIONS } from "@/lib/communities/nft-introductions";
 import { META_DESCRIPTION_MAX } from "@/lib/seo/meta-description";
@@ -60,6 +60,14 @@ describe("the record", () => {
   it("names no price, and calls nothing safe, best or official", () => {
     const words = JSON.stringify(HALL_INTRODUCTIONS.map(({ title, description, paragraphs, questions }) => [title, description, paragraphs, questions]));
     expect(words).not.toMatch(/\b(floor|price|worth|invest\w*|market cap|best|safest|trusted|recommend\w*|guarantee\w*|official(ly)?)\b/iu);
+  });
+});
+
+describe("the line under a text", () => {
+  it("gives the day that text last changed, not one day for all", () => {
+    expect(hallIntroductionByline({ changed: "2027-01-03" })).toBe(
+      "Written by Blue Collar Crypto from public sources, last changed 3 January 2027. This is information, not advice.",
+    );
   });
 });
 

@@ -26,6 +26,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }));
 vi.mock("@/lib/api/oauth-endpoints", () => ({
   getGitHubStatus: api.getGitHubStatus,
   getXStatus: api.getXStatus,
