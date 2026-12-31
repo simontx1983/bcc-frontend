@@ -240,7 +240,7 @@ describe("E3 — readable profile prose", () => {
   const PROSE = [
     ["StandingFileBody requirement", STANDING, "{row.requirement}"],
     ["StandingFileBody window explainer", STANDING, "Days at {w.min_tier.toUpperCase()}+"],
-    ["StandingFileBody vesting explainer", STANDING, "Vesting runs on its own clock"],
+    ["StandingFileBody vesting explainer", STANDING, "This grows by itself from the day you signed up"],
     ["FindingsSection on-file date", FINDINGS, "On file {finding.created_at} (UTC)"],
     ["ActivityPanel end of wall", ACTIVITY, "End of the wall."],
   ] as const;
@@ -337,15 +337,6 @@ describe("E3 — disabled controls stay muted (WCAG 1.4.3 exempt)", () => {
     const notes = src.slice(src.indexOf("{notes.map((note) => ("), src.indexOf("{note.text}"));
     expect(notes).not.toContain("text-bcc-text-safety");
     expect(read("src/components/ui/DisabledReason.tsx")).toContain('"text-bcc-text-secondary"');
-  });
-
-  it("EndorseButton's locked VOUCH (a page's \"Act on this page\") is the same readable locked button", () => {
-    const src = read("src/components/endorse/EndorseButton.tsx");
-    expect(src).toMatch(/: BUTTON_GATED\)/);
-    expect(src).not.toContain('"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted"');
-    // Pending ("VOUCHING…") is busy, not locked: it keeps the vouch plate
-    // (dimmed by `.bcc-btn:disabled`), never the gated look.
-    expect(src).toMatch(/\(enabled \|\| pending\s*\?\s*"bcc-btn-vouch"/);
   });
 
   // Where the locked buttons actually sit: the `.bcc-panel` of the trust card

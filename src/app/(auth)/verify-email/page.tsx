@@ -29,10 +29,12 @@
  * "Sign in now" button is shown only as a fallback if that signIn call
  * fails (e.g. network error).
  *
- * Resend: rate-limited to 3/hour on the server. Client-side 60-second
- * cooldown prevents accidental double-taps and shows a countdown.
+ * Resend: limited on the server. After a send the button rests for 60
+ * seconds; after a refusal for as long as the server says, because a press
+ * during that wait counts too.
  */
 
+import type { Route } from "next";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -48,29 +50,49 @@ import {
 import { AuthCard } from "@/components/auth/AuthCard";
 import { WalletOwnershipPrompt } from "@/components/auth/WalletOwnershipPrompt";
 import { RECOVERY_EMAIL_SETTINGS_HREF } from "@/components/settings/RecoveryEmailNudge";
+import { useFocusRequest } from "@/hooks/useFocusRequest";
+import { useRest } from "@/hooks/useRest";
 import { noteSignupCompleted } from "@/lib/analytics/posthog";
 import {
   resendVerification,
   verifyEmail,
 } from "@/lib/api/auth-endpoints";
+import { isCode, retryAfterSeconds } from "@/lib/api/errors";
 import { BccApiError, type VerifyEmailResponse } from "@/lib/api/types";
 import { suspendedCredential } from "@/lib/auth/auth-flags";
 import { canModerateCredential } from "@/lib/auth/can-moderate";
+import { newAccountScope } from "@/lib/auth/new-account-scope";
+import {
+  codeMailLimitCopy,
+  codeTriesLimitCopy,
+  resendInLabel,
+  WRONG_OR_OLD_CODE,
+} from "@/lib/auth/code-copy";
+import { NETWORK_ERROR_COPY } from "@/lib/auth/form-errors";
+import { askOnceMore, gotNoAnswer } from "@/lib/auth/no-answer";
 import {
   clearPendingVerificationEmail,
   readPendingVerificationEmail,
   stashPendingVerificationEmail,
 } from "@/lib/auth/pending-verification-email";
+import { signInHref } from "@/lib/auth/sign-in-link";
+import { formatWaitDuration } from "@/lib/format";
+import { readSignupReturnTo, takeSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 
 const ERROR_COPY: Record<string, string> = {
-  bcc_invalid_verify_token: "This link has expired or has already been used.",
-  bcc_invalid_otp:          "Incorrect or expired code. Check the email and try again.",
+  bcc_invalid_otp:          WRONG_OR_OLD_CODE,
   // F-294 — after five wrong codes the code is spent.
   bcc_otp_exhausted:        "Too many attempts. Request a new code.",
   bcc_invalid_request:     "Something went wrong. Try resending the code.",
-  bcc_rate_limited:         "Too many attempts. Wait a moment and try again.",
   bcc_unknown:              "Verification failed. Try resending the code.",
+  // The code was right and is spent, but the server couldn't save the email.
+  bcc_internal_error:       "Something went wrong on our side. Press Resend code to get a new one.",
 };
+
+/** §γ — unmapped codes fall back to generic copy, never err.message. */
+function verifyErrorCopy(err: BccApiError, fallback: string): string {
+  return err.code === "bcc_rate_limited" ? codeTriesLimitCopy(err) : (ERROR_COPY[err.code] ?? fallback);
+}
 
 /**
  * F-294 (bcc-trust #717): a wallet sign-up's typed email is held pending
@@ -97,16 +119,42 @@ const EMAIL_TAKEN_COPY = "That email is already in use. Add a different one in S
  */
 const ALREADY_VERIFIED_CODE = "bcc_already_verified";
 
+/** The heading of a card that says why the link didn't work: focus goes there. */
+const LINK_RESULT_ID = "verify-link-result";
+
+/** A code whose first try got no answer, and whose second was refused as wrong or old. */
+const CODE_MAYBE_USED_COPY =
+  "The connection dropped while we checked your code, so it may be used up. Press Resend code, or sign in if your email is confirmed already.";
+
+/**
+ * Why a link didn't confirm the email, as far as this page knows. Only the
+ * server's own "used or expired" makes a link expired; a refusal that
+ * follows an unanswered try may be about that try.
+ */
+function linkFailure(err: unknown, unansweredBefore: boolean): PageState {
+  if (gotNoAnswer(err)) return "link-unchecked";
+  if (isCode(err, "bcc_rate_limited")) return "link-too-many-tries";
+  if (isCode(err, "bcc_invalid_verify_token") && unansweredBefore) return "link-maybe-used";
+  if (err instanceof BccApiError && err.status >= 500) return "link-not-saved";
+  return "link-expired";
+}
+
 /**
  * `wallet-check`: signed in, asking "is this wallet yours?" first.
  * `email-taken`: the pending address went to another account (above).
  * `already-verified`: nothing left to verify (above).
+ * `link-…`: why the link didn't work (linkFailure). `link-not-saved` is the
+ * server's own error; the link is spent by then.
  */
 type PageState =
   | "otp-form"
   | "auto-verifying"
   | "success"
   | "link-expired"
+  | "link-unchecked"
+  | "link-maybe-used"
+  | "link-too-many-tries"
+  | "link-not-saved"
   | "wallet-check"
   | "email-taken"
   | "already-verified";
@@ -143,10 +191,13 @@ function VerifyEmailContent() {
   /** Typed into the OTP form when the address is not known. */
   const [typedEmail, setTypedEmail] = useState("");
   const emailInput = useRef<HTMLInputElement>(null);
+  /** Sign-in keeps the page they signed up from, too (lib/onboarding/return-to). */
+  const [signInPage, setSignInPage] = useState<Route>("/login");
   useEffect(() => {
     if (legacyEmail !== "") stashPendingVerificationEmail(legacyEmail);
     scrubLinkParams();
     setKnownEmail(legacyEmail !== "" ? legacyEmail : readPendingVerificationEmail());
+    setSignInPage(signInHref(readSignupReturnTo()));
     // Mount-only: the address is read once; a scrubbed URL must not re-run this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -161,7 +212,7 @@ function VerifyEmailContent() {
   const [submitting, setSubmitting]     = useState(false);
   const [signingIn, setSigningIn]       = useState(false);
   const [resending, setResending]       = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
+  const resendRest = useRest();
   /** Positive confirmation that a resend actually succeeded. Separate from
    *  `error` so a send failure and a wrong-code failure never overwrite
    *  each other's message. */
@@ -170,9 +221,25 @@ function VerifyEmailContent() {
    *  two clicks in the same tick both read the pre-update value and both
    *  fire, because the disabled attribute only lands on the next render. */
   const resendInFlight = useRef(false);
+  /** The link's own rest, after too many tries. */
+  const linkRest = useRest();
+  /** What the server's "too many tries" said, and whether an earlier try got no answer. */
+  const [linkLimit, setLinkLimit] = useState({ timed: false, unansweredBefore: false });
+  /** A try of this link got no answer. It may have worked all the same. */
+  const linkUnanswered = useRef(false);
+  /** The last code a try of which got no answer. The same goes for it. */
+  const unansweredCode = useRef("");
+  const onPage = useRef(true);
+  const focusAfterRender = useFocusRequest();
+  useEffect(() => {
+    onPage.current = true;
+    return () => { onPage.current = false; };
+  }, []);
 
   async function autoSignIn(tokenResp: VerifyEmailResponse) {
     setSigningIn(true);
+    const returnTo = await takeSignupReturnTo(tokenResp.handle);
+    setSignInPage(signInHref(returnTo));
     try {
       const result = await signIn("bcc-verified", {
         user_id:          String(tokenResp.user_id),
@@ -190,6 +257,7 @@ function VerifyEmailContent() {
         // manual "Sign in now" fallback below is a plain sign-in and
         // does not mark.
         noteSignupCompleted("password");
+        if (returnTo !== null) writeOnboardingReturnTo(returnTo, await newAccountScope());
         // bcc-trust #398: a wallet already linked to this account may
         // not be the viewer's. Ask before onboarding, but only on a
         // positive count: 0 can also mean the server's read failed.
@@ -209,46 +277,49 @@ function VerifyEmailContent() {
   }
 
   // ── Token path: auto-verify on mount ──────────────────────────
-  const autoVerify = useCallback(async () => {
+  // The extra try after an unanswered one is for the first round only: it
+  // counts toward the server's limit, and "Try again" is the visitor's own.
+  const autoVerify = useCallback(async (mayAskOnceMore: boolean) => {
+    const ask = () => verifyEmail({ token: tokenParam });
     try {
-      const tokenResp = await verifyEmail({ token: tokenParam });
+      const tokenResp = await (mayAskOnceMore
+        ? askOnceMore(ask, {
+            onNoAnswer: () => { linkUnanswered.current = true; },
+            stillWanted: () => onPage.current,
+          })
+        : ask());
       clearPendingVerificationEmail();
       setSigningIn(true);
       setPageState("success");
       void autoSignIn(tokenResp);
     } catch (err) {
-      if (err instanceof BccApiError && err.code === EMAIL_TAKEN_CODE) {
+      // "Try again" went away with the card before, and focus with it.
+      focusAfterRender(LINK_RESULT_ID);
+      if (isCode(err, EMAIL_TAKEN_CODE)) {
         // The server dropped the address: nothing left to verify.
         clearPendingVerificationEmail();
         setPageState("email-taken");
         return;
       }
-      setPageState("link-expired");
-      if (err instanceof BccApiError) {
-        // §γ — unmapped codes fall back to generic copy, never err.message.
-        setError(ERROR_COPY[err.code] ?? "Verification failed. The link may have expired.");
-      } else {
-        setError("Verification failed. The link may have expired.");
-      }
+      const wait = retryAfterSeconds(err);
+      setPageState(linkFailure(err, linkUnanswered.current));
+      setLinkLimit({ timed: wait !== null, unansweredBefore: linkUnanswered.current });
+      if (gotNoAnswer(err)) linkUnanswered.current = true;
+      linkRest.start(wait);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tokenParam]);
 
   useEffect(() => {
     if (tokenParam !== "") {
-      void autoVerify();
+      void autoVerify(true);
     }
   }, [tokenParam, autoVerify]);
 
-  // ── Resend cooldown tick ───────────────────────────────────────
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = setTimeout(
-      () => setResendCooldown((n) => n - 1),
-      1000
-    );
-    return () => clearTimeout(timer);
-  }, [resendCooldown]);
+  function handleLinkAgain() {
+    setPageState("auto-verifying");
+    void autoVerify(false);
+  }
 
   // ── OTP submit ─────────────────────────────────────────────────
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -257,7 +328,10 @@ function VerifyEmailContent() {
     setError(null);
     setSubmitting(true);
     try {
-      const tokenResp = await verifyEmail({ email, code });
+      const tokenResp = await askOnceMore(() => verifyEmail({ email, code }), {
+        onNoAnswer: () => { unansweredCode.current = code; },
+        stillWanted: () => onPage.current,
+      });
       clearPendingVerificationEmail();
       setSigningIn(true);
       setPageState("success");
@@ -269,9 +343,13 @@ function VerifyEmailContent() {
       } else if (err instanceof BccApiError && err.code === ALREADY_VERIFIED_CODE) {
         clearPendingVerificationEmail();
         setPageState("already-verified");
+      } else if (gotNoAnswer(err)) {
+        unansweredCode.current = code;
+        setError(NETWORK_ERROR_COPY);
+      } else if (isCode(err, "bcc_invalid_otp") && unansweredCode.current === code) {
+        setError(CODE_MAYBE_USED_COPY);
       } else if (err instanceof BccApiError) {
-        // §γ — unmapped codes fall back to generic copy, never err.message.
-        setError(ERROR_COPY[err.code] ?? "Verification failed. Try again.");
+        setError(verifyErrorCopy(err, "Verification failed. Try again."));
       } else {
         setError("Verification failed. Try again.");
       }
@@ -297,7 +375,7 @@ function VerifyEmailContent() {
   // SUCCESS copy still says "if an account exists", so a successful response
   // continues to reveal nothing about whether the address is registered.
   async function handleResend() {
-    if (resendCooldown > 0 || resending || email === "" || resendInFlight.current) return;
+    if (resendRest.secondsLeft > 0 || resending || email === "" || resendInFlight.current) return;
     // A typed address is checked by the browser (type="email") first.
     if (askForEmail && emailInput.current?.reportValidity() === false) return;
     resendInFlight.current = true;
@@ -310,13 +388,15 @@ function VerifyEmailContent() {
       setResendNotice("If an account exists for that address, a new code is on its way.");
       // Cooldown only on a real success — a failed attempt must not lock the
       // visitor out of retrying for a minute.
-      setResendCooldown(60);
+      resendRest.start(60);
     } catch (err) {
       // §γ — copy keyed on err.code, never err.message.
       const code = err instanceof BccApiError ? err.code : "";
+      // A refusal by the limit rests the button too: a press counts.
+      resendRest.start(retryAfterSeconds(err));
       setError(
         code === "bcc_rate_limited"
-          ? "Too many code requests. Wait a few minutes, then try again."
+          ? codeMailLimitCopy(err)
           : code === "bcc_invalid_request"
           // The server refused the address itself (only a typed one can be).
           ? "Enter a valid email address."
@@ -331,8 +411,8 @@ function VerifyEmailContent() {
   // ── Resend button (shared across states) ──────────────────────
   const resendLabel = resending
     ? "Sending…"
-    : resendCooldown > 0
-    ? `Resend in ${String(resendCooldown)}s`
+    : resendRest.secondsLeft > 0
+    ? resendInLabel(resendRest.secondsLeft)
     : "Resend code";
 
   // F-263 (M30): a used link reads as expired (see ALREADY_VERIFIED_CODE),
@@ -340,7 +420,7 @@ function VerifyEmailContent() {
   // offered there and on the OTP form, which a reload of that page shows.
   const alreadyVerifiedHint = (
     <p className="bcc-auth-hint" style={{ marginTop: "12px", textAlign: "center" }}>
-      Already verified this address? <Link href="/login">Sign in</Link>.
+      Already verified this address? <Link href={signInPage}>Sign in</Link>.
     </p>
   );
 
@@ -366,7 +446,7 @@ function VerifyEmailContent() {
           </p>
         ) : (
           <Link
-            href="/login"
+            href={signInPage}
             className="bcc-auth-submit"
             style={{ textAlign: "center", textDecoration: "none", display: "block" }}
           >
@@ -385,6 +465,7 @@ function VerifyEmailContent() {
     return (
       <AuthCard
         heading="Email already in use"
+        headingId={LINK_RESULT_ID}
         subheading="Another account has this email now, so it wasn't added to yours."
       >
         <p role="alert" className="bcc-auth-error" style={{ marginBottom: "12px" }}>
@@ -414,7 +495,7 @@ function VerifyEmailContent() {
         subheading="This email is already verified, so there's nothing more to do here."
       >
         <Link
-          href="/login"
+          href={signInPage}
           className="bcc-auth-submit"
           style={{ textAlign: "center", textDecoration: "none", display: "block" }}
         >
@@ -441,12 +522,87 @@ function VerifyEmailContent() {
     );
   }
 
-  // ── Link expired / token error ────────────────────────────────
-  if (pageState === "link-expired") {
+  // ── The link: nobody answered, or too many tries ──────────────
+  // Nobody refused the link, so it can still work. "Wasn't checked" is only
+  // said when every try was refused by the limit: an unanswered one may have
+  // been checked. Once a named wait is over, the button says the rest.
+  if (pageState === "link-unchecked" || pageState === "link-too-many-tries") {
+    const resting = linkRest.secondsLeft > 0;
+    const tooManyTries = [
+      `There were too many tries from your network just now${linkLimit.unansweredBefore ? "" : ", so your link wasn't checked"}.`,
+      ...(resting
+        ? [`Try again in ${formatWaitDuration(linkRest.secondsLeft)}.`]
+        : linkLimit.timed ? [] : ["Try again later."]),
+    ].join(" ");
     return (
       <AuthCard
-        heading="Link expired"
-        subheading="This verification link has expired or already been used."
+        heading={pageState === "link-unchecked" ? "We couldn't check your link" : "Too many tries"}
+        headingId={LINK_RESULT_ID}
+        subheading={
+          pageState === "link-unchecked"
+            ? "We couldn't reach BCC just now. Try again, or open the link in your email again later."
+            : tooManyTries
+        }
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <button type="button" onClick={handleLinkAgain} disabled={resting} className="bcc-auth-submit">
+            Try again
+          </button>
+          {pageState === "link-unchecked" && (
+            <button
+              type="button"
+              onClick={() => { setPageState("otp-form"); }}
+              className="bcc-auth-submit bcc-auth-submit--outline"
+            >
+              Enter code manually
+            </button>
+          )}
+        </div>
+        {alreadyVerifiedHint}
+      </AuthCard>
+    );
+  }
+
+  // ── The link: refused after a try nobody answered ─────────────
+  // That try may have confirmed the email, so this isn't a failure yet.
+  if (pageState === "link-maybe-used") {
+    return (
+      <AuthCard
+        heading="Try signing in"
+        headingId={LINK_RESULT_ID}
+        subheading="The connection dropped while we checked your link, so your email may be confirmed already. Sign in to find out."
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <Link
+            href={signInPage}
+            className="bcc-auth-submit"
+            style={{ textAlign: "center", textDecoration: "none", display: "block" }}
+          >
+            Sign in
+          </Link>
+          <button
+            type="button"
+            onClick={() => { setPageState("otp-form"); }}
+            className="bcc-auth-submit bcc-auth-submit--outline"
+          >
+            Get a new code
+          </button>
+        </div>
+      </AuthCard>
+    );
+  }
+
+  // ── Link expired / token error ────────────────────────────────
+  if (pageState === "link-expired" || pageState === "link-not-saved") {
+    return (
+      <AuthCard
+        heading={pageState === "link-expired" ? "Link expired" : "We couldn't confirm your email"}
+        headingId={LINK_RESULT_ID}
+        subheading={
+          pageState === "link-expired"
+            ? "This verification link has expired or already been used."
+            : "Something went wrong on our side. Get a new code to finish."
+        }
       >
         {error !== null && (
           <p role="alert" className="bcc-auth-error" style={{ marginBottom: "12px" }}>
@@ -469,7 +625,7 @@ function VerifyEmailContent() {
             <button
               type="button"
               onClick={() => { void handleResend(); }}
-              disabled={resending || resendCooldown > 0}
+              disabled={resending || resendRest.secondsLeft > 0}
               className="bcc-auth-submit"
             >
               {resendLabel}
@@ -511,7 +667,7 @@ function VerifyEmailContent() {
       subheading={
         askForEmail
           ? "Enter the email you signed up with and the 6-digit code we sent. No code? Resend one below."
-          : `We sent a 6-digit code to ${knownEmail}. Enter it below to verify your account.`
+          : `Enter the 6-digit code from our email to ${knownEmail}. If you don't have one, or it's older than 15 minutes, press Resend code.`
       }
     >
       <form
@@ -531,7 +687,11 @@ function VerifyEmailContent() {
               autoComplete="email"
               placeholder="you@example.com"
               value={typedEmail}
-              onChange={(e) => { setTypedEmail(e.target.value); }}
+              onChange={(e) => {
+                setTypedEmail(e.target.value);
+                // The rest was about the address before.
+                resendRest.end();
+              }}
               className="bcc-auth-input"
             />
           </div>
@@ -584,7 +744,7 @@ function VerifyEmailContent() {
         <button
           type="button"
           onClick={() => { void handleResend(); }}
-          disabled={resending || resendCooldown > 0 || email === ""}
+          disabled={resending || resendRest.secondsLeft > 0 || email === ""}
           className="bcc-auth-submit bcc-auth-submit--outline"
           style={{ fontSize: "14px" }}
         >

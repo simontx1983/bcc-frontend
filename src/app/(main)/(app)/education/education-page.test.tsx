@@ -28,6 +28,7 @@ describe("/education", () => {
       "For operators",
     ]);
     expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+    expect(href("What is staking?")).toBe("/what-is-staking");
     expect(href("What is a validator?")).toBe("/what-is-a-validator");
     expect(href("How to choose a validator")).toBe("/how-to-choose-a-validator");
     expect(href("Staking ATOM on Cosmos Hub")).toBe("/staking/cosmos");

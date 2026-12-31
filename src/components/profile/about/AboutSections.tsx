@@ -1,14 +1,16 @@
+"use client";
+
 /**
- * The server-rendered About sections — ABOUT, VERIFICATIONS, HALLS and
- * OPERATOR / PROJECTS (groups). Each returns null when it has nothing to
- * show (Figma note 36: an empty section is hidden, not stubbed).
+ * The About sections — ABOUT, VERIFICATIONS, HALLS and COMMUNITIES (every
+ * other group). Each returns null when it has nothing to show (Figma note 36:
+ * an empty section is hidden, not stubbed).
  *
  * Every value is a server field rendered as-is. Not rendered because the
  * backend does not ship them yet: LOCATION, TRADE, WEBSITE, verification
- * dates, and the validator/node claim subsections of OPERATOR / PROJECTS.
+ * dates, and the validators and nodes a member runs.
  *
  * Section visibility (SHOW ON PROFILE) is the CALLER's decision — see the
- * About page. `aside` is passed through to the card header (the owner's
+ * About tab. `aside` is passed through to the card header (the owner's
  * HIDDEN FROM YOUR PROFILE marker).
  */
 
@@ -18,19 +20,22 @@ interface SectionCardProps {
 }
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { formatJoinDate } from "@/lib/format";
 import type { MemberHall, MemberProfile } from "@/lib/api/types";
 
-import { AboutCard } from "./AboutCard";
+import { ABOUT_SEE_ALL_CLASS, AboutCard } from "./AboutCard";
 import { memberHallHref, splitMemberHalls } from "./member-halls";
 
 const KEY_CLASS = "bcc-mono text-[10px] uppercase tracking-[0.18em] text-bcc-text-secondary";
 const VALUE_CLASS = "bcc-mono text-[11px] uppercase tracking-[0.12em] text-bcc-text";
 
+/** Rows a card shows before "Show all N" (project owner, 2026-12-29). */
+const FIRST_ROWS = 5;
+
 export function AboutBioCard({ profile, aside }: SectionCardProps) {
-  const bio = profile.bio.trim();
+  const bio = (profile.bio ?? "").trim();
   // Same formatter the profile FileRail's JOINED reads.
   const joined = formatJoinDate(profile.joined_at);
   const hasJoined = joined !== "—";
@@ -112,30 +117,55 @@ export function AboutHallsCard({ profile, aside }: SectionCardProps) {
   if (halls.length === 0) return null;
   return (
     <AboutCard label="Halls" count={halls.length} testId="about-card-halls" aside={aside}>
-      <MembershipRows rows={halls} layout="inline" />
+      <ShortMembershipList rows={mainHallFirst(halls)} layout="inline" of="Halls" />
     </AboutCard>
   );
 }
 
 export function AboutGroupsCard({ profile, aside }: SectionCardProps) {
-  const { groups, typed } = splitMemberHalls(profile.halls);
+  const { groups } = splitMemberHalls(profile.halls);
   if (groups.length === 0) return null;
-  // Untyped (a backend before #671): these rows may include Halls, so they
-  // get one neutral GROUPS card rather than an operator/projects heading.
-  if (!typed) {
-    return (
-      <AboutCard label="Communities" count={groups.length} testId="about-card-groups" aside={aside}>
-        <MembershipRows rows={groups} layout="stacked" />
-      </AboutCard>
-    );
-  }
   return (
-    <AboutCard label="Operator / Projects" testId="about-card-groups" aside={aside}>
-      <h3 className={KEY_CLASS}>Communities · {groups.length}</h3>
-      <div className="mt-2">
-        <MembershipRows rows={groups} layout="stacked" />
-      </div>
+    <AboutCard label="Communities" count={groups.length} testId="about-card-groups" aside={aside}>
+      <ShortMembershipList rows={groups} layout="stacked" of="communities" />
     </AboutCard>
+  );
+}
+
+/** The member's main Hall, then the server's order, so it is among the first rows. */
+function mainHallFirst(halls: readonly MemberHall[]): MemberHall[] {
+  return [...halls.filter((hall) => hall.is_primary), ...halls.filter((hall) => !hall.is_primary)];
+}
+
+/**
+ * The first five rows, and a button that opens the rest in place. The button
+ * goes away when pressed, so the focus goes to the first row it brought.
+ */
+function ShortMembershipList({
+  rows,
+  layout,
+  of,
+}: {
+  rows: readonly MemberHall[];
+  layout: "inline" | "stacked";
+  /** What the button counts, for a screen reader that meets it on its own. */
+  of: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const firstNew = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (open) firstNew.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  if (rows.length <= FIRST_ROWS) return <MembershipRows rows={rows} layout={layout} />;
+  if (open) return <MembershipRows rows={rows} layout={layout} focusAt={{ index: FIRST_ROWS, ref: firstNew }} />;
+  return (
+    <>
+      <MembershipRows rows={rows.slice(0, FIRST_ROWS)} layout={layout} />
+      <button type="button" aria-expanded={false} onClick={() => setOpen(true)} className={ABOUT_SEE_ALL_CLASS}>
+        Show all {rows.length} <span className="sr-only">{of}</span>
+      </button>
+    </>
   );
 }
 
@@ -147,13 +177,16 @@ export function AboutGroupsCard({ profile, aside }: SectionCardProps) {
 export function MembershipRows({
   rows,
   layout,
+  focusAt,
 }: {
   rows: readonly MemberHall[];
   layout: "inline" | "stacked";
+  /** The row that can take the focus, when rows open in place. */
+  focusAt?: { index: number; ref: Ref<HTMLLIElement> };
 }) {
   return (
     <ul className="flex flex-col divide-y divide-bcc-border">
-      {rows.map((row) => {
+      {rows.map((row, at) => {
         const href = memberHallHref(row);
         const role =
           typeof row.role_label === "string" && row.role_label !== "" ? row.role_label : null;
@@ -180,7 +213,7 @@ export function MembershipRows({
           </>
         );
         return (
-          <li key={row.id}>
+          <li key={row.id} {...(at === focusAt?.index ? { ref: focusAt.ref, tabIndex: -1 } : {})}>
             {href !== null ? (
               <Link
                 href={href}

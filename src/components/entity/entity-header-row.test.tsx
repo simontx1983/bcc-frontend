@@ -1,7 +1,7 @@
 /**
  * The validator header's buttons, as the one set the visitor sees (project
  * owner, 2026-12-17: "these buttons do not line up"). The real Share, Watch,
- * Message and Vouch / Back / Report, in the real header, in each state that
+ * Message and Vouch / Back, in the real header, in each state that
  * brings a note with it:
  *   - every button carries the roles' one size (height, lettering, padding)
  *     and adds no size, margin or column of its own;
@@ -63,7 +63,7 @@ function mountHeader(permissions: Partial<Record<keyof CardPermissions, unknown>
               targetId={77}
               canVouch={card.permissions.can_vouch}
               canStandBehind={card.permissions.can_stand_behind}
-              canReport={card.permissions.can_report}
+              targetName="Anvil"
             />
           )}
         </>
@@ -86,9 +86,9 @@ const CASES: [string, Partial<Record<keyof CardPermissions, unknown>>, boolean, 
   ],
   [
     "signed in, everything allowed",
-    { can_watch: ALLOW, can_message: ALLOW, can_vouch: ALLOW, can_stand_behind: ALLOW, can_report: ALLOW },
+    { can_watch: ALLOW, can_message: ALLOW, can_vouch: ALLOW, can_stand_behind: ALLOW },
     true,
-    ["SHARE", "Watch", "Message Operator", "VOUCH", "BACK", "REPORT"],
+    ["SHARE", "Watch", "Message Operator", "VOUCH", "BACK"],
   ],
   [
     "signed in, everything locked",
@@ -97,10 +97,9 @@ const CASES: [string, Partial<Record<keyof CardPermissions, unknown>>, boolean, 
       can_message: deny("Turn messages on in Settings.", "sender_chat_disabled"),
       can_vouch: deny("Reach level 2 to vouch.", "level"),
       can_stand_behind: deny("Reach Trusted to back.", "tier"),
-      can_report: deny("Reach level 2 to report.", "level"),
     },
     true,
-    ["SHARE", "Watch", "Message Operator", "VOUCH", "BACK", "REPORT"],
+    ["SHARE", "Watch", "Message Operator", "VOUCH", "BACK"],
   ],
 ];
 

@@ -27,6 +27,8 @@ import { stripComments } from "@/app/source-comments.testing";
 
 const getCardEntity = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api/card-endpoints", () => ({ getCardEntity: (...a: unknown[]) => getCardEntity(...a) }));
+vi.mock("next-auth", () => ({ getServerSession: async () => null }));
+vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
 const { presentationName, presentationTitle, shortenName, PRESENTATION_NAME_MAX } = await import("@/lib/format");
@@ -56,7 +58,7 @@ describe("names: full on the page, shortened in titles and cards, never replaced
   });
 
   it("on-page headers use the full name; titles, metadata and cards the shortened one", () => {
-    for (const f of ["src/components/profile/MemberDetailHeader.tsx", "src/app/(main)/(app)/u/[handle]/about/page.tsx", "src/app/(main)/(app)/u/[handle]/articles/page.tsx", "src/app/(main)/(app)/u/[handle]/reviews/page.tsx"]) {
+    for (const f of ["src/components/profile/MemberDetailHeader.tsx", "src/app/(main)/(app)/u/[handle]/articles/page.tsx", "src/app/(main)/(app)/u/[handle]/reviews/page.tsx"]) {
       expect(read(f), f).toMatch(/const name = presentationName\(profile\);/);
     }
     // A validator's search text and the entity card shorten the name after

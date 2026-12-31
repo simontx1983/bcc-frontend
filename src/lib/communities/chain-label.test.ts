@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { communityChainLabel } from "@/lib/communities/chain-catalog";
+import { chainOptions, communityChainLabel, shownChain } from "@/lib/communities/chain-catalog";
 import { validatorPageChainLabel } from "@/lib/validators/chain-catalog";
 
 describe("communityChainLabel", () => {
@@ -29,4 +29,23 @@ describe("communityChainLabel", () => {
       expect(validatorPageChainLabel(slug)).toBeNull();
     },
   );
+});
+
+describe("a switched-off chain", () => {
+  it("is not shown with its Hall, and is with everything else", () => {
+    expect(shownChain({ type: "hall", chain_tag: "kujira" })).toBeNull();
+    expect(shownChain({ type: "hall", chain_tag: "akash" })).toBe("akash");
+    for (const type of ["nft", "validator", "user", "system"]) expect(shownChain({ type, chain_tag: "kujira" })).toBe("kujira");
+    expect(shownChain({ type: "hall", chain_tag: null })).toBeNull();
+    expect(shownChain({ type: "hall", chain_tag: "" })).toBeNull();
+    // A validator's own page still names it.
+    expect(validatorPageChainLabel("kujira")).toBe("Kujira");
+  });
+
+  it("is no choice in the Halls' filter", () => {
+    expect(chainOptions(["osmosis", "kujira", "akash"])).toEqual([
+      { slug: "akash", label: "Akash" },
+      { slug: "osmosis", label: "Osmosis" },
+    ]);
+  });
 });

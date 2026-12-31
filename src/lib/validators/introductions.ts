@@ -1,29 +1,47 @@
 /**
- * Introductions for forty validator pages, written by Blue Collar Crypto
- * from public records and approved by the project owner. The first twenty
+ * Introductions for 248 validator pages, written by Blue Collar Crypto
+ * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
- * 2026-12-25, after Osmosis raised its lowest commission); the second
- * twenty are in `introductions-2.ts` (2026-12-25).
+ * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
+ * Akash taken out 2026-12-27, when it shut down); the second twenty are in
+ * `introductions-2.ts`, twenty for Solana in `introductions-3.ts`, eleven for
+ * NEAR with nine more for Cosmos Hub in `introductions-4.ts` (facts read
+ * 2026-12-25), twenty for five other chains in `introductions-5.ts`,
+ * sixteen for Polkadot, Jackal, Dungeon Chain and Juno in
+ * `introductions-6.ts` (facts read 2026-12-27), eighteen for Akash,
+ * Cronos POS, Osmosis and Injective in `introductions-7.ts` and 115 for
+ * Cosmos Hub in `introductions-8.ts`, `introductions-9.ts` and
+ * `introductions-10.ts` (facts read 2026-12-28).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
  *     card never sends the operator address, so the address is kept as the
  *     record of who was written about (its last six characters end the
- *     path). A renamed validator shows nothing until it is read again.
+ *     path, in small letters). A renamed validator shows nothing until it
+ *     is read again.
  *   - nobody has claimed the page.
  *   - the chain's record says the validator is active. Any other status
- *     shows the replacement text; an unknown status shows neither.
+ *     shows the replacement text, except on Solana, NEAR and Polkadot; an
+ *     unknown status shows neither.
  *
  * The texts name no live figure the server does not send, and nothing here
  * counts or compares anything (§A2). Don't reword a text here: the wording
  * is approved as it stands. A new figure needs a new reading of the record.
  */
 
-import { cardChainLabel } from "@/components/cards/card-face-stats";
+import { cardChainLabel, cardChainSlug } from "@/components/cards/card-face-stats";
 import type { IntroductionLinkRow } from "@/components/common/PageIntroduction";
 import { decodeSafely } from "@/lib/format";
 import type { LongQuestion } from "@/lib/long-page";
 import { VALIDATOR_INTRODUCTIONS_2 } from "@/lib/validators/introductions-2";
+import { VALIDATOR_INTRODUCTIONS_3 } from "@/lib/validators/introductions-3";
+import { VALIDATOR_INTRODUCTIONS_4 } from "@/lib/validators/introductions-4";
+import { VALIDATOR_INTRODUCTIONS_5 } from "@/lib/validators/introductions-5";
+import { VALIDATOR_INTRODUCTIONS_6 } from "@/lib/validators/introductions-6";
+import { VALIDATOR_INTRODUCTIONS_7 } from "@/lib/validators/introductions-7";
+import { VALIDATOR_INTRODUCTIONS_8 } from "@/lib/validators/introductions-8";
+import { VALIDATOR_INTRODUCTIONS_9 } from "@/lib/validators/introductions-9";
+import { VALIDATOR_INTRODUCTIONS_10 } from "@/lib/validators/introductions-10";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -55,6 +73,12 @@ export interface ValidatorIntroductionEntry {
   readonly shortName: string;
   /** The day its facts were read, as the byline shows it. It moves only when every fact was read again. */
   readonly written: string;
+  /**
+   * The day the page's words last changed on the live site, YYYY-MM-DD, for
+   * the sitemap (lib/seo/text-dates). A new reading of the same words doesn't
+   * move it; a changed word does, and a test asks for it.
+   */
+  readonly changed: string;
   readonly title: string;
   /**
    * Set only where every figure in the approved description is one the
@@ -77,8 +101,8 @@ export interface ValidatorIntroductionEntry {
   readonly noGroupOffer?: true;
 }
 
-/** The first twenty, all read on one day. */
-const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
+/** The first twenty, all read on one day, and changed on it unless an entry says otherwise. */
+const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> & { readonly changed?: string })[] = [
   {
     path: "/v/polkachu-com-cosmos-qeemx8",
     operatorAddress: "cosmosvaloper1gp957czryfgyvxwn3tfnyy2f0t9g2p4pqeemx8",
@@ -110,6 +134,7 @@ const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
     operatorAddress: "osmovaloper1gp957czryfgyvxwn3tfnyy2f0t9g2p4phpkatp",
     name: "polkachu.com",
     shortName: "polkachu.com",
+    changed: "2026-12-25",
     title: "polkachu.com: Osmosis validator commission and rank",
     paragraphs: [
       { text: "This validator's commission is capped at 10%. On 25 December 2026, that was also the lowest rate Osmosis allowed, so it couldn't go up or down. You may know the operator as Polkachu. Its public address file lists this validator, the one ending in hpkatp." },
@@ -262,27 +287,6 @@ const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
     ],
   },
   {
-    path: "/v/smart-stake-akash-ezgznj",
-    operatorAddress: "akashvaloper1uckq4fddrwftu6pv4stsm9ffthxkgathezgznj",
-    name: "Smart Stake",
-    shortName: "Smart Stake",
-    title: "Smart Stake: Akash validator commission and rank",
-    paragraphs: [
-      { text: "Smart Stake's commission on Akash can't go above 10%, and an increase can't add more than one point a day. Its website says it also builds dashboards that show how validators and networks are doing. The address here ends in ezgznj, and Smart Stake's public address file includes it." },
-    ],
-    questions: [
-      {
-        question: "Can Smart Stake raise its commission on Akash?",
-        answer: "Not above 10%. Akash's rules don't let anyone raise a validator's ceiling once the validator exists.",
-      },
-    ],
-    links: [
-      { links: [{ href: "/explore/validators?chain=akash", text: "All Akash validators" }] },
-      { lead: "Also listed under this name: Smart Stake on ", links: [{ href: "/v/smart-stake-cosmos-90fj3y", text: "Cosmos Hub" }, { href: "/v/smart-stake-injective-93u755", text: "Injective" }] },
-      { links: [{ href: "/staking/akash", text: "Staking on Akash" }] },
-    ],
-  },
-  {
     path: "/v/eco-stake-🌱-restake-app-juno-dmwtrt",
     operatorAddress: "junovaloper19ur8r2l25qhsy9xvej5zgpuc5cpn6syydmwtrt",
     name: "ECO Stake 🌱 | REStake.app",
@@ -307,6 +311,7 @@ const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
     operatorAddress: "osmovaloper1t48236ajss9wswamwll4nj7up2gqdns52gvyaa",
     name: "Cosmos Spaces ☮️💜⚛️",
     shortName: "Cosmos Spaces",
+    changed: "2026-12-25",
     title: "Cosmos Spaces: Osmosis validator commission and rank",
     paragraphs: [
       { text: "Cosmos Spaces charged 10% commission on Osmosis when we checked on 25 December 2026. It couldn't go lower or higher: 10% was the least the chain allowed, and also this validator's own ceiling. The team started out hosting audio chats on Twitter, and its website lists this validator, which ends in 2gvyaa." },
@@ -603,8 +608,16 @@ const FIRST: readonly Omit<ValidatorIntroductionEntry, "written">[] = [
 ];
 
 export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
-  ...FIRST.map((entry) => ({ ...entry, written: "16 December 2026" })),
+  ...FIRST.map((entry) => ({ changed: "2026-12-16", ...entry, written: "16 December 2026" })),
   ...VALIDATOR_INTRODUCTIONS_2,
+  ...VALIDATOR_INTRODUCTIONS_3,
+  ...VALIDATOR_INTRODUCTIONS_4,
+  ...VALIDATOR_INTRODUCTIONS_5,
+  ...VALIDATOR_INTRODUCTIONS_6,
+  ...VALIDATOR_INTRODUCTIONS_7,
+  ...VALIDATOR_INTRODUCTIONS_8,
+  ...VALIDATOR_INTRODUCTIONS_9,
+  ...VALIDATOR_INTRODUCTIONS_10,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
@@ -679,6 +692,12 @@ function inactive(entry: ValidatorIntroductionEntry, card: Card): IntroductionVi
   const chain = cardChainLabel(card);
   const own = entry.closedParagraphs;
   if (own === undefined && chain === null) return null;
+  // Solana has no active group to drop out of: "inactive" there means it isn't voting now.
+  // On NEAR nobody can switch validators, so the standard advice below would be wrong.
+  // On Polkadot validators move in and out of the active group, and people back several at
+  // once: one that is out now is no reason to switch.
+  const slug = cardChainSlug(card);
+  if (own === undefined && (slug === "solana" || slug === "near" || slug === "polkadot")) return null;
   return {
     state: "inactive",
     shortName: entry.shortName,

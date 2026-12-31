@@ -47,7 +47,8 @@ import {
   JoinIcon,
   MessageIcon,
 } from "@/components/icons/registry";
-import { useCastAttestation, useRevokeAttestation } from "@/hooks/useAttestations";
+import { RevokeVouchDialog } from "@/components/profile/RevokeVouchDialog";
+import { useCastAttestation } from "@/hooks/useAttestations";
 import { useViewerWatch, WATCH_UNKNOWN_COPY } from "@/hooks/useViewerWatch";
 import type {
   AttestationTargetKind,
@@ -56,10 +57,11 @@ import type {
   CardKind,
 } from "@/lib/api/types";
 import { joinBoxHref } from "@/components/groups/nft-join";
-import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE } from "@/components/ui/button-roles";
-import { humanizeCode } from "@/lib/api/errors";
+import { VOUCH_REFUSAL_COPY, attestationHint } from "@/lib/api/attestation-refusal";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
 import { FOLLOW_COPY } from "@/lib/copy";
 import { ATTESTATION_COPY } from "@/lib/copy/trust-layer";
+import { resolveMemberMessageAction } from "@/lib/messages/member-message";
 import { signInHref, useSignInLink } from "@/lib/auth/sign-in-link";
 import { SIGN_IN_REASON_CODES, isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 import {
@@ -323,38 +325,12 @@ function SignInPill({
   );
 }
 
-/** Denial codes whose disabled pill + hint the viewer can act on. */
-const VISIBLE_DENIAL_CODES: ReadonlySet<string> = new Set([
-  "auth_required",
-  "sender_chat_disabled",
-]);
-
-/**
- * How the Message control looks: "pill" on a card's action row, "button"
- * (the secondary button role, like a validator page's Message) in a detail
- * header, where a pill's `flex: 1` collapsed it beside the 44px Watch.
- */
-export type MessageLook = "pill" | "button";
-
-const MESSAGE_LOOK: Record<MessageLook, { className: string; lockedClassName: string; style?: CSSProperties }> = {
-  pill: {
-    className: "bcc-card-pill bcc-card-pill-message",
-    lockedClassName: "bcc-card-pill bcc-card-pill-message",
-    style: pillStyle(PILL_ACCENT),
-  },
-  // Locked, the shared gated look (readable text, a solid edge on a grey fill), as on the
-  // Vouch / Back / Report cluster beside it in the header. It was the
-  // allowed button's accent outline, which read as live.
-  button: { className: BUTTON_ROLE.secondary, lockedClassName: `${BUTTON_SIZE} ${BUTTON_GATED}` },
-};
-
-export function MessagePill({
+function MessagePill({
   permissions,
   recipientId,
   recipientHandle,
   recipientName,
   onLocked,
-  look = "pill",
 }: {
   permissions: unknown;
   /** Names this control's hint element only; the link carries the handle. */
@@ -362,42 +338,23 @@ export function MessagePill({
   recipientHandle: string;
   recipientName: string;
   onLocked: (reason: string) => void;
-  look?: MessageLook;
 }) {
-  const allowed = isAllowed(permissions, "can_message");
-  const hint = unlockHint(permissions, "can_message");
-  const hintId = `card-message-hint-${recipientId}`;
-
-  // A denial carrying a reason_code is read as a CLOSED list, like
-  // MessageValidatorButton: only these codes render the disabled pill;
-  // every other code (`unavailable` from F-99, `not_applicable`,
-  // `messaging_unavailable`, anything new) is hidden even with a hint,
-  // because a structural deny is never shown as a dead control.
-  // The profile view-model does not forward reason_code today, so an
-  // ABSENT code keeps the hint-based rule below rather than hiding
-  // every disabled pill on /u/[handle].
-  const code = reasonCode(permissions, "can_message");
-  if (!allowed && code !== null && !VISIBLE_DENIAL_CODES.has(code)) {
-    return null;
-  }
-
-  // Denied with no explanation to offer — say nothing rather than show a
-  // dead control the operator cannot act on.
-  if (!allowed && (hint === null || hint === "")) {
-    return null;
-  }
-
-  if (!allowed) {
-    // Narrowing doesn't carry across the two guards above; the early
-    // return already proved this is a non-empty string.
-    return <DisabledMessagePill hint={hint ?? ""} hintId={hintId} onLocked={onLocked} look={look} />;
+  const action = resolveMemberMessageAction(permissions, recipientHandle);
+  if (action.kind === "hidden") return null;
+  if (action.kind === "locked") {
+    return (
+      <DisabledMessagePill
+        hint={action.hint}
+        hintId={`card-message-hint-${recipientId}`}
+        onLocked={onLocked}
+      />
+    );
   }
 
   return (
     <MessageLinkPill
-      href={`/messages/new?to_handle=${encodeURIComponent(recipientHandle)}`}
+      href={action.href}
       ariaLabel={`Message ${recipientName}`}
-      look={look}
     />
   );
 }
@@ -456,12 +413,10 @@ function MessageLinkPill({
   href,
   ariaLabel,
   title,
-  look = "pill",
 }: {
   href: string;
   ariaLabel: string;
   title?: string | undefined;
-  look?: MessageLook;
 }) {
   return (
     <Link
@@ -471,8 +426,8 @@ function MessageLinkPill({
       // The card body is a link on grid surfaces; an action must never
       // navigate it. Harmless where suppressBodyLink is set.
       onClick={(e: MouseEvent) => e.stopPropagation()}
-      className={MESSAGE_LOOK[look].className}
-      style={MESSAGE_LOOK[look].style}
+      className="bcc-card-pill bcc-card-pill-message"
+      style={pillStyle(PILL_ACCENT)}
     >
       <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
       <span>Message</span>
@@ -485,14 +440,12 @@ function DisabledMessagePill({
   hintId,
   ariaLabel,
   onLocked,
-  look = "pill",
 }: {
   hint: string;
   hintId: string;
   ariaLabel?: string | undefined;
   /** F-321: a tap shows the reason under the pills (no hover on a phone). */
   onLocked: (reason: string) => void;
-  look?: MessageLook;
 }) {
   return (
     <>
@@ -510,8 +463,8 @@ function DisabledMessagePill({
           e.stopPropagation();
           onLocked(hint);
         }}
-        className={MESSAGE_LOOK[look].lockedClassName}
-        style={MESSAGE_LOOK[look].style}
+        className="bcc-card-pill bcc-card-pill-message"
+        style={pillStyle(PILL_ACCENT)}
       >
         <MessageIcon size={14} strokeWidth={1.9} aria-hidden />
         <span>Message</span>
@@ -594,13 +547,8 @@ export function ActionBar({
     },
     onError: (err) => setVouchError(humanizeCardCastError(err, targetKind)),
   });
-  const revokeVouch = useRevokeAttestation({
-    onSuccess: () => {
-      setVouchError(null);
-      setLocalVouch({ active: false });
-    },
-    onError: () => setVouchError("Couldn't update your vouch. Try again."),
-  });
+  // Taking a vouch back asks first; the question sends it and says why not.
+  const [askingRevoke, setAskingRevoke] = useState(false);
 
   const serverVouch = card.viewer_attestation?.vouch ?? null;
   // Local mutation result beats the card snapshot; the snapshot beats
@@ -614,14 +562,14 @@ export function ActionBar({
         ? localVouch.id
         : null
       : (serverVouch?.id ?? null);
-  const vouchPending = castVouch.isPending || revokeVouch.isPending;
+  const vouchPending = castVouch.isPending;
   const canVouch = isAllowed(card.permissions, "can_vouch");
 
   const handleVouchClick = () => {
     if (vouchPending || targetKind === undefined) return;
     setVouchError(null);
     if (activeVouchId !== null) {
-      revokeVouch.mutate(activeVouchId);
+      setAskingRevoke(true);
       return;
     }
     castVouch.mutate({ kind: "vouch", target_kind: targetKind, target_id: card.id });
@@ -683,8 +631,8 @@ export function ActionBar({
   const showMessage =
     messagePermissions !== undefined && card.card_kind === "member";
 
-  // Never-claimed validator: Message takes the Vouch slot. Back and
-  // Report never render on the card row; EntityProfile applies the same
+  // Never-claimed validator: Message takes the Vouch slot. Back never
+  // renders on the card row; EntityProfile applies the same
   // predicate to AttestationActionCluster.
   const neverClaimedValidator = isNeverClaimedValidator(card);
   // Also a validator claimed once and released: no Vouch for it either. (Only
@@ -804,26 +752,45 @@ export function ActionBar({
           onLocked={explainMessage}
         />
       )}
+
+      {askingRevoke && (
+        <RevokeVouchDialog
+          vouchId={activeVouchId}
+          name={card.name}
+          whose={targetKind === "user_profile" ? "their" : "its"}
+          onRemoved={() => setLocalVouch({ active: false })}
+          onClose={() => setAskingRevoke(false)}
+        />
+      )}
     </div>
   );
 }
 
 /**
- * Card vouch-cast failure copy. Generic by default (the pill tooltip has
- * no room for detail), except `bcc_not_found` on a PAGE target, which the
- * server returns when the page has no claimed operator to attest to.
- * Member targets keep the generic line.
+ * Card vouch-cast failure copy. The server's own reason comes first (who
+ * may vouch is its rule), then the refusals a second try can't change, a
+ * suspended account (the helper's own line), a sign-in that is gone, and
+ * `bcc_not_found` on a PAGE target, which the server returns when the page
+ * has no claimed operator to attest to. Everything else, `bcc_not_found` on
+ * a member included, keeps the generic line.
  */
 function humanizeCardCastError(
   err: unknown,
   targetKind: AttestationTargetKind | undefined,
 ): string {
-  const generic = "Couldn't update your vouch. Try again.";
-  if (targetKind === undefined || targetKind === "user_profile") {
-    return generic;
-  }
-  return humanizeCode(err, { bcc_not_found: ATTESTATION_COPY.unclaimed_page_target }, generic);
+  const hint = attestationHint(err);
+  if (hint !== null) return hint;
+  const isPage = targetKind !== undefined && targetKind !== "user_profile";
+  const refusals = { ...SIGNED_OUT_COPY, ...VOUCH_REFUSAL_COPY };
+  return humanizeCode(
+    err,
+    isPage ? { ...refusals, bcc_not_found: ATTESTATION_COPY.unclaimed_page_target } : refusals,
+    VOUCH_FAILED_COPY,
+  );
 }
+
+const SIGNED_OUT_COPY = { bcc_unauthorized: "Sign in first." };
+const VOUCH_FAILED_COPY = "Couldn't update your vouch. Try again.";
 
 // ─────────────────────────────────────────────────────────────────────
 // CommunityActionBar — JOIN only.
@@ -865,7 +832,7 @@ const JOIN_LOCKED_FALLBACK: Readonly<Record<string, string>> = {
   not_eligible: "You can't join this community.",
   // bcc-trust #908: every join door refuses a suspended account. The pill
   // keeps its "Join" label (locked); the reason is the server's hint.
-  suspended: "Your account is suspended.",
+  suspended: ACCOUNT_SUSPENDED_COPY,
   unavailable: JOIN_UNKNOWN_COPY,
 };
 

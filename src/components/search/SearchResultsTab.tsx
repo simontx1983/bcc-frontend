@@ -19,11 +19,13 @@ import NextImage from "next/image";
 import Link from "next/link";
 import { memo, useMemo, useState } from "react";
 
+import { isPeepSoPlaceholder } from "@/components/identity/Avatar";
 import { LoadFailure, LOAD_FAILURE_TOKENS } from "@/components/ui/LoadFailure";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
 import { SEARCH_MIN_LENGTH } from "@/hooks/useSearchTerm";
+import { hallLogo } from "@/lib/communities/hall-logos";
 import { toInternalHref } from "@/lib/internal-route";
 import { isWpMediaUrl } from "@/lib/media";
 
@@ -319,13 +321,19 @@ export const UserRow = memo(function UserRow({ row }: { row: UserSearchResult })
   );
 });
 
+/** A group's own picture, then a Hall's logo; null gives the letter. */
+function groupPicture(row: GroupSearchResult): string | null {
+  if (row.avatar_url !== null && row.avatar_url !== "" && !isPeepSoPlaceholder(row.avatar_url)) return row.avatar_url;
+  return row.kind === "hall" ? hallLogo(row.slug) : null;
+}
+
 export const GroupRow = memo(function GroupRow({ row }: { row: GroupSearchResult }) {
   return (
     <Link
       href={toInternalHref(row.group_url)}
       className="bcc-panel flex items-center gap-3 px-4 py-3 hover:bg-bcc-surface-hover motion-safe:transition motion-safe:duration-bcc-fast"
     >
-      <Avatar src={row.avatar_url} name={row.name} shape="square" />
+      <Avatar src={groupPicture(row)} name={row.name} shape="square" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate font-serif text-[15px] font-semibold leading-snug text-bcc-text">{row.name}</span>
         <span className="bcc-mono truncate text-xs text-bcc-text-secondary">

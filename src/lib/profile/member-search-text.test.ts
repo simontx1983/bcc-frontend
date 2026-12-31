@@ -50,14 +50,17 @@ describe("memberDescription", () => {
     const long = "I have run nodes since the early days and write about what breaks, and how to fix it.";
     expect(memberDescription(member({ bio: long }))).toBe(long);
   });
+
+  it("a bio the member keeps to themselves reads exactly like no bio", () => {
+    expect(memberDescription(member({ bio: null }))).toBe(memberDescription(member({ bio: "" })));
+    expect(memberTitle(member({ bio: null }))).toBe("Sam (@nodesam) on Blue Collar Crypto");
+  });
 });
 
 describe("memberSubpageDescription", () => {
   it.each([
     ["reviews", "", "Reviews of Sam (@nodesam), written by other members of Blue Collar Crypto."],
     ["articles", "", "Articles by Sam (@nodesam), a member of Blue Collar Crypto."],
-    ["about", "Hi.", "About Sam, a member of Blue Collar Crypto, in their own words."],
-    ["about", "", "About Sam, a member of Blue Collar Crypto who joined in November 2026."],
   ] as const)("/%s with bio %j", (subpage, bio, text) => {
     expect(memberSubpageDescription(member({ bio }), subpage)).toBe(text);
   });

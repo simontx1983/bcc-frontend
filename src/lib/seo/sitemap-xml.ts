@@ -6,6 +6,7 @@
  */
 
 import { SITEMAP_CACHE_SECONDS } from "@/lib/seo/public-index";
+import { textChangedOn } from "@/lib/seo/text-dates";
 
 function escapeXml(value: string): string {
   return value
@@ -24,8 +25,15 @@ function wrap(root: string, entries: readonly string[]): string {
   return `${HEAD}<${root} xmlns="${NS}">\n${body}</${root}>\n`;
 }
 
+/** One `<url>` each, with the day our own words on the page last changed where there is one. */
 export function urlsetXml(urls: readonly string[]): string {
-  return wrap("urlset", urls.map((u) => `<url><loc>${escapeXml(u)}</loc></url>`));
+  return wrap(
+    "urlset",
+    urls.map((u) => {
+      const changed = textChangedOn(u);
+      return `<url><loc>${escapeXml(u)}</loc>${changed === null ? "" : `<lastmod>${changed}</lastmod>`}</url>`;
+    }),
+  );
 }
 
 export function sitemapIndexXml(urls: readonly string[]): string {

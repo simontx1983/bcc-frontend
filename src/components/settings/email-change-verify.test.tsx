@@ -317,6 +317,18 @@ describe("step 2 — verify", () => {
     expect((screen.getByLabelText(/verification code/i) as HTMLInputElement).value).not.toBe("");
   });
 
+  it("nothing was sent because the browser is signed in as somebody else: not changed, code kept", async () => {
+    const { StaleViewerError } = await import("@/lib/api/client");
+    verifyAccountEmailChange.mockRejectedValueOnce(new StaleViewerError("reading the session"));
+    mount();
+    await reachCodeStep();
+    enterCode();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Your email wasn't changed. Try again in a moment.");
+    expect((screen.getByLabelText(/verification code/i) as HTMLInputElement).value).not.toBe("");
+  });
+
   it("a 503 without our own code doesn't say the email wasn't changed", async () => {
     verifyAccountEmailChange.mockRejectedValueOnce(apiError("bcc_unexpected_status", 503));
     mount();

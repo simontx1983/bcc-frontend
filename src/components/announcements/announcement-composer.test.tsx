@@ -388,3 +388,19 @@ describe("accessibility and in-flight behaviour", () => {
     expect(alert).not.toHaveTextContent(/raw server prose/);
   });
 });
+
+describe("Enter never sends the announcement", () => {
+  it("holds for every field but the long ones, which keep their new lines", () => {
+    const { container } = renderComposer();
+    fill({ title: "Upgrade complete", summary: "All nodes are done.", body: "Some body copy." });
+    fireEvent.click(screen.getByRole("radio", { name: "Schedule for later" }));
+    const fields = [...container.querySelectorAll("input")];
+    // The title, three times to send it, the moment, and the comments box.
+    expect(fields).toHaveLength(6);
+    // False = the browser's own answer to the key, sending the form, is off.
+    for (const field of fields) expect(fireEvent.keyDown(field, { key: "Enter" }), field.outerHTML).toBe(false);
+    for (const box of container.querySelectorAll("textarea")) expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(true);
+    // A space still ticks a box.
+    expect(fireEvent.keyDown(screen.getByLabelText("Allow comments"), { key: " " })).toBe(true);
+  });
+});

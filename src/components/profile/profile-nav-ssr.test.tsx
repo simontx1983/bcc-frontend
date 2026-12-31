@@ -46,6 +46,7 @@ const stub = (id: string) => {
   return S;
 };
 vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({ CardReviewsPanel: stub("reviews") }));
+vi.mock("./panels/AboutPanel", () => ({ AboutPanel: stub("panel-about") }));
 vi.mock("./panels/ActivityPanel", () => ({ ActivityPanel: stub("activity") }));
 vi.mock("./panels/DisputesPanel", () => ({ DisputesPanel: stub("disputes") }));
 vi.mock("./panels/GroupsPanel", () => ({ GroupsPanel: stub("groups") }));
@@ -81,8 +82,8 @@ function ssr(isOwner: boolean, withSeed = true, query = "") {
 describe("the anonymous default survives server rendering", () => {
   const html = ssr(false);
 
-  it("renders the four visitor groups in the HTML itself", () => {
-    for (const g of ["Activity", "Reputation", "Network", "Content"]) {
+  it("renders the five visitor groups in the HTML itself", () => {
+    for (const g of ["Activity", "About", "Reputation", "Network", "Content"]) {
       expect(html, `${g} missing from server HTML`).toContain(`>${g}<`);
     }
   });
@@ -129,8 +130,8 @@ describe("the anonymous default survives server rendering", () => {
 describe("the owner's server render is a superset, not a different shape", () => {
   const html = ssr(true);
 
-  it("renders five groups", () => {
-    for (const g of ["Activity", "Reputation", "Network", "Content", "My Profile"]) {
+  it("renders six groups", () => {
+    for (const g of ["Activity", "About", "Reputation", "Network", "Content", "My Profile"]) {
       expect(html).toContain(`>${g}<`);
     }
   });

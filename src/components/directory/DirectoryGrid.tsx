@@ -14,8 +14,7 @@
  *   - error           → inline message with no retry button (the
  *                       parent's filter changes refresh the query
  *                       naturally; spurious retries bury real fixes)
- *   - empty           → §N10 empty-state copy with a hint to widen
- *                       the filter set
+ *   - empty           → §N10 empty-state copy with the way on
  *   - has-data        → grid + load-more
  *   - loading-more    → grid + spinner-state on button
  *
@@ -31,7 +30,7 @@
 import type { UseInfiniteQueryResult, InfiniteData } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { CardGrid } from "@/components/cards/CardGrid";
 import { CardGridSkeleton } from "@/components/cards/CardGridSkeleton";
@@ -84,13 +83,27 @@ import type {
 export interface DirectoryEmptyCopy {
   label: string;
   title: string;
-  body: string;
+  body: ReactNode;
 }
 
-const FILTERED_OUT: DirectoryEmptyCopy = {
+/**
+ * The validator list, the one list that brings no words of its own. Pages
+ * are made from active validators and the search reads names, so a missing
+ * validator is not always the filter's doing: say so, and where to turn.
+ */
+const VALIDATORS_NO_MATCH: DirectoryEmptyCopy = {
   label: "NO MATCHES",
-  title: "Filter’s too tight.",
-  body: "Drop a tier, switch the kind, or clear the search. Plenty more on the floor.",
+  title: "No validators match.",
+  body: (
+    <>
+      Search by name, not by address, or clear the filters. A validator that was never in its
+      chain’s active set may not have a page yet. Is yours missing?{" "}
+      <Link href="/contact" className="text-bcc-text underline underline-offset-4 hover:text-bcc-accent-text">
+        Contact us
+      </Link>
+      .
+    </>
+  ),
 };
 
 interface Props {
@@ -104,11 +117,11 @@ interface Props {
    * list opened past page 1 also links back one page.
    */
   pageHref?: (page: number) => Route;
-  /** What an empty list says; by default, that the filter is too tight. */
+  /** What an empty list says; the validator list's words by default. */
   empty?: DirectoryEmptyCopy;
 }
 
-export function DirectoryGrid({ query, searchQuery = "", pageHref, empty = FILTERED_OUT }: Props) {
+export function DirectoryGrid({ query, searchQuery = "", pageHref, empty = VALIDATORS_NO_MATCH }: Props) {
   // §γ — copy is keyed on err.code; never render err.message. This
   // component previously rendered ONE hardcoded sentence for every failure,
   // so a denial and a rate limit read identically and neither was keyed on

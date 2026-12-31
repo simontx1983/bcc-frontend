@@ -21,6 +21,7 @@
  */
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
@@ -30,10 +31,12 @@ import { useCopyConfirm } from "@/hooks/useCopyConfirm";
 import { useWalletChainGroups } from "@/hooks/useWalletChainGroups";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
+import { refreshAfterWalletChange } from "@/hooks/refresh-after-wallet-change";
 import { MY_WALLETS_QUERY_KEY, useMyWallets, useUnlinkWallet } from "@/hooks/useWallets";
 import { linkWallet } from "@/lib/api/auth-endpoints";
 import { humanizeCode } from "@/lib/api/errors";
 import type { LinkedWallet } from "@/lib/api/types";
+import { sessionSuspended } from "@/lib/auth/auth-flags";
 import { formatShortDate } from "@/lib/format";
 import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, groupedWalletChains, resolveWalletChainSlug } from "@/lib/wallet/chain-catalog";
@@ -55,6 +58,7 @@ import { checkEndingPages, unlinkQuestion, type EndingPages } from "@/components
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function WalletsSection() {
+  const { data: session } = useSession();
   const wallets = useMyWallets();
   // The question keeps the answer it opened with: a later read of the list
   // must not change its words while somebody is reading them.
@@ -170,8 +174,9 @@ export function WalletsSection() {
 
   const verifiedWallets =
     wallets.data?.items.filter((w) => w.verified) ?? [];
+  // A suspended member may add neither an email nor a wallet.
   const showRecoveryBanner =
-    wallets.data?.recovery?.has_recovery_email === false;
+    wallets.data?.recovery?.has_recovery_email === false && !sessionSuspended(session);
   const verifiedWalletCount =
     wallets.data?.recovery?.verified_wallet_count ?? 0;
 
@@ -360,11 +365,7 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
       });
 
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
-      // The user view-model holds wallet badges; refresh them too.
-      // useUser keys on ["user", handle]; ["users", …] is the per-profile
-      // panel namespace (activity, groups, …), kept so those refresh too.
-      void queryClient.invalidateQueries({ queryKey: ["user"] });
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      refreshAfterWalletChange(queryClient);
 
       captureAnalyticsEvent("wallet_linked", { chain_slug: response.chain_slug });
       setSuccess(`Linked ${response.chain_name || response.chain_slug} wallet.`);
@@ -586,7 +587,7 @@ export function humanizeUnlinkError(err: unknown): string {
   return humanizeCode(
     err,
     {
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
       bcc_rate_limited: "Too many requests. Wait a moment and retry.",
       bcc_invalid_request: "Couldn't unlink that wallet. Refresh and try again.",
       bcc_not_found: "That wallet is no longer linked.",

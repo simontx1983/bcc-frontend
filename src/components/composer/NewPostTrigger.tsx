@@ -14,10 +14,10 @@
  * Anonymous: redirects to /login with a callbackUrl back to the home
  * page's `?compose=1` deep link. Sign-in honors callbackUrl, so a
  * returning member lands back on the Floor with the composer already
- * expanded. Sign-up does NOT thread callbackUrl through (it hardcodes
- * verify-email -> onboarding -> "/") — so a brand-new member just sees
- * a plain Floor after onboarding, not a composer popping up right as
- * they arrive. That split is intentional, not an oversight.
+ * expanded. Sign-up keeps the page a visitor came from, but not this one
+ * (lib/onboarding/return-to) — so a brand-new member just sees a plain
+ * Floor after onboarding, not a composer popping up right as they arrive.
+ * That split is intentional, not an oversight.
  *
  * Only `viewerHandle` is available here (from the session) — no avatar
  * image, display name, or rank, same degraded-identity fallback the

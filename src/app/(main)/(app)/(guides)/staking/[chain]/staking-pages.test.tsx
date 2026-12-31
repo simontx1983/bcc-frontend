@@ -231,6 +231,28 @@ describe("token amounts", () => {
   });
 });
 
+describe("Akash's move to Solana", () => {
+  it("comes first on the Akash page, with what works today, no day for the cutover, and both sources", async () => {
+    const first = STAKING_CHAIN_PAGES.akash.sections[0];
+    expect(first?.heading).toBe("Akash is moving to Solana");
+    const words = (first?.blocks ?? []).map((b) => (b.kind === "p" ? longText(b.text) : "")).join(" ");
+    expect(words).toContain("It has no date yet and needs a vote of its own.");
+    expect(words).toContain("Until then, staking works as this page describes, and rewards go on.");
+    expect(words).toContain("AKT can't be staked on Solana today.");
+    // Before anybody waits 21 days for nothing.
+    expect(words).toContain("Small amounts can't be moved for now, so check the limit before you unstake.");
+    // The wait named here is the page's own.
+    expect(words).toContain("which takes 21 days");
+
+    const page = new DOMParser().parseFromString(await render("akash"), "text/html");
+    const out = [...page.querySelectorAll('a[href^="https://"]')].map((a) => [a.getAttribute("href"), a.getAttribute("target")]);
+    expect(out).toEqual([
+      ["https://www.mintscan.io/akash/proposals/346", "_blank"],
+      ["https://akash.network/blog/november-2026-at-akash/", "_blank"],
+    ]);
+  });
+});
+
 describe("the page's links in", () => {
   it("name a page only for the chains that have one", () => {
     expect(stakingPageHref("cryptoorgchain")).toBe("/staking/cronos-pos");

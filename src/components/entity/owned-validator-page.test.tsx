@@ -46,9 +46,8 @@ vi.mock("@/components/announcements/AnnouncementsSection", () => none("Announcem
 vi.mock("@/components/cards/Crest", () => none("Crest"));
 vi.mock("@/components/common/ShareButton", () => none("ShareButton"));
 vi.mock("@/components/disputes/DisputeCallout", () => none("DisputeCallout"));
-vi.mock("@/components/endorse/EndorseButton", () => none("EndorseButton"));
 vi.mock("@/components/entity/EntityWatchButton", () => none("EntityWatchButton"));
-vi.mock("@/components/entity/OperatorDescription", () => none("OperatorDescription"));
+vi.mock("@/hooks/useOperatesPage", () => ({ useOperatesPage: () => false }));
 vi.mock("@/components/messages/MessageValidatorButton", () => none("MessageValidatorButton"));
 vi.mock("@/components/profile/AttestationActionCluster", () => none("AttestationActionCluster"));
 vi.mock("@/components/profile/ReputationSummaryPanel", () => none("ReputationSummaryPanel"));
