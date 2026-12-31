@@ -38,6 +38,13 @@ import { humanizeWalletProviderError } from "@/lib/wallet/dispatch";
 
 export type ConfirmMode = "password" | "wallet" | "no-wallet";
 
+/**
+ * How a member with neither a password nor a verified wallet gets a first
+ * password: by an emailed link, or by confirming the address first (its card
+ * is on the page then). Null when neither would work, or it isn't known.
+ */
+export type FirstPassword = "email-link" | "confirm-email" | null;
+
 export function useAccountConfirm(purpose: ConfirmPurpose) {
   const queryClient = useQueryClient();
   const wallets = useMyWallets();
@@ -53,6 +60,11 @@ export function useAccountConfirm(purpose: ConfirmPurpose) {
   // wants.
   const mode: ConfirmMode =
     hasPassword === false ? (verified.length > 0 ? "wallet" : "no-wallet") : "password";
+
+  // The server says whether a reset mail reaches the account
+  // (`has_recovery_email`). Nothing is offered that it wouldn't answer.
+  const firstPassword: FirstPassword =
+    recovery?.has_recovery_email === true ? "email-link" : confirmCardShown ? "confirm-email" : null;
 
   const [password, setPassword] = useState("");
   const [walletId, setWalletId] = useState<number | null>(null);
@@ -76,8 +88,7 @@ export function useAccountConfirm(purpose: ConfirmPurpose) {
 
   return {
     mode,
-    /** The address waits for its code, and the card to confirm it is on the page. */
-    emailUnconfirmed: confirmCardShown && recovery?.has_recovery_email === false,
+    firstPassword,
     password,
     setPassword,
     wallets: verified,
@@ -190,16 +201,19 @@ export function AccountConfirmField({
   if (confirm.mode === "no-wallet") {
     return (
       <p role="note" className="bcc-mono text-[11px] text-bcc-text-secondary">
-        Your account has no password and no verified wallet to confirm with.{" "}
-        {confirm.emailUnconfirmed ? (
+        Your account has no password and no verified wallet to confirm with.
+        {confirm.firstPassword === "confirm-email" && (
           <>
+            {" "}
             <a href={`#${CONFIRM_EMAIL_ID}`} className="text-bcc-text underline">
               Confirm your email
             </a>{" "}
             first, then set a password and come back.
           </>
-        ) : (
+        )}
+        {confirm.firstPassword === "email-link" && (
           <>
+            {" "}
             <Link href={"/forgot-password" as Route} className="text-bcc-text underline">
               Set a password
             </Link>{" "}

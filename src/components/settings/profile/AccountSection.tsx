@@ -163,7 +163,6 @@ export function AccountSection() {
 
 function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEmail: boolean }) {
   const uid = useId();
-  const helpId = `${uid}-email-help`;
   const codeHelpId = `${uid}-email-code-help`;
   // What the member typed; null until they do. So the account's address fills
   // the field when it arrives, and never replaces typed text.
@@ -176,6 +175,10 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
   // signs a fresh challenge. Cleared on a confirmed change and on Cancel.
   const confirm = useAccountConfirm("confirm_email_change");
   const title = noEmail && confirm.mode === "wallet" ? "Add your email" : "Change email";
+  // Without anything that can confirm, now or after a first password, no code
+  // can be sent: the line that announces one stays away.
+  const helpId =
+    confirm.mode === "no-wallet" && confirm.firstPassword === null ? undefined : `${uid}-email-help`;
   // Step 1 (the address + password form) vs step 2 (code entry). Step 2
   // remembers the exact address the code was sent for, so a resend repeats
   // the same body even if the step-1 field is edited meanwhile.
@@ -440,13 +443,15 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
   return (
     <section className="bcc-panel p-5">
       <h3 className="bcc-stencil text-lg text-bcc-text">{title}</h3>
-      <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
-        {confirm.mode === "wallet"
-          ? "We'll need a signature from your wallet, then a code sent to the new address to confirm."
-          : confirm.mode === "no-wallet"
-            ? "We'll send a code to the new address to confirm."
-            : "We'll need your current password, then a code sent to the new address to confirm."}
-      </p>
+      {helpId !== undefined && (
+        <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
+          {confirm.mode === "wallet"
+            ? "We'll need a signature from your wallet, then a code sent to the new address to confirm."
+            : confirm.mode === "no-wallet"
+              ? "We'll send a code to the new address to confirm."
+              : "We'll need your current password, then a code sent to the new address to confirm."}
+        </p>
+      )}
 
       <form
         className="mt-3 flex flex-col gap-3"
@@ -584,7 +589,7 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
   const needsEmail = noEmail && confirm.mode === "wallet";
   // Nothing can confirm a password typed here, so no fields that could never
   // be saved: the link from "forgot password" sets it.
-  const byEmailLink = confirm.mode === "no-wallet";
+  const notHere = confirm.mode === "no-wallet";
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -655,7 +660,7 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
     id: "account.password",
     label: "your password",
     isDirty:
-      !needsEmail && !byEmailLink && (confirm.password !== "" || newPassword !== "" || confirmPassword !== ""),
+      !needsEmail && !notHere && (confirm.password !== "" || newPassword !== "" || confirmPassword !== ""),
     isSaving: mutation.isPending || confirm.signing,
   });
 
@@ -725,23 +730,32 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
     );
   }
 
-  if (byEmailLink) {
+  if (notHere) {
     return (
-      <section className="bcc-panel p-5">
+      <section className="bcc-panel flex flex-col items-start gap-1 p-5">
         <h3 className="bcc-stencil text-lg text-bcc-text">Set a password</h3>
-        <p className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
-          {confirm.emailUnconfirmed
-            ? "Your account has no password yet. Confirm your email first, then you can set one."
-            : "Your account has no password yet. To set one, get a link by email."}
-        </p>
-        {confirm.emailUnconfirmed ? (
-          <a href={`#${CONFIRM_EMAIL_ID}`} className={`${BUTTON_ROLE.secondary} mt-4`}>
-            Confirm your email
-          </a>
-        ) : (
-          <Link href={"/forgot-password" as Route} className={`${BUTTON_ROLE.secondary} mt-4`}>
-            Get the link
-          </Link>
+        {confirm.firstPassword === "email-link" && (
+          <>
+            <p className="font-serif text-[13px] text-bcc-text-secondary">
+              Your account has no password yet. To set one, get a link by email.
+            </p>
+            <Link href={"/forgot-password" as Route} className={`${BUTTON_ROLE.secondary} mt-3`}>
+              Get the link
+            </Link>
+          </>
+        )}
+        {confirm.firstPassword === "confirm-email" && (
+          <>
+            <p className="font-serif text-[13px] text-bcc-text-secondary">
+              Your account has no password yet. Confirm your email first, then you can set one.
+            </p>
+            <a href={`#${CONFIRM_EMAIL_ID}`} className={`${BUTTON_ROLE.secondary} mt-3`}>
+              Confirm your email
+            </a>
+          </>
+        )}
+        {confirm.firstPassword === null && (
+          <AccountConfirmField confirm={confirm} disabled={false} inputClassName={fieldClass} />
         )}
       </section>
     );

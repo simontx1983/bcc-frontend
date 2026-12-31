@@ -97,6 +97,11 @@ function walletsWith(hasPassword: boolean | null | undefined, items: unknown[] =
   };
 }
 
+/** `has_recovery_email`: a reset mail gets to this account. */
+const resetMailReaches = () => {
+  (wallets.data as { recovery: { has_recovery_email: boolean } }).recovery.has_recovery_email = true;
+};
+
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
     matches: false,
@@ -157,6 +162,7 @@ describe("which confirmation each account gets", () => {
 
   it("has_password false with no verified wallet → a forgot-password pointer, nothing to submit", () => {
     walletsWith(false, []);
+    resetMailReaches();
     render(<AccountSection />);
     expect(screen.getByRole("link", { name: "Set a password" })).toHaveAttribute("href", "/forgot-password");
     fireEvent.change(emailField(), { target: { value: "b@x.io" } });
@@ -203,14 +209,33 @@ describe("which confirmation each account gets", () => {
     });
 
     it.each([
-      ["confirmed", { email: "a@x.io", email_confirmed: true }, false],
-      ["no address", { email: null, email_confirmed: null }, false],
-      ["the address couldn't be read", undefined, false],
-      ["the address is empty", { email: "", email_confirmed: false }, false],
-      ["a reset link reaches it already", UNCONFIRMED, true],
-    ])("%s: the way to a password, as before, and no link to a card", (_name, address, reachable) => {
+      ["no address", { email: null, email_confirmed: null }],
+      ["the address couldn't be read", undefined],
+      ["the address is empty", { email: "", email_confirmed: false }],
+    ])("%s, and no reset mail would arrive: no box offers one", (_name, address) => {
       walletsWith(false, []);
-      (wallets.data as { recovery: { has_recovery_email: boolean } }).recovery.has_recovery_email = reachable;
+      own.data = address;
+      const container = show();
+      const notes = screen.getAllByText(NOTE);
+      expect(notes).toHaveLength(3);
+      for (const note of notes) {
+        expect(note).toHaveTextContent(/confirm with\.$/);
+      }
+      expect(container.querySelector("a")).toBeNull();
+      const words = [...container.querySelectorAll("p")].map((p) => p.textContent).join(" ");
+      expect(words).not.toMatch(/code|link|send|email/i);
+      for (const el of container.querySelectorAll("[aria-describedby]")) {
+        expect(container.querySelector(`[id="${el.getAttribute("aria-describedby")}"]`)).not.toBeNull();
+      }
+    });
+
+    it.each([
+      ["confirmed", { email: "a@x.io", email_confirmed: true }],
+      ["from before addresses were confirmed", UNCONFIRMED],
+      ["couldn't be read just now", undefined],
+    ])("a reset mail arrives, the address is %s: the way to a password, and no link to a card", (_name, address) => {
+      walletsWith(false, []);
+      resetMailReaches();
       own.data = address;
       show();
       const notes = screen.getAllByText(NOTE);
@@ -254,6 +279,7 @@ describe("the line above each form asks only for what the member has", () => {
     ["neither", false, [], "We'll send a code to the new address to confirm.", "This is permanent. To confirm, type DELETE below."],
   ] as const)("%s", (_has, hasPassword, items, email, del) => {
     walletsWith(hasPassword, [...items]);
+    resetMailReaches();
     render(
       <>
         <AccountSection />

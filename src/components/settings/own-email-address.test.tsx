@@ -144,7 +144,7 @@ describe("no password and no wallet: the words that send the member to that card
     let arrive: (a: unknown) => void = () => {};
     getMyAccountEmail.mockReturnValue(new Promise((r) => { arrive = r; }));
     const { container } = mount();
-    expect(screen.getAllByText(NOTE)).toHaveLength(1);
+    expect(screen.getAllByText(NOTE)).toHaveLength(2);
     expect(linksToCard(container)).toBe(0);
 
     arrive(answer(OWN, false));
@@ -163,7 +163,7 @@ describe("no password and no wallet: the words that send the member to that card
     await settled();
     expect(container.querySelector("#confirm-email")).toBeNull();
     expect(linksToCard(container)).toBe(0);
-    expect(screen.getAllByText(NOTE)[0]).toHaveTextContent(/Set a password first, then come back\.$/);
+    expect(screen.getAllByText(NOTE)[0]).toHaveTextContent(/confirm with\.$/);
   });
 
   it("never ask for the address themselves", async () => {
