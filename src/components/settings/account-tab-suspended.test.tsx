@@ -20,6 +20,10 @@ vi.mock("@/hooks/useWalletChainGroups", async () => {
   return { useWalletChainGroups: () => ({ data: groupedWalletChains() }) };
 });
 vi.mock("@/components/onchain/CollectionStancePanel", () => ({ CollectionStancePanel: () => null }));
+vi.mock("@/lib/api/account-endpoints", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getMyAccountEmail: async () => ({ email: "ada@example.com", email_confirmed: false }),
+}));
 vi.mock("@/lib/api/wallets-endpoints", () => ({
   getMyWallets: async () => ({
     items: [
@@ -58,7 +62,7 @@ async function open(suspended: boolean | undefined, recovery: object) {
   state.recovery = recovery;
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AccountSection currentEmail="ada@example.com" />
+      <AccountSection />
       <WalletsSection />
     </QueryClientProvider>,
   );
@@ -86,7 +90,7 @@ it("a suspended member keeps the wallet list, the first password and the link fo
 
 it("a suspended member can still confirm the email and change the password", async () => {
   await open(true, { has_recovery_email: true, has_password: true, email_confirmed: false });
-  const card = screen.getByRole("heading", { name: "Confirm your email" }).closest("section");
+  const card = (await screen.findByRole("heading", { name: "Confirm your email" })).closest("section");
   expect(within(card as HTMLElement).getByRole("button", { name: "Send code" })).toBeEnabled();
   expect(screen.getByRole("heading", { name: "Change password" })).toBeInTheDocument();
 });

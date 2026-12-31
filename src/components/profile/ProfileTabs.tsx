@@ -628,15 +628,6 @@ export interface ProfileTabsProps {
    */
   receivedCount?: number | undefined;
   writtenCount?: number | undefined;
-  /**
-   * Signed-in operator's email, forwarded from the server session by the
-   * profile page. Only the owner-only Account tab uses it: AccountSection
-   * needs the current address for the change-email form, and the retired
-   * /settings/account page read it via getServerSession — which a client
-   * tab panel can't do. Empty for visitors (that tab doesn't render for
-   * them anyway).
-   */
-  viewerEmail?: string;
 }
 
 export function ProfileTabs({
@@ -656,7 +647,6 @@ export function ProfileTabs({
   viewerHandle = null,
   receivedCount,
   writtenCount,
-  viewerEmail = "",
 }: ProfileTabsProps) {
   // `?tab=<key>` drives the panel — external deep links (Floor composer
   // escalation, "Open your articles →", and the retired /settings/* redirects)
@@ -1078,7 +1068,7 @@ export function ProfileTabs({
             {effectiveActive === "showcase"      && <ShowcaseSettingsPanel />}
             {effectiveActive === "blocks"        && <BlocksSettingsPanel />}
             {effectiveActive === "account"       && (
-              <AccountSettingsPanel currentEmail={viewerEmail} />
+              <AccountSettingsPanel />
             )}
           </>
         )}

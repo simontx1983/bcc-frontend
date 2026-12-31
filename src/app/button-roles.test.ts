@@ -338,7 +338,7 @@ describe("2d. phase 3's surfaces (settings) use the roles", () => {
     "RefreshHoldingsControl.tsx": { quiet: 1 },
     "SessionsRevokeSection.tsx": { quiet: 1 },
     "WalletsSection.tsx": { primary: 1, quiet: 3 },
-    "profile/AccountSection.tsx": { primary: 2 },
+    "profile/AccountSection.tsx": { primary: 2, secondary: 4 },
     "profile/BioEditor.tsx": { primary: 1 },
     "profile/ProfileFieldsList.tsx": { secondary: 1 },
     "profile/ProfileHero.tsx": { primary: 1, secondary: 1 },

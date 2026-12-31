@@ -25,6 +25,7 @@ import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
+import { LINK_WALLET_ID, RECOVERY_EMAIL_ID } from "@/components/settings/profile/account-card-parts";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
@@ -174,23 +175,28 @@ export function WalletsSection() {
 
   const verifiedWallets =
     wallets.data?.items.filter((w) => w.verified) ?? [];
-  // A suspended member may add neither an email nor a wallet.
-  const showRecoveryBanner =
-    wallets.data?.recovery?.has_recovery_email === false && !sessionSuspended(session);
   const verifiedWalletCount =
     wallets.data?.recovery?.verified_wallet_count ?? 0;
+  // A verified wallet signs for the new email: without one the banner could
+  // only refuse. A suspended member may add neither an email nor a wallet.
+  const showRecoveryBanner =
+    wallets.data?.recovery?.has_recovery_email === false &&
+    verifiedWalletCount > 0 &&
+    !sessionSuspended(session);
 
   return (
     <div className="bcc-panel flex flex-col gap-4 p-6">
       {unlinkSessionDoubt && <SessionWriteFailedNotice message={UNLINK_SESSION_UNCERTAIN} />}
       {showRecoveryBanner && (
-        <RecoveryEmailPanel
-          verifiedWalletCount={verifiedWalletCount}
-          verifiedWallets={verifiedWallets}
-          onLinkAnotherWallet={focusLinkForm}
-          // Render-time clock, never one captured at mount (#288 H2).
-          availability={recoveryAvailability(wallets.data?.recovery, Date.now())}
-        />
+        <div id={RECOVERY_EMAIL_ID} tabIndex={-1} className="scroll-mt-32">
+          <RecoveryEmailPanel
+            verifiedWalletCount={verifiedWalletCount}
+            verifiedWallets={verifiedWallets}
+            onLinkAnotherWallet={focusLinkForm}
+            // Render-time clock, never one captured at mount (#288 H2).
+            availability={recoveryAvailability(wallets.data?.recovery, Date.now())}
+          />
+        </div>
       )}
 
       <LinkWalletForm chainSelectRef={linkChainSelectRef} />
@@ -388,10 +394,11 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           <span className="bcc-mono text-[11px] text-bcc-text-secondary">Chain</span>
           <select
             ref={chainSelectRef}
+            id={LINK_WALLET_ID}
             value={chainSlug}
             onChange={(e) => setPickedSlug(e.target.value)}
             disabled={pending}
-            className="rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+            className="scroll-mt-32 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
           >
             {chainGroups.map((group) => (
               <optgroup key={group.chainType} label={group.label}>
