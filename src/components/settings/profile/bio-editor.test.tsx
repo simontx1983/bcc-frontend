@@ -30,8 +30,9 @@ vi.mock("@/lib/env", () => ({
 }));
 
 let searchParams = new URLSearchParams();
+const refresh = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => searchParams,
 }));
 
@@ -86,6 +87,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   patchProfile.mockReset();
+  refresh.mockReset();
   searchParams = new URLSearchParams();
   window.history.replaceState(null, "", "/u/welder?tab=profile");
 });
@@ -130,6 +132,40 @@ describe("dirty model", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toBeDefined());
     expect(textarea().value).toBe("worth keeping");
     expect(saveButton().hasAttribute("disabled")).toBe(false);
+  });
+});
+
+describe("after a save the page's own copy is read again", () => {
+  // The About tab and a reopened editor both read the profile the server
+  // rendered with the page, not this form's state.
+  it("reopening the editor shows the saved bio", async () => {
+    patchProfile.mockResolvedValue({ ...PROFILE, bio: "new bio" });
+    let current = { ...PROFILE, bio: "old bio" } as MemberProfile;
+    refresh.mockImplementation(() => {
+      current = { ...current, bio: "new bio" } as MemberProfile;
+    });
+    renderEditor(current);
+    fireEvent.change(textarea(), { target: { value: "new bio" } });
+    await act(async () => {
+      fireEvent.click(saveButton());
+    });
+    await waitFor(() => expect(patchProfile).toHaveBeenCalledTimes(1));
+
+    cleanup();
+    renderEditor(current);
+    expect(textarea().value).toBe("new bio");
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed save reads nothing again", async () => {
+    patchProfile.mockRejectedValue(new Error("network"));
+    renderEditor();
+    fireEvent.change(textarea(), { target: { value: "x" } });
+    await act(async () => {
+      fireEvent.click(saveButton());
+    });
+    await screen.findByRole("alert");
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

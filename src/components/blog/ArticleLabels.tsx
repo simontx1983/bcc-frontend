@@ -2,6 +2,9 @@
  * ArticleLabels — an article's category and the chains it is about, as one
  * wrapping row of chips. Shared by the article card, the feed's excerpt and
  * a member's article list. Renders nothing when there are none.
+ *
+ * The chain's own colour is the chip's border, never its words: many chain
+ * colours are too faint to read, some on light pages and some on dark ones.
  */
 
 import type { ArticleChainTag } from "@/lib/api/article-types";
@@ -27,12 +30,8 @@ export function ArticleLabels({
       {chainTags.map((chain) => (
         <span
           key={chain.slug}
-          className={`${CHIP} bg-bcc-surface-hover`}
-          style={
-            chain.color !== null
-              ? { borderColor: chain.color, color: chain.color }
-              : { borderColor: "var(--bcc-border)", color: "var(--bcc-text-secondary)" }
-          }
+          className={`${CHIP} bg-bcc-surface-hover text-bcc-text-secondary`}
+          style={{ borderColor: chain.color ?? "var(--bcc-border)" }}
         >
           {chain.name.toUpperCase()}
         </span>

@@ -79,10 +79,12 @@ function declarationsByToken(token: string): Set<string> {
 }
 
 /**
- * The selectors E1 migrated: 24, now 22. `.bcc-ldg-stats .k` and
+ * The selectors E1 migrated: 24, now 21. `.bcc-ldg-stats .k` and
  * `.bcc-ldg-row-l2` were deleted with their markup on 2026-12-03 (the
  * landing stat row went, and the ledger's rows became real events with no
  * second line), so they can no longer be members of any set.
+ * `.bcc-auth-input::placeholder` left with its rule: the sign-in fields take
+ * the site's default hint colour (`pale-text.test.ts`).
  */
 const MIGRATED = [
   ".bcc-offcanvas-identity-handle",
@@ -94,7 +96,6 @@ const MIGRATED = [
   ".bcc-auth-subheading",
   ".bcc-auth-card-footer",
   ".bcc-auth-divider-text",
-  ".bcc-auth-input::placeholder",
   ".bcc-auth-forgot a",
   ".bcc-auth-success-body",
   ".bcc-auth-handle-prefix",
@@ -197,9 +198,9 @@ describe("E1 — the approved selectors moved to --bcc-text-secondary", () => {
     });
   }
 
-  it("the 22 that still exist — no more, no fewer", () => {
-    expect(MIGRATED).toHaveLength(22);
-    expect(new Set(MIGRATED).size).toBe(22);
+  it("the 21 that still exist — no more, no fewer", () => {
+    expect(MIGRATED).toHaveLength(21);
+    expect(new Set(MIGRATED).size).toBe(21);
   });
 
   it("none of them still declares muted", () => {

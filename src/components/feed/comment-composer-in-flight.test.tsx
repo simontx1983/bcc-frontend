@@ -139,7 +139,7 @@ describe("the comment composer allows one submit in flight", () => {
       rejectFirst(new BccApiError("bcc_rate_limited", "RAW", 429, null));
     });
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
-    await waitFor(() => expect(region.textContent).toBe("Commenting too fast — slow down."));
+    await waitFor(() => expect(region.textContent).toBe("Your comment wasn't sent. Try again in a few minutes."));
     // What the member typed meanwhile survives: the failed text is not put
     // back over it.
     expect(box.value).toBe("second");

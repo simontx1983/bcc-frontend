@@ -12,12 +12,16 @@ const api = vi.hoisted(() => ({
   getGitHubStatus: vi.fn(),
   disconnectX: vi.fn(),
   disconnectGitHub: vi.fn(),
-}));
-vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
-vi.mock("@/lib/api/oauth-endpoints", () => ({
-  ...api,
   getXAuthUrl: vi.fn(),
   getGitHubAuthUrl: vi.fn(),
+}));
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+const signIn = vi.hoisted(() => ({ suspended: undefined as boolean | undefined }));
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ data: { user: { suspended: signIn.suspended } }, status: "authenticated" }),
+}));
+vi.mock("@/lib/api/oauth-endpoints", () => ({
+  ...api,
   refreshGitHub: vi.fn(),
   verifyXShare: vi.fn(),
 }));
@@ -25,7 +29,8 @@ vi.mock("@/lib/api/oauth-endpoints", () => ({
 import { ConnectionsSection } from "@/components/settings/ConnectionsSection";
 import { BccApiError } from "@/lib/api/types";
 
-const BODY = "It leaves your profile, and your trust score can go down. You can connect it again later.";
+const body = (name: string) =>
+  `It leaves your profile. Your Trust Score stays the same. You may no longer be able to sign in with ${name}. You can usually connect it again later.`;
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
@@ -41,6 +46,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
+  signIn.suspended = undefined;
   api.getXStatus.mockResolvedValue({ connected: false });
   api.getGitHubStatus.mockResolvedValue({ connected: false });
 });
@@ -68,7 +74,7 @@ describe.each([
 
   it("says what it does, and sends nothing on Keep it or Esc", async () => {
     const button = await press();
-    expect(question()).toHaveTextContent(`${title} ${BODY}`);
+    expect(question()).toHaveTextContent(`${title} ${body(name)}`);
     answer("Keep it");
     expect(question()).toBeNull();
     fireEvent.click(button);
@@ -126,5 +132,48 @@ describe.each([
     answer("Keep it");
     expect(question()).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+// What a member reads, not what an administrator would do about it.
+it.each([
+  ["X", api.getXAuthUrl, "x_not_configured", 500, "Connecting X isn't available right now. Try again later."],
+  ["GitHub", api.getGitHubAuthUrl, "github_not_configured", 500, "Connecting GitHub isn't available right now. Try again later."],
+  ["X", api.getXAuthUrl, "bcc_unauthorized", 401, "Sign in first."],
+])("Connect %s, refused with %s", async (name, connect, code, status, sentence) => {
+  connect.mockRejectedValue(new BccApiError(code, "For the log.", status, null));
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+      <ConnectionsSection />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: `Connect ${name}` }));
+  expect(await screen.findByText(sentence)).toBeInTheDocument();
+});
+
+// The refusal itself gives no reason here, so the sign-in's own flag does.
+describe.each([
+  ["X", api.getXAuthUrl],
+  ["GitHub", api.getGitHubAuthUrl],
+] as const)("Connect %s and a suspended account", (name, connect) => {
+  const SUSPENDED = "Your account is suspended, so you can't do this.";
+  const RETRY = `${name} request failed. Try again.`;
+  it.each([
+    ["suspended, refused", true, "rest_forbidden", 403, SUSPENDED],
+    ["not suspended, refused", false, "rest_forbidden", 403, RETRY],
+    ["not known, refused", undefined, "rest_forbidden", 403, RETRY],
+    ["suspended, status unreadable", true, "bcc_unavailable", 503, RETRY],
+    ["suspended, another refusal", true, "bcc_forbidden", 403, RETRY],
+    ["suspended, signed out by now", true, "rest_forbidden", 401, "Sign in first."],
+  ] as const)("%s", async (_case, suspended, code, status, sentence) => {
+    signIn.suspended = suspended;
+    connect.mockRejectedValue(new BccApiError(code, "raw server words", status, null));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+        <ConnectionsSection />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: `Connect ${name}` }));
+    expect((await screen.findByRole("alert")).textContent).toBe(sentence);
   });
 });

@@ -54,13 +54,17 @@ import {
   humanizeConfirmError,
   isWalletRefusal,
   useAccountConfirm,
+  type ConfirmMode,
 } from "@/components/settings/profile/AccountConfirm";
 import { useDeleteAccount } from "@/hooks/useAccount";
+import { humanizeCode } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
+import { endSession } from "@/lib/auth/session-boundary";
+import { WRONG_PASSWORD_COPY } from "@/lib/copy/wrong-password";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Check the values and try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
   // PeepSo's site_registration_allowdelete option can switch self-service
   // deletion off entirely; the server answers 403 and this is the polite
   // version of that.
@@ -70,13 +74,21 @@ const ERROR_COPY: Record<string, string> = {
   bcc_rate_limited:    "Too many attempts. Wait a minute and try again.",
 };
 
-function humanizeError(err: BccApiError | Error): string {
+function humanizeError(err: BccApiError | Error, mode: ConfirmMode): string {
+  // The server refuses three things with this answer: a word other than
+  // DELETE, no password, and a wrong one. The form sends neither of the
+  // first two, so with a password it means the password.
+  if (
+    mode === "password" &&
+    err instanceof BccApiError &&
+    err.code === "bcc_invalid_request" &&
+    err.status === 422
+  ) {
+    return WRONG_PASSWORD_COPY;
+  }
   // §γ — keyed on err.code; unmapped codes fall back to generic copy,
   // never the server's raw err.message.
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  }
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 const fieldClass =
@@ -98,14 +110,19 @@ export function DeleteAccountCard() {
   const firedRef = useRef(false);
 
   const mutation = useDeleteAccount({
-    onSuccess: (data) => {
-      // Server has already torn down the auth cookie. Hard-navigate.
-      window.location.href = data.logout_url || "/";
+    onSuccess: () => {
+      // The account is gone, but this browser still holds its sign-in, its
+      // cached pages and drafts, and so does every other open tab. The
+      // ordinary sign-out hides and clears them before the front page loads
+      // and tells the other tabs. The notice is already parked
+      // (useDeleteAccount), not passed: when the sign-out can't finish at
+      // once, "Almost signed out" offers a second try, which reads it too.
+      void endSession("user");
     },
     onError: (err) => {
       firedRef.current = false;
       if (isWalletRefusal(err, confirm.mode)) confirm.refresh();
-      setServerError(humanizeConfirmError(err, confirm.mode) ?? humanizeError(err));
+      setServerError(humanizeConfirmError(err, confirm.mode) ?? humanizeError(err, confirm.mode));
     },
   });
 
@@ -153,10 +170,12 @@ export function DeleteAccountCard() {
       <h3 className="bcc-stencil text-lg text-bcc-danger">Delete account</h3>
       <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
         This is permanent. To confirm, type{" "}
-        <code className="bcc-mono text-bcc-text">DELETE</code> below and{" "}
-        {confirm.mode === "wallet" || confirm.mode === "no-wallet"
-          ? "sign with your wallet."
-          : "enter your current password."}
+        <code className="bcc-mono text-bcc-text">DELETE</code> below
+        {confirm.mode === "wallet"
+          ? " and sign with your wallet."
+          : confirm.mode === "no-wallet"
+            ? "."
+            : " and enter your current password."}
       </p>
 
       <form

@@ -55,10 +55,32 @@ import {
   providerHandoffCookieValue,
   type ProviderHandoff,
 } from "@/lib/auth/provider-token-handoff";
+import { askOnceMore, gotNoAnswer } from "@/lib/auth/no-answer";
+import { SIGN_IN_NO_ANSWER, SIGN_IN_TOO_MANY } from "@/lib/auth/sign-in-errors";
 import { clientEnv, serverEnv } from "@/lib/env";
-import { publicDisplayNameOrEmpty } from "@/lib/format";
-import type { ApiSuccess, AuthTokenResponse } from "@/lib/api/types";
+import { isCode } from "@/lib/api/errors";
+import { BccApiError, type ApiSuccess, type AuthTokenResponse } from "@/lib/api/types";
 import type { OAuthHandleRequiredResponse } from "@/lib/api/auth-endpoints";
+
+/** The characters WordPress keeps in front of the "@" (sanitize_email). */
+const EMAIL_LOCAL_PART = /^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~.-]+$/;
+/** One part of the domain, between the dots. Hyphens at its ends are checked apart. */
+const EMAIL_DOMAIN_PART = /^[a-zA-Z0-9-]+$/;
+
+/**
+ * Is this a plain email address: one that WordPress's `sanitize_email()`
+ * leaves exactly as it is? Nothing is trimmed or converted here: an address
+ * passes as it stands, or it doesn't pass.
+ */
+function isPlainEmail(email: string): boolean {
+  const at = email.indexOf("@");
+  if (email.length < 6 || !EMAIL_LOCAL_PART.test(email.slice(0, Math.max(at, 0)))) return false;
+  const domainParts = email.slice(at + 1).split(".");
+  return (
+    domainParts.length >= 2 &&
+    domainParts.every((part) => EMAIL_DOMAIN_PART.test(part) && !part.startsWith("-") && !part.endsWith("-"))
+  );
+}
 
 /**
  * The email an OAuth sign-in may forward to the BCC bridge, or "".
@@ -71,6 +93,8 @@ import type { OAuthHandleRequiredResponse } from "@/lib/api/auth-endpoints";
  *   - Google and GitHub: only when the profile says `email_verified: true`
  *     (GitHub sets it only for an address that is both primary and verified,
  *     lib/auth/github-signin.ts);
+ *   - only a plain address (isPlainEmail), and the same one in the provider's
+ *     profile. Capitals may differ: NextAuth hands `email` over in lower case;
  *   - every other provider (X returns no email): "", whatever the profile says.
  * An empty email is X's existing path: no email match, and
  * /signup/complete-profile collects a typed address that goes through
@@ -82,11 +106,11 @@ export function verifiedOAuthEmail(
   profile: unknown,
 ): string {
   if ((provider !== "google" && provider !== "github") || typeof email !== "string" || email === "") return "";
-  const verified =
-    typeof profile === "object" &&
-    profile !== null &&
-    (profile as { email_verified?: unknown }).email_verified === true;
-  return verified ? email : "";
+  if (typeof profile !== "object" || profile === null) return "";
+  const confirmed = profile as { email?: unknown; email_verified?: unknown };
+  if (confirmed.email_verified !== true || typeof confirmed.email !== "string") return "";
+  if (!isPlainEmail(email) || !isPlainEmail(confirmed.email)) return "";
+  return confirmed.email.toLowerCase() === email.toLowerCase() ? email : "";
 }
 
 /**
@@ -275,21 +299,76 @@ export async function handOffToCompleteProfile(handoff: ProviderHandoff): Promis
   });
 }
 
-/**
- * POST /auth/oauth — look up or provision a BCC user for an OAuth sign-in.
- *
- * Called from the `signIn` and `jwt` callbacks. Returns AuthTokenResponse
- * for existing users or OAuthHandleRequiredResponse for new users.
- *
- * Server-side only; uses the WP REST base URL directly (no session cookie).
- */
-async function callBccOauth(body: {
+interface OauthBridgeBody {
   provider: string;
   provider_id: string;
   email: string;
   email_verified?: true;
-  display_name: string;
-}): Promise<AuthTokenResponse | OAuthHandleRequiredResponse> {
+}
+
+/**
+ * Ask /auth/oauth, and once more when nobody answered. Asking twice is
+ * harmless: each try is signed anew, and answers with a fresh sign-in or a
+ * fresh sign-up token.
+ */
+function callBccOauth(body: OauthBridgeBody): Promise<AuthTokenResponse | OAuthHandleRequiredResponse> {
+  return askOnceMore(() => askBccOauth(body));
+}
+
+/**
+ * The answer the `signIn` callback got, for the `jwt` callback of the same
+ * request: one sign-in, one question.
+ *
+ * The key is the `account` object NextAuth makes for that request and hands
+ * to both. Another request has another object, even for the same person, so
+ * it can't find this answer. The answer stays in this server's memory, and
+ * goes with the request. Not written onto `account` itself: NextAuth passes
+ * that one on to its logger.
+ */
+const oauthAnswers = new WeakMap<object, AuthTokenResponse>();
+
+/**
+ * Taken once. Without an answer there is nothing to make a session of, and
+ * one without a token would sign the member out again at once: NextAuth takes
+ * the throw to the sign-in page (`?error=Callback`) and sets no session.
+ */
+function takeOauthAnswer(account: object): AuthTokenResponse {
+  const answer = oauthAnswers.get(account);
+  oauthAnswers.delete(account);
+  if (answer === undefined) throw new Error("bcc_oauth_answer_missing");
+  return answer;
+}
+
+/**
+ * Where a sign-in goes that /auth/oauth didn't let through. `false` is
+ * NextAuth's "Access denied". When the account was never looked at, the page
+ * says that instead. Only one of two fixed words travels in the URL.
+ */
+function refusedSignIn(err: unknown): false | string {
+  if (gotNoAnswer(err)) return `/auth-error?error=${SIGN_IN_NO_ANSWER}`;
+  if (isCode(err, "bcc_rate_limited")) return `/auth-error?error=${SIGN_IN_TOO_MANY}`;
+  return false;
+}
+
+/** As long as the GitHub sign-in waits for GitHub (lib/auth/github-signin). */
+const OAUTH_ANSWER_TIMEOUT_MS = 8_000;
+
+/**
+ * POST /auth/oauth — look up or provision a BCC user for an OAuth sign-in.
+ * One try; `callBccOauth` above is what the callbacks use.
+ *
+ * Throws what `fetch` throws when the connection fails or the time is up
+ * (a DOMException, which `askOnceMore` doesn't try again), else a BccApiError.
+ *
+ * Called from the `signIn` callback. Returns AuthTokenResponse for existing
+ * users or OAuthHandleRequiredResponse for new users.
+ *
+ * The provider's own name for the person is not sent: a member's name here
+ * is the one they type at sign-up, or their handle.
+ *
+ * Server-side only; uses the WP REST base URL directly (no session cookie).
+ */
+async function askBccOauth(body: OauthBridgeBody): Promise<AuthTokenResponse | OAuthHandleRequiredResponse> {
   // Signed server-to-server request. /auth/oauth trusts the OAuth identity
   // we assert (after NextAuth verified the provider token), so we prove we
   // hold BCC_OAUTH_BRIDGE_SECRET by SIGNING the request rather than sending
@@ -305,27 +384,27 @@ async function callBccOauth(body: {
     .update(`${timestamp}\n${nonce}\n${rawBody}`)
     .digest("hex");
 
-  let response: Response;
-  try {
-    response = await fetch(
-      `${clientEnv.BCC_API_URL}/wp-json/bcc/v1/auth/oauth`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "X-Bcc-Oauth-Timestamp": timestamp,
-          "X-Bcc-Oauth-Nonce": nonce,
-          "X-Bcc-Oauth-Signature": signature,
-        },
-        body: rawBody,
-      }
-    );
-  } catch {
-    throw new Error("bcc_network_error");
-  }
+  const response = await fetch(
+    `${clientEnv.BCC_API_URL}/wp-json/bcc/v1/auth/oauth`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "X-Bcc-Oauth-Timestamp": timestamp,
+        "X-Bcc-Oauth-Nonce": nonce,
+        "X-Bcc-Oauth-Signature": signature,
+      },
+      body: rawBody,
+      // A server that hangs must not keep the visitor until the host gives up.
+      signal: AbortSignal.timeout(OAUTH_ANSWER_TIMEOUT_MS),
+    }
+  );
 
-  const parsed = (await response.json().catch(() => null)) as
+  const parsed = (await response.json().catch((err: unknown) => {
+    if (err instanceof DOMException) throw err; // the time is up
+    return null;
+  })) as
     | ApiSuccess<AuthTokenResponse | OAuthHandleRequiredResponse>
     | { error?: { code?: string } }
     | null;
@@ -334,12 +413,12 @@ async function callBccOauth(body: {
     const code =
       parsed && "error" in parsed && parsed.error?.code
         ? parsed.error.code
-        : "bcc_unknown";
-    throw new Error(code);
+        : "bcc_unexpected_status";
+    throw new BccApiError(code, "OAuth bridge refused", response.status, null);
   }
 
   if (!parsed || !("data" in parsed)) {
-    throw new Error("bcc_invalid_envelope");
+    throw new BccApiError("bcc_invalid_envelope", "OAuth bridge answer unreadable", response.status, null);
   }
 
   return parsed.data;
@@ -553,22 +632,29 @@ export const authOptions: NextAuthOptions = {
      *
      * For credentials providers this is a no-op (authorize() is the
      * gate there). For OAuth, we call /auth/oauth:
-     *   - Existing BCC user → return true (jwt callback mints the BCC session).
+     *   - Existing BCC user → return true, and keep the answer for the jwt
+     *     callback, which makes the session of it.
      *   - New user → return the /signup/complete-profile URL so NextAuth
      *     redirects there and we collect a handle before creating the account.
-     *   - Backend error → return false (block sign-in).
+     *   - Refused → return false ("Access denied").
+     *   - Nobody answered, or too many tries → /auth-error with a fixed
+     *     word, because the account was never looked at (refusedSignIn).
      */
     async signIn({ account, user, profile }) {
       if (account?.type !== "oauth") return true;
 
+      let result: Awaited<ReturnType<typeof callBccOauth>>;
       try {
-        const result = await callBccOauth({
+        result = await callBccOauth({
           provider:     account.provider,
           provider_id:  account.providerAccountId,
           ...oauthBridgeEmail(account.provider, user.email, profile),
-          display_name: publicDisplayNameOrEmpty(user.name),
         });
+      } catch (err) {
+        return refusedSignIn(err);
+      }
 
+      try {
         if ("status" in result && result.status === "handle_required") {
           // If the cookie cannot be set, sign-in fails (catch below)
           // rather than putting the token in the URL. The page asks for
@@ -581,37 +667,27 @@ export const authOptions: NextAuthOptions = {
           return completeProfileUrl(account.provider);
         }
 
+        if ("token" in result && result.token) oauthAnswers.set(account, result);
         return true;
       } catch {
         return false;
       }
     },
 
-    async jwt({ token, user, account, profile, trigger, session }) {
-      // OAuth first sign-in — get the BCC JWT from the backend.
+    async jwt({ token, user, account, trigger, session }) {
+      // OAuth first sign-in — the BCC JWT is in the signIn callback's answer.
       // `account` is only non-null on the very first call after sign-in.
       if (account?.type === "oauth" && user) {
-        try {
-          const result = await callBccOauth({
-            provider:     account.provider,
-            provider_id:  account.providerAccountId,
-            ...oauthBridgeEmail(account.provider, user.email, profile),
-            display_name: publicDisplayNameOrEmpty(user.name),
-          });
-          if (!("status" in result)) {
-            token.id              = String(result.user_id);
-            token.handle          = result.handle;
-            token.bccToken        = result.token;
-            token.bccTokenExpiresAt = Date.now() + result.expires_in * 1000;
-            token.inGoodStanding  = result.in_good_standing;
-            const canModerate: unknown = result.can_moderate;
-            if (typeof canModerate === "boolean") token.canModerate = canModerate;
-            const suspended: unknown = result.suspended;
-            if (typeof suspended === "boolean") token.suspended = suspended;
-          }
-        } catch {
-          // OAuth→BCC bridge failed — token stays empty; protected routes will 401.
-        }
+        const result = takeOauthAnswer(account);
+        token.id              = String(result.user_id);
+        token.handle          = result.handle;
+        token.bccToken        = result.token;
+        token.bccTokenExpiresAt = Date.now() + result.expires_in * 1000;
+        token.inGoodStanding  = result.in_good_standing;
+        const canModerate: unknown = result.can_moderate;
+        if (typeof canModerate === "boolean") token.canModerate = canModerate;
+        const suspended: unknown = result.suspended;
+        if (typeof suspended === "boolean") token.suspended = suspended;
         return token;
       }
 

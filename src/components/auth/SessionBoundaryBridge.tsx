@@ -242,8 +242,8 @@ export function SessionBoundaryBridge() {
         return revokeTokenForSessionEnd();
       },
       // `redirect: true` is load-bearing: the document load re-runs the
-      // RSC tree, so server-computed owner gating (`isOwner` and the
-      // owner's email on /u/[handle]) is recomputed rather than lingering
+      // RSC tree, so server-computed owner gating (`isOwner` and the owner's
+      // controls on /u/[handle]) is recomputed rather than lingering
       // from the authed render.
       signOut: async (callbackUrl: string) => {
         resetAnalyticsIdentity();
@@ -347,13 +347,17 @@ export function SessionBoundaryBridge() {
       // ⚠ If that prop is ever dropped so SessionProvider fetches its own
       // session, a failed first fetch would record `null` here and the
       // next arrival would take the no-gate-close branch below while the
-      // previous owner's email and controls are still server-rendered on
+      // previous owner's controls are still server-rendered on
       // the page. Confirm before committing if that changes.
       shownViewer.current = viewer;
       if (viewer !== null) purgeScope.current = viewer;
       return;
     }
     if (shownViewer.current === viewer) {
+      // The SAME member, named by the session again: what hid the page is
+      // answered. Nobody else can uncover it here, because our own confirm
+      // stops asking as soon as the session names a member.
+      if (viewer !== null) setSessionUnknown(false);
       return;
     }
 
@@ -361,7 +365,7 @@ export function SessionBoundaryBridge() {
     // here, which meant any session change arriving during the confirm
     // window was compared against `null` and so looked like an ARRIVAL:
     // A -> null -> B took the arrival path, leaving A's server-rendered
-    // email and owner controls on screen for B with no gate close and no
+    // owner controls on screen for B with no gate close and no
     // reload, and A -> null -> A ran the arrival sweep on a viewer who
     // never left, destroying their local-only onboarding progress. The
     // cross-tab broadcast makes both a few-hundred-ms event.
@@ -405,9 +409,8 @@ export function SessionBoundaryBridge() {
     // Hide private content, drop this tab's cached copy, and reload.
     //
     // Clearing a cache does not touch what the SERVER already rendered.
-    // `/u/[handle]` computes `isOwner` from `getServerSession` and passes
-    // the owner's email into the change-email form, so viewer A's email
-    // and owner controls are still in this tab's RSC output. Only a
+    // `/u/[handle]` computes `isOwner` from `getServerSession`, so viewer A's
+    // owner controls are still in this tab's RSC output. Only a
     // document load re-runs that tree for whoever is here now.
     //
     // Deliberately NOT calling signOut: the other tab already did, and a
@@ -675,6 +678,12 @@ export function SessionBoundaryBridge() {
           }
         }
         confirming.current = false;
+
+        // Not a give-up: the session named the same member again while we
+        // were asking, and the effect above has seen it.
+        if (latestViewer.current === previous) {
+          return;
+        }
 
         // Attempts exhausted without a verdict. Deliberately INERT: we never
         // proved the session is gone, and this module's rule is that an

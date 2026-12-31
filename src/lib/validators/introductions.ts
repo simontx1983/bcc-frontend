@@ -1,5 +1,5 @@
 /**
- * Introductions for 133 validator pages, written by Blue Collar Crypto
+ * Introductions for 329 validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
@@ -8,9 +8,13 @@
  * NEAR with nine more for Cosmos Hub in `introductions-4.ts` (facts read
  * 2026-12-25), twenty for five other chains in `introductions-5.ts`,
  * sixteen for Polkadot, Jackal, Dungeon Chain and Juno in
- * `introductions-6.ts` (facts read 2026-12-27) and eighteen for Akash,
- * Cronos POS, Osmosis and Injective in `introductions-7.ts` (facts read
- * 2026-12-28).
+ * `introductions-6.ts` (facts read 2026-12-27), eighteen for Akash,
+ * Cronos POS, Osmosis and Injective in `introductions-7.ts`, 115 for
+ * Cosmos Hub in `introductions-8.ts`, `introductions-9.ts` and
+ * `introductions-10.ts`, 42 for Injective and Osmosis in
+ * `introductions-11.ts` (facts read 2026-12-28), and 39 for Juno, Jackal,
+ * Dungeon Chain and Cosmos Hub in `introductions-12.ts` (facts read
+ * 2026-12-29 and 2026-12-30).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -38,6 +42,11 @@ import { VALIDATOR_INTRODUCTIONS_4 } from "@/lib/validators/introductions-4";
 import { VALIDATOR_INTRODUCTIONS_5 } from "@/lib/validators/introductions-5";
 import { VALIDATOR_INTRODUCTIONS_6 } from "@/lib/validators/introductions-6";
 import { VALIDATOR_INTRODUCTIONS_7 } from "@/lib/validators/introductions-7";
+import { VALIDATOR_INTRODUCTIONS_8 } from "@/lib/validators/introductions-8";
+import { VALIDATOR_INTRODUCTIONS_9 } from "@/lib/validators/introductions-9";
+import { VALIDATOR_INTRODUCTIONS_10 } from "@/lib/validators/introductions-10";
+import { VALIDATOR_INTRODUCTIONS_11 } from "@/lib/validators/introductions-11";
+import { VALIDATOR_INTRODUCTIONS_12 } from "@/lib/validators/introductions-12";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -95,6 +104,12 @@ export interface ValidatorIntroductionEntry {
   readonly closedParagraphs?: readonly string[];
   /** It is closing, so the claim box offers no private group (project owner, 2026-12-16). */
   readonly noGroupOffer?: true;
+  /**
+   * The whole text rests on a commission of 100%. At any other rate, or an
+   * unknown one, the page keeps its standard title and description and shows
+   * no introduction until the text is read again.
+   */
+  readonly onlyAtFullCommission?: true;
 }
 
 /** The first twenty, all read on one day, and changed on it unless an entry says otherwise. */
@@ -178,9 +193,11 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "osmovaloper130r77dtdgz3yjyyskhrr3j2c90aqezugkhr3rs",
     name: "Keplr",
     shortName: "Keplr",
+    changed: "2026-12-31",
     title: "Keplr: Osmosis validator commission and rank",
     paragraphs: [
       { text: "This page is about a validator on Osmosis named Keplr. It isn't the Keplr wallet. You can use the wallet and stake with a different validator. Its commission on Osmosis can't go above 20%, and any increase is limited to one point a day. Keplr, the company behind the wallet, says on its website that it also runs validators. This validator's profile points to that website, and it uses the same identity code as the Cosmos Hub validator Keplr links to. We didn't find this Osmosis address on Keplr's site." },
+      { text: "In November 2026, some Keplr wallets made with a Google or Apple login were hit by theft. We found no report that this validator was affected." },
     ],
     questions: [
       {
@@ -208,9 +225,10 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "akashvaloper1n3mhyp9fvcmuu8l0q8qvjy07x0rql8q4cyw7r4",
     name: "0base.vc",
     shortName: "0base.vc",
+    changed: "2026-12-31",
     title: "0base.vc: Akash validator commission and rank",
     paragraphs: [
-      { text: "We found little about who runs 0base.vc. Its GitHub page gives Seoul as its location and shares free monitoring software for people who run validators. A public file under its name lists this address, which ends in cyw7r4. Its commission on Akash can rise by up to one point a day, to 20% at most." },
+      { text: "0base.vc shares free monitoring software for people who run validators. Its GitHub page gives Seoul as its location, and we found little else about who runs it. A public file under its name lists this address, which ends in cyw7r4. Its commission on Akash can rise by up to one point a day, to 20% at most." },
     ],
     questions: [
       {
@@ -233,9 +251,10 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "cosmosvaloper1n229vhepft6wnkt5tjpwmxdmcnfz55jv3vp77d",
     name: "Allnodes",
     shortName: "Allnodes",
+    changed: "2026-12-31",
     title: "Allnodes: Cosmos Hub validator commission and rank",
     paragraphs: [
-      { text: "Allnodes' commission ceiling on Cosmos Hub is 100%, the highest there is. At 100%, the people staking would get none of the rewards. Allnodes can't add more than one point a day. It also hosts nodes for people who want to run their own. This validator's address ends in 3vp77d. It's in Allnodes' public address file." },
+      { text: "Allnodes hosts nodes for people who want to run their own. Its public address file lists this validator, ending in 3vp77d. The commission here can go up to 100%, the highest ceiling there is, but Allnodes can't add more than one point a day. At 100%, the people staking would get none of the rewards." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 3 March 2021. It also shows one stake cut, of 0.01%.",
     questions: [
@@ -364,9 +383,11 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "cosmosvaloper10sjr8xv2yr83agmzw7acf6xxqrw8e3q6wvh5ne",
     name: "Coinbase01",
     shortName: "Coinbase01",
+    changed: "2026-12-31",
     title: "Coinbase01: Cosmos Hub validator commission and rank",
     paragraphs: [
-      { text: "Coinbase's developer guide to staking ATOM from a self-custody wallet doesn't name this validator. It names Coinbase02, whose address ends in 007nrl. Coinbase01's rate can go as high as 100%, and it can get there in one change. Three active validators here have Coinbase in their name. Coinbase02 is the only one whose address we found on Coinbase's site. Coinbase01, which ends in wvh5ne, and Coinbase03 share its identity code and website." },
+      { text: "Coinbase01 is one of three active validators on Cosmos Hub with Coinbase in their name. All three share the same identity code and website. This one ends in wvh5ne. Its commission can go as high as 100%, and it can get there in one change." },
+      { text: "Coinbase's developer guide to staking ATOM from a self-custody wallet names another one: Coinbase02, whose address ends in 007nrl. That's also the only one of the three whose address we found on Coinbase's site." },
     ],
     questions: [
       {
@@ -390,10 +411,11 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "cosmosvaloper1x8efhljzvs52u5xa6m7crcwes7v9u0nlwdgw30",
     name: "Upbit Staking",
     shortName: "Upbit Staking",
+    changed: "2026-12-31",
     title: "Upbit Staking: Cosmos Hub validator commission and rank",
     paragraphs: [
-      { text: "Upbit Staking takes 100% commission on Cosmos Hub. If you stake with it directly, from your own wallet, you get none of the rewards. You still carry the risk: if the validator breaks the chain's rules, part of your stake can be taken.", onlyAtFullCommission: true },
-      { text: "We didn't find this address, which ends in wdgw30, on Upbit's site. The validator gives the website of Upbit, a crypto exchange in South Korea, and has the same identity code as Upbit Staking on Cronos POS." },
+      { text: "Upbit Staking gives the website of Upbit, a crypto exchange in South Korea, and has the same identity code as Upbit Staking on Cronos POS. We didn't find this address, which ends in wdgw30, on Upbit's site." },
+      { text: "It takes 100% commission on Cosmos Hub. If you stake with it directly, from your own wallet, you get none of the rewards. You still carry the risk: if the validator breaks the chain's rules, part of your stake can be taken.", onlyAtFullCommission: true },
     ],
     questions: [
       {
@@ -420,9 +442,11 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "crocncl1eq8z0hxuyt2rggqrcp8w0nwj4jru078d4sr32t",
     name: "Figment",
     shortName: "Figment",
+    changed: "2026-12-31",
     title: "Figment: Cronos POS validator commission and rank",
     paragraphs: [
-      { text: "Figment can raise its commission here to 100%, and one change is enough to get there. At 100%, the people staking would get no rewards. Figment sets a separate rate on each chain. Its documentation lists this validator, with an address ending in 4sr32t." },
+      { text: "Figment lists this validator in its documentation, with an address ending in 4sr32t. It sets a separate rate on each chain. Here it can raise its commission to 100%, and one change is enough to get there. At 100%, the people staking would get no rewards." },
+      { text: "On Ethereum, not on Cronos POS, a mistake in Figment's code sent some rewards to the wrong place for about nine hours in November 2024. Figment then sent them on to Lido, the service they belonged to." },
     ],
     questions: [
       {
@@ -476,12 +500,13 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "cosmosvaloper15gyzcp2kas2yntv9k3p0zm4k8y6e89ecmkeqee",
     name: "Kiln",
     shortName: "Kiln",
+    changed: "2026-12-31",
     title: "Kiln: Cosmos Hub validator commission and rank",
     paragraphs: [
       { text: "Kiln has had two validators on Cosmos Hub. This is the current one, and its address ends in mkeqee. The old one ends in vwdul2 and is now named \"Kiln (legacy - shutdown 30/04)\". It stopped in 2026, so ATOM staked there earns nothing." },
       { text: "Kiln's documentation lists both and marks the old one as legacy. But the ATOM staking guide on Kiln's main website still links to the old one." },
       { text: "This one's commission can go up to 20%, by one point a day at most." },
-      { text: "In September 2025, Kiln found that someone had broken into its systems. It says the attacker altered a service that prepares staking transactions, and one customer signed a harmful one and lost Solana. Kiln's posts don't mention Cosmos Hub. They say each service went through a security review before it came back." },
+      { text: "In September 2025, Kiln found that someone had broken into its systems. It says the attacker altered a service that prepares staking transactions, and one customer, the company SwissBorg, signed a harmful one and lost Solana. Kiln's posts don't mention Cosmos Hub. They say each service went through a security review before it came back." },
     ],
     questions: [
       {
@@ -534,10 +559,11 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "junovaloper1yfx5x9cs3nvncprlw0kuw2cgs9qq38uqnwfhd8",
     name: "The_Cybernetics",
     shortName: "The_Cybernetics",
+    changed: "2026-12-31",
     title: "The_Cybernetics: Juno validator commission and rank",
     paragraphs: [
-      { text: "The_Cybernetics is allowed to take as much as 50% commission on Juno, adding up to five points a day. Two other validators use this name, and their ceilings are lower: 20% on Osmosis and 10% on Cosmos Hub." },
-      { text: "We didn't find this address, which ends in nwfhd8, on an operator site or in a public address file. All three validators give the website thecybernetics.org, which calls itself a \"Group of Investors\"." },
+      { text: "The_Cybernetics is a name you'll find on three networks: Juno, Osmosis and Cosmos Hub. All three validators give the website thecybernetics.org, which calls itself a \"Group of Investors\". We didn't find this address, which ends in nwfhd8, on an operator site or in a public address file." },
+      { text: "On Juno it's allowed to take as much as 50% commission, adding up to five points a day. The ceilings of the other two are lower: 20% on Osmosis and 10% on Cosmos Hub." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 11 August 2024. It also shows one stake cut, of 0.01%.",
     questions: [
@@ -611,6 +637,11 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_5,
   ...VALIDATOR_INTRODUCTIONS_6,
   ...VALIDATOR_INTRODUCTIONS_7,
+  ...VALIDATOR_INTRODUCTIONS_8,
+  ...VALIDATOR_INTRODUCTIONS_9,
+  ...VALIDATOR_INTRODUCTIONS_10,
+  ...VALIDATOR_INTRODUCTIONS_11,
+  ...VALIDATOR_INTRODUCTIONS_12,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
@@ -648,8 +679,9 @@ export function validatorIntroduction(card: Card): IntroductionView | null {
   return null;
 }
 
-function active(entry: ValidatorIntroductionEntry, card: Card): IntroductionView {
+function active(entry: ValidatorIntroductionEntry, card: Card): IntroductionView | null {
   const rate = card.onchain_signals?.commission_rate ?? null;
+  if (entry.onlyAtFullCommission === true && rate !== 1) return null;
   const rank = card.onchain_signals?.voting_power_rank ?? null;
   const percent = rate === null ? null : `${Number((rate * 100).toFixed(2))}%`;
   // Null when the text needs a commission the card does not have.

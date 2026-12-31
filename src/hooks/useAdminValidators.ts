@@ -55,6 +55,7 @@ import {
   isCommittedValidatorResult,
   isOwnershipConflict,
 } from "@/lib/api/admin-errors";
+import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
 import { rateLimitedRetryDelay, retryRateLimitedRead } from "@/lib/api/errors";
 import type {
   AdminUserRef,
@@ -286,7 +287,8 @@ const SECRET_GC_TIME = 0;
 /**
  * An ownership write changes the page, its history, the global history
  * and the directory row. A 409 means the page changed under the admin,
- * so the same reads are refreshed then too.
+ * so the same reads are refreshed then too. The new or former owner can be
+ * the staff member themselves: their own list of pages is marked stale.
  */
 function refreshOwnershipReads(queryClient: QueryClient, pageId: number): void {
   void queryClient.invalidateQueries({ queryKey: adminValidatorPageQueryKey(pageId) });
@@ -294,6 +296,7 @@ function refreshOwnershipReads(queryClient: QueryClient, pageId: number): void {
   void queryClient.invalidateQueries({ queryKey: [...ADMIN_VALIDATORS_QUERY_KEY_ROOT, "directory"] });
   // A write appends to the hash-chained log, so the health check moves too.
   void queryClient.invalidateQueries({ queryKey: [...ADMIN_VALIDATORS_QUERY_KEY_ROOT, "health"] });
+  void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
 }
 
 export function useStartValidatorStepUp(pageId: number) {

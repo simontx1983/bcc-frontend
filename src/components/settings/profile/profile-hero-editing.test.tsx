@@ -10,10 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BccApiError, type MemberProfile } from "@/lib/api/types";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 
-const { patchCoverPosition, uploadAvatar } = vi.hoisted(() => ({ patchCoverPosition: vi.fn(), uploadAvatar: vi.fn() }));
-vi.mock("@/lib/api/profile-endpoints", async (orig) => ({ ...(await orig<object>()), patchCoverPosition, uploadAvatar }));
+const { patchCoverPosition, patchProfile, refresh, uploadAvatar } = vi.hoisted(() => ({
+  patchCoverPosition: vi.fn(), patchProfile: vi.fn(), refresh: vi.fn(), uploadAvatar: vi.fn(),
+}));
+vi.mock("@/lib/api/profile-endpoints", async (orig) => ({ ...(await orig<object>()), patchCoverPosition, patchProfile, uploadAvatar }));
 
 import { ProfileHero } from "./ProfileHero";
 
@@ -23,6 +25,8 @@ const PROFILE = {
 } as unknown as MemberProfile;
 
 beforeEach(() => {
+  refresh.mockReset();
+  patchProfile.mockReset().mockImplementation(async (body: object) => ({ ...PROFILE, ...body }));
   patchCoverPosition.mockReset().mockImplementation(async (position: object) => ({ cover_photo_position: position }));
   const client = new QueryClient();
   render(<QueryClientProvider client={client}><ProfileHero profile={PROFILE} /></QueryClientProvider>);
@@ -110,6 +114,49 @@ describe("moving the cover photo", () => {
     fireEvent.click(button("Cancel"));
     expect(screen.queryByText("CROP POSITION")).toBeNull();
     expect(screen.getByText(/Couldn't update your profile photo/)).toBeInTheDocument();
+  });
+});
+
+describe("changing the display name", () => {
+  const saveName = (name: string) => {
+    fireEvent.click(button("Edit display name"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Display name" }), { target: { value: name } });
+    fireEvent.click(button("Save"));
+  };
+
+  it("shows the new name and reads the page again", async () => {
+    saveName("New Name");
+    expect(await screen.findByText("New Name")).toBeInTheDocument();
+    expect(patchProfile).toHaveBeenCalledExactlyOnceWith({ display_name: "New Name" });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("a word that is kept for staff: the field says which, and what was typed stays", async () => {
+    patchProfile.mockRejectedValue(new BccApiError("bcc_display_name_reserved", "raw", 422, null as never));
+    saveName("BCC Support");
+    const sentence = 'Display names can\'t use the words "admin" or "support".';
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    const field = screen.getByRole("textbox", { name: "Display name" });
+    expect(field).toHaveValue("BCC Support");
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription(sentence);
+    fireEvent.change(field, { target: { value: "BCC Helper" } });
+    expect(screen.queryByText(sentence)).toBeNull();
+  });
+
+  it("another refusal with the same status keeps its sentence", async () => {
+    patchProfile.mockRejectedValue(new BccApiError("bcc_invalid_request", "raw", 422, null as never));
+    saveName("New Name");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Display name" })).toBeInvalid());
+    expect(screen.queryByText(/admin/)).toBeNull();
+  });
+
+  it("a failed save reads nothing again", async () => {
+    patchProfile.mockRejectedValue(new BccApiError("bcc_unavailable", "raw", 503, null as never));
+    saveName("New Name");
+    await waitFor(() => expect(button("Save")).toBeEnabled());
+    expect(patchProfile).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

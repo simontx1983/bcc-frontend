@@ -15,6 +15,7 @@ import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ACCOUNT_SUSPENDED_COPY } from "@/lib/api/errors";
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
@@ -32,6 +33,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 interface Overrides {
+  body?: readonly string[];
   pending?: boolean;
   errorMessage?: string | null;
   onConfirm?: () => void;
@@ -44,7 +46,7 @@ function renderDialog(o: Overrides = {}) {
   render(
     <ConfirmDialog
       title="Remove your avatar?"
-      body="Your profile will show your initial instead."
+      body={o.body ?? "Your profile will show your initial instead."}
       confirmLabel="Remove photo"
       cancelLabel="Keep photo"
       retryLabel="Try again"
@@ -67,6 +69,22 @@ describe("layout at phone width", () => {
     const close = screen.getByRole("button", { name: "Close" });
     expect(close).toHaveClass("absolute", "right-3", "top-3", "h-11", "w-11");
     expect(screen.getByText("Your profile will show your initial instead.")).toHaveClass("pr-10");
+  });
+
+  it("a list of sentences is one paragraph each; only the first shares a line with the ×", () => {
+    renderDialog({ body: ["What happens.", "The way back."] });
+    const paragraphs = [...screen.getByRole("dialog").querySelectorAll("p")];
+    expect(paragraphs.map((p) => p.textContent)).toEqual(["What happens.", "The way back."]);
+    expect(paragraphs.map((p) => p.classList.contains("pr-10"))).toEqual([true, false]);
+  });
+
+  it("one text stays one paragraph, and a long name without a space wraps", () => {
+    renderDialog();
+    const paragraphs = [...screen.getByRole("dialog").querySelectorAll("p")];
+    expect(paragraphs.map((p) => p.textContent)).toEqual([
+      "Your profile will show your initial instead.",
+    ]);
+    expect(paragraphs[0]).toHaveClass("break-words");
   });
 });
 
@@ -139,6 +157,13 @@ describe("after a failure", () => {
     expect(alert.textContent).toBe("Couldn't remove it. Your image hasn't changed.");
     expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Remove photo" })).toBeNull();
+  });
+
+  it("a suspended account is told so, and the button doesn't say to try again", () => {
+    renderDialog({ errorMessage: ACCOUNT_SUSPENDED_COPY });
+    expect(screen.getByRole("alert")).toHaveTextContent(ACCOUNT_SUSPENDED_COPY);
+    expect(screen.getByRole("button", { name: "Remove photo" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("the retry is live", () => {

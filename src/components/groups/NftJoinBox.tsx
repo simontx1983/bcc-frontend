@@ -10,6 +10,7 @@
  *   the NFT isn't in them  → CONNECT ANOTHER WALLET, and what stays open
  *   the check failed       → TRY AGAIN
  *   a moderator's removal  → the sentence alone: no wallet changes that
+ *   not fully set up       → the sentence alone: nobody can join yet
  *
  * The join runs the live ownership check on the server, so nothing here says
  * "member" before the refreshed page does. The strip owns the mutation
@@ -23,7 +24,6 @@ import { useEffect, useRef, type ReactNode } from "react";
 import {
   ANOTHER_WALLET_PARAM,
   CHECK_FAILED,
-  REMOVED_BY_MODERATOR,
   joinRefusal,
   notFoundCopy,
   ownToJoin,
@@ -33,6 +33,7 @@ import { BUTTON_ROLE, buttonRoleClass, type ButtonRole } from "@/components/ui/b
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { useSignInLink } from "@/lib/auth/sign-in-link";
+import { COMMUNITY_NOT_SET_UP, REMOVED_BY_MODERATOR } from "@/lib/copy/community-join";
 import { walletInstallUrl } from "@/lib/wallet/dispatch";
 import { humanizeLinkError } from "@/lib/wallet/linkFlow";
 
@@ -86,6 +87,8 @@ export function NftJoinBox({
     step = { text: "This can take a few seconds.", button: { ...checkLinked, label: "CHECKING YOUR WALLETS…" } };
   } else if (refusal === "removed") {
     step = { text: REMOVED_BY_MODERATOR, answers: true, button: null };
+  } else if (refusal === "not_set_up") {
+    step = { text: COMMUNITY_NOT_SET_UP, answers: true, button: null };
   } else if (join.error !== null && refusal === "not_found") {
     step = {
       text: notFoundCopy(join.error, chain !== undefined),
@@ -176,7 +179,7 @@ function JoinStep({
 }) {
   const textRef = useRef<HTMLParagraphElement | null>(null);
   const hasButton = children !== undefined;
-  // An answer that takes the pressed button away (a removal) would drop
+  // An answer that takes the pressed button away (e.g. a removal) would drop
   // focus to the page; the sentence takes it.
   useEffect(() => {
     if (!answers || document.activeElement !== document.body) return;

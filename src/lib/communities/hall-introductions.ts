@@ -21,11 +21,12 @@ import type { PageIntroductionProps } from "@/components/common/PageIntroduction
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { isGeneratedDescription } from "@/lib/communities/generated-description";
 import { hallSentence } from "@/lib/communities/hall-words";
+import { formatDayInWords } from "@/lib/format";
 import { oneLine } from "@/lib/seo/meta-description";
 
 export interface HallIntroductionEntry {
   readonly groupId: number;
-  /** The page's address and the day its words last changed on the live site (YYYY-MM-DD), for the sitemap (lib/seo/text-dates). */
+  /** The page's address and the day its words last changed on the live site (YYYY-MM-DD), for the line under the text and the sitemap (lib/seo/text-dates). */
   readonly path: string;
   readonly changed: string;
   /** The chain's slug, as the server's `chain_tag` has it. */
@@ -45,9 +46,10 @@ export interface HallIntroductionEntry {
   readonly storedSentence?: string;
 }
 
-/** Shown under every introduction. */
-export const HALL_INTRODUCTION_BYLINE =
-  "Written by Blue Collar Crypto from public sources, 26 December 2026. This is information, not advice.";
+/** Shown under an introduction, with the day its own words last changed. */
+export function hallIntroductionByline({ changed }: Pick<HallIntroductionEntry, "changed">): string {
+  return `Written by Blue Collar Crypto from public sources, last changed ${formatDayInWords(changed)}. This is information, not advice.`;
+}
 
 export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   {
@@ -305,18 +307,18 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   {
     groupId: 6721,
     path: "/communities/solana-hall",
-    changed: "2026-12-27",
+    changed: "2026-12-31",
     chain: "solana",
     name: "Solana Hall",
     title: "Solana Hall: named after a beach, open to everyone",
-    description: "Solana is named after a small beach town near San Diego. Read how that came about, what its clock is for and how changes are made, then join the community.",
+    description: "Solana is named after a small beach town near San Diego. Read how that came about, what its clock was for and how changes are made, then join the community.",
     paragraphs: [
       "Solana is named after Solana Beach, a small town north of San Diego where three of its first builders lived and surfed for three years. It began in November 2017 with a paper about a clock: a way for computers that don't trust each other to agree on the time. The project was first called Loom, but another one had almost the same name. You can ask about it in this Hall, BCC's open community for Solana.",
     ],
     questions: [
       {
-        question: "What is Solana's clock for?",
-        answer: "It's called Proof of History. When computers agree on the time, it's much simpler to keep them in step, and that was meant to make the network fast.",
+        question: "What was Solana's clock for?",
+        answer: "It was called Proof of History. When computers agree on the time, it's much simpler to keep them in step, and that was meant to make the network fast. Since October 2026, Solana has used a newer way to agree on blocks, called Alpenglow, which doesn't need a shared clock.",
       },
       {
         question: "How does Solana decide on a change?",

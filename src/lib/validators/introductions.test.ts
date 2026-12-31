@@ -7,6 +7,8 @@ vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }
 const { VALIDATOR_INTRODUCTIONS: ENTRIES, validatorIntroduction, LOCKOUTS_BLOCK_IS_LIVE } = await import(
   "@/lib/validators/introductions"
 );
+const { HALL_INTRODUCTIONS } = await import("@/lib/communities/hall-introductions");
+const { NFT_INTRODUCTIONS } = await import("@/lib/communities/nft-introductions");
 const { validatorSearchText } = await import("@/lib/og/validator-search-text");
 const { validatorChainLabel } = await import("@/lib/validators/chain-catalog");
 const { STAKING_CHAIN_PAGES, stakingPageAt } = await import("@/lib/staking/chain-pages");
@@ -21,6 +23,8 @@ const entry = (path: string) => {
 
 const KRAKEN = "/v/kraken01-cosmos-e0meuw";
 const UPBIT = "/v/upbit-staking-cosmos-wdgw30";
+const GOOGLE_CLOUD = "/v/google-cloud-injective-uu33qe";
+const INJECTIVE_FOUNDATION = "/v/injective-foundation-injective-r8xcve";
 const CROSNEST = "/v/crosnest-cosmos-ujp9wv";
 const ALLNODES = "/v/allnodes-cosmos-3vp77d";
 const KEPLR = "/v/keplr-osmosis-khr3rs";
@@ -47,7 +51,14 @@ function card(path: string, { signals, ...over }: Over = {}) {
     crest: { background_kind: "tier", background_value: "neutral" },
     claim_target: { chain_slug: chain },
     onchain_signals:
-      signals === null ? null : { status: "active", commission_rate: 0.05, voting_power_rank: 7, ...signals },
+      signals === null
+        ? null
+        : {
+            status: "active",
+            commission_rate: entry(path).onlyAtFullCommission === true ? 1 : 0.05,
+            voting_power_rank: 7,
+            ...signals,
+          },
     ...over,
   } as never;
 }
@@ -56,10 +67,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 133 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(133);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(133);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(133);
+  it("has 329 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(329);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(329);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(329);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -70,12 +81,16 @@ describe("the record", () => {
       expect(ENTRIES.map((e) => shown(e.path, status))).toEqual([
         ...Array<string>(19).fill(on("16 December 2026")),
         ...Array<string>(20).fill(on("25 December 2026")),
-        ...Array<string | undefined>(20).fill(status === "active" ? on("25 December 2026") : undefined),
+        ...Array<string | undefined>(4).fill(status === "active" ? on("25 December 2026") : undefined),
+        status === "active" ? on("30 December 2026") : undefined, // Everstake, read again for its new page
+        ...Array<string | undefined>(15).fill(status === "active" ? on("25 December 2026") : undefined),
         ...Array<string | undefined>(11).fill(status === "active" ? on("25 December 2026") : undefined),
         ...Array<string>(9).fill(on("25 December 2026")),
         ...Array<string>(29).fill(on("27 December 2026")),
         ...Array<string | undefined>(7).fill(status === "active" ? on("27 December 2026") : undefined),
-        ...Array<string>(18).fill(on("28 December 2026")),
+        ...Array<string>(175).fill(on("28 December 2026")),
+        ...Array<string>(38).fill(on("29 December 2026")),
+        on("30 December 2026"),
       ]);
     }
   });
@@ -107,6 +122,48 @@ describe("the record", () => {
       else if (href.startsWith("/staking/")) expect(stakingPageAt(href.slice("/staking/".length))).not.toBeNull();
       else expect(href).toMatch(/^\/v\/.+-[a-z0-9]{4,6}$/u);
     }
+  });
+});
+
+/** Words for harm that people suffered: coins or rewards taken, lost or sent astray, or a service that failed them. */
+const INCIDENT =
+  /\b(?:hack\w*|thefts?|thie(?:f|ves)|stole|stolen|steal(?:s|ing)?|break-ins?|brok(?:e|en) in(?:to)?|got into|attack\w*|exploit\w*|breach\w*|compromised|drained|phishing|misdirected|to the wrong (?:place|address)|lost (?:sol(?:ana)?|eth|atom|coins|their)|outages?)\b/i;
+
+/** Questions that use such a word and aren't about an incident. */
+const NOT_AN_INCIDENT = new Set([
+  "Why did small networks want to borrow validators?", // PRO Delegators: why a small network is easier to attack
+]);
+
+describe("a known incident", () => {
+  // The questions wait behind a button, so what happened has to stand in the text above it. This finds words,
+  // not meaning: one such word anywhere in the paragraphs is enough, even about something else, and an incident
+  // told in other words slips through. A green run is no check of the content.
+  it("stands in a visible paragraph, not only in a question (validators, Halls, NFT collections)", () => {
+    const validators = ENTRIES.map((e) => ({
+      path: e.path,
+      questions: e.questions,
+      visible: e.paragraphs.filter((p) => p.onlyAtFullCommission !== true).map((p) => p.text),
+    }));
+    const communities = [...HALL_INTRODUCTIONS, ...NFT_INTRODUCTIONS].map((e) => ({
+      path: e.path,
+      questions: e.questions,
+      visible: e.paragraphs,
+    }));
+    const pages = [...validators, ...communities];
+    const onlyInAQuestion = pages
+      .filter((e) => !e.visible.some((text) => INCIDENT.test(text)))
+      .flatMap((e) =>
+        e.questions.flatMap((q) => {
+          const word = NOT_AN_INCIDENT.has(q.question) ? undefined : INCIDENT.exec(`${q.question} ${q.answer}`)?.[0];
+          return word === undefined
+            ? []
+            : [`${e.path}: "${word}" stands only in the question "${q.question}". Say it in a paragraph too.`];
+        }),
+      );
+    expect(onlyInAQuestion).toEqual([]);
+
+    const asked = new Set(pages.flatMap((e) => e.questions.map((q) => q.question)));
+    expect([...NOT_AN_INCIDENT].filter((question) => !asked.has(question)), "exceptions no page needs any more").toEqual([]);
   });
 });
 
@@ -166,14 +223,28 @@ describe("which pages get one", () => {
 });
 
 describe("what depends on a figure", () => {
-  it("shows Upbit's first paragraph only while the commission is 100%", () => {
+  it("shows Upbit's paragraph about 100% only while the commission is 100%", () => {
     const at = (commission_rate: number | null) =>
       validatorIntroduction(card(UPBIT, { signals: { commission_rate } }))?.paragraphs ?? [];
     expect(at(1)).toHaveLength(2);
-    expect(at(1)[0]).toMatch(/^Upbit Staking takes 100% commission/);
+    expect(at(1)[0]).toMatch(/^Upbit Staking gives the website of Upbit/);
+    expect(at(1)[1]).toMatch(/^It takes 100% commission/);
     for (const other of [0.05, 0.99, null]) {
       expect(at(other)).toHaveLength(1);
-      expect(at(other)[0]).toMatch(/^We didn't find this address/);
+      expect(at(other)[0]).toMatch(/^Upbit Staking gives the website of Upbit/);
+    }
+  });
+
+  it("shows a text that rests on a commission of 100% only at that rate", () => {
+    expect(ENTRIES.filter((e) => e.onlyAtFullCommission === true).map((e) => e.path)).toEqual([
+      GOOGLE_CLOUD,
+      INJECTIVE_FOUNDATION,
+    ]);
+    for (const path of [GOOGLE_CLOUD, INJECTIVE_FOUNDATION]) {
+      const at = (commission_rate: number | null) => validatorIntroduction(card(path, { signals: { commission_rate } }));
+      expect(at(1)?.state).toBe("introduction");
+      for (const other of [0.99, 0.05, null]) expect(at(other)).toBeNull();
+      expect(validatorIntroduction(card(path, { signals: { status: "inactive", commission_rate: 0.05 } }))?.state).toBe("inactive");
     }
   });
 
@@ -207,7 +278,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on forty-one pages only, and never in the replacement text", () => {
+  it("says something about the record on one hundred and twenty-four pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -251,6 +322,89 @@ describe("what depends on a figure", () => {
       "Citadel.one",
       "Bitwise Onchain",
       "HighStakes.ch",
+      "iqlusion",
+      "TaxiStake",
+      "Citizen Web3",
+      "HashKey Cloud",
+      "Ubik Capital",
+      "Umbrella",
+      "S16 Research Ventures",
+      "Ztake.org",
+      "Onbloc Node",
+      "w3coins",
+      "EthicalNode (new)",
+      "Old EthicalNode",
+      "The Chicken Coop",
+      "TTT VN",
+      "GATA HUB",
+      "kjnodes.com",
+      "Oldcat",
+      "NexuSecurus",
+      "Cryptostake.com",
+      "Tessellated",
+      "Forbole",
+      "Moonlet",
+      "Asterlane",
+      "Colossus",
+      "n1stake",
+      "ITRocket",
+      "Atlas Staking",
+      "Cosmic Validator",
+      "Cosmos Spaces",
+      "EZ Staking",
+      "PathrockNetwork",
+      "Blocks United",
+      "MANTRA",
+      "Lavender.Five Nodes",
+      "ChainTools",
+      "Bit Cat",
+      "CEX.IO Validator",
+      "CoinoneNode",
+      "Binance Staking",
+      "Citadel.one",
+      "InfStones",
+      "The_Cybernetics",
+      "StakeLab.zone",
+      "BlockHunters",
+      "biglazycat.com",
+      "VALIDARIOS",
+      "Interstellar",
+      "IRISNET",
+      "CrowdControl",
+      "DPOSelect",
+      "Endorphine Stake",
+      "Injective Foundation 2",
+      "Innovating Capital",
+      "SCV-Security",
+      "Cointelegraph",
+      "Figment",
+      "polkachu.com",
+      "B-Harvest",
+      "Helios Staking",
+      "Allnodes",
+      "Google Cloud",
+      "Deutsche Telekom",
+      "Trust Nodes",
+      "Injective Foundation",
+      "BouBouNode",
+      "DSRV",
+      "Chiter in Cosmos",
+      "Golden Ratio Staking",
+      "jabbey",
+      "POSTHUMAN",
+      "Cosmos Spaces",
+      "NodesHub",
+      "The Chicken Coop",
+      "Astrovault",
+      "GOAT V",
+      "Apollo",
+      "Kalia Network",
+      "Oldcat",
+      "BreskulPeak",
+      "CryptoDungeon",
+      "BIERFORGE",
+      "CroutonDigital",
+      "CryptoDungeon",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");

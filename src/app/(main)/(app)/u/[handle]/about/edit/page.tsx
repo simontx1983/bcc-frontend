@@ -49,7 +49,7 @@ export default async function EditAboutPage({ params }: PageProps) {
   }
   const { profile } = load;
   const ownAboutHref = `/u/${encodeURIComponent(profile.handle)}?tab=about` as Route;
-  const { halls, groups, typed } = splitMemberHalls(profile.halls);
+  const { halls, groups } = splitMemberHalls(profile.halls);
 
   return (
     <div className="mx-auto w-full max-w-[640px] px-4 pb-40 pt-4 md:pb-8">
@@ -63,11 +63,10 @@ export default async function EditAboutPage({ params }: PageProps) {
       <div className="mt-4">
         <EditAboutForm
           handle={profile.handle}
-          bio={profile.bio}
+          bio={profile.bio ?? ""}
           verifications={profile.verifications}
           halls={halls}
           groups={groups}
-          groupsTyped={typed}
           blogTotal={profile.counts.blog_posts_written}
           reviewTotal={profile.counts.reviews_received}
         />

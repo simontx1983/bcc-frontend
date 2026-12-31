@@ -142,9 +142,11 @@ describe("2. a Hall at /communities/[slug]", () => {
     await renderDetail();
     cleanup();
     render(<>{lastShell().side}</>);
-    expect(screen.getByRole("region", { name: "Your status here" })).toHaveTextContent(
-      /designate one as your primary/,
-    );
+    const status = screen.getByRole("region", { name: "Your status here" });
+    expect(status).toHaveTextContent(/Join a Hall to post, comment and react there\./);
+    expect(status).toHaveTextContent(/Make one your primary Hall to show it on your card and get a notification/);
+    // A Hall has no voting, and the home feed doesn't ask which Halls you are in.
+    expect(status).not.toHaveTextContent(/vote|feed/i);
   });
 
   it("adds its controls, chain block and the non-empty chain tab; back to Chain Halls", async () => {

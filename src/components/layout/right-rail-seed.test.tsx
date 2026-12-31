@@ -296,6 +296,21 @@ describe("the rail with seeds", () => {
     expect(await screen.findByText("Crucible")).toBeInTheDocument();
   });
 
+  it("the feedback box stands between the two, also while they load or when they stay away", async () => {
+    const heads = () => [...document.querySelectorAll(".bcc-widget-head")].map((head) => head.textContent);
+    const box = "We're building this for you";
+    await renderRail({ trendingSeed: new Promise(() => {}), newestSeed: new Promise(() => {}) });
+    expect(heads()).toEqual(["Newest Members", box, "Trending"]);
+    // As many grey lines as members, so the box doesn't move down later.
+    expect(document.querySelectorAll(".bcc-widget:first-child .h-9")).toHaveLength(NEWEST_MEMBERS_COUNT);
+
+    cleanup();
+    api.getMembers.mockRejectedValue(new Error("down"));
+    api.getTrendingHashtags.mockRejectedValue(new Error("down"));
+    await renderRail({ trendingSeed: Promise.resolve(undefined), newestSeed: Promise.resolve(undefined) });
+    await waitFor(() => expect(heads()).toEqual([box]));
+  });
+
   it("staleness counts from the server's read: a seed past its window shows, then refreshes in the browser", async () => {
     await renderRail({
       trendingSeed: Promise.resolve(toAnonSeed(TRENDING, Date.now() - 6 * 60_000, 300)),

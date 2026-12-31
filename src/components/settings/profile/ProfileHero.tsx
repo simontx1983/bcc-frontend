@@ -53,12 +53,13 @@
 
 import Image from "next/image";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { isPeepSoPlaceholder } from "@/components/identity/Avatar";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isWpMediaUrl } from "@/lib/media";
 
+import { useProfilePageRefresh } from "@/components/profile/profile-page-refresh";
 import { ActionMenu, type ActionMenuGroup } from "@/components/ui/ActionMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
@@ -73,42 +74,18 @@ import {
   useUploadAvatar,
   useUploadCover,
 } from "@/hooks/useUpdateProfile";
-import { BccApiError, type MemberProfile } from "@/lib/api/types";
+import { isCode } from "@/lib/api/errors";
+import type { BccApiError, MemberProfile } from "@/lib/api/types";
 import { publicDisplayNameOrEmpty } from "@/lib/format";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { imageAccept, UnusableImageError } from "@/lib/images/prepare-image";
+import { unusableImageCopy, uploadErrorCopy } from "@/lib/images/upload-error-copy";
 
 const DISPLAY_NAME_MAX = 60;
 
-const ERROR_COPY: Record<string, string> = {
-  bcc_invalid_request:    "We couldn't accept that. Check the file and try again.",
-  bcc_unauthorized:       "Sign in required.",
-  bcc_upload_failed:      "Upload failed. Try again or pick a different file.",
-  bcc_peepso_unavailable: "Image storage isn't available right now. Try again later.",
-  bcc_internal_error:     "Server error. Try again.",
-};
-
-function humanizeError(err: BccApiError | Error): string {
-  // §γ — keyed on err.code; unmapped codes fall back to generic copy,
-  // never the server's raw err.message.
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  }
-  return "Something went wrong. Try again.";
-}
-
 /** A photo this browser couldn't get ready; anything else went to the server. */
 function humanizeUpload(err: BccApiError | Error, label: "Profile photo" | "Cover photo"): string {
-  if (!(err instanceof UnusableImageError)) return humanizeError(err);
-  return err.reason === "unreadable"
-    ? `${label} must be JPEG, PNG, or WebP.`
-    : `${label} must be ${err.maxBytes / (1024 * 1024)} MB or smaller (yours is ${humanFileSize(err.fileBytes)}).`;
-}
-
-function humanFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return err instanceof UnusableImageError ? unusableImageCopy(err, label) : uploadErrorCopy(err);
 }
 
 /** The fields this component confirms locally. */
@@ -166,7 +143,7 @@ interface ProfileHeroProps {
 }
 
 export function ProfileHero({ profile, nav }: ProfileHeroProps) {
-  const router = useRouter();
+  const refreshPage = useProfilePageRefresh();
 
   // ── confirmed state ────────────────────────────────────────────────
   const [confirmed, setConfirmed] = useState<Owned>(() => pick(profile));
@@ -186,7 +163,10 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
 
   const hasCover =
     confirmed.cover_photo_url !== null && confirmed.cover_photo_url !== "";
-  const hasAvatar = confirmed.avatar_url !== "";
+  // The server sends a grey stand-in figure for a member without a photo,
+  // never an empty address: that isn't a photo to show or to remove.
+  const hasAvatar =
+    confirmed.avatar_url !== "" && !isPeepSoPlaceholder(confirmed.avatar_url);
 
   // ── local UI state ─────────────────────────────────────────────────
   const [media, setMedia] = useState<MediaStatus>(IDLE_MEDIA);
@@ -253,10 +233,14 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       confirmField("display_name", data.display_name);
       setNameEditing(false);
       setNameError(null);
-      router.refresh();
+      refreshPage();
     },
     onError: (err: BccApiError | Error) => {
-      setNameError(humanizeError(err));
+      setNameError(
+        isCode(err, "bcc_display_name_reserved")
+          ? 'Display names can\'t use the words "admin" or "support".'
+          : uploadErrorCopy(err),
+      );
     },
   });
 
@@ -267,14 +251,14 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
   const failedMedia = (
     subject: MediaStatus["subject"],
     err: BccApiError | Error,
-    detail: string = humanizeError(err),
+    detail: string = uploadErrorCopy(err),
   ) => setMedia({ phase: "error", subject, detail });
 
   const uploadAvatar = useUploadAvatar({
     onSuccess: (data) => {
       confirmField("avatar_url", data.avatar_url);
       savedMedia("profile photo");
-      router.refresh();
+      refreshPage();
     },
     onError: (err: BccApiError | Error) =>
       failedMedia("profile photo", err, humanizeUpload(err, "Profile photo")),
@@ -288,7 +272,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       // The menu item that opened the dialog is gone (Remove → Add), so
       // Dialog's own focus-return has nothing to return to.
       setFocusAfter("avatar");
-      router.refresh();
+      refreshPage();
     },
     // Deliberately no setConfirming(null): the dialog stays open so the
     // failure is reported where the decision was made, with a retry.
@@ -303,7 +287,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
         y: data.cover_photo_position.y,
       });
       savedMedia("cover photo");
-      router.refresh();
+      refreshPage();
     },
     onError: (err: BccApiError | Error) =>
       failedMedia("cover photo", err, humanizeUpload(err, "Cover photo")),
@@ -320,7 +304,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       setConfirming(null);
       setFocusAfter("cover");
       setReposMode(false);
-      router.refresh();
+      refreshPage();
     },
     onError: (err: BccApiError | Error) => failedMedia("cover photo", err),
   });
@@ -334,7 +318,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       savedMedia("cover photo");
       setReposMode(false);
       setFocusAfter("cover");
-      router.refresh();
+      refreshPage();
     },
     // The panel stays open with the member's own position.
     onError: (err: BccApiError | Error) => failedMedia("cover photo", err),

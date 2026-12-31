@@ -122,7 +122,6 @@ export interface OAuthHandleRequiredResponse {
   status: "handle_required";
   provider_token: string;
   email: string;
-  display_name: string;
 }
 
 export interface OAuthCompleteRequest {
@@ -218,13 +217,18 @@ export async function signup(input: SignupRequest): Promise<SignupResponse> {
  *   bcc_already_verified     — account is already verified (409)
  *   bcc_invalid_request      — missing fields
  *   bcc_rate_limited         — 10/hour per IP
+ *
+ * A code goes out with the session when there is one: the server then tries
+ * it on the signed-in member's own account, also when somebody else waits
+ * for the same address. A link names its account, so it needs no session.
  */
 export async function verifyEmail(input: {
   email?: string;
   code?: string;
   token?: string;
 }): Promise<VerifyEmailResponse> {
-  return bccFetch<VerifyEmailResponse>("auth/verify-email", {
+  const send = input.token === undefined ? bccFetchAsClient : bccFetch;
+  return send<VerifyEmailResponse>("auth/verify-email", {
     method: "POST",
     body: input,
   });
@@ -242,11 +246,22 @@ export async function verifyEmail(input: {
  * an unverified handle sign-in (F-378). After a resend by handle the
  * emailed LINK works on its own; the 6-digit code still needs the address
  * at /verify-email.
+ *
+ * An address goes out with the session when there is one, so a member's own
+ * address gets their own account's code. The handle form is for somebody who
+ * could not sign in; it carries no session.
  */
 export async function resendVerification(target: string | { identifier: string }): Promise<void> {
+  if (typeof target === "string") {
+    await bccFetchAsClient<{ ok: true }>("auth/resend-verification", {
+      method: "POST",
+      body: { email: target },
+    });
+    return;
+  }
   await bccFetch<{ ok: true }>("auth/resend-verification", {
     method: "POST",
-    body: typeof target === "string" ? { email: target } : { identifier: target.identifier },
+    body: { identifier: target.identifier },
   });
 }
 
@@ -273,7 +288,8 @@ export interface NonceQueryParams {
  * GET /auth/nonce — server returns a one-shot challenge string the
  * caller must sign with their wallet. 5-minute TTL; re-request on
  * expiry. Anonymous-OK (the verify step is what binds the address
- * to the BCC user).
+ * to the BCC user). Asked only as the member this tab shows, like the
+ * step that uses the signature, so nobody signs for nothing.
  */
 export function getWalletNonce(
   params: NonceQueryParams
@@ -287,14 +303,14 @@ export function getWalletNonce(
   }
   return bccFetchAsClient<WalletNonceResponse>(
     `auth/nonce?${search.toString()}`,
-    { method: "GET" }
+    { method: "GET", onlyAsShownMember: true }
   );
 }
 
 /**
  * POST /auth/wallet-link — verify the signature and persist the
  * wallet link. Auth required: the link binds to the current session's
- * BCC user, so 401 anonymously.
+ * BCC user, so 401 anonymously. Sent only as the member this tab shows.
  *
  * Errors:
  *   - bcc_unauthorized      — no session
@@ -308,6 +324,7 @@ export function linkWallet(
   return bccFetchAsClient<LinkWalletResponse>("auth/wallet-link", {
     method: "POST",
     body: request,
+    onlyAsShownMember: true,
   });
 }
 

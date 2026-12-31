@@ -4,9 +4,9 @@
  * ConfirmEmailCard — "Confirm your email", on Settings → Account.
  *
  * Shown ONLY when the server says the address on the account was never
- * confirmed (`recovery.email_confirmed === false`). Such a member gets no
- * account notices. Nothing renders for `true`, `null` (a placeholder or no
- * address), an older server that sends no field, or while the read loads.
+ * confirmed (`email_confirmed === false` on the address read). Such a member
+ * gets no account notices. Nothing renders for `true`, `null` (no usable
+ * address), a failed read, or while the read loads.
  *
  * The code step is inline here, never a trip to /verify-email: that page
  * signs a visitor in again, counts a sign-up and starts onboarding, all
@@ -18,29 +18,40 @@
  * Errors are keyed on the code, never the server's message text.
  */
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useId, useRef, useState } from "react";
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import {
   CODE_LENGTH,
+  CONFIRM_EMAIL_ID,
   Field,
   fieldClass,
   textButtonClass,
 } from "@/components/settings/profile/account-card-parts";
-import { useConfirmOwnEmail, useSendEmailConfirmCode } from "@/hooks/useAccount";
-import { useMyWallets } from "@/hooks/useWallets";
-import { BccApiError } from "@/lib/api/types";
+import {
+  ACCOUNT_EMAIL_QUERY_KEY,
+  useConfirmOwnEmail,
+  useSendEmailConfirmCode,
+} from "@/hooks/useAccount";
+import { useRest } from "@/hooks/useRest";
+import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
+import { humanizeCode, isCode, retryAfterSeconds } from "@/lib/api/errors";
+import {
+  codeMailLimitCopy,
+  codeTriesLimitCopy,
+  resendInLabel,
+  WRONG_OR_OLD_CODE,
+} from "@/lib/auth/code-copy";
 import { endSession } from "@/lib/auth/session-boundary";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-const SEND_RATE_LIMITED = "Too many code requests. Wait a few minutes, then try again.";
 const SEND_FAILED = "Couldn't send a code just now. Check your connection and try again.";
 
 const VERIFY_COPY: Record<string, string> = {
-  bcc_invalid_otp: "Incorrect or expired code. Check the email and try again.",
+  bcc_invalid_otp: WRONG_OR_OLD_CODE,
   bcc_otp_exhausted: "Too many attempts. Request a new code.",
-  bcc_rate_limited: "Too many attempts. Wait a moment and try again.",
   bcc_conflict:
     "Another account has this email now, so it can't be confirmed here. Change it below.",
 };
@@ -50,26 +61,26 @@ const ALREADY_CONFIRMED_CODE = "bcc_already_verified";
 
 type Done = "confirmed" | "already" | "session-lost";
 
-export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
+interface ConfirmEmailCardProps {
+  currentEmail: string;
+  /** `email_confirmed` from the address read; undefined until it answers. */
+  confirmed: boolean | null | undefined;
+}
+
+export function ConfirmEmailCard({ currentEmail, confirmed }: ConfirmEmailCardProps) {
   const uid = useId();
   const helpId = `${uid}-confirm-help`;
-  const wallets = useMyWallets();
+  const queryClient = useQueryClient();
   const [step, setStep] = useState<"intro" | "code">("intro");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(0);
+  const rest = useRest();
   const [done, setDone] = useState<Done | null>(null);
   const resending = useRef(false);
   // `canConfirm` is derived during render, so two clicks in one commit both
   // pass it; this fences the second.
   const inFlight = useRef(false);
-
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = setTimeout(() => setCooldown((n) => n - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
 
   const send = useSendEmailConfirmCode({
     onSuccess: () => {
@@ -77,15 +88,13 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
       setCode("");
       setStep("code");
       setNotice(resending.current ? `A new code is on its way to ${currentEmail}.` : null);
-      setCooldown(RESEND_COOLDOWN_SECONDS);
+      rest.start(RESEND_COOLDOWN_SECONDS);
     },
     onError: (err) => {
       setNotice(null);
-      setError(
-        err instanceof BccApiError && err.code === "bcc_rate_limited"
-          ? SEND_RATE_LIMITED
-          : SEND_FAILED,
-      );
+      // A refusal by the limit rests the button too: a press counts.
+      rest.start(retryAfterSeconds(err));
+      setError(humanizeCode(err, { bcc_rate_limited: codeMailLimitCopy(err) }, SEND_FAILED));
     },
   });
 
@@ -98,13 +107,14 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
     },
     onError: (err) => {
       setNotice(null);
-      if (err instanceof BccApiError && err.code === ALREADY_CONFIRMED_CODE) {
+      if (isCode(err, ALREADY_CONFIRMED_CODE)) {
         setDone("already");
-        void wallets.refetch();
+        void queryClient.invalidateQueries({ queryKey: ACCOUNT_EMAIL_QUERY_KEY });
+        void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
         return;
       }
       setError(
-        err instanceof BccApiError ? (VERIFY_COPY[err.code] ?? VERIFY_FAILED) : VERIFY_FAILED,
+        humanizeCode(err, { ...VERIFY_COPY, bcc_rate_limited: codeTriesLimitCopy(err) }, VERIFY_FAILED),
       );
     },
     onSettled: () => {
@@ -116,7 +126,7 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
   const canConfirm = code.length === CODE_LENGTH && !busy;
 
   function sendCode(isResend: boolean) {
-    if (busy || (isResend && cooldown > 0)) return;
+    if (busy || rest.secondsLeft > 0) return;
     resending.current = isResend;
     setError(null);
     send.mutate(currentEmail);
@@ -157,11 +167,11 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
     );
   }
 
-  if (wallets.data?.recovery.email_confirmed !== false || currentEmail === "") return null;
+  if (confirmed !== false || currentEmail === "") return null;
 
   if (step === "code") {
     return (
-      <section className="bcc-panel p-5">
+      <section id={CONFIRM_EMAIL_ID} tabIndex={-1} className="bcc-panel scroll-mt-24 p-5">
         <h3 className="bcc-stencil text-lg text-bcc-text">Confirm your email</h3>
         <p id={helpId} className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
           We sent a 6-digit code to {currentEmail}. Enter it below to confirm.
@@ -209,13 +219,13 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
             <button
               type="button"
               onClick={() => sendCode(true)}
-              disabled={busy || cooldown > 0}
+              disabled={busy || rest.secondsLeft > 0}
               className={textButtonClass}
             >
               {send.isPending
                 ? "Sending…"
-                : cooldown > 0
-                  ? `Resend in ${String(cooldown)}s`
+                : rest.secondsLeft > 0
+                  ? resendInLabel(rest.secondsLeft)
                   : "Resend code"}
             </button>
             <button type="submit" disabled={!canConfirm} className={BUTTON_ROLE.primary}>
@@ -228,7 +238,7 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
   }
 
   return (
-    <section className="bcc-panel p-5">
+    <section id={CONFIRM_EMAIL_ID} tabIndex={-1} className="bcc-panel scroll-mt-24 p-5">
       <h3 className="bcc-stencil text-lg text-bcc-text">Confirm your email</h3>
       <p id={helpId} className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
         Your email address isn&apos;t confirmed yet, so we don&apos;t send you notices about
@@ -247,7 +257,7 @@ export function ConfirmEmailCard({ currentEmail }: { currentEmail: string }) {
         <button
           type="button"
           onClick={() => sendCode(false)}
-          disabled={busy}
+          disabled={busy || rest.secondsLeft > 0}
           aria-describedby={helpId}
           className={BUTTON_ROLE.secondary}
         >

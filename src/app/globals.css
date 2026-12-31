@@ -370,6 +370,8 @@
      is only marginally lighter than --bcc-bg and the card reads as a hole
      punched in the page instead of an object on top of it. */
   --card-surface:        #ffffff;
+  /* The chain's name on a card: one step brighter in the dark scopes. */
+  --chain-label-text:    var(--bcc-text-secondary);
   --card-dot:            rgba(0,0,0,0.07);
   --card-lift:           rgba(255,255,255,0.70);
   --card-shadow:         0 18px 40px -20px rgba(0,0,0,0.38), 0 3px 10px -4px rgba(0,0,0,0.16);
@@ -472,6 +474,7 @@
 
     /* See the light-theme block for why this is surface-raised, not surface. */
     --card-surface:        #1c2128;
+    --chain-label-text:    var(--bcc-text);
     --card-dot:            rgba(255,255,255,0.10);
     --card-lift:           rgba(255,255,255,0.06);
     --card-shadow:         0 22px 48px -24px rgba(0,0,0,0.72), 0 6px 16px -8px rgba(0,0,0,0.50);
@@ -557,6 +560,7 @@
 
   /* See the light-theme block for why this is surface-raised, not surface. */
   --card-surface:        #1c2128;
+  --chain-label-text:    var(--bcc-text);
   --card-dot:            rgba(255,255,255,0.10);
   --card-lift:           rgba(255,255,255,0.06);
   --card-shadow:         0 22px 48px -24px rgba(0,0,0,0.72), 0 6px 16px -8px rgba(0,0,0,0.50);
@@ -601,6 +605,14 @@
 @layer base {
   *, *::before, *::after {
     box-sizing: border-box;
+  }
+
+  /* The hint in an empty field. Tailwind's own default is a fixed grey that
+     reads 2.3:1 on a light field; a field may still set its own. */
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--bcc-text-placeholder);
+    opacity: 1;
   }
 
   html {
@@ -686,6 +698,24 @@
     outline: 2px solid var(--bcc-focus-ring);
     outline-offset: 2px;
     border-radius: var(--bcc-radius-sm);
+  }
+
+  /* What gets keyboard focus stops clear of the bars that lie over the page:
+     the header, a phone's bottom bar, and a sticky bar under the header
+     (`bcc-sticky-under-header`, on the bar itself). It is a margin on the
+     focused element, not a scroll-padding on the column, so anchors and code
+     that scrolls something into view land where they always did. `:where`
+     and this layer keep it weaker than any `scroll-mt-*` or `scroll-mb-*`. */
+  :where(.bcc-col-center) :focus-visible {
+    scroll-margin-top: calc(var(--bcc-header-h) + var(--bcc-sticky-bar-h, 0px) + 8px);
+    scroll-margin-bottom: 8px;
+  }
+  /* The tallest of those bars: the validator list's filter line. */
+  .bcc-sticky-under-header ~ * { --bcc-sticky-bar-h: 62px; }
+  @media (max-width: 767px), (max-width: 900px) and (orientation: landscape) {
+    :where(.bcc-col-center) :focus-visible {
+      scroll-margin-bottom: calc(var(--bcc-mobile-nav-total-h) + 8px);
+    }
   }
 
   /* A field drawn by its wrapper (UI audit B-15): the composer card, the
@@ -2501,10 +2531,6 @@
   outline: 2px solid var(--bcc-focus-ring);
   outline-offset: 2px;
 }
-.bcc-auth-input::placeholder {
-  color: var(--bcc-text-secondary);
-  opacity: 0.5;
-}
 
 /* Submit button */
 .bcc-auth-submit {
@@ -2540,7 +2566,7 @@
   font-family: var(--font-mono), monospace;
   font-size: 11px;
   letter-spacing: 0.03em;
-  color: var(--bcc-color-error, #f87171);
+  color: var(--bcc-text-error);
   text-align: center;
   padding: 8px 10px;
   border-radius: var(--bcc-radius-md);
@@ -2638,13 +2664,12 @@
   margin-top: 4px;
 }
 .bcc-auth-hint--error {
-  color: var(--bcc-error, #f87171);
+  color: var(--bcc-text-error);
 }
 
 /* Optional label suffix */
 .bcc-auth-label-optional {
   font-weight: 400;
-  opacity: 0.6;
 }
 
 .bcc-auth-submit--outline {
@@ -4353,8 +4378,8 @@
 }
 .bcc-ldg-marquee-track {
   display: inline-flex; gap: 34px; padding: 9px 0;
-  /* One cycle slides half the track. The half is the three slogans four
-     times over (MARQUEE_REPEATS in FloorIntro.tsx), about 2570px, and 40s
+  /* One cycle slides half the track. The half is the two slogans six
+     times over (MARQUEE_REPEATS in FloorIntro.tsx), about 2590px, and 40s
      keeps the speed the eight-item ticker had (about 2150px in 34s, 63px/s).
      Change the repeat count and this duration together. */
   animation: bcc-ldg-slide 40s linear infinite; will-change: transform;
@@ -4379,7 +4404,9 @@
    IS the bright value. (The ✕ mark's orange rule, `.bcc-ldg-marquee-x`,
    went with the "— not available" items; slogans only now.) */
 .bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-accent-text-primary); font-style: italic; }
-@keyframes bcc-ldg-slide { to { transform: translateX(-50%); } }
+/* Half the track plus half a gap: the track has no gap after its last item, so
+   exactly half would land 17px short and the text would jump at every restart. */
+@keyframes bcc-ldg-slide { to { transform: translateX(calc(-50% - 17px)); } }
 
 /* ---- shared section frame ---- */
 .bcc-ldg-section { max-width: 1180px; margin: 0 auto; padding: clamp(56px, 9vw, 120px) clamp(20px, 5vw, 40px); }
