@@ -158,6 +158,14 @@ export function AccountSection() {
   );
 }
 
+/**
+ * The wallets read already knows the address that was just added, while the
+ * read of the address itself failed: then the box that adds one is gone.
+ */
+function addedMeanwhile(confirm: ReturnType<typeof useAccountConfirm>): boolean {
+  return confirm.recovery?.has_recovery_email === true;
+}
+
 // ─────────────────────────────────────────────────────────────────────
 // Email
 // ─────────────────────────────────────────────────────────────────────
@@ -288,7 +296,7 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
   // A first email goes through the box under "Linked wallets", which takes the
   // wallet the member signed up with at once; this form would refuse it for two
   // days. What somebody typed before the answer came stays.
-  const hidden = noEmail && confirm.mode === "wallet" && step.kind === "form" && typed === null;
+  const hidden = noEmail && !addedMeanwhile(confirm) && confirm.mode === "wallet" && step.kind === "form" && typed === null;
   const busy = request.isPending || verify.isPending || confirm.signing;
   const dirty = email.trim() !== currentEmail.trim();
   const canSubmit = dirty && email.trim() !== "" && confirm.ready && !busy;
@@ -592,7 +600,7 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
   const confirm = useAccountConfirm("confirm_password_change");
   // Every password sign-in sends a code by email, so a first password would
   // be of no use to a member who signs in by wallet and has no email yet.
-  const needsEmail = noEmail && confirm.mode === "wallet";
+  const needsEmail = noEmail && !addedMeanwhile(confirm) && confirm.mode === "wallet";
   // When the box that adds the email can't be used yet, its reason.
   const notYet = needsEmail ? recoveryNotYet(recoveryAvailability(confirm.recovery, Date.now())) : null;
   // No fields for a password that could never be saved (nothing can confirm
@@ -727,8 +735,8 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
       <section className="bcc-panel flex flex-col items-start gap-1 p-5">
         <h3 className="bcc-stencil text-lg text-bcc-text">Set a password</h3>
         <p className="font-serif text-[13px] text-bcc-text-secondary">
-          You sign in with your wallet. To use a password too, first add your
-          email and confirm it: every password sign-in sends a code there.
+          You can sign in with your wallet. To use a password too, first add
+          your email and confirm it: every password sign-in sends a code there.
         </p>
         {notYet !== null ? (
           <p className="font-serif text-[13px] text-bcc-text">{notYet}</p>

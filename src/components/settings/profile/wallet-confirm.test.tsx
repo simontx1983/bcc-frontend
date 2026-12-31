@@ -487,7 +487,7 @@ describe("set a password and delete, wallet path", () => {
 describe("a first password needs an email first", () => {
   const NONE = { email: null, email_confirmed: null };
   const SENTENCE =
-    "You sign in with your wallet. To use a password too, first add your email and confirm it: every password sign-in sends a code there.";
+    "You can sign in with your wallet. To use a password too, first add your email and confirm it: every password sign-in sends a code there.";
   const lastDirty = (id: string) =>
     dirty.mock.calls.map(([r]) => r as { id: string; isDirty: boolean }).filter((r) => r.id === id).at(-1)?.isDirty;
 

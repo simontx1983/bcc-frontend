@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OWN = "own@example.test";
@@ -14,6 +14,7 @@ const server = vi.hoisted(() => ({
   confirmed: null as boolean | null,
   resetMailReaches: false,
   wallet: false,
+  addressFails: false,
 }));
 const requestRecoveryEmail = vi.hoisted(() => vi.fn<(body: unknown) => Promise<object>>(async () => ({ ok: true, email_masked: "o***@example.test" })));
 const linkWallet = vi.hoisted(() => vi.fn<(body: unknown) => Promise<object>>(async () => ({ chain_slug: "ethereum", chain_name: "Ethereum" })));
@@ -55,7 +56,10 @@ vi.mock("@/lib/api/wallets-endpoints", async (importOriginal) => ({
 }));
 vi.mock("@/lib/api/account-endpoints", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  getMyAccountEmail: async () => ({ email: server.email, email_confirmed: server.confirmed }),
+  getMyAccountEmail: async () => {
+    if (server.addressFails) throw new BccApiError("bcc_unavailable", "down", 503, null);
+    return { email: server.email, email_confirmed: server.confirmed };
+  },
   requestRecoveryEmail,
   verifyRecoveryEmail: async () => {
     Object.assign(server, { email: OWN, confirmed: true, resetMailReaches: true });
@@ -78,18 +82,21 @@ import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
 import { WalletsSection } from "@/components/settings/WalletsSection";
 import { AccountSection } from "@/components/settings/profile/AccountSection";
 import { DeleteAccountCard } from "@/components/settings/profile/DeleteAccountCard";
+import { BccApiError } from "@/lib/api/types";
 
 const passwordBox = () => screen.getByRole("heading", { name: "Set a password" }).closest("section") as HTMLElement;
 
 function open(email: string | null, confirmed: boolean | null, resetMailReaches: boolean, wallet = false) {
-  Object.assign(server, { email, confirmed, resetMailReaches, wallet });
-  return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  Object.assign(server, { email, confirmed, resetMailReaches, wallet, addressFails: false });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
       <AccountSection />
       <WalletsSection />
       <DeleteAccountCard />
     </QueryClientProvider>,
   );
+  return { ...view, client };
 }
 
 async function getTheLinkByEmail() {
@@ -187,6 +194,18 @@ describe("a member who signed up with a wallet", () => {
     await passwordFields();
     expect(screen.getByRole("textbox", { name: /^email$/i })).toHaveValue(OWN);
     expect(container.querySelector("#recovery-email")).toBeNull();
+  });
+
+  it("an address was added, but reading it fails: nothing leads to the box that is gone", async () => {
+    const { container, client } = open(null, null, false, true);
+    await screen.findByRole("link", { name: "Add your email" });
+    Object.assign(server, { email: OWN, confirmed: true, resetMailReaches: true, addressFails: true });
+    await act(() => client.invalidateQueries());
+
+    await passwordFields();
+    expect(container.querySelector("#recovery-email")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Add your email" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: /^email$/i })).toHaveValue("");
   });
 
   it("an address that waits for its code: confirming it comes first, then the password can be set", async () => {
