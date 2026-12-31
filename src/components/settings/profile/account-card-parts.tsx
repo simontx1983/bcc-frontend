@@ -6,6 +6,9 @@
 /** The server mails a 6-digit code (PendingEmailService, AuthSupport). */
 export const CODE_LENGTH = 6;
 
+/** The chain field of the "Link wallet" form, for links to it on the same page. */
+export const LINK_WALLET_ID = "link-wallet";
+
 /** The "Confirm your email" card, for links to it on the same page. */
 export const CONFIRM_EMAIL_ID = "confirm-email";
 

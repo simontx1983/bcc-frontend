@@ -20,12 +20,14 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+import { useSession } from "next-auth/react";
 import { useId, useRef, useState } from "react";
 import {
   AccountConfirmField,
   humanizeConfirmError,
   isWalletRefusal,
   useAccountConfirm,
+  type AccountConfirm,
   type ConfirmMode,
 } from "@/components/settings/profile/AccountConfirm";
 import { SettingsSaveStatus } from "@/components/settings/SettingsSaveStatus";
@@ -47,6 +49,7 @@ import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_TOO_SHORT_COPY,
 } from "@/lib/auth/password-policy";
+import { sessionSuspended } from "@/lib/auth/auth-flags";
 import { endSession } from "@/lib/auth/session-boundary";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ConfirmEmailCard } from "@/components/settings/profile/ConfirmEmailCard";
@@ -55,6 +58,7 @@ import {
   CONFIRM_EMAIL_ID,
   Field,
   fieldClass,
+  LINK_WALLET_ID,
   textButtonClass,
 } from "@/components/settings/profile/account-card-parts";
 
@@ -754,9 +758,13 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
             </a>
           </>
         )}
-        {confirm.firstPassword === null && (
-          <AccountConfirmField confirm={confirm} disabled={false} inputClassName={fieldClass} />
-        )}
+        {confirm.firstPassword === null &&
+          (noEmail ? (
+            <NoEmailNoWallet confirm={confirm} />
+          ) : (
+            // The address couldn't be read: only what is certain.
+            <AccountConfirmField confirm={confirm} disabled={false} inputClassName={fieldClass} />
+          ))}
       </section>
     );
   }
@@ -867,6 +875,28 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
         />
       </form>
     </section>
+  );
+}
+
+/**
+ * No address, so no reset mail and nothing to confirm. A wallet is a second
+ * way in at once; a suspended member can't link one.
+ */
+function NoEmailNoWallet({ confirm }: { confirm: AccountConfirm }) {
+  const { data: session } = useSession();
+  if (sessionSuspended(session)) {
+    return <AccountConfirmField confirm={confirm} disabled={false} inputClassName={fieldClass} />;
+  }
+  return (
+    <>
+      <p className="font-serif text-[13px] text-bcc-text-secondary">
+        There&apos;s no email on your account yet, and a password needs one. Link a wallet to add a second way to
+        sign in.
+      </p>
+      <a href={`#${LINK_WALLET_ID}`} className={`${BUTTON_ROLE.secondary} mt-3`}>
+        Link a wallet
+      </a>
+    </>
   );
 }
 

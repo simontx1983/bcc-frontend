@@ -13,6 +13,7 @@ const server = vi.hoisted(() => ({
   confirmed: null as boolean | null,
   resetMailReaches: false,
 }));
+const linkWallet = vi.hoisted(() => vi.fn(async (_body: unknown) => ({ chain_slug: "ethereum", chain_name: "Ethereum" })));
 const requestPasswordReset = vi.hoisted(() => vi.fn(async (_email: string) => {}));
 const resendVerification = vi.hoisted(() => vi.fn(async (_email: string) => {}));
 
@@ -22,6 +23,16 @@ vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { id: "7"
 vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: { id: "7" } }) }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/auth/session-update", () => ({ updateSessionBearer: async () => true }));
+vi.mock("@/hooks/useWalletChainGroups", async () => {
+  const { groupedWalletChains } = await import("@/lib/wallet/chain-catalog");
+  return { useWalletChainGroups: () => ({ data: groupedWalletChains() }) };
+});
+vi.mock("@/lib/wallet/linkFlow", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  runLinkFlow: async () => ({ address: "0xabc", signature: "s", walletType: "user", extra: {} }),
+}));
+vi.mock("@/lib/analytics/posthog", () => ({ captureAnalyticsEvent: vi.fn() }));
+vi.mock("@/components/onchain/CollectionStancePanel", () => ({ CollectionStancePanel: () => null }));
 vi.mock("@/lib/api/wallets-endpoints", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getMyWallets: async () => ({
@@ -40,6 +51,7 @@ vi.mock("@/lib/api/account-endpoints", async (importOriginal) => ({
 }));
 vi.mock("@/lib/api/auth-endpoints", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  linkWallet,
   requestPasswordReset,
   resendVerification,
   verifyEmail: async () => {
@@ -50,6 +62,7 @@ vi.mock("@/lib/api/auth-endpoints", async (importOriginal) => ({
 }));
 
 import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
+import { WalletsSection } from "@/components/settings/WalletsSection";
 import { AccountSection } from "@/components/settings/profile/AccountSection";
 
 const OWN = "own@example.test";
@@ -60,6 +73,7 @@ function open(email: string | null, confirmed: boolean | null, resetMailReaches:
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AccountSection />
+      <WalletsSection />
     </QueryClientProvider>,
   );
 }
@@ -102,10 +116,16 @@ it("an address that isn't confirmed: the button leads to the card, the code conf
   await getTheLinkByEmail();
 });
 
-it("no address: the box offers no button and no mail", async () => {
-  open(null, null, false);
-  await waitFor(() => expect(passwordBox()).toHaveTextContent(
-    /^Set a passwordYour account has no password and no verified wallet to confirm with\.$/,
-  ));
-  expect(passwordBox().querySelector("a, button, input")).toBeNull();
+it("no address: the button leads to the form that links a wallet", async () => {
+  const { container } = open(null, null, false);
+  await screen.findByText(
+    "There's no email on your account yet, and a password needs one. Link a wallet to add a second way to sign in.",
+  );
+  const target = within(passwordBox()).getByRole("link", { name: "Link a wallet" }).getAttribute("href") ?? "";
+  // A link within the page moves the focus to a field.
+  expect(container.querySelector(target)).toBe(screen.getByRole("combobox", { name: "Chain" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Link wallet" }));
+  await waitFor(() => expect(linkWallet).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ wallet_address: "0xabc" })));
+  expect(await screen.findByText("Linked Ethereum wallet.")).toBeInTheDocument();
 });

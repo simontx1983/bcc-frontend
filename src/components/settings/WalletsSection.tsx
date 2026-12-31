@@ -24,6 +24,7 @@ import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
+import { LINK_WALLET_ID } from "@/components/settings/profile/account-card-parts";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
@@ -365,10 +366,11 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           <span className="bcc-mono text-[11px] text-bcc-text-secondary">Chain</span>
           <select
             ref={chainSelectRef}
+            id={LINK_WALLET_ID}
             value={chainSlug}
             onChange={(e) => setPickedSlug(e.target.value)}
             disabled={pending}
-            className="rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+            className="scroll-mt-32 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
           >
             {chainGroups.map((group) => (
               <optgroup key={group.chainType} label={group.label}>
