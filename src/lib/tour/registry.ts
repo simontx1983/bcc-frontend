@@ -28,8 +28,8 @@ const HOME_FEED: TourDefinition = {
     },
     {
       target: '[data-bcc-tour="feed.item"]',
-      title: "Every post is on the record.",
-      body: "Reviews, vouches, disputes, and posts all land here.",
+      title: "This is what members share.",
+      body: "Reviews, articles, and posts all land here.",
       placement: "auto",
     },
     {
