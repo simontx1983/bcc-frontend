@@ -225,9 +225,10 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "akashvaloper1n3mhyp9fvcmuu8l0q8qvjy07x0rql8q4cyw7r4",
     name: "0base.vc",
     shortName: "0base.vc",
+    changed: "2026-12-31",
     title: "0base.vc: Akash validator commission and rank",
     paragraphs: [
-      { text: "We found little about who runs 0base.vc. Its GitHub page gives Seoul as its location and shares free monitoring software for people who run validators. A public file under its name lists this address, which ends in cyw7r4. Its commission on Akash can rise by up to one point a day, to 20% at most." },
+      { text: "0base.vc shares free monitoring software for people who run validators. Its GitHub page gives Seoul as its location, and we found little else about who runs it. A public file under its name lists this address, which ends in cyw7r4. Its commission on Akash can rise by up to one point a day, to 20% at most." },
     ],
     questions: [
       {
@@ -250,9 +251,10 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "cosmosvaloper1n229vhepft6wnkt5tjpwmxdmcnfz55jv3vp77d",
     name: "Allnodes",
     shortName: "Allnodes",
+    changed: "2026-12-31",
     title: "Allnodes: Cosmos Hub validator commission and rank",
     paragraphs: [
-      { text: "Allnodes' commission ceiling on Cosmos Hub is 100%, the highest there is. At 100%, the people staking would get none of the rewards. Allnodes can't add more than one point a day. It also hosts nodes for people who want to run their own. This validator's address ends in 3vp77d. It's in Allnodes' public address file." },
+      { text: "Allnodes hosts nodes for people who want to run their own. Its public address file lists this validator, ending in 3vp77d. The commission here can go up to 100%, the highest ceiling there is, but Allnodes can't add more than one point a day. At 100%, the people staking would get none of the rewards." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 3 March 2021. It also shows one stake cut, of 0.01%.",
     questions: [
@@ -381,9 +383,11 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "cosmosvaloper10sjr8xv2yr83agmzw7acf6xxqrw8e3q6wvh5ne",
     name: "Coinbase01",
     shortName: "Coinbase01",
+    changed: "2026-12-31",
     title: "Coinbase01: Cosmos Hub validator commission and rank",
     paragraphs: [
-      { text: "Coinbase's developer guide to staking ATOM from a self-custody wallet doesn't name this validator. It names Coinbase02, whose address ends in 007nrl. Coinbase01's rate can go as high as 100%, and it can get there in one change. Three active validators here have Coinbase in their name. Coinbase02 is the only one whose address we found on Coinbase's site. Coinbase01, which ends in wvh5ne, and Coinbase03 share its identity code and website." },
+      { text: "Coinbase01 is one of three active validators on Cosmos Hub with Coinbase in their name. All three share the same identity code and website. This one ends in wvh5ne. Its commission can go as high as 100%, and it can get there in one change." },
+      { text: "Coinbase's developer guide to staking ATOM from a self-custody wallet names another one: Coinbase02, whose address ends in 007nrl. That's also the only one of the three whose address we found on Coinbase's site." },
     ],
     questions: [
       {
@@ -407,10 +411,11 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "cosmosvaloper1x8efhljzvs52u5xa6m7crcwes7v9u0nlwdgw30",
     name: "Upbit Staking",
     shortName: "Upbit Staking",
+    changed: "2026-12-31",
     title: "Upbit Staking: Cosmos Hub validator commission and rank",
     paragraphs: [
-      { text: "Upbit Staking takes 100% commission on Cosmos Hub. If you stake with it directly, from your own wallet, you get none of the rewards. You still carry the risk: if the validator breaks the chain's rules, part of your stake can be taken.", onlyAtFullCommission: true },
-      { text: "We didn't find this address, which ends in wdgw30, on Upbit's site. The validator gives the website of Upbit, a crypto exchange in South Korea, and has the same identity code as Upbit Staking on Cronos POS." },
+      { text: "Upbit Staking gives the website of Upbit, a crypto exchange in South Korea, and has the same identity code as Upbit Staking on Cronos POS. We didn't find this address, which ends in wdgw30, on Upbit's site." },
+      { text: "It takes 100% commission on Cosmos Hub. If you stake with it directly, from your own wallet, you get none of the rewards. You still carry the risk: if the validator breaks the chain's rules, part of your stake can be taken.", onlyAtFullCommission: true },
     ],
     questions: [
       {
@@ -554,10 +559,11 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "junovaloper1yfx5x9cs3nvncprlw0kuw2cgs9qq38uqnwfhd8",
     name: "The_Cybernetics",
     shortName: "The_Cybernetics",
+    changed: "2026-12-31",
     title: "The_Cybernetics: Juno validator commission and rank",
     paragraphs: [
-      { text: "The_Cybernetics is allowed to take as much as 50% commission on Juno, adding up to five points a day. Two other validators use this name, and their ceilings are lower: 20% on Osmosis and 10% on Cosmos Hub." },
-      { text: "We didn't find this address, which ends in nwfhd8, on an operator site or in a public address file. All three validators give the website thecybernetics.org, which calls itself a \"Group of Investors\"." },
+      { text: "The_Cybernetics is a name you'll find on three networks: Juno, Osmosis and Cosmos Hub. All three validators give the website thecybernetics.org, which calls itself a \"Group of Investors\". We didn't find this address, which ends in nwfhd8, on an operator site or in a public address file." },
+      { text: "On Juno it's allowed to take as much as 50% commission, adding up to five points a day. The ceilings of the other two are lower: 20% on Osmosis and 10% on Cosmos Hub." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 11 August 2024. It also shows one stake cut, of 0.01%.",
     questions: [

@@ -161,12 +161,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "everstake",
     shortName: "Everstake",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2026-12-31",
     title: "Everstake: NEAR validator commission and rank",
     description: "Everstake's NEAR page covers rewards, risks and unstaking. See where your NEAR goes when you stake, and what to do when the wait is over.",
     paragraphs: [
-      { text: "Everstake explains NEAR staking at length, but its page gives two answers to one question. At the top, unstaking takes about 24 to 28 hours. In a table further down, it's 52 to 65. The first is close to what we measured: 21 to 28." },
-      { text: "It also says your NEAR stays in your own account. That's not quite how it works. Your NEAR moves into the validator's staking contract, everstake.poolv1.near. What is true is that only you can take it out again, and Everstake can't." },
+      { text: "Everstake explains NEAR staking at length. Its page says your NEAR stays in your own account, but that's not quite how it works. Your NEAR moves into the validator's staking contract, everstake.poolv1.near. What is true is that only you can take it out again, and Everstake can't." },
+      { text: "The page also gives two answers to one question. At the top, unstaking takes about 24 to 28 hours. In a table further down, it's 52 to 65. The first is close to what we measured: 21 to 28." },
     ],
     questions: [
       {
