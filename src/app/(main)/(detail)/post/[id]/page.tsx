@@ -10,6 +10,7 @@
 
 import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { PostBackButton } from "@/components/feed/PostBackButton";
@@ -23,6 +24,7 @@ import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { isServiceUnavailable } from "@/lib/api/errors";
 import { getFeedItemById } from "@/lib/api/feed-endpoints";
 import { buildPostMetadata } from "@/lib/og/post-metadata";
+import { startGuestRailSeed } from "@/lib/post/guest-rail-seed";
 import { BccApiError } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
 import { articleBreadcrumbs, blogPostingForFeedItem } from "@/lib/seo/site-jsonld";
@@ -80,12 +82,16 @@ export default async function PostPage({ params, searchParams }: PageProps) {
     throw err;
   }
 
+  // A guest's right column comes from the shared copies. Started here and
+  // not awaited: the page never waits for it. A member gets none.
+  const guestSeed = startGuestRailSeed(session, await headers(), item);
+
   return (
     <div className="mx-auto max-w-2xl px-2 py-4 sm:px-0">
       <PostBackButton />
       <StructuredData graph={blogPostingForFeedItem(appOrigin(), item, `/post/${encodeURIComponent(id)}`)} />
       <StructuredData graph={articleBreadcrumbs(appOrigin(), item, `/post/${encodeURIComponent(id)}`)} />
-      <PostRailRegistrar author={item.author} feedId={item.id} />
+      <PostRailRegistrar author={item.author} feedId={item.id} guestSeed={guestSeed} />
       <PostDetail item={item} focusComposer={intent === "comment"} />
     </div>
   );

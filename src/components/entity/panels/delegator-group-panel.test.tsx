@@ -282,7 +282,7 @@ describe("create dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "CREATE GROUP" }));
 
     const alert = await within(dialog).findByRole("alert");
-    expect(alert).toHaveTextContent("Your account is suspended");
+    expect(alert).toHaveTextContent("Your account is suspended, so you can't do this.");
     expect(alert).not.toHaveTextContent("verified operator");
     expect(within(dialog).queryByRole("button", { name: "CREATE GROUP" })).toBeNull();
   });
@@ -435,7 +435,7 @@ describe("edit dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "SAVE MINIMUM" }));
 
     const alert = await within(dialog).findByRole("alert");
-    expect(alert).toHaveTextContent("Your account is suspended");
+    expect(alert).toHaveTextContent("Your account is suspended, so you can't do this.");
     expect(alert).not.toHaveTextContent("verified operator");
   });
 

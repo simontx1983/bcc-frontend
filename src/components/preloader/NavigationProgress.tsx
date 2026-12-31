@@ -13,13 +13,16 @@
  *
  * "loading started" signal: a capture-phase click listener on <a> tags.
  * This fires before React's own handlers so the spinner appears instantly.
+ * What changes the page without a link says so itself (`navigation-start`).
  *
- * Safety: hidden after 10s if pathname never changes (guards against
- * cancelled navigations or programmatic links that don't change the URL).
+ * Safety: hidden when the visitor goes back meanwhile, and after 10s if
+ * pathname never changes (guards against cancelled navigations or
+ * programmatic links that don't change the URL).
  */
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { onNavigationAnnounced } from "./navigation-start";
 import { ValidatorRing } from "./ValidatorRing";
 import "./preloader.css";
 
@@ -51,21 +54,9 @@ export function NavigationProgress() {
     return () => clearTimeout(done);
   }, [state]);
 
-  // ── Detect navigation start (link click) ──────────────────────────
+  // ── Detect navigation start (link click, or announced) ────────────
   useEffect(() => {
-    function onLinkClick(e: MouseEvent) {
-      const anchor = (e.target as Element).closest("a[href]");
-      if (!anchor) return;
-
-      // A modified click / non-primary button opens the link in a new tab
-      // (or downloads it) — the current tab never navigates, so it
-      // shouldn't show a loading state for a navigation that isn't
-      // happening here.
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-      if (anchor.getAttribute("target") === "_blank" || anchor.hasAttribute("download")) return;
-
-      const href = anchor.getAttribute("href") ?? "";
-
+    function start(href: string) {
       // Only trigger for internal path links
       if (!href.startsWith("/") || href.startsWith("//")) return;
 
@@ -80,9 +71,34 @@ export function NavigationProgress() {
       safetyTimer.current = setTimeout(() => setState("idle"), 10_000);
     }
 
+    function onLinkClick(e: MouseEvent) {
+      const anchor = (e.target as Element).closest("a[href]");
+      if (!anchor) return;
+
+      // A modified click / non-primary button opens the link in a new tab
+      // (or downloads it) — the current tab never navigates, so it
+      // shouldn't show a loading state for a navigation that isn't
+      // happening here.
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      if (anchor.getAttribute("target") === "_blank" || anchor.hasAttribute("download")) return;
+
+      start(anchor.getAttribute("href") ?? "");
+    }
+
+    // Back or forward gives up the page that was still loading. When it ends
+    // on another page, the effect above has the rest; when it doesn't, the
+    // pathname never changes and nothing else would take the logo away.
+    function onHistoryMove() {
+      setState((now) => (now === "loading" ? "completing" : now));
+    }
+
     document.addEventListener("click", onLinkClick, { capture: true });
+    const stopListening = onNavigationAnnounced(start);
+    window.addEventListener("popstate", onHistoryMove);
     return () => {
       document.removeEventListener("click", onLinkClick, { capture: true });
+      stopListening();
+      window.removeEventListener("popstate", onHistoryMove);
       clearTimeout(safetyTimer.current);
     };
   }, [pathname]);

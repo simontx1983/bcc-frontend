@@ -29,7 +29,9 @@
  * (starting with `/`) use Next.js `<Link>` for client-side nav;
  * external links open in a new tab with `rel="noopener noreferrer"`
  * + a subtle external-link chip styling. A link within the text (`#…`, a
- * footnote's mark and its way back) stays in the same tab.
+ * footnote's mark and its way back) stays in the same tab. Each text has its
+ * own addresses for them, because the Articles tab shows several texts on
+ * one page.
  *
  * It overrides pictures (`img`) too: only a picture uploaded to BCC loads.
  * Any other address becomes a link, so reading never sends a browser to a
@@ -52,6 +54,7 @@ import {
   isValidElement,
   useContext,
   useEffect,
+  useId,
   useState,
   type ReactElement,
   type ReactNode,
@@ -184,6 +187,8 @@ export function BlogMarkdownRenderer({
   memberArticle = false,
 }: BlogMarkdownRendererProps) {
   const linkRel = memberArticle ? MEMBER_LINK_REL : PLAIN_LINK_REL;
+  // `user-content-` keeps an id from the text apart from the page's own.
+  const idPrefix = `user-content-${useId()}-`;
 
   // Shiki warm-up tracker — seeds from the singleton (already-warm on
   // every render after the first post), otherwise re-renders once the
@@ -205,6 +210,7 @@ export function BlogMarkdownRenderer({
     <div className={memberArticle ? `bcc-blog-prose ${ARTICLE_TEXT}` : "bcc-blog-prose"}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, ...bccRemarkPlugins]}
+        remarkRehypeOptions={{ clobberPrefix: idPrefix }}
         disallowedElements={[...DISALLOWED_ELEMENTS]}
         unwrapDisallowed
         urlTransform={safeUrlTransform}
@@ -251,7 +257,7 @@ export function BlogMarkdownRenderer({
                   href={url}
                   id={id}
                   aria-label={ariaLabel}
-                  aria-describedby={ariaDescribedBy}
+                  aria-describedby={ariaDescribedBy === undefined ? undefined : `${idPrefix}${ariaDescribedBy}`}
                   className={`${LINK_CLASS} scroll-mt-24`}
                   {...(title !== undefined ? { title } : {})}
                 >
@@ -288,6 +294,13 @@ export function BlogMarkdownRenderer({
               </a>
             );
           },
+          // The hidden "Footnotes" heading is the only one with an `id`, and
+          // the library gives it the same one in every text.
+          h2: ({ id, className, children }) => (
+            <h2 id={id === undefined ? undefined : `${idPrefix}${id}`} className={className}>
+              {children}
+            </h2>
+          ),
           img: ({ src, alt, title }) => <MarkdownPicture src={src} alt={alt} title={title} linkRel={linkRel} />,
           // The page's one <h1> is the article's title.
           ...(memberArticle ? { h1: ({ children }) => <h2>{children}</h2> } : {}),

@@ -21,6 +21,8 @@ const entry = (path: string) => {
 
 const KRAKEN = "/v/kraken01-cosmos-e0meuw";
 const UPBIT = "/v/upbit-staking-cosmos-wdgw30";
+const GOOGLE_CLOUD = "/v/google-cloud-injective-uu33qe";
+const INJECTIVE_FOUNDATION = "/v/injective-foundation-injective-r8xcve";
 const CROSNEST = "/v/crosnest-cosmos-ujp9wv";
 const ALLNODES = "/v/allnodes-cosmos-3vp77d";
 const KEPLR = "/v/keplr-osmosis-khr3rs";
@@ -47,7 +49,14 @@ function card(path: string, { signals, ...over }: Over = {}) {
     crest: { background_kind: "tier", background_value: "neutral" },
     claim_target: { chain_slug: chain },
     onchain_signals:
-      signals === null ? null : { status: "active", commission_rate: 0.05, voting_power_rank: 7, ...signals },
+      signals === null
+        ? null
+        : {
+            status: "active",
+            commission_rate: entry(path).onlyAtFullCommission === true ? 1 : 0.05,
+            voting_power_rank: 7,
+            ...signals,
+          },
     ...over,
   } as never;
 }
@@ -56,10 +65,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 212 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(212);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(212);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(212);
+  it("has 290 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(290);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(290);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(290);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -75,7 +84,7 @@ describe("the record", () => {
         ...Array<string>(9).fill(on("25 December 2026")),
         ...Array<string>(29).fill(on("27 December 2026")),
         ...Array<string | undefined>(7).fill(status === "active" ? on("27 December 2026") : undefined),
-        ...Array<string>(97).fill(on("28 December 2026")),
+        ...Array<string>(175).fill(on("28 December 2026")),
       ]);
     }
   });
@@ -177,6 +186,19 @@ describe("what depends on a figure", () => {
     }
   });
 
+  it("shows a text that rests on a commission of 100% only at that rate", () => {
+    expect(ENTRIES.filter((e) => e.onlyAtFullCommission === true).map((e) => e.path)).toEqual([
+      GOOGLE_CLOUD,
+      INJECTIVE_FOUNDATION,
+    ]);
+    for (const path of [GOOGLE_CLOUD, INJECTIVE_FOUNDATION]) {
+      const at = (commission_rate: number | null) => validatorIntroduction(card(path, { signals: { commission_rate } }));
+      expect(at(1)?.state).toBe("introduction");
+      for (const other of [0.99, 0.05, null]) expect(at(other)).toBeNull();
+      expect(validatorIntroduction(card(path, { signals: { status: "inactive", commission_rate: 0.05 } }))?.state).toBe("inactive");
+    }
+  });
+
   it("asks what ranking 1st means only of the validator that is 1st", () => {
     const asked = "What does ranking 1st mean?";
     expect(questions(KEPLR, { signals: { voting_power_rank: 1 } })).toContain(asked);
@@ -207,7 +229,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on seventy-eight pages only, and never in the replacement text", () => {
+  it("says something about the record on one hundred and ten pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -288,6 +310,38 @@ describe("what depends on a figure", () => {
       "ChainTools",
       "Bit Cat",
       "CEX.IO Validator",
+      "CoinoneNode",
+      "Binance Staking",
+      "Citadel.one",
+      "InfStones",
+      "The_Cybernetics",
+      "StakeLab.zone",
+      "BlockHunters",
+      "biglazycat.com",
+      "VALIDARIOS",
+      "Interstellar",
+      "IRISNET",
+      "CrowdControl",
+      "DPOSelect",
+      "Endorphine Stake",
+      "Injective Foundation 2",
+      "Innovating Capital",
+      "SCV-Security",
+      "Cointelegraph",
+      "Figment",
+      "polkachu.com",
+      "B-Harvest",
+      "Helios Staking",
+      "Allnodes",
+      "Google Cloud",
+      "Deutsche Telekom",
+      "Trust Nodes",
+      "Injective Foundation",
+      "BouBouNode",
+      "DSRV",
+      "Chiter in Cosmos",
+      "Golden Ratio Staking",
+      "jabbey",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");

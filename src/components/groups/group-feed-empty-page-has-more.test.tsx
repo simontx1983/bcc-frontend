@@ -4,7 +4,7 @@
  * The per-viewer filter (blocks, hidden reposts) runs after the server cuts
  * a page, so a page can come back EMPTY while `has_more` is still true.
  * GroupFeedSection showed the empty room then ("Looking for its first
- * shift", "Quiet inside", "Nothing on the ranked feed yet") over a wall
+ * shift", "No public posts yet", "Nothing on the ranked feed yet") over a wall
  * that has posts. Now it does what the home feed does (#329, with #335's
  * follow-ups): fetch on behind the loading state, a bounded number of
  * pages, then a manual Load more that stays mounted (and keeps focus)
@@ -42,7 +42,7 @@ vi.mock("@/components/feed/FeedItemCard", () => ({
 import { GroupFeedSection } from "@/components/groups/GroupFeedSection";
 
 const EMPTY_COPY =
-  /Looking for its first shift|Empty room|First post lands here|Quiet inside|Nothing on the ranked feed yet/;
+  /Looking for its first shift|Empty room|First post lands here|No public posts yet|Nothing on the ranked feed yet/;
 const LOADING = "Loading the floor…";
 const SO_FAR = "No posts to show so far.";
 
@@ -196,15 +196,30 @@ describe("a group wall whose pages came back empty while more exist", () => {
     expect(fetchNextPage).not.toHaveBeenCalled();
   });
 
+  // A visitor gets only the posts shared with everyone, in both channels, so
+  // an empty page is no sign that nobody has written.
   it.each([
-    ["nft", "No public posts yet.", "Posts here are for members, unless they’re shared with everyone."],
-    ["user", "Quiet inside", "Members will write the first chapter here."],
-    ["hall", "Quiet inside", "Members will write the first chapter here."],
-  ])("an empty %s wall in a visitor's words", (type, title, body) => {
+    ["nft", null],
+    ["user", null],
+    ["hall", null],
+    ["hall", "ranked"],
+  ])("an empty %s wall (feed=%s) tells a visitor that posts may be for members", (type, param) => {
+    state.feedParam = param;
     state.groupFeed = feed({ pages: 1, hasNextPage: false });
     render(tree(type, false));
-    expect(screen.getByText(title)).toBeInTheDocument();
-    expect(screen.getByText(body)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "No public posts yet." })).toBeInTheDocument();
+    expect(
+      screen.getByText("Posts here are for members, unless they’re shared with everyone."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Nothing on the ranked feed yet.")).toBeNull();
+  });
+
+  it.each([null, "ranked"])("a member of an empty Hall (feed=%s) never reads the visitor's words", (param) => {
+    state.feedParam = param;
+    state.groupFeed = feed({ pages: 1, hasNextPage: false });
+    render(tree("hall", true));
+    expect(document.body.textContent).toMatch(EMPTY_COPY);
+    expect(screen.queryByText("No public posts yet.")).toBeNull();
   });
 
   it("the ordinary Load more under the rows keeps its place, name and focus while it fetches", () => {

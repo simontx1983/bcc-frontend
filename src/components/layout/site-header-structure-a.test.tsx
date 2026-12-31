@@ -22,6 +22,8 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import type { ImgHTMLAttributes } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { feedbackOrigin, forgetFeedbackOrigin } from "@/lib/feedback/feedback-path";
+
 const state = vi.hoisted(() => ({
   session: { user: { handle: "welder" } } as unknown,
   badges: undefined as Record<string, unknown> | undefined,
@@ -204,7 +206,7 @@ describe("2. avatar menu", () => {
     fireEvent.click(avatar());
     expect(menuLabels()).toEqual([
       "My profile", "Standing", "My Reliability", "Validator teams", "My cases", "Settings",
-      "Show me around", "Theme", "Sign Out",
+      "Show me around", "Give feedback", "Theme", "Sign Out",
     ]);
     const href = (name: string) => screen.getByRole("menuitem", { name }).getAttribute("href");
     expect(href("My profile")).toBe("/u/welder");
@@ -214,15 +216,24 @@ describe("2. avatar menu", () => {
     expect(href("My cases")).toBe("/disputes");
     expect(href("Settings")).toBe("/u/me?tab=profile");
 
-    // The rule sits between Show me around and Theme.
+    // Feedback opened here is about the page the member is on.
+    const feedback = screen.getByRole("menuitem", { name: "Give feedback" });
+    expect(feedback).toHaveAttribute("href", "/feedback");
+    feedback.addEventListener("click", (e) => e.preventDefault());
+
+    // The rule sits between Give feedback and Theme.
     const menu = screen.getByRole("menu", { name: "User menu" });
     const rules = within(menu).getAllByRole("separator");
     expect(rules).toHaveLength(1);
     const rule = rules[0] as HTMLElement;
-    const before = screen.getByRole("menuitem", { name: "Show me around" });
+    const before = feedback;
     const after = screen.getByRole("menuitem", { name: "Theme" });
     expect(before.compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(rule.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    forgetFeedbackOrigin();
+    fireEvent.click(feedback);
+    expect(feedbackOrigin()).toBe("/");
   });
 
   it("a member with no claim and no team: no Validator teams, the rest unchanged", () => {
@@ -231,7 +242,7 @@ describe("2. avatar menu", () => {
     fireEvent.click(avatar());
     expect(menuLabels()).toEqual([
       "My profile", "Standing", "My Reliability", "My cases", "Settings",
-      "Show me around", "Theme", "Sign Out",
+      "Show me around", "Give feedback", "Theme", "Sign Out",
     ]);
     expect(screen.queryByRole("menuitem", { name: "Validator teams" })).toBeNull();
   });
@@ -249,7 +260,7 @@ describe("2. avatar menu", () => {
     fireEvent.click(avatar());
     expect(menuLabels()).toEqual([
       "My profile", "Standing", "My Reliability", "Validator teams", "My cases", "Settings",
-      "Show me around", "Moderation", "Validators", "Halls", "Theme", "Sign Out",
+      "Show me around", "Give feedback", "Moderation", "Validators", "Halls", "Theme", "Sign Out",
     ]);
   });
 

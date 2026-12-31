@@ -17,6 +17,12 @@
  * globals beyond `Date` and timers.
  */
 
+/**
+ * A copy older than this many of its windows is served only while the API is
+ * not answering (`anon-read-cache.ts`, "How old a served copy can be").
+ */
+export const MAX_AGE_WINDOWS = 2;
+
 export interface AnonSeed<T> {
   data: T;
   /** When the shared copy was read from the API, by the server's clock (ms). */

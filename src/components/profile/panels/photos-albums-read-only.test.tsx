@@ -80,3 +80,18 @@ it("an album without a cover shows its first character whole", () => {
   openAlbums();
   expect(screen.getByRole("button", { name: /Launch/ })).toHaveTextContent(/^\u{1F680}/u);
 });
+
+it("a screen reader hears which photo of the album it is on", () => {
+  state.albums = [album("Rigs")];
+  state.photos = [
+    { id: "4000000000000000001", photo_url: "https://pictures.example/rig.jpg", source_post: null },
+    { id: "4000000000000000002", photo_url: "", source_post: null },
+    { id: "4000000000000000003", photo_url: "https://wp.example/wp-content/uploads/rack.jpg", source_post: null },
+  ];
+  openAlbums();
+  fireEvent.click(screen.getByRole("button", { name: "Open album Rigs" }));
+
+  expect(screen.getAllByRole("img").map((picture) => picture.getAttribute("alt"))).toEqual(["Photo 1 of 3", "Photo 3 of 3"]);
+  // The one without a picture says so, not only to the eye.
+  expect(screen.getByText("UNAVAILABLE").closest("[aria-hidden]")).toBeNull();
+});

@@ -41,3 +41,32 @@ it("control: a link to another site still opens a new tab", () => {
   expect(link).toHaveAttribute("target", "_blank");
   expect(link).toHaveAttribute("rel", "ugc nofollow noopener noreferrer");
 });
+
+it("two articles on one page: each mark leads to its own article's note", () => {
+  const { container } = render(
+    <>
+      <BlogMarkdownRenderer body={BODY} memberArticle />
+      <BlogMarkdownRenderer body={"Fees vary.[^1]\n\n[^1]: Checked on the chain."} memberArticle />
+    </>,
+  );
+  const marks = screen.getAllByRole("link", { name: "1" });
+  const backs = screen.getAllByRole("link", { name: "Back to reference 1" });
+  // The browser goes to the first element with the address.
+  const target = (link?: HTMLElement) => container.querySelector(`[id="${link?.getAttribute("href")?.slice(1)}"]`);
+
+  expect(target(marks[0])).toHaveTextContent("Figures from 2026.");
+  expect(target(marks[1])).toHaveTextContent("Checked on the chain.");
+  expect(target(backs[0])).toBe(marks[0]);
+  expect(target(backs[1])).toBe(marks[1]);
+  for (const mark of marks) expect(mark).toHaveAccessibleDescription("Footnotes");
+
+  const ids = [...container.querySelectorAll("[id]")].map((element) => element.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  // An id from a text can't take the place of one of the page's own.
+  for (const id of ids) expect(id).toMatch(/^user-content-/);
+});
+
+it("control: a heading the author wrote gets no address", () => {
+  render(<BlogMarkdownRenderer body={"## Fees"} memberArticle />);
+  expect(screen.getByRole("heading", { level: 2, name: "Fees" })).not.toHaveAttribute("id");
+});

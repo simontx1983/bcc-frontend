@@ -739,7 +739,11 @@ function AlbumDetailData({
           {/* An older server's numeric ids arrive rounded, so two photos can
               share one: those tiles are keyed by position instead. */}
           {query.data.items.map((photo, index) => (
-            <AlbumPhotoTile key={exactPhotoId(photo.id) ?? `at-${index}`} photo={photo} />
+            <AlbumPhotoTile
+              key={exactPhotoId(photo.id) ?? `at-${index}`}
+              photo={photo}
+              name={`Photo ${index + 1} of ${query.data.items.length}`}
+            />
           ))}
         </ul>
       )}
@@ -796,7 +800,8 @@ function AlbumDetailHeader({
   );
 }
 
-function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
+/** Album photos have no description of their own: `name` says which one it is. */
+function AlbumPhotoTile({ photo, name }: { photo: AlbumPhoto; name: string }) {
   const hasUrl = photo.photo_url !== "";
 
   return (
@@ -804,7 +809,7 @@ function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
       {hasUrl && isWpMediaUrl(photo.photo_url) ? (
         <Image
           src={photo.photo_url}
-          alt=""
+          alt={name}
           fill
           sizes="(max-width: 420px) 100vw, 240px"
           className="object-cover"
@@ -813,7 +818,7 @@ function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
         // eslint-disable-next-line @next/next/no-img-element -- non-WP host — outside the next/image allowlist; see lib/media.ts
         <img
           src={photo.photo_url}
-          alt=""
+          alt={name}
           loading="lazy"
           decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
@@ -823,7 +828,6 @@ function AlbumPhotoTile({ photo }: { photo: AlbumPhoto }) {
           <span
             className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.18em" }}
-            aria-hidden
           >
             UNAVAILABLE
           </span>

@@ -12,6 +12,7 @@
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
+import { endSend, sendOnce } from "@/lib/api/send-once";
 import type {
   CommentSort,
   CommentStokeResponse,
@@ -82,8 +83,7 @@ export function listComments(
   });
 }
 
-/** POST /posts/:feed_id/comments — create. */
-export function createComment(request: CreateCommentRequest): Promise<CreateCommentResponse> {
+function commentSend(request: CreateCommentRequest): [path: string, body: object] {
   const body: {
     body: string;
     attachment_id?: number;
@@ -103,10 +103,17 @@ export function createComment(request: CreateCommentRequest): Promise<CreateComm
     body.parent_id = request.parent_id;
   }
 
-  return bccFetchAsClient<CreateCommentResponse>(
-    `posts/${encodeURIComponent(request.feed_id)}/comments`,
-    { method: "POST", body, onlyAsShownMember: true }
-  );
+  return [`posts/${encodeURIComponent(request.feed_id)}/comments`, body];
+}
+
+/** POST /posts/:feed_id/comments — create. */
+export function createComment(request: CreateCommentRequest): Promise<CreateCommentResponse> {
+  return sendOnce<CreateCommentResponse>(...commentSend(request));
+}
+
+/** The list shows that this comment was stored although its answer was lost. */
+export function endCommentSend(request: CreateCommentRequest): void {
+  endSend(...commentSend(request));
 }
 
 export interface DeleteCommentParams {

@@ -700,6 +700,24 @@
     border-radius: var(--bcc-radius-sm);
   }
 
+  /* What gets keyboard focus stops clear of the bars that lie over the page:
+     the header, a phone's bottom bar, and a sticky bar under the header
+     (`bcc-sticky-under-header`, on the bar itself). It is a margin on the
+     focused element, not a scroll-padding on the column, so anchors and code
+     that scrolls something into view land where they always did. `:where`
+     and this layer keep it weaker than any `scroll-mt-*` or `scroll-mb-*`. */
+  :where(.bcc-col-center) :focus-visible {
+    scroll-margin-top: calc(var(--bcc-header-h) + var(--bcc-sticky-bar-h, 0px) + 8px);
+    scroll-margin-bottom: 8px;
+  }
+  /* The tallest of those bars: the validator list's filter line. */
+  .bcc-sticky-under-header ~ * { --bcc-sticky-bar-h: 62px; }
+  @media (max-width: 767px), (max-width: 900px) and (orientation: landscape) {
+    :where(.bcc-col-center) :focus-visible {
+      scroll-margin-bottom: calc(var(--bcc-mobile-nav-total-h) + 8px);
+    }
+  }
+
   /* A field drawn by its wrapper (UI audit B-15): the composer card, the
      comment box, and the tag inputs. The text box inside has no edge of
      its own, so a ring on it would outline an invisible box, and in the composer
@@ -2548,7 +2566,7 @@
   font-family: var(--font-mono), monospace;
   font-size: 11px;
   letter-spacing: 0.03em;
-  color: var(--bcc-color-error, #f87171);
+  color: var(--bcc-text-error);
   text-align: center;
   padding: 8px 10px;
   border-radius: var(--bcc-radius-md);
@@ -2646,7 +2664,7 @@
   margin-top: 4px;
 }
 .bcc-auth-hint--error {
-  color: var(--bcc-error, #f87171);
+  color: var(--bcc-text-error);
 }
 
 /* Optional label suffix */
@@ -4360,8 +4378,8 @@
 }
 .bcc-ldg-marquee-track {
   display: inline-flex; gap: 34px; padding: 9px 0;
-  /* One cycle slides half the track. The half is the three slogans four
-     times over (MARQUEE_REPEATS in FloorIntro.tsx), about 2570px, and 40s
+  /* One cycle slides half the track. The half is the two slogans six
+     times over (MARQUEE_REPEATS in FloorIntro.tsx), about 2590px, and 40s
      keeps the speed the eight-item ticker had (about 2150px in 34s, 63px/s).
      Change the repeat count and this duration together. */
   animation: bcc-ldg-slide 40s linear infinite; will-change: transform;
@@ -4386,7 +4404,9 @@
    IS the bright value. (The ✕ mark's orange rule, `.bcc-ldg-marquee-x`,
    went with the "— not available" items; slogans only now.) */
 .bcc-ldg-marquee-track .bcc-ldg-marquee-em { color: var(--bcc-accent-text-primary); font-style: italic; }
-@keyframes bcc-ldg-slide { to { transform: translateX(-50%); } }
+/* Half the track plus half a gap: the track has no gap after its last item, so
+   exactly half would land 17px short and the text would jump at every restart. */
+@keyframes bcc-ldg-slide { to { transform: translateX(calc(-50% - 17px)); } }
 
 /* ---- shared section frame ---- */
 .bcc-ldg-section { max-width: 1180px; margin: 0 auto; padding: clamp(56px, 9vw, 120px) clamp(20px, 5vw, 40px); }
