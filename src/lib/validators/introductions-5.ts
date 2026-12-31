@@ -397,11 +397,11 @@ export const VALIDATOR_INTRODUCTIONS_5: readonly ValidatorIntroductionEntry[] = 
     name: "Praetor App",
     shortName: "Praetor App",
     written: "27 December 2026",
-    changed: "2026-12-31",
+    changed: "2026-12-27",
     title: "Praetor App: Akash validator commission and rank",
     description: "Praetor App helped people rent out their computers on Akash, until Akash took it over. See what we found about the validator it left behind.",
     paragraphs: [
-      { text: "The app this validator is named after now belongs to Akash. Praetor App helped people rent out their computers through the network. In April 2024 the community voted to help pay for the takeover, and the setup now happens in Akash's own Provider Console. Its website still has a button for the old app, and says that app asks for your seed phrase, which is another name for your recovery phrase. Don't type it in there." },
+      { text: "The app this validator is named after now belongs to Akash. Praetor App helped people rent out their computers through the network. In April 2024 the community voted to help pay for the takeover, and the setup now happens in Akash's own Provider Console." },
       { text: "The validator is a different matter. The proposal people voted on doesn't mention it. Praetor's site still invites you to stake here, but doesn't say who runs the validator today. The commission can go up to 50%, by up to two points a day. The site links to this address, ending in cuxt5t." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 19 April 2025. It also shows three stake cuts, each of 0.01%.",
