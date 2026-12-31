@@ -307,18 +307,18 @@ export const HALL_INTRODUCTIONS: readonly HallIntroductionEntry[] = [
   {
     groupId: 6721,
     path: "/communities/solana-hall",
-    changed: "2026-12-27",
+    changed: "2026-12-31",
     chain: "solana",
     name: "Solana Hall",
     title: "Solana Hall: named after a beach, open to everyone",
-    description: "Solana is named after a small beach town near San Diego. Read how that came about, what its clock is for and how changes are made, then join the community.",
+    description: "Solana is named after a small beach town near San Diego. Read how that came about, what its clock was for and how changes are made, then join the community.",
     paragraphs: [
       "Solana is named after Solana Beach, a small town north of San Diego where three of its first builders lived and surfed for three years. It began in November 2017 with a paper about a clock: a way for computers that don't trust each other to agree on the time. The project was first called Loom, but another one had almost the same name. You can ask about it in this Hall, BCC's open community for Solana.",
     ],
     questions: [
       {
-        question: "What is Solana's clock for?",
-        answer: "It's called Proof of History. When computers agree on the time, it's much simpler to keep them in step, and that was meant to make the network fast.",
+        question: "What was Solana's clock for?",
+        answer: "It was called Proof of History. When computers agree on the time, it's much simpler to keep them in step, and that was meant to make the network fast. Since October 2026, Solana has used a newer way to agree on blocks, called Alpenglow, which doesn't need a shared clock.",
       },
       {
         question: "How does Solana decide on a change?",

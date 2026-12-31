@@ -31,10 +31,9 @@
  *
  * The window, the shared entry per URL and the stale-while-revalidate
  * refresh are the same as the fetch cache gave: one origin read per URL per
- * window. Two callers with different windows (the page's 60 s, a share
- * image's 1 h) still share one entry, each judging staleness by its own
- * window. Inside a share image's own scheduled refresh Next waits for the
- * fresh read instead of serving the stale one.
+ * window. Two callers with different windows still share one entry, each
+ * judging staleness by its own window. Inside a share image's own scheduled
+ * refresh Next waits for the fresh read instead of serving the stale one.
  *
  * Next shares a refresh only inside one request, and a first read not at
  * all. So every origin read here goes through `sharedRead`: whoever needs
@@ -75,15 +74,16 @@
  *   - Bounded. A reader stops waiting after `FRESH_READ_TIMEOUT_MS`. Only
  *     the waiting stops: the read goes on, so a slow API's answer still
  *     rewrites the entry.
- *   - It fails open. If the direct read fails or times out, for any reason
- *     other than a "gone" answer, the old copy is served, exactly as
- *     before: an API outage does not take the signed-out pages down.
+ *   - It fails open, up to the greatest age (next section). If the direct
+ *     read fails or times out, for any reason other than a "gone" answer,
+ *     the old copy is served: a short API outage does not take the
+ *     signed-out pages down.
  *   - It pauses after a failure, window by window. Once a direct read of a
  *     key has failed, that key's readers with the same window skip it for
  *     one window and get the old copy at once, so a hanging API costs one
  *     reader per key per window per instance the wait, not every reader.
- *     Each window pauses on its own: a share image's failed read (an hour)
- *     never holds back the page's readers (a minute) of the same key. A
+ *     Each window pauses on its own: a failed read under a long window
+ *     never holds back the same key's readers under a short one. A
  *     "gone" answer is an answer, never a failure, so it never starts a
  *     pause. Next's own
  *     refresh is not paused: once the API is back, the first request's
@@ -91,8 +91,26 @@
  *     looking at the pause.
  *
  * So, while the API answers, a signed-out reader is never served a copy
- * older than two windows (two minutes for the 60 s pages); during an
- * outage they get the last good copy, as they always did.
+ * older than two windows (two minutes for the 60 s pages).
+ *
+ * ## The greatest age
+ *
+ * A saved copy has a greatest age, also while the API isn't answering
+ * (`maxCopyAgeSeconds` in `cache-policy.ts`, or two windows if that is
+ * longer). Past it the copy counts as no copy: the reader gets the API's
+ * answer, or a 503 `bcc_unavailable`, which every page already handles for a
+ * page never read before.
+ *
+ *   - A "gone" answer stays usable at any age. It shows nothing.
+ *   - With no copy to fall back on, a reader waits `ONLY_READ_TIMEOUT_MS`
+ *     instead of `FRESH_READ_TIMEOUT_MS`.
+ *   - The pause does not hold these readers back, so "try again" can work.
+ *     It costs no read: each visit has just started Next's refresh, and the
+ *     direct read joins it.
+ *   - Except when one visit reads the same URL twice in a row (a post's
+ *     title, then the post). Next refreshes once per visit, so the second
+ *     would be a read of its own. When no read is under way and one failed
+ *     within `SAME_VISIT_MS`, that failure is the answer.
  *
  * ## Old saved copies
  *
@@ -109,18 +127,22 @@
 import { unstable_cache } from "next/cache";
 
 import { clientEnv } from "@/lib/env";
-import { withinDeadline } from "./anon-seed";
+import { MAX_AGE_WINDOWS, withinDeadline } from "./anon-seed";
+import { maxCopyAgeSeconds } from "./cache-policy";
 import { bccFetch } from "./client";
 import { BccApiError, type ApiErrorBody } from "./types";
 
 /** Part of every key written here. Bump it to retire all saved entries. */
 const CACHE_VERSION = "bcc-anon-read-v2";
 
-/** A copy older than this many of the caller's windows is not served. */
-const MAX_AGE_WINDOWS = 2;
-
 /** How long a reader waits for a direct read before serving the old copy. */
 const FRESH_READ_TIMEOUT_MS = 3_000;
+
+/** The same for a reader whose saved copy is past its greatest age. */
+const ONLY_READ_TIMEOUT_MS = 10_000;
+
+/** A read that failed this recently, with none under way, was the same visit's. */
+const SAME_VISIT_MS = 1_000;
 
 /** A read under way is joined until it is this old; after that, a new one starts. */
 const JOINABLE_MS = 10_000;
@@ -217,17 +239,15 @@ function readerFor(revalidate: number) {
   return reader;
 }
 
-/**
- * Whether a copy is young enough to serve under this window. A copy with no
- * usable `fetchedAt` is not. Exported for its test.
- */
-export function withinMaxAge(outcome: { fetchedAt?: unknown }, revalidate: number, now: number): boolean {
+/** Whether a copy is at most this old. One with no usable `fetchedAt` is not. */
+function atMostThisOld(outcome: { fetchedAt?: unknown }, seconds: number, now: number): boolean {
   const fetchedAt = outcome.fetchedAt;
-  return (
-    typeof fetchedAt === "number" &&
-    Number.isFinite(fetchedAt) &&
-    now - fetchedAt <= revalidate * MAX_AGE_WINDOWS * 1000
-  );
+  return typeof fetchedAt === "number" && Number.isFinite(fetchedAt) && now - fetchedAt <= seconds * 1000;
+}
+
+/** Whether a copy is young enough to serve under this window. Exported for its test. */
+export function withinMaxAge(outcome: { fetchedAt?: unknown }, revalidate: number, now: number): boolean {
+  return atMostThisOld(outcome, revalidate * MAX_AGE_WINDOWS, now);
 }
 
 // Pause keys (path, headers and window) whose last direct read failed, and
@@ -263,23 +283,49 @@ export function pauseDirectReads(key: string, revalidate: number, now: number): 
   pausedUntil.set(key, now + revalidate * 1000);
 }
 
+/** Whether this visit has already read the URL and failed (see "The greatest age"). */
+function failedInThisVisit(path: string, headerPairs: HeaderPairs, pauseKey: string, revalidate: number, now: number): boolean {
+  const open = openReads.get(JSON.stringify([path, headerPairs]));
+  if (open !== undefined && now - open.startedAt < JOINABLE_MS) return false;
+  const until = pausedUntil.get(pauseKey);
+  return until !== undefined && now - (until - revalidate * 1000) < SAME_VISIT_MS;
+}
+
 /**
  * The copy to serve: the shared one while it is young enough, otherwise a
  * direct read, and the shared one again if that read fails or takes too
  * long, or if a direct read under the same window did so within that window.
+ * Past the copy's greatest age: the direct read, or a 503.
  */
 async function servedOutcome(path: string, headerPairs: HeaderPairs, revalidate: number): Promise<Outcome> {
   const shared = await readerFor(revalidate)(path, headerPairs);
   const now = Date.now();
   if (withinMaxAge(shared, revalidate, now)) return shared;
   const pauseKey = JSON.stringify([path, headerPairs, revalidate]);
-  if (directReadsPaused(pauseKey, now)) return shared;
-  const fresh = await withinDeadline(() => sharedRead(path, headerPairs), FRESH_READ_TIMEOUT_MS);
+  const usable = shared.kind === "gone" || atMostThisOld(shared, maxCopyAgeSeconds(path), now);
+  if (usable) {
+    if (directReadsPaused(pauseKey, now)) return shared;
+  } else if (failedInThisVisit(path, headerPairs, pauseKey, revalidate, now)) {
+    throw unavailable();
+  }
+  const fresh = await withinDeadline(
+    () => sharedRead(path, headerPairs),
+    usable ? FRESH_READ_TIMEOUT_MS : ONLY_READ_TIMEOUT_MS,
+  );
   if (fresh !== undefined) return fresh;
-  // The API failed or did not answer in time: the last good copy, as before
-  // this limit existed. Every reader pauses its own window, once.
+  // The API failed or did not answer in time.
+  if (!usable) {
+    pauseDirectReads(pauseKey, revalidate, Date.now());
+    throw unavailable();
+  }
+  // The last good copy. Every reader pauses its own window, once.
   if (!directReadsPaused(pauseKey, Date.now())) pauseDirectReads(pauseKey, revalidate, Date.now());
   return shared;
+}
+
+/** What a page gets when nothing young enough can be served: the API's own code for "not now". */
+function unavailable(): BccApiError {
+  return new BccApiError("bcc_unavailable", "The API did not answer, and the saved copy is too old.", 503, null, null);
 }
 
 /**
