@@ -219,7 +219,7 @@ describe("the old member has written something: refused, but the page stays as i
     await stays();
   });
 
-  it.each(["bcc.blog.draft", "bcc.about.edits", "bcc.validator.description"])("a draft kept as %s", async (base) => {
+  it.each(["bcc.blog.draft", "bcc.about.edits", "bcc.validator.description", "bcc.validator.links"])("a draft kept as %s", async (base) => {
     await openPage();
     const store = base === "bcc.blog.draft" ? window.localStorage : window.sessionStorage;
     store.setItem(`${base}::1`, "kept");

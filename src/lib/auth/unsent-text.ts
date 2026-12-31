@@ -14,11 +14,16 @@
 
 import { scopedKey } from "@/lib/auth/viewer-scope";
 import { BLOG_DRAFT_KEY_BASE } from "@/lib/blog/long-form-handoff";
+import { readKeptFeedback } from "@/lib/feedback/kept-feedback";
 import { ABOUT_EDITS_KEY } from "@/lib/profile/kept-about-edits";
 import { DESCRIPTION_DRAFT_KEY } from "@/lib/validators/kept-description";
+import { LINKS_DRAFT_KEY } from "@/lib/validators/kept-links";
 
-/** Drafts that loading again for another member would clear with the rest. */
-const KEPT_DRAFTS = [BLOG_DRAFT_KEY_BASE, ABOUT_EDITS_KEY, DESCRIPTION_DRAFT_KEY];
+/**
+ * Drafts that loading again for another member would clear with the rest.
+ * Feedback is one too, but an emptied form is kept as well: see below.
+ */
+const KEPT_DRAFTS = [BLOG_DRAFT_KEY_BASE, ABOUT_EDITS_KEY, DESCRIPTION_DRAFT_KEY, LINKS_DRAFT_KEY];
 
 /** Not a search word or a password. */
 const TEXT_INPUTS = new Set(["text", "email", "url", "tel"]);
@@ -52,7 +57,11 @@ export function mayHoldUnsentText(viewerId: string): boolean {
   } catch {
     // Storage can't be read, so nothing was kept there either.
   }
-  return false;
+  const feedback = readKeptFeedback(viewerId);
+  return (
+    feedback !== null &&
+    [feedback.message, ...Object.values(feedback.followUps)].some((text) => text.trim() !== "")
+  );
 }
 
 /**

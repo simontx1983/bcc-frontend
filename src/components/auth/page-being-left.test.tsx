@@ -244,6 +244,34 @@ it("nor does one who signs out while the session is being read", async () => {
   expect(sent.filter((r) => r.includes("join"))).toEqual([]);
 });
 
+it.each([
+  ["the server makes a new sign-in", false],
+  ["a new sign-in that couldn't be saved is looked at", true],
+])("nor is it sent a second time when the page is left while %s", async (_what, unsaved) => {
+  signIn(1);
+  await openPage();
+  world.refusedTokens.add(world.cookie?.bccToken ?? "");
+  let answer: (() => void) | null = null;
+  const wait = () => new Promise<void>((done) => (answer = done));
+  if (unsaved) {
+    world.failWrites = 2;
+    const { fetch: before } = globalThis;
+    vi.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
+      if (String(input) === "/api/auth/session" && init?.method !== "POST" && world.writes === 2) await wait();
+      return before(input as string, init);
+    });
+  } else {
+    world.duringRenewal = wait;
+  }
+  const refusal = expect(bccFetchAsClient("groups/1/join", { method: "POST" })).rejects.toThrow();
+  await settle();
+  expect(answer).not.toBeNull();
+  signsOut();
+  (answer as (() => void) | null)?.();
+  await refusal;
+  expect(sent.filter((r) => r.includes("join"))).toHaveLength(1);
+});
+
 describe("a sign-out that fails", () => {
   it("leaves the page hidden, and it sends nothing; opened again, it does", async () => {
     signIn(1);

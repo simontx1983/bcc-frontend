@@ -434,6 +434,11 @@ export async function bccFetchAsClient<T>(
     if (tokenToRefresh !== null) {
       const refreshed = await renewOnce(tokenToRefresh, epochAtDispatch, false, tryRefresh);
       if (refreshed.kind === "refreshed") {
+        // The member may have left while a new token that couldn't be saved
+        // was looked at. The renewal asks at every other step itself.
+        if (isStaleEpoch(epochAtDispatch)) {
+          throw new StaleViewerError(path);
+        }
         const retried = await bccFetch<T>(path, {
           ...options,
           token: refreshed.token,
