@@ -25,6 +25,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { AnnouncementDetailView } from "@/components/announcements/AnnouncementDetailView";
+import { EDIT_PARAM } from "@/lib/announcements/edit-link";
 import { authOptions } from "@/lib/auth";
 import { tokenFromSession } from "@/lib/api/client";
 import { getAnnouncement } from "@/lib/api/announcement-endpoints";
@@ -35,6 +36,7 @@ import { metaDescription } from "@/lib/seo/meta-description";
 
 interface PageProps {
   params: Promise<{ slug: string; id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 /**
@@ -57,7 +59,7 @@ async function loadValidatorCard(slug: string): Promise<Card | null> {
 /** One read for the page and its title. Shared inside one request only. */
 const loadAnnouncement = cache(getAnnouncement);
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<PageProps, "params">): Promise<Metadata> {
   const { slug, id } = await params;
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
@@ -82,8 +84,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
-export default async function AnnouncementDetailPage({ params }: PageProps) {
+export default async function AnnouncementDetailPage({ params, searchParams }: PageProps) {
   const { slug, id } = await params;
+  const startEditing = (await searchParams)[EDIT_PARAM] === "1";
   const session = await getServerSession(authOptions);
   const token = tokenFromSession(session);
 
@@ -106,6 +109,8 @@ export default async function AnnouncementDetailPage({ params }: PageProps) {
     <div className="mx-auto mt-10 max-w-[1440px] px-4 pb-20 sm:px-7">
       <AnnouncementDetailView
         announcement={announcement}
+        pageId={card.id}
+        startEditing={startEditing}
         validatorName={card.name}
         viewerAuthed={session !== null}
       />
