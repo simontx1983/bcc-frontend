@@ -7,14 +7,14 @@
  * faked. (Which requests ask for the check: typed-text-same-member.test.ts.)
  */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import type * as KeplrModule from "@/lib/wallet/keplr";
 
-const seen = vi.hoisted(() => ({ sign: vi.fn(), wallets: [] as unknown[] }));
+const seen = vi.hoisted(() => ({ sign: vi.fn(), wallets: [] as unknown[], signedInAs: "8" }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" }, serverEnv: {} }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -25,9 +25,9 @@ vi.mock("next-auth/react", () => ({
   signOut: vi.fn(),
   useSession: () => ({ status: "authenticated", data: { user: { id: "7" } } }),
   getSession: async () => ({
-    user: { id: "8" },
+    user: { id: seen.signedInAs },
     bccSignIn: "live",
-    bccToken: "token-8",
+    bccToken: `token-${seen.signedInAs}`,
     bccTokenExpiresAt: Date.now() + 10_000_000,
   }),
 }));
@@ -45,6 +45,7 @@ import { GroupMembershipStrip } from "@/components/groups/GroupMembershipStrip";
 import { ConnectionsSection } from "@/components/settings/ConnectionsSection";
 import { SessionsRevokeSection } from "@/components/settings/SessionsRevokeSection";
 import { WalletsSection } from "@/components/settings/WalletsSection";
+import { AccountSection } from "@/components/settings/profile/AccountSection";
 import { DeleteAccountCard } from "@/components/settings/profile/DeleteAccountCard";
 import type { GroupDetailResponse } from "@/lib/api/types";
 import { __resetSessionIdentityForTests, noteEstablishedViewer } from "@/lib/auth/session-identity";
@@ -63,6 +64,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   noteEstablishedViewer("7");
+  seen.signedInAs = "8";
   seen.sign.mockReset();
   seen.wallets = [
     {
@@ -79,6 +81,13 @@ beforeEach(() => {
     const isWallets = method === "GET" && url.endsWith("/bcc/v1/wallets");
     const isStatus = method === "GET" && /\/(x|github)\/status$/.test(url);
     if (!isChains && !isWallets && !isStatus) sent.push(`${method} ${url}`);
+    if (method === "GET" && url.endsWith("/me/account/email")) {
+      const owner = new Headers(init.headers).get("authorization") === "Bearer token-7" ? "seven" : "eight";
+      return new Response(
+        JSON.stringify({ data: { email: `${owner}@example.test`, email_confirmed: true }, _meta: {} }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
     const wallets = { items: seen.wallets, recovery: { has_password: true, has_recovery_email: true } };
     return new Response(
       JSON.stringify({ success: true, data: isChains ? [] : isStatus ? { ...ACCOUNT, connected } : wallets, _meta: {} }),
@@ -105,6 +114,31 @@ async function reads(words: string) {
   expect(sent).toEqual([]);
   expect(seen.sign).not.toHaveBeenCalled();
 }
+
+it("the page of the member before never asks for the new member's email address", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    seen.signedInAs = "7";
+    show(<AccountSection />);
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: /^email$/i });
+    await waitFor(() => expect(field.value).toBe("seven@example.test"));
+    expect(sent).toHaveLength(1);
+
+    // Another tab signs in as member 8; this one is looked at again.
+    seen.signedInAs = "8";
+    await act(async () => {
+      focusManager.setFocused(false);
+      await vi.advanceTimersByTimeAsync(61_000);
+      focusManager.setFocused(true);
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(sent).toHaveLength(1);
+    expect(field.value).toBe("seven@example.test");
+  } finally {
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  }
+});
 
 it("signing out everywhere", async () => {
   show(<SessionsRevokeSection />);

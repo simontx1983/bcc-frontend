@@ -1,18 +1,21 @@
 /**
- * Settings → Account for a member with neither a password nor a verified
- * wallet: what the "Set a password" box offers is walked to its end here,
- * down to the page the button opens. Only the server's answers are made up.
+ * Settings → Account for a member without a password: what the "Set a
+ * password" box offers is walked to its end here, down to the page the button
+ * opens. Only the server's answers are made up.
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const OWN = "own@example.test";
 const server = vi.hoisted(() => ({
   email: null as string | null,
   confirmed: null as boolean | null,
   resetMailReaches: false,
+  wallet: false,
 }));
+const requestRecoveryEmail = vi.hoisted(() => vi.fn(async (_body: unknown) => ({ ok: true, email_masked: "o***@example.test" })));
 const linkWallet = vi.hoisted(() => vi.fn(async (_body: unknown) => ({ chain_slug: "ethereum", chain_name: "Ethereum" })));
 const requestPasswordReset = vi.hoisted(() => vi.fn(async (_email: string) => {}));
 const resendVerification = vi.hoisted(() => vi.fn(async (_email: string) => {}));
@@ -36,18 +39,28 @@ vi.mock("@/components/onchain/CollectionStancePanel", () => ({ CollectionStanceP
 vi.mock("@/lib/api/wallets-endpoints", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getMyWallets: async () => ({
-    items: [],
+    items: server.wallet
+      ? [{ id: 3, wallet_address: "0xabc", chain_slug: "ethereum", chain_name: "Ethereum", chain_type: "evm", wallet_type: "user", verified: true, is_primary: true, created_at: null, explorer_url: "", label: "" }]
+      : [],
     recovery: {
       has_password: false,
       has_recovery_email: server.resetMailReaches,
-      verified_wallet_count: 0,
+      verified_wallet_count: server.wallet ? 1 : 0,
       email_confirmed: server.confirmed,
+      // A wallet the member signed up with can add an email at once.
+      available_at: null,
+      available_reason: server.wallet ? "signup_wallet" : null,
     },
   }),
 }));
 vi.mock("@/lib/api/account-endpoints", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getMyAccountEmail: async () => ({ email: server.email, email_confirmed: server.confirmed }),
+  requestRecoveryEmail,
+  verifyRecoveryEmail: async () => {
+    Object.assign(server, { email: OWN, confirmed: true, resetMailReaches: true });
+    return { ok: true, email: OWN, token: "t", expires_in: 60, token_type: "Bearer" };
+  },
 }));
 vi.mock("@/lib/api/auth-endpoints", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -65,11 +78,10 @@ import ForgotPasswordPage from "@/app/(auth)/forgot-password/page";
 import { WalletsSection } from "@/components/settings/WalletsSection";
 import { AccountSection } from "@/components/settings/profile/AccountSection";
 
-const OWN = "own@example.test";
 const passwordBox = () => screen.getByRole("heading", { name: "Set a password" }).closest("section") as HTMLElement;
 
-function open(email: string | null, confirmed: boolean | null, resetMailReaches: boolean) {
-  Object.assign(server, { email, confirmed, resetMailReaches });
+function open(email: string | null, confirmed: boolean | null, resetMailReaches: boolean, wallet = false) {
+  Object.assign(server, { email, confirmed, resetMailReaches, wallet });
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AccountSection />
@@ -128,4 +140,45 @@ it("no address: the button leads to the form that links a wallet", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Link wallet" }));
   await waitFor(() => expect(linkWallet).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ wallet_address: "0xabc" })));
   expect(await screen.findByText("Linked Ethereum wallet.")).toBeInTheDocument();
+});
+
+describe("a member who signed up with a wallet", () => {
+  const passwordFields = async () => {
+    expect(await within(passwordBox()).findByLabelText("NEW PASSWORD")).toBeEnabled();
+    expect(within(passwordBox()).queryByRole("link")).toBeNull();
+  };
+
+  it("no address: the button leads to the box that adds one now, then the password can be set", async () => {
+    const { container } = open(null, null, false, true);
+    const button = await screen.findByRole("link", { name: "Add your email" });
+    expect(passwordBox()).toContainElement(button);
+    // One place to add it: the other form would refuse a new wallet.
+    expect(screen.queryByRole("heading", { name: "Change email" })).toBeNull();
+    const target = container.querySelector<HTMLElement>(button.getAttribute("href") ?? "");
+    // A link within the page moves the focus only to something focusable.
+    expect(target).toHaveAttribute("tabindex", "-1");
+
+    const box = within(target as HTMLElement);
+    fireEvent.click(box.getByRole("button", { name: "Add recovery email" }));
+    fireEvent.change(box.getByLabelText("Recovery email"), { target: { value: OWN } });
+    fireEvent.click(box.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await box.findByLabelText("Verification code"), { target: { value: "123456" } });
+    expect(requestRecoveryEmail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ email: OWN }));
+    fireEvent.click(box.getByRole("button", { name: "Confirm" }));
+
+    await passwordFields();
+    expect(screen.getByRole("textbox", { name: /^email$/i })).toHaveValue(OWN);
+    expect(container.querySelector("#recovery-email")).toBeNull();
+  });
+
+  it("an address that waits for its code: confirming it comes first, then the password can be set", async () => {
+    const { container } = open(OWN, false, false, true);
+    await screen.findByText("Your account has no password yet. Confirm your email first, then you can set one.");
+    const target = within(passwordBox()).getByRole("link", { name: "Confirm your email" }).getAttribute("href") ?? "";
+    const card = within(container.querySelector(target) as HTMLElement);
+    fireEvent.click(card.getByRole("button", { name: "Send code" }));
+    fireEvent.change(await screen.findByLabelText(/6-digit code/i), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: /^confirm/i }));
+    await passwordFields();
+  });
 });

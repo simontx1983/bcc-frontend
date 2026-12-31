@@ -32,10 +32,20 @@ import Link from "next/link";
 import { useMyWallets } from "@/hooks/useWallets";
 import { sessionSuspended } from "@/lib/auth/auth-flags";
 import { formatAbsoluteDateTime } from "@/lib/format";
-import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
+import { recoveryAvailability, type RecoveryAvailability } from "@/lib/onboarding/recovery-availability";
 
 /** Settings → Account, where the RecoveryEmailPanel form is. */
 export const RECOVERY_EMAIL_SETTINGS_HREF = "/u/me?tab=account" as Route;
+
+/** Why an email can't be added just now, or null when it can. */
+export function recoveryNotYet(availability: RecoveryAvailability): string | null {
+  if (availability.kind === "later") {
+    return `You can add a recovery email from ${formatAbsoluteDateTime(availability.at)}.`;
+  }
+  return availability.kind === "relogin"
+    ? "Adding a recovery email needs a recently signed-in wallet. Sign out and back in with your wallet to add one."
+    : null;
+}
 
 export function RecoveryEmailNudge({
   /**
@@ -56,7 +66,7 @@ export function RecoveryEmailNudge({
   if (!(recovery.verified_wallet_count > 0)) return null;
 
   // Evaluated at render with the current clock (see recovery-availability).
-  const availability = recoveryAvailability(recovery, Date.now());
+  const notYet = recoveryNotYet(recoveryAvailability(recovery, Date.now()));
 
   return (
     <aside
@@ -67,13 +77,9 @@ export function RecoveryEmailNudge({
       }
     >
       <p className="font-serif text-sm text-bcc-text">
-        {availability.kind === "later"
-          ? `You can add a recovery email from ${formatAbsoluteDateTime(availability.at)}.`
-          : availability.kind === "relogin"
-            ? "Adding a recovery email needs a recently signed-in wallet. Sign out and back in with your wallet to add one."
-            : "Add a recovery email so you can get back in if you lose access to your wallet."}
+        {notYet ?? "Add a recovery email so you can get back in if you lose access to your wallet."}
       </p>
-      {availability.kind === "open" && (
+      {notYet === null && (
         <Link
           href={href}
           className="bcc-mono inline-flex min-h-[44px] items-center text-[11px] tracking-[0.14em] text-bcc-text underline underline-offset-2"

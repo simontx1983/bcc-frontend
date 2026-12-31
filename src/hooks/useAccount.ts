@@ -19,7 +19,9 @@
  */
 
 import {
+  currentViewerEpoch,
   endSession,
+  isStaleEpoch,
   PENDING_NOTICE_TTL_MS,
   setPendingAuthNotice,
 } from "@/lib/auth/session-boundary";
@@ -154,6 +156,7 @@ export function useVerifyAccountEmailChange(
   const queryClient = useQueryClient();
   return useMutation<ChangeEmailOutcome, BccApiError | Error, string>({
     mutationFn: async (code) => {
+      const epoch = currentViewerEpoch();
       const res: VerifyAccountEmailChangeResponse = await verifyAccountEmailChange({ code });
 
       // Past this line the email HAS changed and the held bearer is dead.
@@ -167,10 +170,13 @@ export function useVerifyAccountEmailChange(
       // AFTER the session write, so the refetches these trigger carry the
       // replacement bearer rather than the revoked one. Not awaited: a
       // slow refetch must not hold the confirmation open.
-      queryClient.setQueryData<MyAccountEmail>(ACCOUNT_EMAIL_QUERY_KEY, {
-        email: res.email,
-        email_confirmed: true,
-      });
+      // The address is kept only while the page still belongs to its member.
+      if (!isStaleEpoch(epoch)) {
+        queryClient.setQueryData<MyAccountEmail>(ACCOUNT_EMAIL_QUERY_KEY, {
+          email: res.email,
+          email_confirmed: true,
+        });
+      }
       for (const queryKey of EMAIL_CHANGE_INVALIDATES) {
         void queryClient.invalidateQueries({ queryKey });
       }

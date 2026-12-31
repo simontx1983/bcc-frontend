@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Text a member typed, and anything done to the account itself, is sent only
- * as that member. The browser can be signed in as somebody else before this
+ * Text a member typed, anything done to the account itself, and the question
+ * for its email address are sent only as that member. The browser can be signed in as somebody else before this
  * tab is told; then nothing goes out. The functions are in the table. The real
  * API clients; only `fetch` and the session are stand-ins.
  */
@@ -34,6 +34,7 @@ vi.mock("next-auth/react", () => ({
 
 import {
   deleteAccount,
+  getMyAccountEmail,
   logoutEverywhere,
   patchAccountEmail,
   patchAccountPassword,
@@ -154,6 +155,7 @@ describe.each<[string, () => Promise<unknown>]>([
   ["a message to the team", () => sendFeedback(FEEDBACK)],
   ["an announcement", () => createAnnouncement(3, ANNOUNCEMENT)],
   ["a changed announcement", () => updateAnnouncement(3, "4", { body: "Hello" })],
+  ["the question for the member's own email address", () => getMyAccountEmail()],
   ["a new email address", () => patchAccountEmail({ ...PASSWORD, email: "new@example.com" })],
   ["the code for a new email address", () => verifyAccountEmailChange({ code: "123456" })],
   ["a new password", () => patchAccountPassword({ ...PASSWORD, password: "new password" })],

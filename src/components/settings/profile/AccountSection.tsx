@@ -30,6 +30,7 @@ import {
   type AccountConfirm,
   type ConfirmMode,
 } from "@/components/settings/profile/AccountConfirm";
+import { recoveryNotYet } from "@/components/settings/RecoveryEmailNudge";
 import { SettingsSaveStatus } from "@/components/settings/SettingsSaveStatus";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
 
@@ -50,6 +51,7 @@ import {
   PASSWORD_TOO_SHORT_COPY,
 } from "@/lib/auth/password-policy";
 import { sessionSuspended } from "@/lib/auth/auth-flags";
+import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { endSession } from "@/lib/auth/session-boundary";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ConfirmEmailCard } from "@/components/settings/profile/ConfirmEmailCard";
@@ -59,6 +61,7 @@ import {
   Field,
   fieldClass,
   LINK_WALLET_ID,
+  RECOVERY_EMAIL_ID,
   textButtonClass,
 } from "@/components/settings/profile/account-card-parts";
 
@@ -143,9 +146,6 @@ function humanizePasswordError(err: BccApiError | Error, mode: ConfirmMode): str
   return humanizeError(err);
 }
 
-/** Whatever the email card asks for now: "Set a password" sends a member without an email there. */
-const EMAIL_CARD_INPUT_ID = "account-email-input";
-
 export function AccountSection() {
   // "" while it loads, when the read fails, and for an account without one.
   const { data } = useMyAccountEmail();
@@ -178,7 +178,6 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
   // can repeat the PATCH, which re-verifies it; in wallet mode a resend
   // signs a fresh challenge. Cleared on a confirmed change and on Cancel.
   const confirm = useAccountConfirm("confirm_email_change");
-  const title = noEmail && confirm.mode === "wallet" ? "Add your email" : "Change email";
   // Without anything that can confirm, now or after a first password, no code
   // can be sent: the line that announces one stays away.
   const helpId =
@@ -287,6 +286,10 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
     },
   });
 
+  // A first email goes through the box under "Linked wallets", which takes the
+  // wallet the member signed up with at once; this form would refuse it for two
+  // days. What somebody typed before the answer came stays.
+  const hidden = noEmail && confirm.mode === "wallet" && step.kind === "form" && typed === null;
   const busy = request.isPending || verify.isPending || confirm.signing;
   const dirty = email.trim() !== currentEmail.trim();
   const canSubmit = dirty && email.trim() !== "" && confirm.ready && !busy;
@@ -298,7 +301,7 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
   useDirtyRegistration({
     id: "account.email",
     label: "your email address",
-    isDirty: dirty || confirm.password !== "" || step.kind === "code",
+    isDirty: !hidden && (dirty || confirm.password !== "" || step.kind === "code"),
     isSaving: busy,
   });
 
@@ -366,7 +369,7 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
     const minutes = Math.max(1, Math.round(step.expiresIn / 60));
     return (
       <section className="bcc-panel p-5">
-        <h3 className="bcc-stencil text-lg text-bcc-text">{title}</h3>
+        <h3 className="bcc-stencil text-lg text-bcc-text">Change email</h3>
         <p id={codeHelpId} className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
           We sent a code to {step.emailMasked}. Enter it to confirm the change.
           The code is valid for {minutes} minutes, and your email stays the same
@@ -386,7 +389,6 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
         >
           <Field label="Verification code">
             <input
-              id={EMAIL_CARD_INPUT_ID}
               value={code}
               onChange={(e) =>
                 setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, CODE_LENGTH))
@@ -444,9 +446,11 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
     );
   }
 
+  if (hidden) return null;
+
   return (
     <section className="bcc-panel p-5">
-      <h3 className="bcc-stencil text-lg text-bcc-text">{title}</h3>
+      <h3 className="bcc-stencil text-lg text-bcc-text">Change email</h3>
       {helpId !== undefined && (
         <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
           {confirm.mode === "wallet"
@@ -467,7 +471,6 @@ function ChangeEmailCard({ currentEmail, noEmail }: { currentEmail: string; noEm
       >
         <Field label="Email">
           <input
-            id={EMAIL_CARD_INPUT_ID}
             type="email"
             value={email}
             onChange={(e) => setTyped(e.target.value)}
@@ -591,9 +594,14 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
   // Every password sign-in sends a code by email, so a first password would
   // be of no use to a member who signs in by wallet and has no email yet.
   const needsEmail = noEmail && confirm.mode === "wallet";
-  // Nothing can confirm a password typed here, so no fields that could never
-  // be saved: the link from "forgot password" sets it.
-  const notHere = confirm.mode === "no-wallet";
+  // When the box that adds the email can't be used yet, its reason.
+  const notYet = needsEmail ? recoveryNotYet(recoveryAvailability(confirm.recovery, Date.now())) : null;
+  // No fields for a password that could never be saved (nothing can confirm
+  // it; the link from "forgot password" sets it), or that wouldn't sign the
+  // member in because the address isn't confirmed.
+  const notHere =
+    confirm.mode === "no-wallet" ||
+    (confirm.mode === "wallet" && confirm.firstPassword === "confirm-email");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -717,19 +725,19 @@ function ChangePasswordCard({ noEmail }: { noEmail: boolean }) {
 
   if (needsEmail) {
     return (
-      <section className="bcc-panel p-5">
+      <section className="bcc-panel flex flex-col items-start gap-1 p-5">
         <h3 className="bcc-stencil text-lg text-bcc-text">Set a password</h3>
-        <p className="font-serif mt-1 text-[13px] text-bcc-text-secondary">
+        <p className="font-serif text-[13px] text-bcc-text-secondary">
           You sign in with your wallet. To use a password too, first add your
           email and confirm it: every password sign-in sends a code there.
         </p>
-        <button
-          type="button"
-          onClick={() => document.getElementById(EMAIL_CARD_INPUT_ID)?.focus()}
-          className={`${BUTTON_ROLE.secondary} mt-4`}
-        >
-          Add your email
-        </button>
+        {notYet !== null ? (
+          <p className="font-serif text-[13px] text-bcc-text">{notYet}</p>
+        ) : (
+          <a href={`#${RECOVERY_EMAIL_ID}`} className={`${BUTTON_ROLE.secondary} mt-3`}>
+            Add your email
+          </a>
+        )}
       </section>
     );
   }

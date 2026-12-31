@@ -58,6 +58,7 @@ import { AccountSection } from "@/components/settings/profile/AccountSection";
 import { ACCOUNT_EMAIL_QUERY_KEY } from "@/hooks/useAccount";
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 import { BccApiError } from "@/lib/api/types";
+import { __resetSessionBoundaryForTests, purgeViewerState } from "@/lib/auth/session-boundary";
 
 const OLD = "old@example.test";
 const NEW = "new@example.test";
@@ -226,6 +227,22 @@ describe("step 2 — verify", () => {
     const card = emailCard();
     expect((card.querySelector('input[type="email"]') as HTMLInputElement).value).toBe(NEW);
     expect((card.querySelector('input[type="password"]') as HTMLInputElement).value).toBe("");
+  });
+
+  it("the member of the page changed meanwhile: the address isn't kept", async () => {
+    updateSessionBearer.mockImplementation(async () => {
+      purgeViewerState();
+      return true;
+    });
+    verifyAccountEmailChange.mockResolvedValueOnce(VERIFIED);
+    const { qc } = mount();
+    const keep = vi.spyOn(qc, "setQueryData");
+    await reachCodeStep();
+    enterCode("123456");
+    await waitFor(() => expect(updateSessionBearer).toHaveBeenCalled());
+    await screen.findByText(/Email changed to/);
+    expect(keep).not.toHaveBeenCalled();
+    __resetSessionBoundaryForTests();
   });
 
   it("afterwards the field shows the address as the server saved it, not as it was typed", async () => {

@@ -39,9 +39,10 @@ import { humanizeWalletProviderError } from "@/lib/wallet/dispatch";
 export type ConfirmMode = "password" | "wallet" | "no-wallet";
 
 /**
- * How a member with neither a password nor a verified wallet gets a first
- * password: by an emailed link, or by confirming the address first (its card
- * is on the page then). Null when neither would work, or it isn't known.
+ * How a member without a password gets to a first one: by an emailed link, or
+ * by confirming the address first (its card is on the page then). Null when
+ * neither would work, or it isn't known. With a verified wallet only
+ * "confirm-email" matters: signing in by email works after that.
  */
 export type FirstPassword = "email-link" | "confirm-email" | null;
 
@@ -89,6 +90,7 @@ export function useAccountConfirm(purpose: ConfirmPurpose) {
   return {
     mode,
     firstPassword,
+    recovery,
     password,
     setPassword,
     wallets: verified,

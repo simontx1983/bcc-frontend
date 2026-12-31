@@ -9,6 +9,9 @@ export const CODE_LENGTH = 6;
 /** The chain field of the "Link wallet" form, for links to it on the same page. */
 export const LINK_WALLET_ID = "link-wallet";
 
+/** The box under "Linked wallets" that adds a first email, for links to it on the same page. */
+export const RECOVERY_EMAIL_ID = "recovery-email";
+
 /** The "Confirm your email" card, for links to it on the same page. */
 export const CONFIRM_EMAIL_ID = "confirm-email";
 

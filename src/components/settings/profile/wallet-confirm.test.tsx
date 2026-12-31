@@ -483,32 +483,83 @@ describe("a first password needs an email first", () => {
   const NONE = { email: null, email_confirmed: null };
   const SENTENCE =
     "You sign in with your wallet. To use a password too, first add your email and confirm it: every password sign-in sends a code there.";
-  const addYourEmail = () => screen.getByRole("button", { name: "Add your email" });
+  const lastDirty = (id: string) =>
+    dirty.mock.calls.map(([r]) => r as { id: string; isDirty: boolean }).filter((r) => r.id === id).at(-1)?.isDirty;
 
-  it("a wallet member without an email is asked for it, and gets no password fields", () => {
+  it("a wallet member without an email is asked for it, and gets no form that would refuse a new wallet", () => {
     walletsWith(false);
     own.data = NONE;
-    render(<AccountSection />);
+    const { container } = render(<AccountSection />);
     expect(screen.getByText(SENTENCE)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Set a password" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Add your email" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Change email" })).toBeNull();
-    expect(screen.queryByLabelText(/new password/i)).toBeNull();
-
-    fireEvent.click(addYourEmail());
-    expect(document.activeElement).toBe(emailField());
+    expect(container.querySelector("input, button")).toBeNull();
+    expect(screen.getByRole("link", { name: "Add your email" })).toHaveAttribute("href", "#recovery-email");
   });
 
-  it("while a code is on its way, the button leads to the code", () => {
+  it.each([
+    ["the wallet is too new", { available_at: "2099-01-02T12:00:00Z", available_reason: "wallet_age" }, /^You can add a recovery email from .*2099/],
+    ["the wallet was linked after this sign-in", { available_at: null, available_reason: null }, /^Adding a recovery email needs a recently signed-in wallet\. Sign out and back in/],
+  ])("%s: the box says so and has no button", (_why, availability, sentence) => {
     walletsWith(false);
+    Object.assign((wallets.data as { recovery: object }).recovery, availability);
     own.data = NONE;
-    render(<AccountSection />);
+    const { container } = render(<AccountSection />);
+    expect(screen.getByText(SENTENCE)).toBeInTheDocument();
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(container.querySelector("a, button")).toBeNull();
+  });
+
+  it("an address typed before the answer came stays, with its form", () => {
+    walletsWith(false);
+    own.data = undefined;
+    const view = render(<AccountSection />);
+    fireEvent.change(emailField(), { target: { value: "b@x.io" } });
+    own.data = NONE;
+    const again = () => view.rerender(<QueryClientProvider client={qc}><AccountSection /></QueryClientProvider>);
+    again();
+    expect(emailField()).toHaveValue("b@x.io");
+    expect(lastDirty("account.email")).toBe(true);
+    // And the step after it, where the code goes in.
     act(() =>
       handlers.email.onSuccess?.({ pending: true, email_masked: "b***@x.io", expires_in: 600 }, { email: "b@x.io" }),
     );
-    expect(screen.getByRole("heading", { name: "Add your email" })).toBeInTheDocument();
-    fireEvent.click(addYourEmail());
-    expect(document.activeElement).toBe(screen.getByLabelText(/verification code/i));
+    again();
+    expect(screen.getByLabelText(/verification code/i)).toBeInTheDocument();
+  });
+
+  it("a password typed in the email form before the answer came doesn't hold the member on the page", () => {
+    walletsWith(null);
+    own.data = undefined;
+    const view = render(<AccountSection />);
+    fireEvent.change(screen.getAllByLabelText(/current password/i)[0] as HTMLElement, { target: { value: "early" } });
+    expect(lastDirty("account.email")).toBe(true);
+    walletsWith(false);
+    own.data = NONE;
+    view.rerender(<QueryClientProvider client={qc}><AccountSection /></QueryClientProvider>);
+    expect(lastDirty("account.email")).toBe(false);
+  });
+
+  it("an address that waits for its code: confirming it comes first, no password fields", () => {
+    walletsWith(false);
+    own.data = { email: "a@x.io", email_confirmed: false };
+    const { container } = render(<AccountSection />);
+    const box = screen.getByRole("heading", { name: "Set a password" }).closest("section") as HTMLElement;
+    expect(box).toHaveTextContent(
+      /^Set a passwordYour account has no password yet\. Confirm your email first, then you can set one\.Confirm your email$/,
+    );
+    const target = within(box).getByRole("link").getAttribute("href") ?? "";
+    expect(container.querySelector(target)).toHaveTextContent(/^Confirm your email/);
+    expect(box.querySelector("input")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Change email" })).toBeInTheDocument();
+  });
+
+  it("an address from before confirming existed signs in already, so the password can be set", () => {
+    walletsWith(false);
+    resetMailReaches();
+    own.data = { email: "a@x.io", email_confirmed: false };
+    render(<AccountSection />);
+    expect(screen.getByLabelText(/^new password$/i)).toBeInTheDocument();
   });
 
   it("the password fields come as soon as the address is there", () => {
@@ -524,7 +575,7 @@ describe("a first password needs an email first", () => {
 
   it.each([
     ["has an address", false, [KEPLR], { email: "a@x.io", email_confirmed: true }],
-    ["has an address that waits for its code", false, [KEPLR], { email: "a@x.io", email_confirmed: false }],
+    ["has a password and an address that waits for its code", true, [KEPLR], { email: "a@x.io", email_confirmed: false }],
     ["has a password already", true, [KEPLR], NONE],
     ["may have a password (not known)", null, [KEPLR], NONE],
     ["gets no answer about the address", false, [KEPLR], undefined],
@@ -542,10 +593,9 @@ describe("a first password needs an email first", () => {
     own.data = undefined;
     const view = render(<AccountSection />);
     fireEvent.change(screen.getByLabelText(/^new password$/i), { target: { value: "typed-early" } });
-    const last = () => dirty.mock.calls.map(([r]) => r as { id: string; isDirty: boolean }).filter((r) => r.id === "account.password").at(-1);
-    expect(last()?.isDirty).toBe(true);
+    expect(lastDirty("account.password")).toBe(true);
     own.data = NONE;
     view.rerender(<QueryClientProvider client={qc}><AccountSection /></QueryClientProvider>);
-    expect(last()?.isDirty).toBe(false);
+    expect(lastDirty("account.password")).toBe(false);
   });
 });

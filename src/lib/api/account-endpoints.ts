@@ -108,10 +108,15 @@ export interface DeleteAccountResponse {
   logout_url: string;
 }
 
-/** GET /me/account/email — the signed-in member's own address (never cached). */
+/**
+ * GET /me/account/email — the signed-in member's own address (never cached).
+ * Asked only as the member this tab shows, so a page that is about to be
+ * replaced never gets the next member's address.
+ */
 export function getMyAccountEmail(signal?: AbortSignal): Promise<MyAccountEmail> {
   return bccFetchAsClient<MyAccountEmail>("me/account/email", {
     method: "GET",
+    onlyAsShownMember: true,
     ...(signal !== undefined ? { signal } : {}),
   });
 }

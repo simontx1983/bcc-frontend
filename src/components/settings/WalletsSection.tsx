@@ -24,7 +24,7 @@ import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
-import { LINK_WALLET_ID } from "@/components/settings/profile/account-card-parts";
+import { LINK_WALLET_ID, RECOVERY_EMAIL_ID } from "@/components/settings/profile/account-card-parts";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
@@ -163,13 +163,15 @@ export function WalletsSection() {
     <div className="bcc-panel flex flex-col gap-4 p-6">
       {unlinkSessionDoubt && <SessionWriteFailedNotice message={UNLINK_SESSION_UNCERTAIN} />}
       {showRecoveryBanner && (
-        <RecoveryEmailPanel
-          verifiedWalletCount={verifiedWalletCount}
-          verifiedWallets={verifiedWallets}
-          onLinkAnotherWallet={focusLinkForm}
-          // Render-time clock, never one captured at mount (#288 H2).
-          availability={recoveryAvailability(wallets.data?.recovery, Date.now())}
-        />
+        <div id={RECOVERY_EMAIL_ID} tabIndex={-1} className="scroll-mt-32">
+          <RecoveryEmailPanel
+            verifiedWalletCount={verifiedWalletCount}
+            verifiedWallets={verifiedWallets}
+            onLinkAnotherWallet={focusLinkForm}
+            // Render-time clock, never one captured at mount (#288 H2).
+            availability={recoveryAvailability(wallets.data?.recovery, Date.now())}
+          />
+        </div>
       )}
 
       <LinkWalletForm chainSelectRef={linkChainSelectRef} />
