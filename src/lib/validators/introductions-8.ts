@@ -349,12 +349,12 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "HashKey Cloud",
     shortName: "HashKey Cloud",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2026-12-31",
     title: "HashKey Cloud: Cosmos Hub validator commission and rank",
-    description: "HashKey Cloud says it only serves institutions and professional investors. See what that means if you stake from your own wallet, and who owns it.",
+    description: "HashKey Cloud belongs to a company listed in Hong Kong. See who it says its services are for, and what that means if you stake from your own wallet.",
     paragraphs: [
-      { text: "HashKey Cloud isn't really talking to ordinary stakers. Its page for Cosmos Hub says its services are only for institutions and professional investors. The network doesn't check that, so anyone can still stake here." },
-      { text: "It belongs to HashKey Group, a company listed on the Hong Kong stock exchange. Until 2023 it was called HashQuark. Its commission can go up to 20%, with one point as the most it can add in a day. The same page gives the address, ending in zp06e6." },
+      { text: "HashKey Cloud belongs to HashKey Group, a company listed on the Hong Kong stock exchange. Until 2023 it was called HashQuark. Its commission can go up to 20%, with one point as the most it can add in a day." },
+      { text: "It isn't really talking to ordinary stakers. Its page for Cosmos Hub, which also gives this validator's address, ending in zp06e6, says its services are only for institutions and professional investors. The network doesn't check that, so anyone can still stake here." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 28 June 2025.",
     questions: [
@@ -779,12 +779,13 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "NO! Fee to 2025 💸 | melea.xyz",
     shortName: "melea.xyz",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2026-12-31",
     title: "melea.xyz: Cosmos Hub validator commission and rank",
-    description: "The name of this validator still promises no fee, but Cosmos Hub no longer allows that. See since when, and how far its commission can go now.",
+    description: "melea says it has run validators since 2017. See why it charges a commission on Cosmos Hub although its name promises no fee, and how far it can go.",
     paragraphs: [
-      { text: "Don't go by the name of this validator. It says \"NO! Fee to 2025\", but on 28 December 2026 it took 5% of your rewards. That isn't a trick: Cosmos Hub itself set a minimum of 5% in March 2024, so no validator here can work for free anymore." },
-      { text: "melea says it has been running validators since 2017. The website in its name, melea.xyz, gives the address, ending in 6la9wc. The validator's record on the chain still names an older one, meleatrust.com. That web address was registered again in August 2026, and we can't tell who has it now. The commission can go up to 50%, by one point a day at most." },
+      { text: "melea says it has been running validators since 2017. The website in its name, melea.xyz, gives the address, ending in 6la9wc. The commission can go up to 50%, by one point a day at most." },
+      { text: "The name says \"NO! Fee to 2025\", but on 28 December 2026 it took 5% of your rewards. That isn't a trick: Cosmos Hub itself set a minimum of 5% in March 2024, so no validator here can work for free anymore." },
+      { text: "The validator's record on the chain still names an older website, meleatrust.com. That web address was registered again in August 2026, and we can't tell who has it now. So don't use it." },
     ],
     questions: [
       {

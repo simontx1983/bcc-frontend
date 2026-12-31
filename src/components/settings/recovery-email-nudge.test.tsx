@@ -43,6 +43,12 @@ describe("RecoveryEmailNudge", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("no verified wallet: nothing, because there is none to sign with", () => {
+    state.wallets = wallets({ has_recovery_email: false, verified_wallet_count: 0 });
+    const { container } = render(<RecoveryEmailNudge />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it.each([
     ["loading", { isPending: true, isError: false, data: undefined }],
     ["a failed read", { isPending: false, isError: true, data: undefined }],

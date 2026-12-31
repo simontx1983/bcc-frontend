@@ -70,6 +70,9 @@ import {
 const A_PROFILE = ["user", "viewer-a"] as const;
 const A_FEED = ["feed", "for_you"] as const;
 const A_NOTIFS = ["me", "notifications"] as const;
+/** What the account menu keeps for five minutes. */
+const A_PAGES = ["me", "validator-pages", "claims"] as const;
+const A_INVITES = ["me", "team-invites"] as const;
 
 function seedViewerACache(qc: QueryClient) {
   qc.setQueryData(A_PROFILE, {
@@ -81,6 +84,8 @@ function seedViewerACache(qc: QueryClient) {
   });
   qc.setQueryData(A_FEED, { pages: [{ items: [{ id: 1 }] }] });
   qc.setQueryData(A_NOTIFS, { pages: [{ items: [{ id: 9 }] }] });
+  qc.setQueryData(A_PAGES, { items: [{ page_id: 40 }], total: 1 });
+  qc.setQueryData(A_INVITES, { pages: [{ items: [{ membership_id: 301 }] }] });
 }
 
 /** Reads the cache the way production surfaces do: a subscribed observer. */
@@ -228,8 +233,11 @@ describe("a viewer change arriving from another tab", () => {
     await waitFor(() => {
       expect(qc.getQueryData(A_PROFILE)).toBeUndefined();
     });
-    // Home keeps its lists for ten minutes; a switch ends that at once.
+    // Home keeps its lists for ten minutes, the account menu its answers for
+    // five; a switch ends both at once.
     expect(qc.getQueryData(A_FEED)).toBeUndefined();
+    expect(qc.getQueryData(A_PAGES)).toBeUndefined();
+    expect(qc.getQueryData(A_INVITES)).toBeUndefined();
     expect(signOut).not.toHaveBeenCalled();
   });
 

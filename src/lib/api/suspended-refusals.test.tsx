@@ -201,7 +201,7 @@ describe("on the screen", () => {
     }
   });
 
-  it("the picture of a page: the sentence, not only REMOVE FAILED", async () => {
+  it("the picture of a page: the sentence, not only that it failed", async () => {
     request.mockRejectedValue(suspended());
     show(
       <Crest
@@ -213,10 +213,10 @@ describe("on the screen", () => {
     press("Remove page image");
     press("Confirm: remove page image");
     expect(await screen.findByRole("alert")).toHaveTextContent(SENTENCE);
-    expect(screen.queryByText("REMOVE FAILED")).toBeNull();
+    expect(screen.queryByText(/Couldn't remove/)).toBeNull();
   });
 
-  it("the picture of a page: any other failure stays short", async () => {
+  it("the picture of a page: any other failure says it wasn't removed", async () => {
     request.mockRejectedValue(new BccApiError("bcc_unavailable", "x", 503, null));
     show(
       <Crest
@@ -227,7 +227,7 @@ describe("on the screen", () => {
     );
     press("Remove page image");
     press("Confirm: remove page image");
-    expect(await screen.findByRole("alert")).toHaveTextContent("REMOVE FAILED");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't remove the picture. Try again.");
   });
 
   it("handing over a community", async () => {
@@ -320,9 +320,9 @@ const WITHOUT_THE_HELPER: Readonly<Record<string, string>> = {
   "src/components/groups/useGatedJoin.ts": SHARED,
   "src/components/groups/useNftListJoin.ts": SHARED,
   "src/components/layout/RightSidebar.tsx": SHARED,
+  "src/components/operator/OperatorFormParts.tsx": SHARED,
   "src/components/validator-team/MyTeamInvites.tsx": SHARED,
   "src/components/validator-team/TeamSelfSection.tsx": SHARED,
-  "src/components/cards/Crest.tsx": "asks isAccountSuspended, tested above",
   "src/components/oauth/ConnectReturn.tsx": "asks isAccountSuspended, tested in connect-return.test.tsx",
 };
 

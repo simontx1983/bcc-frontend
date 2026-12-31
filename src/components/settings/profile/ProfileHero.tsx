@@ -74,40 +74,18 @@ import {
   useUploadAvatar,
   useUploadCover,
 } from "@/hooks/useUpdateProfile";
-import { humanizeCode } from "@/lib/api/errors";
+import { isCode } from "@/lib/api/errors";
 import type { BccApiError, MemberProfile } from "@/lib/api/types";
 import { publicDisplayNameOrEmpty } from "@/lib/format";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { imageAccept, UnusableImageError } from "@/lib/images/prepare-image";
+import { unusableImageCopy, uploadErrorCopy } from "@/lib/images/upload-error-copy";
 
 const DISPLAY_NAME_MAX = 60;
 
-const ERROR_COPY: Record<string, string> = {
-  bcc_invalid_request:    "We couldn't accept that. Check the file and try again.",
-  bcc_unauthorized:       "Sign in first.",
-  bcc_upload_failed:      "Upload failed. Try again or pick a different file.",
-  bcc_peepso_unavailable: "Image storage isn't available right now. Try again later.",
-  bcc_internal_error:     "Server error. Try again.",
-};
-
-function humanizeError(err: BccApiError | Error): string {
-  // §γ — keyed on err.code; unmapped codes fall back to generic copy,
-  // never the server's raw err.message.
-  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
-}
-
 /** A photo this browser couldn't get ready; anything else went to the server. */
 function humanizeUpload(err: BccApiError | Error, label: "Profile photo" | "Cover photo"): string {
-  if (!(err instanceof UnusableImageError)) return humanizeError(err);
-  return err.reason === "unreadable"
-    ? `${label} must be JPEG, PNG, or WebP.`
-    : `${label} must be ${err.maxBytes / (1024 * 1024)} MB or smaller (yours is ${humanFileSize(err.fileBytes)}).`;
-}
-
-function humanFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return err instanceof UnusableImageError ? unusableImageCopy(err, label) : uploadErrorCopy(err);
 }
 
 /** The fields this component confirms locally. */
@@ -258,7 +236,11 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
       refreshPage();
     },
     onError: (err: BccApiError | Error) => {
-      setNameError(humanizeError(err));
+      setNameError(
+        isCode(err, "bcc_display_name_reserved")
+          ? 'Display names can\'t use the words "admin" or "support".'
+          : uploadErrorCopy(err),
+      );
     },
   });
 
@@ -269,7 +251,7 @@ export function ProfileHero({ profile, nav }: ProfileHeroProps) {
   const failedMedia = (
     subject: MediaStatus["subject"],
     err: BccApiError | Error,
-    detail: string = humanizeError(err),
+    detail: string = uploadErrorCopy(err),
   ) => setMedia({ phase: "error", subject, detail });
 
   const uploadAvatar = useUploadAvatar({

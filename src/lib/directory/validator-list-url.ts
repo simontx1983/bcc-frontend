@@ -10,6 +10,7 @@ import type { Route } from "next";
 
 import type { DirectoryFilters } from "@/hooks/useDirectory";
 import type { DirectorySort, DirectoryTier, ValidatorStatusFilter } from "@/lib/api/types";
+import { holdsWholeAddress } from "@/lib/directory/whole-address";
 import { VALIDATOR_CHAIN_CATALOG, validatorChainLabel } from "@/lib/validators/chain-catalog";
 
 // `self_stake` IS offered here (unlike the shared directory): every row is
@@ -84,11 +85,15 @@ export function parseValidatorFilters(searchParams: Pick<URLSearchParams, "get">
   };
 }
 
-/** The URL of a filter set. `page` is left out for the first page, so each list has one address. */
+/**
+ * The URL of a filter set. `page` is left out for the first page, so each list
+ * has one address. A searched text that holds a whole address is left out
+ * too; the page keeps it in its box.
+ */
 export function validatorListHref(filters: DirectoryFilters, page = 1): Route {
   const params = new URLSearchParams();
   if (filters.sort !== "trust") params.set("sort", filters.sort);
-  if (filters.q !== "") params.set("q", filters.q);
+  if (filters.q !== "" && !holdsWholeAddress(filters.q)) params.set("q", filters.q);
   if (filters.chain !== null) params.set("chain", filters.chain);
   if (filters.tier !== null) params.set("tier", filters.tier);
   if ((filters.status ?? null) !== null) params.set("status", filters.status as string);
