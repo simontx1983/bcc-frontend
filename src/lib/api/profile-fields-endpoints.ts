@@ -78,7 +78,6 @@ export function patchProfileFieldValue(
     {
       method: "PATCH",
       body: { value },
-      onlyAsShownMember: true,
     },
   );
 }

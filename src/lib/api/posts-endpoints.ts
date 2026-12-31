@@ -92,7 +92,6 @@ export function createReviewReply(
   return bccFetchAsClient<ReviewReplyResponse>(`reviews/${reviewId}/reply`, {
     method: "POST",
     body: request,
-    onlyAsShownMember: true,
   });
 }
 
@@ -104,7 +103,6 @@ export function updateReviewReply(
   return bccFetchAsClient<ReviewReplyResponse>(`reviews/${reviewId}/reply`, {
     method: "PATCH",
     body: request,
-    onlyAsShownMember: true,
   });
 }
 
@@ -165,7 +163,6 @@ export function updateBlog(
   return bccFetchAsClient<CreatePostResponse>(`posts/${id}`, {
     method: "PATCH",
     body: changes,
-    onlyAsShownMember: true,
   });
 }
 
@@ -306,7 +303,6 @@ export function setPhotoAlt(
     {
       method: "PATCH",
       body: { alt },
-      onlyAsShownMember: true,
     }
   );
 }

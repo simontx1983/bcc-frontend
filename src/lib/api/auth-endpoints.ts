@@ -324,7 +324,6 @@ export function linkWallet(
   return bccFetchAsClient<LinkWalletResponse>("auth/wallet-link", {
     method: "POST",
     body: request,
-    onlyAsShownMember: true,
   });
 }
 
