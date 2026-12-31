@@ -474,6 +474,14 @@ describe("set a password and delete, wallet path", () => {
     await waitFor(() => expect(deleteMutate).toHaveBeenCalledWith({ ...SIGNED, confirm: "DELETE" }));
     expect(sign).toHaveBeenCalledWith("confirm_account_delete", expect.anything());
   });
+
+  it("a refused deletion with a wallet says nothing about a password", async () => {
+    walletsWith(false);
+    render(<DeleteAccountCard />);
+    fireEvent.click(screen.getByRole("button", { name: /delete my account/i }));
+    act(() => handlers.del.onError?.(new BccApiError("bcc_invalid_request", DECOY, 422, null)));
+    expect(screen.getByRole("alert")).toHaveTextContent("Check the values and try again.");
+  });
 });
 
 describe("a first password needs an email first", () => {
