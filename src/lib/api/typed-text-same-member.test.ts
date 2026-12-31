@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Text a member typed, anything done to the account itself, and the question
- * for its email address are sent only as that member. The browser can be signed in as somebody else before this
- * tab is told; then nothing goes out. The functions are in the table. The real
- * API clients; only `fetch` and the session are stand-ins.
+ * Whatever a member changes is sent only as that member. The browser can be
+ * signed in as somebody else before this tab is told; then nothing goes out.
+ * The clients see to it themselves: every method is checked at the end. The
+ * table has what matters most, and the reads that ask for it by name. The
+ * real API clients; only `fetch` and the session are stand-ins.
+ *
+ * That no change goes around the clients: changes-use-the-clients.test.ts.
  */
 
 const browser = vi.hoisted(() => ({
@@ -48,8 +51,9 @@ import {
   updateAnnouncement,
 } from "@/lib/api/announcement-endpoints";
 import { getWalletNonce, linkWallet } from "@/lib/api/auth-endpoints";
-import { StaleViewerError } from "@/lib/api/client";
-import { createComment, setCommentStoke } from "@/lib/api/comment-endpoints";
+import { bccTrustFetch } from "@/lib/api/bcc-trust-client";
+import { bccFetchAsClient, StaleViewerError } from "@/lib/api/client";
+import { createComment } from "@/lib/api/comment-endpoints";
 import { sendFeedback } from "@/lib/api/feedback-endpoints";
 import { updateMeOperatorBioAsClient, updateMeOperatorLinksAsClient } from "@/lib/api/me-operator-profile-endpoints";
 import { replyInConversation, startConversation } from "@/lib/api/messages-endpoints";
@@ -59,7 +63,6 @@ import {
   disconnectX,
   getGitHubAuthUrl,
   getXAuthUrl,
-  verifyXShare,
 } from "@/lib/api/oauth-endpoints";
 import { updateHandle } from "@/lib/api/onboarding-endpoints";
 import {
@@ -73,12 +76,15 @@ import {
   updateBlog,
   updateReviewReply,
 } from "@/lib/api/posts-endpoints";
-import { patchProfile } from "@/lib/api/profile-endpoints";
+import { claimPage } from "@/lib/api/pages-endpoints";
+import { updateMyPrivacy } from "@/lib/api/privacy-endpoints";
+import { patchProfile, uploadAvatar } from "@/lib/api/profile-endpoints";
 import { patchProfileFieldValue } from "@/lib/api/profile-fields-endpoints";
 import { reportUser } from "@/lib/api/report-user-endpoints";
 import { createContentReport } from "@/lib/api/reports-endpoints";
+import { leaveValidatorTeam } from "@/lib/api/validator-team-endpoints";
 import { unlinkWallet } from "@/lib/api/wallets-endpoints";
-import { __resetSessionIdentityForTests, noteEstablishedViewer } from "@/lib/auth/session-identity";
+import { __resetSessionIdentityForTests, noteEstablishedViewer, onOtherMember } from "@/lib/auth/session-identity";
 
 const sent: (string | null)[] = [];
 let status: number;
@@ -156,6 +162,10 @@ describe.each<[string, () => Promise<unknown>]>([
   ["a message to the team", () => sendFeedback(FEEDBACK)],
   ["an announcement", () => createAnnouncement(3, ANNOUNCEMENT)],
   ["a changed announcement", () => updateAnnouncement(3, "4", { body: "Hello" })],
+  ["the last step of claiming a page", () => claimPage({ id: 3, entity_type: "validator", entity_id: 9 })],
+  ["leaving a validator's team", () => leaveValidatorTeam(3)],
+  ["a privacy setting", () => updateMyPrivacy({ reviews_hidden: true })],
+  ["a profile picture", () => uploadAvatar(photo)],
   ["the question for the member's own email address", () => getMyAccountEmail()],
   ["a new email address", () => patchAccountEmail({ ...PASSWORD, email: "new@example.com" })],
   ["the code for a new email address", () => verifyAccountEmailChange({ code: "123456" })],
@@ -185,7 +195,7 @@ describe.each<[string, () => Promise<unknown>]>([
   });
 });
 
-describe("the check compares the member, and only for the requests that ask for it", () => {
+describe("the check compares the member", () => {
   const send = () => createPost({ content: "Hello" });
 
   it("sends after the sign-in of the same member was renewed", async () => {
@@ -235,12 +245,49 @@ describe("the check compares the member, and only for the requests that ask for 
   });
 
   it.each<[string, () => Promise<unknown>]>([
-    ["bcc/v1", () => setCommentStoke("comment_1")],
-    ["bcc-trust/v1", () => verifyXShare()],
-  ])("leaves every other %s request as it was", async (_api, act) => {
+    ["bcc/v1", () => bccFetchAsClient("me/watching")],
+    ["bcc-trust/v1", () => bccTrustFetch("/x/status")],
+  ])("leaves an ordinary read of %s as it was", async (_api, act) => {
     browser.id = "8";
     browser.token = "token-8";
     await act();
     expect(sent).toEqual(["Bearer token-8"]);
+  });
+});
+
+// No function has to ask for it: whoever writes the next one gets it too.
+describe.each<[string, (method: "POST" | "PATCH" | "PUT" | "DELETE") => Promise<unknown>]>([
+  ["bccFetchAsClient", (method) => bccFetchAsClient("me/something-new", { method })],
+  ["bccTrustFetch", (method) => bccTrustFetch("/something-new", { method: method as "POST" })],
+])("every change through %s", (_name, change) => {
+  describe.each(["POST", "PATCH", "PUT", "DELETE"] as const)("%s", (method) => {
+    it("goes out as the member shown", async () => {
+      await change(method);
+      expect(sent).toEqual(["Bearer token-7"]);
+    });
+
+    it("isn't sent as another member, and the page is told who that is", async () => {
+      browser.id = "8";
+      browser.token = "token-8";
+      const told = vi.fn();
+      const stop = onOtherMember(told);
+      await expect(change(method)).rejects.toBeInstanceOf(StaleViewerError);
+      stop();
+      expect(sent).toEqual([]);
+      expect(told).toHaveBeenCalledExactlyOnceWith("8");
+    });
+
+    it("goes out right after signing up or in, before this tab has noted anybody", async () => {
+      __resetSessionIdentityForTests();
+      await change(method);
+      expect(sent).toEqual(["Bearer token-7"]);
+    });
+
+    it("gets the server's answer when nobody is signed in", async () => {
+      browser.id = null;
+      status = 401;
+      await expect(change(method)).rejects.toMatchObject({ code: "bcc_unauthorized" });
+      expect(sent).toEqual([null]);
+    });
   });
 });

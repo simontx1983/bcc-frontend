@@ -100,6 +100,5 @@ export function updateHandle(handle: string): Promise<HandleUpdateResponse> {
   return bccFetchAsClient<HandleUpdateResponse>("me/handle", {
     method: "PATCH",
     body: { handle },
-    onlyAsShownMember: true,
   });
 }

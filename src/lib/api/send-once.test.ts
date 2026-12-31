@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as SessionBoundary from "@/lib/auth/session-boundary";
+
 /**
  * A text sent again after a lost answer carries the same mark; everything
  * else gets a new one. The real send functions and the real API client; only
@@ -17,6 +19,13 @@ vi.mock("next-auth/react", () => ({
     bccToken: `token-${browser.id}`,
     bccTokenExpiresAt: Date.now() + 10_000_000,
   }),
+}));
+
+// A page that is being left sends nothing (page-being-left.test.tsx). Here it
+// may, so the marks are tested on their own.
+vi.mock("@/lib/auth/session-boundary", async (original) => ({
+  ...(await original<typeof SessionBoundary>()),
+  isPrivateRenderBlocked: () => false,
 }));
 
 import { createAnnouncement, createAnnouncementComment } from "@/lib/api/announcement-endpoints";
