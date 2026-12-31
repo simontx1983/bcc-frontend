@@ -409,8 +409,10 @@ export function EditAboutForm({
         {/* show_operator_on_profile (v1.151, F-341): off zeroes
             owned_pages_count / owned_pages_by_type, the badges on the
             member card that count the pages the member runs, and leaves
-            the member out of the member filter by those pages. It hides no
-            About card, so the card is named for what it hides. */}
+            the member out of the member filter by those pages. Since v1.371
+            their posts carry no OPERATOR chip and no "Operator of" line
+            either. It hides no About card, so the card is named for what
+            it hides. */}
         <EditSectionCard
           label="Pages you run"
           testId="edit-card-operator"
@@ -423,8 +425,10 @@ export function EditAboutForm({
           <p className={NOTE_CLASS}>
             This switch covers the badges on your member card that count the pages you run:
             validators, projects, NFT collections and DAOs. When it&apos;s off, you also don&apos;t
-            show up when someone filters members by those pages. If you run a validator page,
-            people who message it still see your @name.
+            show up when someone filters members by those pages, and your posts don&apos;t say that
+            you run a page. If you run a validator page, people who message it still see your @name.
+            What you post on the page still shows there under your name. Members of its delegator
+            group still see you as the owner.
           </p>
           <Link href={"/explore/validators" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
             + Add a validator
