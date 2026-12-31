@@ -16,7 +16,7 @@ import {
 } from "@/hooks/useCreatePost";
 import { useSetPhotoAltMutation } from "@/hooks/useSetPhotoAlt";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
-import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode, retryAfterSeconds } from "@/lib/api/errors";
 import { exactPhotoId } from "@/lib/api/photo-id";
 import {
   BccApiError,
@@ -28,6 +28,7 @@ import {
   type HallFeedChannel,
   type RankedFeedDenyReason,
 } from "@/lib/api/types";
+import { formatWaitDuration } from "@/lib/format";
 
 interface UseInlineComposerSubmitArgs {
   /**
@@ -256,6 +257,7 @@ export function humanizeError(err: unknown): string {
       ? `Too many mentions — please mention up to ${max} people per post.`
       : "Too many mentions in this post. Trim some and try again.";
   }
+  const wait = retryAfterSeconds(err);
   return humanizeCode(
     err,
     {
@@ -269,7 +271,9 @@ export function humanizeError(err: unknown): string {
       // telemetry only and is never user-visible.
       bcc_invalid_mention_target:
         "Couldn't mention that user. Try removing the mention and posting again.",
-      bcc_rate_limited: "Slow down — wait a moment before posting again.",
+      bcc_rate_limited: `Your post wasn't sent. ${
+        wait === null ? "Try again in a few minutes" : `You can post again in ${formatWaitDuration(wait)}`
+      }.`,
       bcc_unavailable: "Posts are temporarily unavailable. Try again shortly.",
     },
     "Couldn't send your post. Try again.",

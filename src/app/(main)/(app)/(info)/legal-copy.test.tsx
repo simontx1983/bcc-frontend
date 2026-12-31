@@ -101,7 +101,7 @@ describe("the trade name on the other legal surfaces", () => {
     for (const [Page, date] of [
       [TermsPage, "25 December 2026"],
       [PrivacyPage, "30 December 2026"],
-      [CookiesPage, "30 December 2026"],
+      [CookiesPage, "31 December 2026"],
     ] as const) {
       const { container } = render(<Page />);
       const header = [...container.querySelectorAll("header p")].map((p) => p.textContent);
@@ -248,8 +248,11 @@ describe("what the site keeps and passes on (approved 2026-12-25)", () => {
     );
     const cookies = text(<CookiesPage />, "div");
     expect(cookies).toContain(
+      "The recovery email you entered during setup, gone when you close the tab, and the page to take you to afterwards, kept for up to a day.",
+    );
+    expect(cookies).toContain(
       // cadence-pressure-guard:allow — the policy's own sentence about what is stored
-      "Temporarily saves long-form drafts, changes to your About page or a validator page's introduction, and feedback you haven't sent yet, so you don't lose them.",
+      "Temporarily saves long-form drafts, changes to your About page or a validator page's introduction or links, and feedback you haven't sent yet, so you don't lose them.",
     );
   });
 
