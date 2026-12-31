@@ -185,6 +185,15 @@ it("says so once every row is joined, and not before", async () => {
   );
 });
 
+it("a community that isn't fully set up says so, not \"Try again\"", async () => {
+  api.join.mockRejectedValue(new BccApiError("bcc_gate_not_configured", "raw", 503, null));
+  await show();
+  fireEvent.click(rowOf("Rivet Yard").getByRole("button", { name: "JOIN" }));
+  expect(await rowOf("Rivet Yard").findByRole("alert")).toHaveTextContent(
+    "This community isn't fully set up yet, so nobody can join it right now.",
+  );
+});
+
 it("says it in the singular when there is only one", async () => {
   eligible = [row(1, "Ledger Club")];
   await show();

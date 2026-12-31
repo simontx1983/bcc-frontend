@@ -12,12 +12,10 @@
  * "user-profile" query roots) rather than surgically by target id —
  * the cost is one extra refetch on the visible target; the benefit
  * is no stale state on any other surface the user might have just
- * navigated from. This matches the existing endorse-mutation idiom
- * (useEndorse.ts:44).
+ * navigated from.
  *
- * Optimistic UI: NOT in the hook. Per the endorse-hook pattern
- * (useEndorse.ts:9 "Optimistic UI lives in the EndorseButton
- * component"), surface-specific optimism stays in the caller.
+ * Optimistic UI: NOT in the hook. Surface-specific optimism stays in the
+ * caller.
  * AttestationActionCluster handles its own optimistic state.
  *
  * Error surfaces: the typed BccApiError carries `code` + `message` +
@@ -46,15 +44,15 @@ import type {
 
 /**
  * Query roots that may carry stale `viewer_attestation` /
- * `attestation_summary` / `permissions` data post-mutation. Card
- * endorsement uses the same broad-invalidate pattern.
+ * `attestation_summary` / `permissions` data post-mutation.
  *
  * Every card-bearing React Query surface must be on this list, or its
  * Vouch pill silently never reflects the mutation: `["directory"]`
  * (useDirectory — /directory + /validators grids), `["members"]`
- * (useMembers — /members grid) and `["watching"]` (useWatching — the
- * watchlist tiles AND CardActionBar's own watch-fallback query) were
- * exactly that gap. The /communities and /halls grids are server
+ * (useMembers — /members grid), `["watching"]` (useWatching — the
+ * watchlist tiles AND CardActionBar's own watch-fallback query) and
+ * `["user"]` (useUser — the author card over an avatar) were exactly
+ * that gap. The /communities and /halls grids are server
  * components with no query root to invalidate — the pill's local
  * optimistic state in CardActionBar covers those (and the RSC-supplied
  * profile-hero card).
@@ -66,6 +64,7 @@ export const QUERY_ROOTS_TO_INVALIDATE = [
   ["card"],
   ["cards-list"],
   ["member"],
+  ["user"],
   ["user-profile"],
   ["attestation-roster"],
   ["directory"],

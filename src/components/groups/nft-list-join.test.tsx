@@ -123,6 +123,7 @@ afterEach(cleanup);
 
 const PAGE = "/communities/holders-sample-apes";
 const NOT_FOUND = "We didn’t find an NFT from this collection in your linked wallets. Is it in another wallet? Connect that one.";
+const NOT_SET_UP = "This community isn't fully set up yet, so nobody can join it right now.";
 
 describe("JOIN on a collection's card", () => {
   it("showing the card reads nothing, wallets included", async () => {
@@ -180,8 +181,9 @@ describe("JOIN on a collection's card", () => {
 
   it.each([
     ["a moderator's removal", refusal("opt_out_active"), "A moderator removed you from this community."],
+    ["not fully set up", new BccApiError("bcc_gate_not_configured", "raw", 503, null), NOT_SET_UP],
     ["a failed check", new BccApiError("bcc_upstream_unavailable", "raw", 503, null), "We couldn’t check your wallets just now. Try again."],
-    ["a suspension", new BccApiError("bcc_forbidden", "raw", 403, null), "Your account is suspended, so you can't join communities right now."],
+    ["a suspension", new BccApiError("bcc_forbidden", "raw", 403, null), "Your account is suspended, so you can't do this."],
   ])("%s: its own sentence and no wallet offer", async (_what, err, words) => {
     h.join.mockRejectedValue(err);
     mount(<CommunityJoinCard card={nftCard()} />);

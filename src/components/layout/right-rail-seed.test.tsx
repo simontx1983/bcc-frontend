@@ -34,6 +34,7 @@ const api = vi.hoisted(() => ({
 }));
 const shell = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://cms.example.test" } }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: session.status === "authenticated" ? { user: { id: "7" } } : null, status: session.status }),
@@ -195,13 +196,13 @@ describe("the (app) layout", () => {
     render(<AppLayout><p>page</p></AppLayout>);
 
     expect(screen.getByText("page")).toBeInTheDocument();
-    expect(api.getTrendingHashtagsAnonSeed).toHaveBeenCalledTimes(1);
-    expect(api.getMembersAnonSeed).toHaveBeenCalledTimes(1);
     const props = shell.props as { trendingSeed: Promise<unknown>; newestSeed: Promise<unknown> };
     expect(props.trendingSeed).toBeInstanceOf(Promise);
     expect(props.newestSeed).toBeInstanceOf(Promise);
     await expect(props.trendingSeed).resolves.toMatchObject({ data: TRENDING });
     await expect(props.newestSeed).resolves.toMatchObject({ data: ANON_MEMBERS, perPage: NEWEST_MEMBERS_COUNT });
+    expect(api.getTrendingHashtagsAnonSeed).toHaveBeenCalledTimes(1);
+    expect(api.getMembersAnonSeed).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -293,6 +294,21 @@ describe("the rail with seeds", () => {
     expect(screen.queryByText("Crucible")).toBeNull();
     await act(async () => release(undefined));
     expect(await screen.findByText("Crucible")).toBeInTheDocument();
+  });
+
+  it("the feedback box stands between the two, also while they load or when they stay away", async () => {
+    const heads = () => [...document.querySelectorAll(".bcc-widget-head")].map((head) => head.textContent);
+    const box = "We're building this for you";
+    await renderRail({ trendingSeed: new Promise(() => {}), newestSeed: new Promise(() => {}) });
+    expect(heads()).toEqual(["Newest Members", box, "Trending"]);
+    // As many grey lines as members, so the box doesn't move down later.
+    expect(document.querySelectorAll(".bcc-widget:first-child .h-9")).toHaveLength(NEWEST_MEMBERS_COUNT);
+
+    cleanup();
+    api.getMembers.mockRejectedValue(new Error("down"));
+    api.getTrendingHashtags.mockRejectedValue(new Error("down"));
+    await renderRail({ trendingSeed: Promise.resolve(undefined), newestSeed: Promise.resolve(undefined) });
+    await waitFor(() => expect(heads()).toEqual([box]));
   });
 
   it("staleness counts from the server's read: a seed past its window shows, then refreshes in the browser", async () => {

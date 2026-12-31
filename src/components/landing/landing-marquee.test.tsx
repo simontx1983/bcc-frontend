@@ -28,8 +28,8 @@ afterEach(cleanup);
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 
 describe("the landing marquee", () => {
-  it("is the three slogans, in order, nothing marked unavailable", () => {
-    expect([...MARQUEE_ITEMS]).toEqual(["Reputation you can't buy", "Built in public", "The chain remembers"]);
+  it("is the two slogans, in order, nothing marked unavailable", () => {
+    expect([...MARQUEE_ITEMS]).toEqual(["Reputation you can't buy", "Built in public"]);
     for (const item of MARQUEE_ITEMS) {
       expect(item).not.toMatch(/not available/i);
       expect(item).not.toMatch(/—/);
@@ -57,11 +57,10 @@ describe("the landing marquee", () => {
   });
 
   it("a half is wide enough for a 2560px bar, and the duration keeps the old speed", () => {
-    // Measured on production at 1440: the three slogans are 219 + 144 + 177px
-    // with three 34px gaps, about 642px a copy; the eight-item half was
-    // about 2151px in 34s (63px/s). Review of #557: one copy left 55% of a
-    // 1440px bar and 67% of a 1920px bar blank at the end of each cycle.
-    const ONE_COPY_PX = 642;
+    // Measured on production at 1440: the two slogans are 219 + 144px with
+    // two 34px gaps, about 431px a copy; the eight-item half was about
+    // 2151px in 34s (63px/s).
+    const ONE_COPY_PX = 431;
     const OLD_SPEED_PX_PER_S = 2151 / 34;
     const half = ONE_COPY_PX * MARQUEE_REPEATS;
     expect(half).toBeGreaterThanOrEqual(2560);
@@ -73,6 +72,13 @@ describe("the landing marquee", () => {
     const speed = half / seconds;
     // Within 10% of the speed the ticker had before the items were removed.
     expect(Math.abs(speed - OLD_SPEED_PX_PER_S) / OLD_SPEED_PX_PER_S).toBeLessThan(0.1);
+  });
+
+  it("slides by half the track and half a gap, so the restart lands on the same picture", () => {
+    const css = read("src/app/globals.css");
+    const gap = Number(/\.bcc-ldg-marquee-track \{[^}]*gap: (\d+)px/.exec(css)?.[1]);
+    expect(gap).toBeGreaterThan(0);
+    expect(css).toContain(`@keyframes bcc-ldg-slide { to { transform: translateX(calc(-50% - ${gap / 2}px)); } }`);
   });
 
   it("keeps the slogans decorative and makes the ticker keyboard-focusable", () => {

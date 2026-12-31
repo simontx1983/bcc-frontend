@@ -22,11 +22,16 @@
 
 import type { PageIntroductionProps } from "@/components/common/PageIntroduction";
 import type { GroupDetailResponse } from "@/lib/api/types";
-import { isGeneratedDescription, nftCollectionName } from "@/lib/communities/nft-collection";
+import { isGeneratedDescription } from "@/lib/communities/generated-description";
+import { nftCollectionName } from "@/lib/communities/nft-collection";
+import { formatDayInWords } from "@/lib/format";
 import { oneLine } from "@/lib/seo/meta-description";
 
 export interface NftIntroductionEntry {
   readonly groupId: number;
+  /** The page's address and the day its words last changed on the live site (YYYY-MM-DD), for the line under the text and the sitemap (lib/seo/text-dates). */
+  readonly path: string;
+  readonly changed: string;
   /** The chain's slug, as the server's `chain_tag` has it. */
   readonly chain: string;
   /** Null when the server sends no marketplace link for the collection to check it with. */
@@ -41,13 +46,16 @@ export interface NftIntroductionEntry {
   readonly links: PageIntroductionProps["links"];
 }
 
-/** Shown under every introduction. */
-export const NFT_INTRODUCTION_BYLINE =
-  "Written by Blue Collar Crypto from public sources, 25 December 2026. The project didn't write or check it.";
+/** Shown under an introduction, with the day its own words last changed. */
+export function nftIntroductionByline({ changed }: Pick<NftIntroductionEntry, "changed">): string {
+  return `Written by Blue Collar Crypto from public sources, last changed ${formatDayInWords(changed)}. The project didn't write or check it.`;
+}
 
 export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   {
     groupId: 6491,
+    path: "/communities/holders-bad-kids",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos12gsv9tmjhhg86wg9fnd9cnju28jx3fxva9cn8dh9meketkfxxajqmg3exz",
     name: "Bad Kids",
@@ -74,6 +82,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6494,
+    path: "/communities/holders-bit-kids",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos1f8tll6cgq2a0y0vxp8eurnvqv66ycwsvp8z6llky0yj06ah7vkpstrvkdk",
     name: "Bit Kids",
@@ -95,6 +105,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6497,
+    path: "/communities/holders-baaaad-kids",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos1l23wswrytqnfr4w2sgsmng09zgvcr5xpu75jr88u9cyaucwv7lxsx20x8n",
     name: "Baaaad Kids",
@@ -116,6 +128,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6492,
+    path: "/communities/holders-celestine-sloth-society",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos1da2fer8ag2zvpznr09sqmakqw8pc6tf9e7erm0jdt58j4zmk6v4q4jf304",
     name: "Celestine Sloth Society",
@@ -141,6 +155,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6493,
+    path: "/communities/holders-mad-scientists",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos1dhc08f4n6ulzqtncrsue0uk2g5fr2wxp7qc56vcfcdsy3jqzhdts4a0yuf",
     name: "Mad Scientists",
@@ -163,6 +179,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6495,
+    path: "/communities/holders-rekt-bulls",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos1n77hz6pz9h9k5rtvadusvcqwgy0cv7ldeaua8rtqxtwu95960r2q2p7q47",
     name: "Rekt Bulls",
@@ -184,6 +202,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6496,
+    path: "/communities/holders-sparkle-pets",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos144le62dr3u3tglwgjlphnet45w0hrxr2awlxxegpw66d0chzeh0q4qw4nv",
     name: "Sparkle Pets",
@@ -204,6 +224,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6498,
+    path: "/communities/holders-geckies",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos1fr49zzqpprzfxhzlh7wlud7gq9w07kkdqyhrn8gsrrk8dndkwnjqag2us3",
     name: "Geckies",
@@ -229,6 +251,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6499,
+    path: "/communities/holders-ibc-frens",
+    changed: "2026-12-28",
     chain: "cosmos",
     contract: "cosmos1xe4yh0lgfta454g0ecywt29n63t7ypqxc3ttnlxacnwgcyrqlpwsc7h7wa",
     name: "IBC Frens",
@@ -240,7 +264,7 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
     questions: [
       {
         question: "Do IBC Frens holders own part of IBCNFTs?",
-        answer: "The project's website says they do, through a members' group called the IBC Frens DAO. The site is dated 2022, and we couldn't confirm how it works today.",
+        answer: "That was the plan in 2022, through a members' group called the IBC Frens DAO. The project's original website is gone, and we couldn't confirm that the group still exists. We can't tell who runs the site at the old address now, so we don't link to it.",
       },
       {
         question: "Does it matter whether I have an alien or a robot?",
@@ -249,11 +273,12 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
     ],
     links: [
       { links: [{ href: "/communities/cosmos-hub-hall", text: "Cosmos Hub Hall" }] },
-      { links: [{ href: "https://ibcnfts.com/stargaze-nfts/ibc-frens/", text: "IBC Frens on IBCNFTs" }] },
     ],
   },
   {
     groupId: 6501,
+    path: "/communities/holders-shrimp-avatars",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos1vpqgq2yarym3c97j7pzfdvz9f7724vjqrujal00mvd9rumm48ydqnsag5j",
     name: "Shrimp Avatars",
@@ -269,11 +294,13 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
       },
     ],
     links: [
-      { links: [{ href: "/communities/kujira-hall", text: "Kujira Hall" }, { href: "/communities/cosmos-hub-hall", text: "Cosmos Hub Hall" }] },
+      { links: [{ href: "/communities/rujira-hall", text: "Rujira Hall" }, { href: "/communities/cosmos-hub-hall", text: "Cosmos Hub Hall" }] },
     ],
   },
   {
     groupId: 6794,
+    path: "/communities/holders-acre-nft",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos1x0dffhu8dducxkf6hjxh0rnwft55af4yalsvjrsga6j5p0sefugs7nvsp3",
     name: "Acre NFT",
@@ -299,6 +326,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6800,
+    path: "/communities/holders-diseases-of-the-brain",
+    changed: "2026-12-26",
     chain: "cosmos",
     contract: "cosmos18uprele6x5vcy9apczd9ks5drkqz32lexdvhsgryva23sghwqnaq4qvjxw",
     name: "Diseases of the Brain",
@@ -319,6 +348,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 7818,
+    path: "/communities/holders-pudgypenguins",
+    changed: "2026-12-26",
     chain: "ethereum",
     contract: "0xbd3531da5cf5857e7cfaa92426877b022e612cf8",
     name: "PudgyPenguins",
@@ -344,6 +375,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 7827,
+    path: "/communities/holders-baby-bears",
+    changed: "2026-12-26",
     chain: "ethereum",
     contract: "0x9e629d779be89783263d4c4a765c38eb3f18671c",
     name: "Baby Bears",
@@ -369,6 +402,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 8153,
+    path: "/communities/holders-boredapeyachtclub",
+    changed: "2026-12-26",
     chain: "ethereum",
     contract: "0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d",
     name: "BoredApeYachtClub",
@@ -398,6 +433,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6504,
+    path: "/communities/holders-claynosaurz-the-call-of-saga",
+    changed: "2026-12-26",
     chain: "solana",
     contract: null,
     name: "Claynosaurz: The Call of Saga",
@@ -423,6 +460,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6505,
+    path: "/communities/holders-drifella-2",
+    changed: "2026-12-26",
     chain: "solana",
     contract: null,
     name: "Drifella 2",
@@ -448,13 +487,15 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6503,
+    path: "/communities/holders-fidelion",
+    changed: "2026-12-27",
     chain: "solana",
     contract: null,
     name: "Fidelion",
     title: "Fidelion: Solana characters from the year 2080",
     description: "Fidelion is a set of characters on Solana from a studio in South Korea. Read about its ruined world, nine factions and the phone game that closed.",
     paragraphs: [
-      "It's 2080. A nuclear war has destroyed most computer chips, and an empire called Fidelia has grown up around a giant oil rig. That's the world of Fidelion, a set of Solana characters from Tidal Flats Studio in South Korea. Each belongs to one of nine factions, such as orphans who live by scavenging or gladiators who escaped the arena. The studio released 9,000 of them in 2023.",
+      "It's 2080. A nuclear war has wiped out nearly all chip equipment in the United States, and an empire called Fidelia has grown up around a giant oil rig. That's the world of Fidelion, a set of Solana characters from Tidal Flats Studio in South Korea. Each belongs to one of nine factions, such as orphans who live by scavenging or gladiators who escaped the arena. The studio released 9,000 of them in 2023.",
     ],
     questions: [
       {
@@ -473,6 +514,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6507,
+    path: "/communities/holders-cyber-frogs",
+    changed: "2026-12-26",
     chain: "solana",
     contract: null,
     name: "Cyber Frogs",
@@ -497,6 +540,8 @@ export const NFT_INTRODUCTIONS: readonly NftIntroductionEntry[] = [
   },
   {
     groupId: 6853,
+    path: "/communities/holders-injective-kings",
+    changed: "2026-12-26",
     chain: "injective",
     contract: null,
     name: "Injective Kings",

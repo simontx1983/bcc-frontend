@@ -59,8 +59,8 @@
   "frontend_copy": {
     "complete_with_items": "render the collections normally",
     "complete_without_items": "No verified collections were detected in your linked wallets.",
-    "partial_with_items": "render the known collections plus a notice: Some linked wallets could not be fully checked.",
-    "partial_without_items": "We couldn’t finish checking all of your linked wallets. Try again later.",
+    "partial_with_items": "render the known collections plus a notice: This list may be incomplete. We can’t see everything in your linked wallets yet.",
+    "partial_without_items": "We found no collections, but we can’t see everything in your linked wallets yet. If you hold an NFT with a community here, try joining from the community’s own page. We check your linked wallets again there.",
     "unavailable": "Collection holdings are temporarily unavailable. Please try again later.",
     "absent": "legacy behaviour, retained only for deployment compatibility",
     "forbidden": [

@@ -74,6 +74,7 @@ export function startConversation(
   return bccFetchAsClient<StartConversationResponse>("me/conversations", {
     method: "POST",
     body: request,
+    onlyAsShownMember: true,
   });
 }
 
@@ -127,5 +128,6 @@ export function replyInConversation(
   return bccFetchAsClient<SendMessageResponse>(`me/conversations/${id}/messages`, {
     method: "POST",
     body: { body },
+    onlyAsShownMember: true,
   });
 }

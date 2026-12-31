@@ -5,10 +5,12 @@
  *   - Trending hashtags, for every visitor: the endpoint keeps no
  *     per-viewer state (`public, max-age=300`).
  *   - Newest members, for signed-out visitors only. `/members` answers per
- *     viewer, so a signed-in browser keeps its own read. The (app) layout
- *     may not read the session (the /connect/return link flow,
- *     `connect-return-source.test.ts`), so this list is read for everyone
- *     and the widget uses it only while `useSession()` says signed out.
+ *     viewer, so a signed-in browser keeps its own read, and the server
+ *     doesn't read the list for it. The (app) layout may not read the
+ *     session (the /connect/return link flow,
+ *     `connect-return-source.test.ts`), so it only looks whether a sign-in
+ *     cookie is there. The widget decides by `useSession()`: a cookie that
+ *     turns out expired only means the browser asks.
  *
  * Both are token-less reads through the shared anonymous read cache, so
  * WordPress sees at most one read per list per window, whoever visits.
@@ -25,8 +27,8 @@
  *
  * The cost, paid on purpose: the seeds ride in every hard load's payload,
  * also where the rail can't use them (a phone, where the rail never
- * mounts; a signed-in visitor, for the members list). About 1.6 KB
- * compressed for the members list and 140 B for trending.
+ * mounts). About 1.6 KB compressed for the members list, signed out only,
+ * and 140 B for trending.
  */
 
 import type { MembersSeed } from "@/hooks/useMembers";
@@ -70,7 +72,14 @@ export function readNewestMembersSeed(): Promise<MembersSeed | undefined> {
   }, SEED_DEADLINE_MS);
 }
 
-/** Both reads, started now and not awaited: for the (app) layout. */
-export function startRightRailSeeds(): Required<RightRailSeeds> {
-  return { trendingSeed: readTrendingHashtagsSeed(), newestSeed: readNewestMembersSeed() };
+/**
+ * The reads for the (app) layout, not awaited. Newest members only when the
+ * request carries no sign-in cookie; if that can't be told, no read either,
+ * and the browser asks.
+ */
+export function startRightRailSeeds(signInCookie: Promise<boolean>): Required<RightRailSeeds> {
+  return {
+    trendingSeed: readTrendingHashtagsSeed(),
+    newestSeed: signInCookie.then((present) => (present ? undefined : readNewestMembersSeed()), () => undefined),
+  };
 }

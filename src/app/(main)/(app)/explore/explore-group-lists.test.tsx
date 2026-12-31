@@ -195,7 +195,7 @@ describe("Chain Halls (/explore)", () => {
   it("says what a Hall is, with the primary-Hall hint, and counts them", async () => {
     await show("/explore");
     expect(
-      screen.getByText(/^Official communities for a chain or a shared subject\. Open a Hall to join it, and set one as your primary from that Hall.s page; you can hold membership in many\.$/),
+      screen.getByText(/^Communities run by Blue Collar Crypto, each for a chain or a shared subject\. Open a Hall to join it, and set one as your primary from that Hall.s page; you can hold membership in many\.$/),
     ).toBeInTheDocument();
     expect(screen.getByText("12 COMMUNITIES")).toBeInTheDocument();
   });
@@ -220,7 +220,7 @@ describe("Chain Halls (/explore)", () => {
     await show("/explore", { hall_q: " osmo ", hall_chain: "osmosis", hall_page: "2" });
     expect(halls.fn).not.toHaveBeenCalled();
     expect(searchProps()).toEqual({ q: "osmo", path: "/explore", chain: "osmosis", mineOnly: false, page: 2, kind: "hall", hallsListing: true });
-    expect(within(screen.getByTestId("search-results")).getByText(/^Official communities for a chain/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("search-results")).getByText(/^Communities run by Blue Collar Crypto/)).toBeInTheDocument();
   });
 
   it("is titled Chain Halls, with /explore as its one canonical", () => {

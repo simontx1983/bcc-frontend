@@ -9,7 +9,8 @@ const { VALIDATOR_INTRODUCTIONS: ENTRIES, validatorIntroduction, LOCKOUTS_BLOCK_
 );
 const { validatorSearchText } = await import("@/lib/og/validator-search-text");
 const { validatorChainLabel } = await import("@/lib/validators/chain-catalog");
-const { STAKING_CHAIN_PAGES, STAKING_CHAIN_SLUGS } = await import("@/lib/staking/chain-pages");
+const { STAKING_CHAIN_PAGES, stakingPageAt } = await import("@/lib/staking/chain-pages");
+const { GUIDE_PATHS } = await import("@/lib/education/guides");
 const { META_DESCRIPTION_MAX } = await import("@/lib/seo/meta-description");
 
 const entry = (path: string) => {
@@ -33,7 +34,7 @@ interface Over {
 
 /** The card the server sends for an unclaimed, active validator in the list. */
 function card(path: string, { signals, ...over }: Over = {}) {
-  const chain = /-(cosmos|osmosis|akash|juno|cryptoorgchain|injective|dungeon|solana)-[a-z0-9]+$/.exec(path)?.[1];
+  const chain = /-(cosmos|osmosis|akash|juno|cryptoorgchain|injective|dungeon|jackal|polkadot|solana|near)-[a-z0-9]+$/.exec(path)?.[1];
   return {
     card_kind: "validator",
     name: entry(path).name,
@@ -55,10 +56,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has sixty entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(60);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(60);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(60);
+  it("has 248 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(248);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(248);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(248);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -67,9 +68,14 @@ describe("the record", () => {
       `Written by Blue Collar Crypto from public records, ${day}. The operator didn't write or check it.`;
     for (const status of ["active", "inactive"]) {
       expect(ENTRIES.map((e) => shown(e.path, status))).toEqual([
-        ...Array<string>(20).fill(on("16 December 2026")),
+        ...Array<string>(19).fill(on("16 December 2026")),
         ...Array<string>(20).fill(on("25 December 2026")),
         ...Array<string | undefined>(20).fill(status === "active" ? on("25 December 2026") : undefined),
+        ...Array<string | undefined>(11).fill(status === "active" ? on("25 December 2026") : undefined),
+        ...Array<string>(9).fill(on("25 December 2026")),
+        ...Array<string>(29).fill(on("27 December 2026")),
+        ...Array<string | undefined>(7).fill(status === "active" ? on("27 December 2026") : undefined),
+        ...Array<string>(133).fill(on("28 December 2026")),
       ]);
     }
   });
@@ -80,6 +86,11 @@ describe("the record", () => {
   });
 
   it.each(ENTRIES.map((e) => [e.path, e] as const))("%s is the page of its operator address", (path, e) => {
+    // Every NEAR address ends in "1.near", so there the whole address has to match.
+    if (e.operatorAddress.endsWith(".near")) {
+      expect(path).toBe(`/v/${e.operatorAddress.replace(".poolv1.near", "")}-near-1near`);
+      return;
+    }
     expect(path.endsWith(`-${e.operatorAddress.slice(-6).toLowerCase()}`)).toBe(true);
   });
 
@@ -92,7 +103,8 @@ describe("the record", () => {
     expect(JSON.stringify(ENTRIES)).not.toMatch(/[⟨⟩]/u);
     for (const { href } of ENTRIES.flatMap((e) => e.links.flatMap((row) => row.links))) {
       if (href.startsWith("/explore/validators?chain=")) expect(validatorChainLabel(href.split("=")[1] ?? "")).not.toBeNull();
-      else if (href.startsWith("/staking/")) expect(STAKING_CHAIN_SLUGS).toContain(href.slice("/staking/".length));
+      else if (href === "/what-is-staking") expect(GUIDE_PATHS).toContain(href);
+      else if (href.startsWith("/staking/")) expect(stakingPageAt(href.slice("/staking/".length))).not.toBeNull();
       else expect(href).toMatch(/^\/v\/.+-[a-z0-9]{4,6}$/u);
     }
   });
@@ -131,6 +143,18 @@ describe("which pages get one", () => {
     const helius = "/v/hel1us-e2tu-solana-v1e2tu";
     expect(validatorIntroduction(card(helius))?.shortName).toBe("Helius");
     expect(validatorIntroduction(card(helius, { signals: { status } }))).toBeNull();
+  });
+
+  it.each(["inactive", "jailed"])("shows nothing for a NEAR validator that is %s: nobody can switch there", (status) => {
+    const meteor = "/v/meteor-near-1near";
+    expect(validatorIntroduction(card(meteor))?.state).toBe("introduction");
+    expect(validatorIntroduction(card(meteor, { signals: { status } }))).toBeNull();
+  });
+
+  it.each(["inactive", "jailed"])("shows nothing for a Polkadot validator that is %s: they move in and out there", (status) => {
+    const gokun = "/v/16bevx-u5dk-polkadot-12u5dk";
+    expect(validatorIntroduction(card(gokun))?.state).toBe("introduction");
+    expect(validatorIntroduction(card(gokun, { signals: { status } }))).toBeNull();
   });
 
   it("gives the closing Kraken validator its own text, which keeps the pointer", () => {
@@ -183,7 +207,7 @@ describe("what depends on a figure", () => {
     }
   });
 
-  it("says something about the record on fifteen pages only, and never in the replacement text", () => {
+  it("says something about the record on ninety-two pages only, and never in the replacement text", () => {
     const withRecord = ENTRIES.filter((e) => e.recordSentence !== undefined).map((e) => e.shortName);
     expect(withRecord).toEqual([
       "polkachu.com",
@@ -201,6 +225,83 @@ describe("what depends on a figure", () => {
       "Binance Staking",
       "Imperator.co",
       "Allnodes",
+      "Meria",
+      "Sikka",
+      "POSTHUMAN",
+      "HighStakes.ch",
+      "Informal Systems",
+      "Solva (CryptoCrew)",
+      "staking.cafe",
+      "Mad Scientists",
+      "Praetor App",
+      "Cerebro",
+      "Orbital Alchemists",
+      "ANODE.TEAM",
+      "OtterSync",
+      "NodeStake",
+      "Crypto Lab Tech",
+      "GATA HUB",
+      "Icy Road",
+      "Forbole",
+      "Anseta",
+      "Provalidator",
+      "NosNode",
+      "Anonstake",
+      "EZ Staking",
+      "Citadel.one",
+      "Bitwise Onchain",
+      "HighStakes.ch",
+      "iqlusion",
+      "TaxiStake",
+      "Citizen Web3",
+      "HashKey Cloud",
+      "Ubik Capital",
+      "Umbrella",
+      "S16 Research Ventures",
+      "Ztake.org",
+      "Onbloc Node",
+      "w3coins",
+      "EthicalNode (new)",
+      "Old EthicalNode",
+      "The Chicken Coop",
+      "TTT VN",
+      "GATA HUB",
+      "kjnodes.com",
+      "Oldcat",
+      "NexuSecurus",
+      "Cryptostake.com",
+      "Tessellated",
+      "Forbole",
+      "Moonlet",
+      "Asterlane",
+      "Colossus",
+      "n1stake",
+      "ITRocket",
+      "Atlas Staking",
+      "Cosmic Validator",
+      "Cosmos Spaces",
+      "EZ Staking",
+      "PathrockNetwork",
+      "Blocks United",
+      "MANTRA",
+      "Lavender.Five Nodes",
+      "ChainTools",
+      "Bit Cat",
+      "CEX.IO Validator",
+      "CoinoneNode",
+      "Binance Staking",
+      "Citadel.one",
+      "InfStones",
+      "The_Cybernetics",
+      "StakeLab.zone",
+      "BlockHunters",
+      "biglazycat.com",
+      "VALIDARIOS",
+      "Interstellar",
+      "IRISNET",
+      "CrowdControl",
+      "DPOSelect",
+      "Endorphine Stake",
     ]);
     for (const e of ENTRIES) {
       expect(e.paragraphs.map((p) => p.text).join(" ")).not.toContain("chain's record shows");

@@ -62,6 +62,7 @@ import { ArrivalWindowPending, useReportArrivalWindow } from "@/lib/arrival-wind
 import { humanizeCode } from "@/lib/api/errors";
 import { scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
 import type { HolderGroupItem } from "@/lib/api/types";
+import { COMMUNITY_NOT_SET_UP } from "@/lib/copy/community-join";
 
 const SESSION_DISMISS_KEY = "bcc.communities.dismissed";
 
@@ -350,6 +351,7 @@ function EligibleRow({
           bcc_rate_limited: "Slow down — too many join attempts. Wait a minute.",
           bcc_unauthorized: "Sign in to join this community.",
           bcc_permission_denied: "You don't meet this community's join requirements yet.",
+          bcc_gate_not_configured: COMMUNITY_NOT_SET_UP,
         },
         "Couldn't join this community. Try again.",
       )

@@ -750,7 +750,7 @@ function humanizeError(err: unknown): string {
   return humanizeCode(
     err,
     {
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
       bcc_invalid_request: "Couldn't save these preferences. Check your selections.",
       bcc_rate_limited: "Saving too fast — try again in a moment.",
     },
@@ -768,7 +768,7 @@ function humanizeReadError(err: unknown): string {
   return humanizeCode(
     err,
     {
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
       bcc_rate_limited: "Loading too fast — give it a moment.",
       bcc_unavailable: "The server is temporarily unavailable.",
       bcc_internal_error: "Server error.",
@@ -800,7 +800,7 @@ function humanizePushMutationError(err: unknown): string {
     {
       bcc_push_not_configured:
         "Push isn't configured on this site yet.",
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
       bcc_invalid_request: "Couldn't update push notifications. Check your selections.",
       bcc_rate_limited: "Saving too fast — try again in a moment.",
     },

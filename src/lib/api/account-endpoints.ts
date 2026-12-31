@@ -16,12 +16,14 @@
  *   - requestRecoveryEmail → POST /me/account/recovery-email
  *   - verifyRecoveryEmail  → POST /me/account/recovery-email/verify
  *
- * After a successful deleteAccount() the server tears down the auth
- * cookie, so the client should redirect to `logout_url` (or `/`) rather
- * than try another authenticated call.
+ * After a successful deleteAccount() every token of the account is dead, but
+ * this browser still holds its own sign-in: end it with `endSession()`.
+ *
+ * Everything that changes the account asks for `onlyAsShownMember`: it goes
+ * out only while the browser is signed in as the member this tab shows.
  */
 
-import { bccFetchAsClient } from "@/lib/api/client";
+import { bccFetch, bccFetchAsClient, bearerForRequest } from "@/lib/api/client";
 import type {
   AccountActivityResponse,
   AccountEmailChangePending,
@@ -100,6 +102,7 @@ export type DeleteAccountBody = AccountCredential & {
 
 export interface DeleteAccountResponse {
   deleted: true;
+  /** Not used: the browser ends its own sign-in (DeleteAccountCard). */
   logout_url: string;
 }
 
@@ -109,6 +112,7 @@ export function patchAccountEmail(
   return bccFetchAsClient<PatchAccountEmailResponse>("me/account/email", {
     method: "PATCH",
     body,
+    onlyAsShownMember: true,
   });
 }
 
@@ -126,7 +130,7 @@ export function verifyAccountEmailChange(
 ): Promise<VerifyAccountEmailChangeResponse> {
   return bccFetchAsClient<VerifyAccountEmailChangeResponse>(
     "me/account/email/verify",
-    { method: "POST", body },
+    { method: "POST", body, onlyAsShownMember: true },
   );
 }
 
@@ -136,15 +140,26 @@ export function patchAccountPassword(
   return bccFetchAsClient<PatchAccountPasswordResponse>("me/account/password", {
     method: "PATCH",
     body,
+    onlyAsShownMember: true,
   });
 }
 
-export function deleteAccount(
+/**
+ * The server ends the account's sign-ins before it answers, so another
+ * request of this page can be refused meanwhile and start the sign-out.
+ * `bccFetchAsClient` would then drop this answer as a former member's, and
+ * nobody would say that the account is gone. `bccFetch` hands it over
+ * whatever has happened since. The price: a refused sign-in (401) isn't
+ * renewed and sent again here; nothing was deleted then.
+ */
+export async function deleteAccount(
   body: DeleteAccountBody,
 ): Promise<DeleteAccountResponse> {
-  return bccFetchAsClient<DeleteAccountResponse>("me/account", {
+  const { token } = await bearerForRequest({ onlyAsShownMember: true });
+  return bccFetch<DeleteAccountResponse>("me/account", {
     method: "DELETE",
     body,
+    token,
   });
 }
 
@@ -168,7 +183,7 @@ export function requestRecoveryEmail(
 ): Promise<RecoveryEmailRequestResponse> {
   return bccFetchAsClient<RecoveryEmailRequestResponse>(
     "me/account/recovery-email",
-    { method: "POST", body },
+    { method: "POST", body, onlyAsShownMember: true },
   );
 }
 
@@ -187,7 +202,7 @@ export function verifyRecoveryEmail(
 ): Promise<VerifyRecoveryEmailResponse> {
   return bccFetchAsClient<VerifyRecoveryEmailResponse>(
     "me/account/recovery-email/verify",
-    { method: "POST", body },
+    { method: "POST", body, onlyAsShownMember: true },
   );
 }
 
@@ -227,5 +242,6 @@ export function getMyAccountActivity(
 export function logoutEverywhere(): Promise<LogoutEverywhereResponse> {
   return bccFetchAsClient<LogoutEverywhereResponse>("auth/logout-everywhere", {
     method: "POST",
+    onlyAsShownMember: true,
   });
 }

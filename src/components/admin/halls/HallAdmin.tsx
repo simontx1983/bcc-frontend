@@ -2,7 +2,8 @@
 
 /**
  * HallAdmin — the admin Halls screen (F-597 topic Halls): every Hall,
- * "Add a Hall" for topic Halls, and an inline edit per row.
+ * "Add a Hall" for topic Halls, and an inline edit per row. Above it, the
+ * communities of every kind without an owner (OwnerlessCommunities).
  *
  * Filters live in the URL (`?kind=&q=&page=`) so a view can be shared
  * and survives a reload; the URL is the only source of truth for the
@@ -31,6 +32,7 @@ import { AddHallForm } from "@/components/admin/halls/AddHallForm";
 import { HALL_COPY, HALL_SEARCH_MAX } from "@/components/admin/halls/hall-copy";
 import { AuditDegradedLine } from "@/components/admin/halls/HallNoticeParts";
 import { HallRow } from "@/components/admin/halls/HallRow";
+import { OwnerlessCommunities } from "@/components/admin/halls/OwnerlessCommunities";
 import { AdminEmptyState, AdminListSkeleton } from "@/components/admin/validators/AdminListStates";
 import {
   AdminReadFailure,
@@ -272,6 +274,7 @@ export function HallAdmin() {
 
   return (
     <div className="flex flex-col gap-4">
+      <OwnerlessCommunities />
       <AddHallForm />
 
       <section aria-label="Hall filters" className="bcc-panel flex flex-col gap-5 p-5">

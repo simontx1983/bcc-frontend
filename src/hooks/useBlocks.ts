@@ -14,10 +14,11 @@
  * Audit M15 (F-261): after a block the person still showed as
  * "Watching". The server severs watches in BOTH directions on a new block
  * (F-29, contract v1.124), so a block also writes "not watching" into
- * every cached copy of that member (patchViewerWatchInCache) and re-reads
+ * every cached copy of that member (patchViewerWatchInCache), tells the
+ * watch buttons on screen (tellWatchButtonsBlocked) and re-reads
  * the watching list. The server-rendered profile (its Message pill comes
  * from the server's permissions) is refreshed by the caller on that page,
- * BlockToggle, with router.refresh(): a hook here stays router-free, since
+ * useBlockMember, with router.refresh(): a hook here stays router-free, since
  * the settings list uses it too.
  *
  * No optimistic state on the mutation itself — blocks are infrequent +
@@ -45,6 +46,7 @@ import type {
 } from "@/lib/api/types";
 import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { SUGGESTED_MEMBERS_QUERY_KEY } from "@/hooks/useSuggestedMembers";
+import { tellWatchButtonsBlocked } from "@/hooks/useViewerWatch";
 import { patchViewerWatchInCache } from "@/hooks/useWatch";
 import { WATCHING_QUERY_KEY_ROOT } from "@/hooks/useWatching";
 import { askOtherWindowsToEmptyFeeds } from "@/lib/feed-lists-channel";
@@ -93,6 +95,7 @@ export function useBlockUser(
       void queryClient.resetQueries({ queryKey: FEED_QUERY_KEY_ROOT });
       askOtherWindowsToEmptyFeeds();
       patchViewerWatchInCache(queryClient, "member", userId, null);
+      tellWatchButtonsBlocked(userId);
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: SUGGESTED_MEMBERS_QUERY_KEY });
       callerOnSuccess?.(data, userId);

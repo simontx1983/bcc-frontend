@@ -16,7 +16,9 @@
  *     burst hits the server once at the end.
  *   - 8-row hard cap mirrors the server (`MENTION_SEARCH_MAX_LIMIT`).
  *
- * Returns the standard React Query shape `{data, isLoading, error}`.
+ * Returns `{data, isLoading, isError, isCurrent}`. While somebody types on,
+ * `data` still answers the text from before the pause; `isCurrent` says
+ * whether it belongs to the text typed now.
  * Consumers (MentionPopover) render inline loading/error states.
  */
 
@@ -46,7 +48,7 @@ export function useMentionSearch({ query, enabled }: UseMentionSearchOptions) {
   const trimmed = debouncedQuery.trim();
   const isReady = enabled && trimmed !== "";
 
-  return useQuery<MentionSearchCandidate[], Error>({
+  const search = useQuery<MentionSearchCandidate[], Error>({
     queryKey: ["mentions", "search", trimmed],
     enabled: isReady,
     // The signal aborts a term's request once the next term replaces it.
@@ -58,4 +60,11 @@ export function useMentionSearch({ query, enabled }: UseMentionSearchOptions) {
     // Retries follow the app default (`retryTransientRead`): once, and only
     // when a second try can pass.
   });
+
+  return {
+    data: search.data,
+    isLoading: search.isLoading,
+    isError: search.isError,
+    isCurrent: trimmed === query.trim(),
+  };
 }

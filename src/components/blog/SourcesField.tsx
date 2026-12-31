@@ -31,6 +31,7 @@ import { useState } from "react";
 
 import { counterToneClass } from "@/lib/counter-tone";
 import { BLOG_SOURCE_LEN_MAX, BLOG_SOURCES_MAX } from "@/lib/api/types";
+import { enterSendsNothing } from "@/lib/dom/enter-sends-nothing";
 
 export interface SourcesFieldProps {
   value: string[];
@@ -108,6 +109,7 @@ export function SourcesField({ value, onChange, disabled = false }: SourcesField
                     type="text"
                     value={entry}
                     onChange={(e) => updateAt(idx, e.target.value)}
+                    onKeyDown={enterSendsNothing}
                     placeholder="https://… or short reference"
                     maxLength={BLOG_SOURCE_LEN_MAX + 20}
                     disabled={disabled}

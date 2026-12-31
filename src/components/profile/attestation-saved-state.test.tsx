@@ -5,6 +5,8 @@
  *
  *   - after a vouch, a backing or their removal the button shows what the
  *     server has, and stays busy until the refreshed page is there;
+ *   - taking a vouch back asks first, also from the keyboard, and the focus
+ *     comes back to the button;
  *   - making room for a backing: a failed release says so, and a release
  *     that worked is never reported as failed, never sent twice, and never
  *     leaves the window stuck.
@@ -24,6 +26,7 @@ vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () 
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
+import { keepFocusPlace } from "@/lib/dom/keep-focus-place";
 
 type Kind = AttestationCastRequest["kind"];
 const LIMIT = 2;
@@ -99,7 +102,7 @@ const allow = { allowed: true, unlock_hint: null };
 /** Finishes a refresh that `slow` holds back. */
 let arrive: () => Promise<void>;
 
-function Page({ slow }: { slow: boolean }) {
+function Page({ slow, may }: { slow: boolean; may: { allowed: boolean; unlock_hint: string | null } }) {
   const [state, setState] = useState(saved);
   router.refresh.mockImplementation(() => {
     if (!slow) return setState(saved());
@@ -115,20 +118,26 @@ function Page({ slow }: { slow: boolean }) {
     <AttestationActionCluster
       targetKind="user_profile"
       targetId={7}
-      canVouch={allow}
-      canStandBehind={allow}
+      targetName="Bo"
+      canVouch={may}
+      canStandBehind={may}
       viewerAttestation={state}
     />
   );
 }
-const show = ({ slow = false } = {}) =>
+const show = ({ slow = false, may = allow as Parameters<typeof Page>[0]["may"] } = {}) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Page slow={slow} />
+      <Page slow={slow} may={may} />
     </QueryClientProvider>,
   );
 const button = (name: string) => screen.getByRole("button", { name });
 const press = (name: string) => fireEvent.click(button(name));
+/** Pressed, and the question before a vouch goes answered with yes. */
+const takeBack = (cast: string) => {
+  press(cast);
+  if (cast === "VOUCHED") press("Remove vouch");
+};
 
 describe("the buttons show what the server has", () => {
   it.each([
@@ -138,8 +147,9 @@ describe("the buttons show what the server has", () => {
     show();
     press(idle);
     await waitFor(() => expect(button(cast)).toBeEnabled());
-    press(cast);
+    takeBack(cast);
     await waitFor(() => expect(button(idle)).toBeEnabled());
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(server.cast).toHaveBeenCalledTimes(1);
     expect(server.revoke).toHaveBeenCalledTimes(1);
   });
@@ -153,11 +163,22 @@ describe("the buttons show what the server has", () => {
     await arrive();
     expect(button("VOUCHED")).toBeEnabled();
 
-    press("VOUCHED");
+    takeBack("VOUCHED");
     await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(2));
     expect(button("REVOKING…")).toBeDisabled();
     await arrive();
     expect(button("VOUCH")).toBeEnabled();
+  });
+
+  it("a backing taken back is busy until then too", async () => {
+    mine = { stand_behind: 42 };
+    show({ slow: true });
+    press("BACKING");
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+    expect(button("REVOKING…")).toBeDisabled();
+    expect(button("VOUCH")).toBeEnabled();
+    await arrive();
+    expect(button("BACK")).toBeEnabled();
   });
 
   it("a failed vouch says so and refreshes nothing", async () => {
@@ -167,6 +188,154 @@ describe("the buttons show what the server has", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't update your vouch. Try again.");
     expect(router.refresh).not.toHaveBeenCalled();
   });
+});
+
+describe("taking a vouch back", () => {
+  const question = () => screen.getByRole("dialog", { name: "Remove your vouch?" });
+  beforeEach(() => {
+    mine = { vouch: 41, stand_behind: 42 };
+  });
+
+  it("asks about the member by name, and sends nothing yet", () => {
+    show();
+    press("VOUCHED");
+    expect(question()).toHaveTextContent("Your vouch for Bo will be removed and will stop counting toward their trust.");
+    expect(server.revoke).not.toHaveBeenCalled();
+    expect(button("VOUCHED")).toBeEnabled();
+  });
+
+  it.each([
+    ["Keep vouch", () => press("Keep vouch")],
+    ["Escape", () => fireEvent.keyDown(document.activeElement!, { key: "Escape" })],
+  ])("%s keeps the vouch, and the focus is back on the button", async (_how, leave) => {
+    show();
+    button("VOUCHED").focus();
+    press("VOUCHED");
+    expect(question()).toContainElement(document.activeElement as HTMLElement);
+    leave();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(button("VOUCHED")).toHaveFocus());
+    expect(server.revoke).not.toHaveBeenCalled();
+    // It asks again the next time.
+    press("VOUCHED");
+    expect(question()).toBeInTheDocument();
+  });
+
+  it("yes: the same button says VOUCH again, and has the focus", async () => {
+    const stop = keepFocusPlace();
+    show({ slow: true });
+    const vouched = button("VOUCHED");
+    vouched.focus();
+    fireEvent.keyDown(vouched, { key: "Enter" });
+    takeBack("VOUCHED");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(button("REVOKING…")).toBeDisabled();
+    await arrive();
+    expect(server.revoke).toHaveBeenCalledExactlyOnceWith(41);
+    expect(button("VOUCH")).toBe(vouched);
+    await waitFor(() => expect(vouched).toHaveFocus());
+    stop();
+  });
+
+  it("a failed Back meanwhile is said under the row, not in the question", async () => {
+    revokeErrors = [down()];
+    show();
+    press("BACKING");
+    press("VOUCHED");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't update your backing. Try again.");
+    expect(question()).not.toContainElement(alert);
+    expect(button("Remove vouch")).toBeEnabled();
+  });
+
+  it("already taken back elsewhere while it asks: yes only closes it", async () => {
+    show();
+    press("BACKING");
+    press("VOUCHED");
+    delete mine.vouch;
+    await waitFor(() => expect(button("VOUCH")).toBeEnabled());
+    press("Remove vouch");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Only the backing's removal was sent, and a new vouch doesn't open the question.
+    expect(server.revoke).toHaveBeenCalledExactlyOnceWith(42);
+    press("VOUCH");
+    await waitFor(() => expect(button("VOUCHED")).toBeEnabled());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("the page has no vouch any more before the answer is here: the question waits, then closes", async () => {
+    show();
+    press("VOUCHED");
+    let answer!: (error?: Error) => void;
+    server.revoke.mockImplementation(
+      () => new Promise((resolve, reject) => (answer = (error) => (error ? reject(error) : resolve({ id: 41 })))),
+    );
+    const readAgain = () => act(async () => router.refresh());
+    delete mine.vouch;
+
+    press("Remove vouch");
+    await waitFor(() => expect(button("Working…")).toBeDisabled());
+    await readAgain();
+    expect(button("Working…")).toBeDisabled();
+    // A failure still belongs to the question, and trying again has nothing left to do.
+    await act(async () => answer(down()));
+    expect(within(question()).getByRole("alert")).toHaveTextContent("Couldn't update your vouch. Try again.");
+    press("Try again");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    mine.vouch = 41;
+    await readAgain();
+    press("VOUCHED");
+    delete mine.vouch;
+    press("Remove vouch");
+    await waitFor(() => expect(server.revoke).toHaveBeenCalledTimes(2));
+    await readAgain();
+    await act(async () => answer());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("the button isn't busy again for a vouch the page has already lost", async () => {
+    show({ slow: true });
+    press("VOUCHED");
+    let answer!: () => void;
+    server.revoke.mockImplementation(() => new Promise((resolve) => (answer = () => resolve({ id: 41 }))));
+    press("Remove vouch");
+    await waitFor(() => expect(server.revoke).toHaveBeenCalledTimes(1));
+    delete mine.vouch;
+    void router.refresh();
+    await arrive();
+    await act(async () => answer());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+    expect(button("VOUCH")).toBeEnabled();
+    await arrive();
+  });
+
+  it("another vouch stands there meanwhile: yes only closes the question", async () => {
+    show();
+    press("VOUCHED");
+    mine.vouch = 77;
+    await act(async () => router.refresh());
+    press("Remove vouch");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(server.revoke).not.toHaveBeenCalled();
+    expect(button("VOUCHED")).toBeEnabled();
+  });
+
+  it.each(["Reach Neutral standing to vouch.", null])(
+    "stays possible for a member who may no longer vouch (%s)",
+    async (unlock_hint) => {
+      show({ may: { allowed: false, unlock_hint } });
+      expect(button("BACKING")).toBeEnabled();
+      if (unlock_hint !== null) expect(screen.queryByText(unlock_hint)).toBeNull();
+      takeBack("VOUCHED");
+      await waitFor(() => expect(screen.queryByRole("button", { name: /VOUCHED|REVOKING/ })).toBeNull());
+      expect(server.revoke).toHaveBeenCalledExactlyOnceWith(41);
+      // Giving a new one is locked, or not offered at all.
+      if (unlock_hint === null) expect(screen.queryByRole("button", { name: "VOUCH" })).toBeNull();
+      else expect(button("VOUCH")).toBeDisabled();
+    },
+  );
 });
 
 describe("making room for a new backing", () => {

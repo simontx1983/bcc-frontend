@@ -12,7 +12,8 @@
  *   3. the failure paths kept from the old Hall page;
  *   4. only the stream route caches the anonymous read and offers Share;
  *   5. in URL mode, Collections / Validators switch in-page (no 404 push);
- *   6. the metadata names a Hall a Hall.
+ *   6. the metadata names a Hall a Hall;
+ *   7. the network's logo and the line about who runs the Hall.
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -52,9 +53,17 @@ vi.mock("@/components/groups/GroupDetailShell", () => ({
 vi.mock("@/components/halls/HallMembershipControls", () => ({
   HallMembershipControls: () => <div>hall-controls</div>,
 }));
-vi.mock("@/components/halls/HallChainProfile", () => ({ HallChainProfile: () => null }));
+vi.mock("@/components/halls/HallChainProfile", () => ({
+  HallChainProfile: ({ chainProfile, logo }: { chainProfile: unknown; logo: string | null }) => (chainProfile ? <p>{`chain-facts ${logo}`}</p> : null),
+}));
+vi.mock("@/lib/communities/hall-logos/files", () => ({ akash: { src: "/logo/akash.png" } }));
+vi.mock("@/components/halls/HallAllCollectionsLink", () => ({
+  HallAllCollectionsLink: ({ chain, shown }: { chain: string | null; shown: number }) => (
+    <span>{`all-link ${chain} ${shown}`}</span>
+  ),
+}));
 vi.mock("@/components/halls/HallChainContent", () => ({
-  HallCollectionsPanel: () => <div>collections-panel</div>,
+  HallCollectionsPanel: ({ allLink }: { allLink: ReactNode }) => <div>collections-panel {allLink}</div>,
   HallValidatorsPanel: () => <div>validators-panel</div>,
 }));
 
@@ -64,10 +73,12 @@ const { buildGroupMetadata } = await import("@/lib/og/group-metadata");
 
 const group = (type: string) => ({
   id: 7, slug: "akash-hall", name: "Akash Hall", type, description: null,
-  privacy: "open", chain_tag: "akash", collection_stats: null, card: { stats: [] },
+  privacy: "open", chain_tag: "akash", collection_stats: null,
+  card: { card_kind: "community", name: "Akash Hall", handle: "akash-hall", bio: "", stats: [], crest: { image_url: null }, community_dossier: { type, chain_tag: "akash" } },
 });
 const hall = (over: Record<string, unknown> = {}) => ({
   id: 7,
+  slug: "akash-hall",
   name: "Akash Hall",
   chain: "akash",
   member_count: 3,
@@ -131,9 +142,11 @@ describe("2. a Hall at /communities/[slug]", () => {
     await renderDetail();
     cleanup();
     render(<>{lastShell().side}</>);
-    expect(screen.getByRole("region", { name: "Your status here" })).toHaveTextContent(
-      /designate one as your primary/,
-    );
+    const status = screen.getByRole("region", { name: "Your status here" });
+    expect(status).toHaveTextContent(/Join a Hall to post, comment and react there\./);
+    expect(status).toHaveTextContent(/Make one your primary Hall to show it on your card and get a notification/);
+    // A Hall has no voting, and the home feed doesn't ask which Halls you are in.
+    expect(status).not.toHaveTextContent(/vote|feed/i);
   });
 
   it("adds its controls, chain block and the non-empty chain tab; back to Chain Halls", async () => {
@@ -151,6 +164,15 @@ describe("2. a Hall at /communities/[slug]", () => {
     expect(p.collectionsPanel).toBeDefined();
     // Nothing indexed → no tab, not an empty room.
     expect(p.validatorsPanel).toBeUndefined();
+  });
+
+  it("gives the collections panel its way to the whole list: the Hall's chain, and how many it shows", async () => {
+    api.getGroup.mockResolvedValue(group("hall"));
+    api.getHall.mockResolvedValue(hall({ collections: [{ id: 1 }, { id: 2 }], collection_count: 28 }));
+    await renderDetail();
+    cleanup();
+    render(<>{lastShell().collectionsPanel}</>);
+    expect(screen.getByText("all-link akash 2")).toBeInTheDocument();
   });
 
   it("does the same on the /about and /members sub-routes", async () => {
@@ -316,5 +338,59 @@ describe("6. metadata names a Hall a Hall", () => {
     const meta = await buildGroupMetadata({ slug: "akash-hall", pathPrefix: "/communities" });
     expect(meta.title).toBe(title);
     expect(meta.alternates?.canonical).toBe("/communities/akash-hall");
+  });
+});
+
+describe("7. the network's logo, and who runs the Hall", () => {
+  const RUNS = "Blue Collar Crypto runs this Hall, not Akash.";
+  const OWNER = " The logo belongs to its owner.";
+  const own = { crest: { image_url: "https://wp.example/own.png" } };
+  /** The bottom of the About section, as the shell gets it. */
+  const about = () => {
+    cleanup();
+    return render(<>{lastShell().aboutSupplement}</>).container.textContent;
+  };
+
+  it("the header and the chain facts have the logo, and the line says whose it is", async () => {
+    api.getGroup.mockResolvedValue(group("hall"));
+    api.getHall.mockResolvedValue(hall({ chain_profile: { icon_url: null } }));
+    await renderDetail("about");
+    expect(lastShell().group?.card.crest.image_url).toBe("/logo/akash.png");
+    expect(about()).toBe(`chain-facts /logo/akash.png${RUNS}${OWNER}`);
+  });
+
+  it.each([
+    ["the server has a picture and an icon", own, { icon_url: "https://wp.example/icon.png" }, `chain-facts /logo/akash.png${RUNS}`],
+    ["the server has a picture, no icon", own, { icon_url: null }, `chain-facts /logo/akash.png${RUNS}${OWNER}`],
+    ["the server has a picture, no chain facts", own, null, RUNS],
+    ["the server has an icon, no picture", {}, { icon_url: "https://wp.example/icon.png" }, `chain-facts /logo/akash.png${RUNS}${OWNER}`],
+  ])("%s: the owner is named only while our file shows somewhere", async (_when, card, chain_profile, expected) => {
+    const received = group("hall");
+    api.getGroup.mockResolvedValue({ ...received, card: { ...received.card, ...card } });
+    api.getHall.mockResolvedValue(hall({ chain_profile }));
+    await renderDetail("about");
+    expect(about()).toBe(expected);
+  });
+
+  it("a Hall whose own read failed keeps the logo and the line", async () => {
+    api.getGroup.mockResolvedValue(group("hall"));
+    api.getHall.mockRejectedValue(err(503));
+    await renderDetail("about");
+    expect(lastShell().group?.card.crest.image_url).toBe("/logo/akash.png");
+    expect(about()).toBe(`${RUNS}${OWNER}`);
+  });
+
+  it("the group's read failed: the line follows the chain facts there too", async () => {
+    api.getGroup.mockRejectedValue(err(503));
+    api.getHall.mockResolvedValue(hall({ chain_profile: { icon_url: null } }));
+    const { container } = await renderDetail();
+    expect(container.textContent).toContain(`chain-facts /logo/akash.png${RUNS}${OWNER}`);
+  });
+
+  it.each(["user", "validator", "nft", "system"])("a %s community has neither", async (type) => {
+    api.getGroup.mockResolvedValue(group(type));
+    await renderDetail("about");
+    expect(lastShell().group?.card.crest.image_url).toBeNull();
+    expect(lastShell().aboutSupplement).toBeUndefined();
   });
 });

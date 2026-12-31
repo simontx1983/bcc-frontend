@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { HALL_INTRODUCTIONS } from "@/lib/communities/hall-introductions";
 import { NFT_INTRODUCTIONS } from "@/lib/communities/nft-introductions";
 import { groupSearchText } from "@/lib/og/group-search-text";
 
@@ -70,6 +71,17 @@ describe("groupSearchText", () => {
     expect(text(`On-chain verified holders of ${entry.name}. Auto-managed.`)).toEqual({ title: entry.title, description: entry.description });
     const own = "The people who own one of these drawings, and what we get up to together each week.";
     expect(text(own)).toEqual({ title: `${entry.name} NFT community`, description: own });
+  });
+
+  it("a Hall with our introduction has a text of its own, until somebody writes one", () => {
+    const entry = HALL_INTRODUCTIONS.find((e) => e.chain === "akash")!;
+    const text = (description: string) => groupSearchText(group({ id: entry.groupId, name: entry.name, chain_tag: entry.chain, description }));
+    expect(text("The Akash union hall — an open floor for everyone on Akash. Auto-managed.")).toEqual({
+      title: entry.title,
+      description: entry.description,
+    });
+    const own = "The people who rent out servers on Akash, and what they talk about every single week.";
+    expect(text(own)).toEqual({ title: "Akash Hall: open community for Akash", description: own });
   });
 
   it("a member's community: its own words, quoted when they are short", () => {

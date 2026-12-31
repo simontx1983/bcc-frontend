@@ -56,11 +56,13 @@ import {
   useAccountConfirm,
 } from "@/components/settings/profile/AccountConfirm";
 import { useDeleteAccount } from "@/hooks/useAccount";
-import { BccApiError } from "@/lib/api/types";
+import { humanizeCode } from "@/lib/api/errors";
+import type { BccApiError } from "@/lib/api/types";
+import { endSession } from "@/lib/auth/session-boundary";
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request: "Check the values and try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
   // PeepSo's site_registration_allowdelete option can switch self-service
   // deletion off entirely; the server answers 403 and this is the polite
   // version of that.
@@ -73,10 +75,7 @@ const ERROR_COPY: Record<string, string> = {
 function humanizeError(err: BccApiError | Error): string {
   // §γ — keyed on err.code; unmapped codes fall back to generic copy,
   // never the server's raw err.message.
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  }
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 const fieldClass =
@@ -98,9 +97,14 @@ export function DeleteAccountCard() {
   const firedRef = useRef(false);
 
   const mutation = useDeleteAccount({
-    onSuccess: (data) => {
-      // Server has already torn down the auth cookie. Hard-navigate.
-      window.location.href = data.logout_url || "/";
+    onSuccess: () => {
+      // The account is gone, but this browser still holds its sign-in, its
+      // cached pages and drafts, and so does every other open tab. The
+      // ordinary sign-out hides and clears them before the front page loads
+      // and tells the other tabs. The notice is already parked
+      // (useDeleteAccount), not passed: when the sign-out can't finish at
+      // once, "Almost signed out" offers a second try, which reads it too.
+      void endSession("user");
     },
     onError: (err) => {
       firedRef.current = false;

@@ -34,9 +34,16 @@ import {
   useChangeAccountPassword,
   useVerifyAccountEmailChange,
 } from "@/hooks/useAccount";
+import { StaleViewerError } from "@/lib/api/client";
 import { humanizeCode, isCode } from "@/lib/api/errors";
 import { BccApiError, type VerifyAccountEmailChangeErrorCode } from "@/lib/api/types";
-import { PASSWORD_BREACHED_CODE, PASSWORD_BREACHED_COPY } from "@/lib/auth/password-policy";
+import {
+  isPasswordLongEnough,
+  PASSWORD_BREACHED_CODE,
+  PASSWORD_BREACHED_COPY,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_TOO_SHORT_COPY,
+} from "@/lib/auth/password-policy";
 import { endSession } from "@/lib/auth/session-boundary";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { ConfirmEmailCard } from "@/components/settings/profile/ConfirmEmailCard";
@@ -49,7 +56,7 @@ import {
 
 const ERROR_COPY: Record<string, string> = {
   bcc_invalid_request:    "Check the values and try again.",
-  bcc_unauthorized:       "Sign in required.",
+  bcc_unauthorized:       "Sign in first.",
   bcc_forbidden:          "Not allowed.",
   bcc_conflict:           "Already in use.",
   bcc_internal_error:     "Server error. Try again.",
@@ -63,10 +70,7 @@ const ERROR_COPY: Record<string, string> = {
 function humanizeError(err: BccApiError | Error): string {
   // §γ — keyed on err.code; unmapped codes fall back to generic copy,
   // never the server's raw err.message.
-  if (err instanceof BccApiError) {
-    return ERROR_COPY[err.code] ?? "Something went wrong. Try again.";
-  }
-  return "Something went wrong. Try again.";
+  return humanizeCode(err, ERROR_COPY, "Something went wrong. Try again.");
 }
 
 /**
@@ -90,7 +94,10 @@ function humanizePasswordError(err: BccApiError | Error, mode: ConfirmMode): str
   // The server's own `bcc_unavailable` is definite: the password route sends
   // it only before the new password is stored, with a password or a wallet.
   // A 503 without our code stays unknown (below).
-  if (isCode(err, "bcc_unavailable")) {
+  // Nor was anything sent when the browser is signed in as somebody else
+  // (StaleViewerError). It can also mean an answer that came too late, but
+  // then the sign-out is running and this form is no longer on screen.
+  if (isCode(err, "bcc_unavailable") || err instanceof StaleViewerError) {
     return "Your password wasn't changed. Try again in a moment.";
   }
   const confirmError = humanizeConfirmError(err, mode);
@@ -500,7 +507,7 @@ const VERIFY_ERROR_COPY: Record<VerifyAccountEmailChangeErrorCode, string> = {
   bcc_conflict:        "That email is already in use by another account.",
   bcc_rate_limited:    "Too many code attempts. Try again later.",
   bcc_internal_error:  "Server error. Try again.",
-  bcc_unauthorized:    "Sign in required.",
+  bcc_unauthorized:    "Sign in first.",
 };
 
 /**
@@ -516,6 +523,10 @@ function classifyVerifyError(err: BccApiError | Error): {
   restart: boolean;
   message: string;
 } {
+  // Nothing was sent: see humanizePasswordError.
+  if (err instanceof StaleViewerError) {
+    return { restart: false, message: "Your email wasn't changed. Try again in a moment." };
+  }
   if (err instanceof BccApiError) {
     // Branch on the code. bcc_invalid_request means "no pending change"
     // (400); the status guard only keeps the 422 empty-code case, which
@@ -631,7 +642,7 @@ function ChangePasswordCard() {
   });
 
   const matches = newPassword === confirmPassword;
-  const longEnough = newPassword.length >= 10;
+  const longEnough = isPasswordLongEnough(newPassword);
   const showLengthError = newPassword !== "" && !longEnough;
   const showMatchError = confirmPassword !== "" && !matches;
   const canSubmit =
@@ -684,8 +695,8 @@ function ChangePasswordCard() {
       </h3>
       <p id={helpId} className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
         {settingFirst
-          ? "Your account has no password yet. Set one to sign in with your email too. At least 10 characters."
-          : "At least 10 characters. Every other signed-in device is signed out; this one stays signed in."}
+          ? `Your account has no password yet. Set one to sign in with your email too. At least ${PASSWORD_MIN_LENGTH} characters.`
+          : `At least ${PASSWORD_MIN_LENGTH} characters. Every other signed-in device is signed out; this one stays signed in.`}
       </p>
 
       <form
@@ -737,7 +748,7 @@ function ChangePasswordCard() {
               .join(" ")}
             aria-invalid={showLengthError || breached}
             autoComplete="new-password"
-            minLength={10}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             className={fieldClass}
           />
@@ -751,7 +762,7 @@ function ChangePasswordCard() {
             aria-describedby={showMatchError ? matchId : undefined}
             aria-invalid={showMatchError}
             autoComplete="new-password"
-            minLength={10}
+            minLength={PASSWORD_MIN_LENGTH}
             required
             className={fieldClass}
           />
@@ -759,7 +770,7 @@ function ChangePasswordCard() {
 
         {showLengthError && (
           <p id={lengthId} className="bcc-mono text-[10px] text-bcc-text-error">
-            Password must be at least 10 characters.
+            {PASSWORD_TOO_SHORT_COPY}
           </p>
         )}
         {breached && (
