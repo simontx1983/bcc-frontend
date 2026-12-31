@@ -70,7 +70,7 @@ beforeEach(() => {
     vi.fn(async (url: string, init?: RequestInit) => {
       // next-auth reports its own failures here and waits for no answer.
       if (url.endsWith("/_log")) return new Response(null, { status: 200 });
-      if (url.startsWith("https://wp.example")) {
+      if (url.startsWith("https://wp.example/")) {
         sent(url);
         return new Response(JSON.stringify({ data: {}, _meta: { version: "v1" } }), { status: 200 });
       }
