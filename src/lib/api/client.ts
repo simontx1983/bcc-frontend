@@ -287,6 +287,7 @@ import { getSession } from "next-auth/react";
 import {
   currentViewerEpoch,
   endSession,
+  isPrivateRenderBlocked,
   isStaleEpoch,
 } from "@/lib/auth/session-boundary";
 import {
@@ -296,7 +297,7 @@ import {
   supersedingBearer,
 } from "@/lib/auth/current-bearer";
 import { discardToken } from "@/lib/auth/discard-token";
-import { getEstablishedViewer } from "@/lib/auth/session-identity";
+import { getEstablishedViewer, noteOtherMember } from "@/lib/auth/session-identity";
 import { signOutStartedSince, withSessionLock } from "@/lib/auth/session-lock";
 import { updateSessionBearer, updateSessionBearerUnderLock } from "@/lib/auth/session-update";
 import {
@@ -337,11 +338,12 @@ import {
  * denial and never touches the session. And a protected request is never
  * retried with a token the server has already refused.
  *
- * `onlyAsShownMember` is for text a member typed and for actions on the
- * account: they are sent only when the sign-in read for this request belongs
- * to the member this tab shows. The
- * browser can be signed in as somebody else before this tab is told; then
- * nothing goes out and the call ends with `StaleViewerError`.
+ * Whatever changes something (POST, PATCH, PUT, DELETE) is sent only as the
+ * member this tab shows. The browser can be signed in as somebody else before
+ * this tab is told; then nothing goes out and the call ends with
+ * `StaleViewerError`. A read asks for the same with `onlyAsShownMember`, for
+ * example when it starts a change or answers with private data. The same goes
+ * for a page that is being left: it sends no more changes.
  */
 export async function bccFetchAsClient<T>(
   path: string,
@@ -491,11 +493,14 @@ export async function bccFetchAsClient<T>(
  * could not be renewed. Sent without one, the request would be answered as
  * for a guest.
  *
- * With `onlyAsShownMember` it also throws, before anything is sent or
- * renewed, when the session belongs to another member than this tab shows.
+ * For a request that changes something, and with `onlyAsShownMember`, it also
+ * throws, before anything is sent or renewed, when the session belongs to
+ * another member than this tab shows. Both unknown and signed out pass. And
+ * always on a page that is being left, which only a new document ends
+ * (lib/auth/session-boundary).
  */
 export async function bearerForRequest(
-  { onlyAsShownMember }: { onlyAsShownMember?: true } = {},
+  { method = "GET", onlyAsShownMember }: Pick<RequestOptions, "method"> & { onlyAsShownMember?: true } = {},
 ): Promise<{
   token: string | null;
   epoch: number;
@@ -508,12 +513,15 @@ export async function bearerForRequest(
   const shownMember = getEstablishedViewer();
 
   const session = await getSession();
+  const changes = method !== "GET" || onlyAsShownMember === true;
+  if (changes && isPrivateRenderBlocked()) throw new StaleViewerError("a page being left");
   if (
-    onlyAsShownMember === true &&
+    changes &&
     session !== null &&
     shownMember !== null &&
     session.user.id !== shownMember
   ) {
+    noteOtherMember(session.user.id);
     throw new StaleViewerError("reading the session");
   }
   const live = tokenFromSession(session);

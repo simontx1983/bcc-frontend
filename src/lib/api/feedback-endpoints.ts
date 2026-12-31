@@ -38,6 +38,5 @@ export function sendFeedback(request: SendFeedbackRequest): Promise<SendFeedback
   return bccFetchAsClient<SendFeedbackResponse>("me/feedback", {
     method: "POST",
     body: request,
-    onlyAsShownMember: true,
   });
 }

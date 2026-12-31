@@ -20,8 +20,9 @@
  * After a successful deleteAccount() every token of the account is dead, but
  * this browser still holds its own sign-in: end it with `endSession()`.
  *
- * Everything that changes the account asks for `onlyAsShownMember`: it goes
- * out only while the browser is signed in as the member this tab shows.
+ * `deleteAccount` calls `bccFetch` itself, so it also asks itself for what
+ * the client does for every other change: go out only while the browser is
+ * signed in as the member this tab shows (`onlyAsShownMember`).
  */
 
 import { bccFetch, bccFetchAsClient, bearerForRequest } from "@/lib/api/client";
@@ -127,7 +128,6 @@ export function patchAccountEmail(
   return bccFetchAsClient<PatchAccountEmailResponse>("me/account/email", {
     method: "PATCH",
     body,
-    onlyAsShownMember: true,
   });
 }
 
@@ -145,7 +145,7 @@ export function verifyAccountEmailChange(
 ): Promise<VerifyAccountEmailChangeResponse> {
   return bccFetchAsClient<VerifyAccountEmailChangeResponse>(
     "me/account/email/verify",
-    { method: "POST", body, onlyAsShownMember: true },
+    { method: "POST", body },
   );
 }
 
@@ -155,7 +155,6 @@ export function patchAccountPassword(
   return bccFetchAsClient<PatchAccountPasswordResponse>("me/account/password", {
     method: "PATCH",
     body,
-    onlyAsShownMember: true,
   });
 }
 
@@ -198,7 +197,7 @@ export function requestRecoveryEmail(
 ): Promise<RecoveryEmailRequestResponse> {
   return bccFetchAsClient<RecoveryEmailRequestResponse>(
     "me/account/recovery-email",
-    { method: "POST", body, onlyAsShownMember: true },
+    { method: "POST", body },
   );
 }
 
@@ -217,7 +216,7 @@ export function verifyRecoveryEmail(
 ): Promise<VerifyRecoveryEmailResponse> {
   return bccFetchAsClient<VerifyRecoveryEmailResponse>(
     "me/account/recovery-email/verify",
-    { method: "POST", body, onlyAsShownMember: true },
+    { method: "POST", body },
   );
 }
 
@@ -257,6 +256,5 @@ export function getMyAccountActivity(
 export function logoutEverywhere(): Promise<LogoutEverywhereResponse> {
   return bccFetchAsClient<LogoutEverywhereResponse>("auth/logout-everywhere", {
     method: "POST",
-    onlyAsShownMember: true,
   });
 }

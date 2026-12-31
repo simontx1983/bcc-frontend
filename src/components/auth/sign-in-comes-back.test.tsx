@@ -25,10 +25,14 @@ vi.mock("@/lib/push/revoke", () => ({
 
 import { PrivateRenderGate } from "@/components/auth/PrivateRenderGate";
 import { SessionBoundaryBridge } from "@/components/auth/SessionBoundaryBridge";
+import { bccFetchAsClient, StaleViewerError } from "@/lib/api/client";
+import { __resetPendingBearerForTests } from "@/lib/auth/current-bearer";
 import {
   __resetSessionBoundaryForTests,
   isSessionUnknown,
 } from "@/lib/auth/session-boundary";
+import { __resetSessionIdentityForTests } from "@/lib/auth/session-identity";
+import { forgetTyping } from "@/lib/auth/unsent-text";
 
 const sessionOf = (id: string) =>
   ({ user: { id }, expires: "2099-01-01" }) as unknown as Session;
@@ -39,11 +43,17 @@ const answers: { nextAuth: object | null; bridge: object | null } = {
   bridge: null,
 };
 const reload = vi.fn();
+/** Requests that reached our API. */
+const sent = vi.fn();
 const realLocation = window.location;
 
 beforeEach(() => {
   vi.useFakeTimers();
   __resetSessionBoundaryForTests();
+  __resetSessionIdentityForTests();
+  __resetPendingBearerForTests();
+  forgetTyping();
+  sent.mockClear();
   window.localStorage.clear();
   window.sessionStorage.clear();
   answers.nextAuth = null;
@@ -60,6 +70,10 @@ beforeEach(() => {
     vi.fn(async (url: string, init?: RequestInit) => {
       // next-auth reports its own failures here and waits for no answer.
       if (url.endsWith("/_log")) return new Response(null, { status: 200 });
+      if (url.startsWith("https://wp.example")) {
+        sent(url);
+        return new Response(JSON.stringify({ data: {}, _meta: { version: "v1" } }), { status: 200 });
+      }
       // Only the bridge's own read asks for "no-store".
       const body = init?.cache === "no-store" ? answers.bridge : answers.nextAuth;
       if (body === null) throw new TypeError("Failed to fetch");
@@ -147,6 +161,11 @@ describe("the same member's sign-in comes back by itself", () => {
     expect(covered()).toBe(false);
     expect(draft()).toHaveValue("half a post");
     expect(reload).not.toHaveBeenCalled();
+
+    // The page was hidden, not left: what they change now is sent.
+    sent.mockClear();
+    await expect(bccFetchAsClient("me/privacy", { method: "PATCH" })).resolves.toEqual({});
+    expect(sent).toHaveBeenCalledTimes(1);
   });
 
   it("and is lost again: the page is covered as before", async () => {
@@ -188,6 +207,71 @@ describe("anything else stays as strict as it was", () => {
     await wait(30_000);
 
     expect(covered()).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe.each([
+  ["while the bridge is still asking", 100],
+  ["while the page is covered", 30_000],
+])("somebody else has signed in, and a change is stopped %s", (_when, ms) => {
+  /** A press, or a request nobody presses a button for. */
+  const change = async () => {
+    let refusal: unknown = null;
+    void bccFetchAsClient("groups/1/join", { method: "POST" }).catch((err: unknown) => (refusal = err));
+    await wait(100);
+    expect(refusal).toBeInstanceOf(StaleViewerError);
+    expect(sent).not.toHaveBeenCalled();
+  };
+  const lost = async () => {
+    open();
+    await returnToTab();
+    await wait(ms);
+    // Our own read still fails; only the request's works.
+    answers.nextAuth = sessionOf("b");
+  };
+
+  it("the page loads again, once, and shows nothing until then", async () => {
+    await lost();
+    await change();
+    expect(reload).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("textbox", { hidden: true })).toBeNull();
+
+    answers.bridge = sessionOf("b");
+    await change();
+    await returnToTab();
+    await otherTabSpeaks();
+    await wait(30_000);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["over text the member has typed", () => fireEvent.input(draft(), { target: { value: "half a post, and more" } })],
+    ["when it has just loaded again for this", () => window.sessionStorage.setItem("bcc-sign-in-renewal-reload", String(Date.now()))],
+  ])("%s it doesn't, and the cover isn't there for good", async (_what, before) => {
+    await lost();
+    before();
+    await change();
+    await change();
+    await wait(30_000);
+    expect(reload).not.toHaveBeenCalled();
+    expect(covered()).toBe(true);
+
+    // The bridge's own read answers it, as it does without any request.
+    answers.bridge = sessionOf("b");
+    await returnToTab();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("the old member is back before the page has gone anywhere: nothing is hidden and nothing is lost", async () => {
+    await lost();
+    fireEvent.input(draft(), { target: { value: "half a post, and more" } });
+    await change();
+    answers.nextAuth = sessionOf("a");
+    await otherTabSpeaks();
+    await wait(30_000);
+    expect(covered()).toBe(false);
+    expect(draft()).toHaveValue("half a post, and more");
     expect(reload).not.toHaveBeenCalled();
   });
 });

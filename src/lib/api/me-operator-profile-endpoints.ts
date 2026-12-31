@@ -39,7 +39,6 @@ function save(body: Partial<MeOperatorProfile>): Promise<MeOperatorProfileRespon
   return bccFetchAsClient<MeOperatorProfileResponse>("me/operator-profile", {
     method: "PATCH",
     body,
-    onlyAsShownMember: true,
   });
 }
 

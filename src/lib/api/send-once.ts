@@ -72,7 +72,6 @@ export async function sendOnce<T>(path: string, body: object): Promise<T> {
     const answer = await bccFetchAsClient<T>(path, {
       method: "POST",
       body: body instanceof FormData ? body : { ...body, send_id: send.sendId },
-      onlyAsShownMember: true,
     });
     kept.delete(key);
     return answer;

@@ -28,6 +28,5 @@ export function getMyWallets(signal?: AbortSignal): Promise<MyWalletsResponse> {
 export function unlinkWallet(walletId: number): Promise<UnlinkWalletResponse> {
   return bccFetchAsClient<UnlinkWalletResponse>(`wallets/${walletId}`, {
     method: "DELETE",
-    onlyAsShownMember: true,
   });
 }

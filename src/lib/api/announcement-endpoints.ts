@@ -235,7 +235,7 @@ export async function updateAnnouncement(
 ): Promise<AnnouncementDetail> {
   return bccFetchAsClient<AnnouncementDetail>(
     `${announcementsRoot(pageId)}/${pathId(announcementId, "announcement")}`,
-    { method: "PATCH", body: request, onlyAsShownMember: true },
+    { method: "PATCH", body: request },
   );
 }
 
