@@ -30,6 +30,12 @@
  * `undefined` when its read is refused (a private profile), fails or takes
  * longer than `SEED_DEADLINE_MS`, and the browser then asks as before.
  *
+ * ## A greatest age
+ *
+ * A part is handed on only while its copy is at most two windows old
+ * (`MAX_AGE_WINDOWS`), also while the API isn't answering. Past that it is
+ * `undefined` too, and the browser asks.
+ *
  * ## Small
  *
  * They ride in the page's payload, so only what the column shows is sent:
@@ -40,11 +46,11 @@
 
 import type { Session } from "next-auth";
 
-import { SEED_DEADLINE_MS, toAnonSeed, withinDeadline, type AnonSeed } from "@/lib/api/anon-seed";
+import { MAX_AGE_WINDOWS, SEED_DEADLINE_MS, toAnonSeed, withinDeadline, type AnonSeed } from "@/lib/api/anon-seed";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import type { FeedItem, MemberProfile } from "@/lib/api/types";
 import { getUserActivityAnonSeed } from "@/lib/api/user-activity-endpoints";
-import { getUser } from "@/lib/api/user-endpoints";
+import { getUserAnonSeed } from "@/lib/api/user-endpoints";
 
 /** How many posts "More from" shows. The widget and the seed agree. */
 export const MORE_FROM_AUTHOR_COUNT = 2;
@@ -69,10 +75,9 @@ export type AuthorCardProfile = Pick<
 >;
 
 /**
- * Each part as the page was rendered with it, or `undefined`. A shared copy
- * is at most two windows old when it is served (`anon-read-cache`); the
- * browser uses it for one window from the render, so a page that Back
- * brings up later asks again.
+ * Each part as the page was rendered with it, or `undefined`. The browser
+ * uses a copy for one window from the render, so a page that Back brings up
+ * later asks again.
  */
 export interface GuestRailSeed {
   card: Promise<AnonSeed<AuthorCardProfile> | undefined>;
@@ -109,6 +114,12 @@ function cardProfile(profile: MemberProfile): AuthorCardProfile {
   };
 }
 
+/** `part` of a shared copy, dated from this render, or `undefined` when the copy is too old. */
+function handedOn<T>(copy: AnonSeed<unknown>, part: T): AnonSeed<T> | undefined {
+  if (copy.ageMs > copy.windowMs * MAX_AGE_WINDOWS) return undefined;
+  return toAnonSeed(part, Date.now(), ANON_SSR_REVALIDATE_SECONDS);
+}
+
 /**
  * Starts the column's two reads for a guest's page load, or returns
  * `undefined` and starts none. Waits for neither.
@@ -122,15 +133,14 @@ export function startGuestRailSeed(
   if (session !== null || handle === "" || !loadsPageWithColumn(request)) return undefined;
   return {
     card: withinDeadline(async () => {
-      const profile = await getUser(handle, null, { revalidate: ANON_SSR_REVALIDATE_SECONDS });
+      const copy = await getUserAnonSeed(handle, ANON_SSR_REVALIDATE_SECONDS);
       // An answer without counts is not a profile this card can show.
-      return profile.counts == null ? undefined : toAnonSeed(cardProfile(profile), Date.now(), ANON_SSR_REVALIDATE_SECONDS);
+      return copy.data.counts == null ? undefined : handedOn(copy, cardProfile(copy.data));
     }, SEED_DEADLINE_MS),
     posts: withinDeadline(async () => {
-      const { data } = await getUserActivityAnonSeed(handle, ANON_SSR_REVALIDATE_SECONDS);
+      const copy = await getUserActivityAnonSeed(handle, ANON_SSR_REVALIDATE_SECONDS);
       // An answer without a list throws here, which counts as a failed read.
-      const others = data.items.filter((post) => post.id !== item.id).slice(0, MORE_FROM_AUTHOR_COUNT);
-      return toAnonSeed(others, Date.now(), ANON_SSR_REVALIDATE_SECONDS);
+      return handedOn(copy, copy.data.items.filter((post) => post.id !== item.id).slice(0, MORE_FROM_AUTHOR_COUNT));
     }, SEED_DEADLINE_MS),
   };
 }

@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEED_DEADLINE_MS, toAnonSeed } from "@/lib/api/anon-seed";
 import { BccApiError } from "@/lib/api/types";
 
-const api = vi.hoisted(() => ({ getUser: vi.fn(), getUserActivityAnonSeed: vi.fn(), getFeedItemById: vi.fn() }));
+const api = vi.hoisted(() => ({ getUserAnonSeed: vi.fn(), getUserActivityAnonSeed: vi.fn(), getFeedItemById: vi.fn() }));
 const request = vi.hoisted(() => ({ session: null as unknown, headers: {} as Record<string, string> }));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://cms.example.test" } }));
@@ -27,7 +27,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers(request.header
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/og/post-metadata", () => ({ buildPostMetadata: async () => ({}) }));
 vi.mock("@/lib/api/feed-endpoints", () => ({ getFeedItemById: api.getFeedItemById }));
-vi.mock("@/lib/api/user-endpoints", () => ({ getUser: api.getUser }));
+vi.mock("@/lib/api/user-endpoints", () => ({ getUserAnonSeed: api.getUserAnonSeed }));
 vi.mock("@/lib/api/user-activity-endpoints", () => ({ getUserActivityAnonSeed: api.getUserActivityAnonSeed }));
 vi.mock("@/components/feed/PostBackButton", () => ({ PostBackButton: () => null }));
 vi.mock("@/components/feed/PostDetail", () => ({ PostDetail: () => null }));
@@ -64,12 +64,14 @@ const PROFILE = {
   flags: [],
   living: { heavy: "x".repeat(20_000) },
 };
+const read = (secondsAgo: number) => Date.now() - secondsAgo * 1000;
+const profile = (secondsAgo = 0) => toAnonSeed(PROFILE, read(secondsAgo), 60);
 const posts = (...ids: string[]) => toAnonSeed({ items: ids.map((id) => ({ id })) }, Date.now(), 60);
 
 beforeEach(() => {
   request.session = null;
   request.headers = COMPUTER;
-  api.getUser.mockResolvedValue(PROFILE);
+  api.getUserAnonSeed.mockResolvedValue(profile());
   api.getUserActivityAnonSeed.mockResolvedValue(posts("feed_1", "feed_2", "feed_3", "feed_4"));
   api.getFeedItemById.mockResolvedValue(ITEM);
 });
@@ -79,7 +81,7 @@ afterEach(() => {
 });
 
 function expectNoRead() {
-  expect(api.getUser).not.toHaveBeenCalled();
+  expect(api.getUserAnonSeed).not.toHaveBeenCalled();
   expect(api.getUserActivityAnonSeed).not.toHaveBeenCalled();
 }
 
@@ -114,7 +116,7 @@ describe("what is read and handed over", () => {
   it("both reads are the anonymous shared copies, one each", async () => {
     const seed = startGuestRailSeed(null, new Headers(COMPUTER), ITEM);
     await Promise.all([seed?.card, seed?.posts]);
-    expect(api.getUser.mock.calls).toEqual([["anvil", null, { revalidate: 60 }]]);
+    expect(api.getUserAnonSeed.mock.calls).toEqual([["anvil", 60]]);
     expect(api.getUserActivityAnonSeed.mock.calls).toEqual([["anvil", 60]]);
   });
 
@@ -137,15 +139,35 @@ describe("what is read and handed over", () => {
     ["down", () => Promise.reject(new BccApiError("bcc_unavailable", "x", 503, null))],
     ["without the parts the column needs", () => Promise.resolve({})],
   ])("a read that is %s hands over nothing and never rejects", async (_name, answer) => {
-    api.getUser.mockImplementation(answer);
+    api.getUserAnonSeed.mockImplementation(answer);
     api.getUserActivityAnonSeed.mockImplementation(answer);
     const seed = startGuestRailSeed(null, new Headers(COMPUTER), ITEM);
     await expect(seed?.card).resolves.toBeUndefined();
     await expect(seed?.posts).resolves.toBeUndefined();
   });
 
+  it.each([
+    ["the card", 120.001, 0],
+    ["the posts", 0, 120.001],
+    ["both", 86_400, 86_400],
+    ["neither, at just two windows", 120, 120],
+  ])("a copy older than two windows is not handed on: %s", async (_name, cardAge, postsAge) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    api.getUserAnonSeed.mockResolvedValue(profile(cardAge));
+    api.getUserActivityAnonSeed.mockResolvedValue(toAnonSeed({ items: [{ id: "feed_2" }] }, read(postsAge), 60));
+    const seed = startGuestRailSeed(null, new Headers(COMPUTER), ITEM);
+    expect((await seed?.card)?.data.display_name).toBe(cardAge > 120 ? undefined : "Anvil");
+    expect((await seed?.posts)?.data).toEqual(postsAge > 120 ? undefined : [{ id: "feed_2" }]);
+  });
+
+  it("a copy from the window before is dated from this render, so the browser still uses it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    api.getUserAnonSeed.mockResolvedValue(profile(90));
+    expect((await startGuestRailSeed(null, new Headers(COMPUTER), ITEM)?.card)?.fetchedAt).toBe(Date.now());
+  });
+
   it("one part failing leaves the other", async () => {
-    api.getUser.mockRejectedValue(new Error("x"));
+    api.getUserAnonSeed.mockRejectedValue(new Error("x"));
     const seed = startGuestRailSeed(null, new Headers(COMPUTER), ITEM);
     await expect(seed?.card).resolves.toBeUndefined();
     expect((await seed?.posts)?.data).toHaveLength(2);
@@ -186,11 +208,11 @@ describe.each([
 
   it("is ready while WordPress still hangs on both reads, and lets go after the deadline", async () => {
     vi.useFakeTimers();
-    api.getUser.mockReturnValue(new Promise(() => {}));
+    api.getUserAnonSeed.mockReturnValue(new Promise(() => {}));
     api.getUserActivityAnonSeed.mockReturnValue(new Promise(() => {}));
     // No timer runs here, so a page that waited would never resolve.
     const props = registrarProps(await renderPage());
-    expect(api.getUser).toHaveBeenCalledTimes(1);
+    expect(api.getUserAnonSeed).toHaveBeenCalledTimes(1);
     expect(api.getUserActivityAnonSeed).toHaveBeenCalledTimes(1);
 
     const seed = props?.["guestSeed"] as NonNullable<ReturnType<typeof startGuestRailSeed>>;
@@ -204,7 +226,7 @@ describe.each([
   });
 
   it("still renders when both reads throw at once", async () => {
-    api.getUser.mockImplementation(() => {
+    api.getUserAnonSeed.mockImplementation(() => {
       throw new Error("x");
     });
     api.getUserActivityAnonSeed.mockImplementation(() => {
