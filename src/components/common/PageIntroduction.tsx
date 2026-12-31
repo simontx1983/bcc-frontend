@@ -6,8 +6,8 @@
  *
  * A server component without hooks, so the text is in the page's HTML. The
  * text and who wrote it always show; the questions and links wait behind
- * "Read more" (`ReadMore`), in the HTML too. A problem is told in the text,
- * so nobody has to open anything to read it.
+ * "Read more" (`ReadMore`), in the HTML too. What everybody should see
+ * without opening anything belongs in the text.
  *
  * It spans both columns of the page on a computer, above them; the box is
  * full width and the lines inside it are capped, so they stay readable.
