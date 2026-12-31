@@ -17,7 +17,8 @@
  * delegate to Next's `notFound()`.
  */
 
-import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
+import type { AnonSeed } from "@/lib/api/anon-seed";
+import { bccFetch, bccFetchAnonSeed, bccFetchAsClient } from "@/lib/api/client";
 import type { MemberProfile } from "@/lib/api/types";
 
 /**
@@ -43,6 +44,15 @@ export function getUser(
     ...(opts?.signal !== undefined ? { signal: opts.signal } : {}),
     ...(opts?.revalidate !== undefined ? { revalidate: opts.revalidate } : {}),
   });
+}
+
+/**
+ * ANONYMOUS server-side read of a profile as a seed (`anon-seed.ts`): the
+ * same shared copy as `getUser(handle, null, { revalidate })`, and how old
+ * it is. A profile a signed-out reader may not see is an error, so no seed.
+ */
+export function getUserAnonSeed(handle: string, revalidate: number): Promise<AnonSeed<MemberProfile>> {
+  return bccFetchAnonSeed<MemberProfile>(`users/${encodeURIComponent(handle)}`, revalidate);
 }
 
 /**
