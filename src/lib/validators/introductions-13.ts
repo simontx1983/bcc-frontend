@@ -13,7 +13,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Stakeware",
     shortName: "Stakeware",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Stakeware: Solana validator commission and rank",
     description: "Stakeware keeps two free tools running that hand out practice SOL to developers. See how it votes for its stakers and what it takes from rewards.",
     paragraphs: [
@@ -37,7 +37,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Block Logic +MEV +Triton",
     shortName: "Block Logic",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Block Logic: Solana validator commission and rank",
     description: "Block Logic runs validators.app, a free site for looking up Solana validators. See how it can warn you, and what its own validator takes.",
     paragraphs: [
@@ -61,7 +61,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "validator.com",
     shortName: "validator.com",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "validator.com: Solana validator commission and rank",
     description: "validator.com made a free check that shows whether your staked SOL still earns anything. See how it works and what this validator takes.",
     paragraphs: [
@@ -85,7 +85,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Vortex 🌪",
     shortName: "Vortex",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Vortex: Solana validator commission and rank",
     description: "Vortex has a free dashboard that compares every Solana validator. See what it shows, who is behind it and what its own validator takes.",
     paragraphs: [
@@ -109,7 +109,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "🤖 RoboRun.xyz",
     shortName: "RoboRun.xyz",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "RoboRun.xyz: Solana validator commission and rank",
     description: "RoboRun makes three free tools for people who run or build on Solana. See what they do and what its validator takes from your rewards.",
     paragraphs: [
@@ -133,7 +133,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Tinydancer",
     shortName: "Tinydancer",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Tinydancer: Solana validator commission and rank",
     description: "Tinydancer built a program that checks Solana without a big server. See why that matters and what its validator takes from your rewards.",
     paragraphs: [
@@ -157,7 +157,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Syndica",
     shortName: "Syndica",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Syndica: Solana validator commission and rank",
     description: "Syndica writes its own version of the software that Solana runs on. See why that helps, and how long its validator was offline in late 2026.",
     paragraphs: [
@@ -181,7 +181,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Block Parliament 🦉",
     shortName: "Block Parliament",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Block Parliament: Solana validator commission and rank",
     description: "Somebody who works on Solana's main software also runs this validator. See why, how openly it explains its security, and what it takes.",
     paragraphs: [
@@ -206,7 +206,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Iggyz",
     shortName: "Iggyz",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Iggyz: Solana validator commission and rank",
     description: "Iggyz is a small Solana validator named after a dog breed. See what its operator helped to build on Solana and what it takes from rewards.",
     paragraphs: [
@@ -230,7 +230,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Hypo Nyms",
     shortName: "Hypo Nyms",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Hypo Nyms: Solana validator commission and rank",
     description: "Hypo Nyms promises a month's notice before it raises its commission. See who runs it, what it does for Solana and what it takes today.",
     paragraphs: [
@@ -254,7 +254,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "ReFi Hub",
     shortName: "ReFi Hub",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "ReFi Hub: Solana validator commission and rank",
     description: "ReFi Hub uses part of its staking fees to plant corals and mangroves. See with whom, who helps run the validator and what it takes from you.",
     paragraphs: [
@@ -278,7 +278,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Lua Sol Labs",
     shortName: "Lua Sol Labs",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Lua Sol Labs: Solana validator commission and rank",
     description: "Lua Sol Labs gives part of its income to children's charities and lists every transfer. See who has received money and what it takes from you.",
     paragraphs: [
@@ -302,7 +302,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Digital Energy",
     shortName: "Digital Energy",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Digital Energy: Solana validator commission and rank",
     description: "After 30 years as a dentist, its founder now runs this Solana validator. See the story, and why one of its pages gives the wrong commission.",
     paragraphs: [
@@ -326,7 +326,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Soldea Kitchen",
     shortName: "Soldea Kitchen",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Soldea Kitchen: Solana validator commission and rank",
     description: "Soldea Kitchen is a Solana validator with a recipe collection. See what it has to do with staking and what it takes from your rewards.",
     paragraphs: [
@@ -350,7 +350,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Exo Tech",
     shortName: "Exo Tech",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Exo Tech: Solana validator commission and rank",
     description: "Exo Tech builds software for other companies and publishes research about Solana. See what its validator pays for and what it takes from you.",
     paragraphs: [
@@ -374,7 +374,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Rustiq Technology",
     shortName: "Rustiq Technology",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Rustiq Technology: Solana validator commission and rank",
     description: "Rustiq Technology works on hardware to make Solana faster. See what its validator takes, and why Stakewiz puts a warning next to its name.",
     paragraphs: [
@@ -400,7 +400,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Simpdigit",
     shortName: "Simpdigit",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Simpdigit: Solana validator commission and rank",
     description: "Simpdigit is a Solana validator from Brazil that also explains the downsides. See what it says about staking tokens and what it takes from you.",
     paragraphs: [
@@ -424,7 +424,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Dawn Labs",
     shortName: "Dawn Labs",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Dawn Labs: Solana validator commission and rank",
     description: "Dawn Labs built its Solana validator for companies in Japan first. See what it says about its security audit and what it takes from your rewards.",
     paragraphs: [
@@ -448,7 +448,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Overclock",
     shortName: "Overclock",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Overclock: Solana validator commission and rank",
     description: "Overclock is building a program that lets you check Solana on an ordinary computer. See what it's called and what its validator takes.",
     paragraphs: [
@@ -472,7 +472,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Leapfrog Systems 💎 No Fees",
     shortName: "Leapfrog Systems",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Leapfrog Systems: Solana validator commission and rank",
     description: "Leapfrog Systems tells stakers how to spot people who pretend to be a validator. See its advice and what it takes from your rewards.",
     paragraphs: [
@@ -496,7 +496,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Haus – Best APY & No Fees",
     shortName: "Haus",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Haus: Solana validator commission and rank",
     description: "Haus writes a digest about staking on Solana, the only network it works on. See which of its offers you have to ask for and what it takes.",
     paragraphs: [
@@ -520,7 +520,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "H2O Nodes💧",
     shortName: "H2O Nodes",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "H2O Nodes: Solana validator commission and rank",
     description: "H2O Nodes lets its stakers disagree with it. See how it votes on Solana's future, where it runs its server and what it takes from rewards.",
     paragraphs: [
@@ -544,7 +544,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Paragon",
     shortName: "Paragon",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Paragon: Solana validator commission and rank",
     description: "Paragon has tools for splitting, merging and moving staked SOL. See how its extra rewards work, who gets them and what it takes from you.",
     paragraphs: [
@@ -568,7 +568,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Pesky Penguins 🐧⚡ NOOT NOOT",
     shortName: "Pesky Penguins",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Pesky Penguins: Solana validator commission and rank",
     description: "Pesky Penguins is an NFT collection on Solana with a validator of its own. See what the community does and what it takes from your rewards.",
     paragraphs: [
@@ -592,7 +592,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "The Mindfolk",
     shortName: "The Mindfolk",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "The Mindfolk: Solana validator commission and rank",
     description: "The Mindfolk's community took over an NFT collection and also runs a Solana validator. See what the income is for and what it takes from you.",
     paragraphs: [
@@ -616,7 +616,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Solana Vibe Station",
     shortName: "Solana Vibe Station",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Solana Vibe Station: Solana validator commission and rank",
     description: "Solana Vibe Station owns the machines it runs on and lets you watch its validator live. See why it wants stake and what it takes from you.",
     paragraphs: [
@@ -640,7 +640,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "The Library",
     shortName: "The Library",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "The Library: Solana validator commission and rank",
     description: "The Library is a free community for people who build on Solana, and it isn't about prices. See what its validator is for and what it takes.",
     paragraphs: [
@@ -664,7 +664,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "zim.one | 0% fee + MEV",
     shortName: "zim.one",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "zim.one: Solana validator commission and rank",
     description: "zim.one builds and repairs servers and has done so since 2016. See until when it promises not to charge a commission on Solana.",
     paragraphs: [
@@ -688,7 +688,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "LimeChain",
     shortName: "LimeChain",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "LimeChain: Solana validator commission and rank",
     description: "LimeChain runs its Solana validator in Sofia and calls it the first in Bulgaria. See who looks after it and what it takes from rewards.",
     paragraphs: [
@@ -712,7 +712,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Kiln2",
     shortName: "Kiln2",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Kiln2: Solana validator commission and rank",
     description: "Kiln2 is the Kiln validator that takes the same share of both kinds of rewards. See how to tell it from Kiln1 and what happened in 2025.",
     paragraphs: [
@@ -737,7 +737,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Kevred",
     shortName: "Kevred",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Kevred: Solana validator commission and rank",
     description: "Kevred is a French team that works on the software behind Solana. See what it does for the network and what its validator takes from you.",
     paragraphs: [
@@ -761,7 +761,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Solana Qubits",
     shortName: "Solana Qubits",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Solana Qubits: Solana validator commission and rank",
     description: "Solana Qubits writes free guides that show their sources and the day they were updated. See what they cover and what its validator takes.",
     paragraphs: [
@@ -785,7 +785,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "MARGUS.ONE - REDELEGATE",
     shortName: "MARGUS.ONE",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "MARGUS.ONE: Solana validator commission and rank",
     description: "MARGUS.ONE is closing and asks its stakers to move their SOL. See what happens to SOL that stays here and how to move it to another one.",
     paragraphs: [
@@ -810,7 +810,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "GREED Academy - funding education",
     shortName: "GREED Academy",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "GREED Academy: Solana validator commission and rank",
     description: "GREED Academy teaches the basics of crypto for free, paid for by its Solana validator. See how the lessons work and what it takes from you.",
     paragraphs: [
@@ -834,7 +834,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "blueshift",
     shortName: "Blueshift",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Blueshift: Solana validator commission and rank",
     description: "Blueshift teaches people to write programs for Solana, free and in several languages. See what's on offer and what its validator takes.",
     paragraphs: [
@@ -858,7 +858,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Michigan Blockchain",
     shortName: "Michigan Blockchain",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Michigan Blockchain: Solana validator commission and rank",
     description: "Students at the University of Michigan run this Solana validator. See what they learn from it, where the income goes and what it takes.",
     paragraphs: [
@@ -882,7 +882,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Theta",
     shortName: "Theta",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Theta: Solana validator commission and rank",
     description: "Theta runs its Solana validator in Tokyo and keeps a spare one ready. See how it handles updates and what it takes from your rewards.",
     paragraphs: [
@@ -906,7 +906,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Meria",
     shortName: "Meria",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Meria: Solana validator commission and rank",
     description: "Meria is a French company with a licence from the financial regulator. See how long its Solana validator was offline in December 2026.",
     paragraphs: [
@@ -931,7 +931,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Anagram Staking",
     shortName: "Anagram Staking",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Anagram Staking: Solana validator commission and rank",
     description: "Anagram Staking puts its terms and the company behind it on its website. See what it takes from your rewards and who gets something extra.",
     paragraphs: [
@@ -955,7 +955,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Nordic Staking 0% fee top APY 3+ years",
     shortName: "Nordic Staking",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Nordic Staking: Solana validator commission and rank",
     description: "Nordic Staking explains step by step how to stake SOL from two common wallets. See what it takes from your rewards and who runs it.",
     paragraphs: [
