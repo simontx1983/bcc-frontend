@@ -165,6 +165,17 @@ describe("a whole address", () => {
     wait();
     expect([box().value, list()?.filters.q, list()?.filters.chain]).toEqual(["", "", "solana"]);
   });
+
+  it("after a name took its place, a link to another list never asks for it again", () => {
+    open("/explore/validators");
+    search(ADDRESS);
+    search("Everstake");
+    wire.lists = [];
+    follow("/explore/validators?chain=solana");
+    wait();
+    expect(wire.lists.map(({ filters }) => filters.q)).not.toContain(ADDRESS);
+    expect([box().value, list()?.filters.q, list()?.filters.chain]).toEqual(["", "", "solana"]);
+  });
 });
 
 describe("a name", () => {

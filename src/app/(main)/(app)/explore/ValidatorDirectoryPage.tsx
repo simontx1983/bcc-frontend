@@ -106,8 +106,10 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
       apply(filtersFromUrl);
       return;
     }
-    // A link to another list, not one of our own changes: nothing is held.
-    if (`${window.location.pathname}${window.location.search}` !== writtenHrefRef.current) setHeldQ("");
+    // No address is searched any more, or a link led to another list, which
+    // is not one of our own changes: nothing is held.
+    const ownChange = `${window.location.pathname}${window.location.search}` === writtenHrefRef.current;
+    if (addressRef.current === "" || !ownChange) setHeldQ("");
   }, [filtersFromUrl, apply]);
 
   useEffect(() => {
