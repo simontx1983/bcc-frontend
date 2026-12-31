@@ -42,8 +42,10 @@ const MAX_LONGER_KEPT_AGE_SECONDS = 24 * 60 * 60;
 
 /**
  * The validator, project and creator pages, the Halls and the trending
- * hashtags: they name no member. A member's own card (`cards/member/…`) is
- * not one of them. Whole addresses, so nothing below them slips in.
+ * hashtags: they name no member's account. A claimed validator's card can
+ * carry the public text and links its operator wrote for it
+ * (`operator_profile`). A member's own card (`cards/member/…`) is not one of
+ * them. Whole addresses, so nothing below them slips in.
  */
 const LONGER_KEPT =
   /^\/?(?:cards|cards\/(?:validator|project|creator)\/[^/?]+|halls|halls\/[^/?]+|hashtags\/trending)(?:\?|$)/;
