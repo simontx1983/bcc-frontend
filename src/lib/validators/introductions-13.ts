@@ -549,7 +549,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     description: "Paragon has tools for splitting, merging and moving staked SOL. See how its extra rewards work, who gets them and what it takes from you.",
     paragraphs: [
       { text: "Paragon helps with the fiddly side of staking. On its website you can split a stake, put two together, unstake, or move SOL you've staked somewhere else." },
-      { text: "It also pays extra rewards, but not to everyone who stakes here. You get them if you stake on its website or hold its token. If you stake from a wallet app, you have to verify that wallet with Paragon first. On 30 December 2026, it took 5% of the new SOL and 8% of the tips that traders pay to go first. The vote address on its site ends in ebPxXq." },
+      { text: "It also pays extra rewards, but not to everyone who stakes here. You get them if you stake on its website or hold its token. If you stake from a wallet app, you have to verify that wallet with Paragon first. On 31 December 2026, it took 5% of the new SOL and 3% of the tips that traders pay to go first. The vote address on its site ends in ebPxXq." },
     ],
     questions: [
       {
