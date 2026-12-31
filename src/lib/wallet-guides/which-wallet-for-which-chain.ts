@@ -79,6 +79,7 @@ export const WHICH_WALLET: LongPage = {
             ["NEAR wallets", "Not yet", "Not yet"],
           ],
         },
+        { kind: "p", text: ["Do you keep the key for that validator account offline? Leave it there. ", { label: "Our team can link the page by hand", href: "/for-validators#by-hand" }, "."] },
         {
           kind: "list",
           items: [

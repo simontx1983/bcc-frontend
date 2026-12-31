@@ -124,6 +124,14 @@ describe("what the guides say about this site", () => {
     expect(text(GUIDES[3]!.doc)).toContain("Do you run a validator on NEAR or THORChain? A wallet can't claim the page yet");
   });
 
+  // The claim table names keys that many operators keep offline (ClaimFlow, solana).
+  it("tells an operator to leave an offline key where it is, with the way by hand", () => {
+    const doc = GUIDES[3]!.doc;
+    expect(text(doc)).toContain("withdraw authority");
+    const words = [...doc.querySelectorAll("p")].find((p) => p.textContent?.includes("offline? Leave it there."));
+    expect(words?.querySelector("a")?.getAttribute("href")).toBe("/for-validators#by-hand");
+  });
+
   it("says we never ask for a phrase, a key or coins, and both ways a linked wallet can show", () => {
     expect(text(GUIDES[1]!.doc)).toContain("We never ask for your recovery phrase, your private key or your coins.");
     expect(text(GUIDES[2]!.doc)).toContain("We never ask you to send coins or to approve spending.");

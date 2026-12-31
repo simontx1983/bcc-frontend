@@ -55,7 +55,7 @@ export const WALLET_ASKS: LongPage = {
       heading: "What does signing a message do?",
       blocks: [
         { kind: "p", text: ["You put your signature under a text. Websites use it to sign you in, or to check that an address is yours. It's free. A good message says in plain words which site is asking and why."] },
-        { kind: "p", text: ["But a signature can also give something away. On Ethereum-type chains, some messages let a program spend a token of yours. They cost no fee and can look harmless. Others hand a program control of your whole account. Agree to that only if your wallet itself offers it. So read a message as carefully as a payment. If you see only a long row of letters and numbers and no plain words, don't sign."] },
+        { kind: "p", text: ["But a signature can also give something away. On Ethereum-type chains, some messages let a program spend a token of yours. They cost no fee and can look harmless. Others hand a program control of your whole account. If a website asks for that, say no. So read a message as carefully as a payment. If you see only a long row of letters and numbers and no plain words, don't sign."] },
       ],
     },
     {
@@ -64,7 +64,7 @@ export const WALLET_ASKS: LongPage = {
         {
           kind: "list",
           items: [
-            [{ strong: "Who gets it." }, " Compare the whole address, not only the first and last few characters. Thieves make addresses that look alike."],
+            [{ strong: "Who gets it." }, " Compare the whole address, not only the first and last few characters. Thieves make addresses that look alike. Don't copy an address from your list of past transfers, because theirs can turn up there."],
             [{ strong: "What and how much." }, " The coin, the amount and the fee."],
             [{ strong: "Which network." }, " You and the receiver have to use the same one."],
           ],
@@ -117,7 +117,7 @@ export const WALLET_ASKS: LongPage = {
             ["Is somebody hurrying me? Then stop. Hurry is one of a thief's best tools."],
           ],
         },
-        { kind: "p", text: ["If the window doesn't answer the third and fourth question, say no. Saying no is free, and you can always start again."] },
+        { kind: "p", text: ["If your wallet shows a warning, stop. If the window doesn't answer the third and fourth question, say no. Saying no is free, and you can always start again."] },
       ],
     },
     {
@@ -172,7 +172,7 @@ export const WALLET_ASKS: LongPage = {
           ["Ethereum: ", { label: "read before you sign", href: "https://ethereum.org/security/ethereum/" }, ", ", { label: "how to take back an approval", href: "https://ethereum.org/guides/how-to-revoke-token-access/" }, " and ", { label: "how to use a wallet", href: "https://ethereum.org/guides/how-to-use-a-wallet/" }],
           ["Ethereum's standards: ", { label: "tokens and approvals", href: "https://github.com/ethereum/ERCs/blob/master/ERCS/erc-20.md" }, ", ", { label: "approvals by signed message", href: "https://github.com/ethereum/ERCs/blob/master/ERCS/erc-2612.md" }, " and ", { label: "signing in with a wallet", href: "https://github.com/ethereum/ERCs/blob/master/ERCS/erc-4361.md" }],
           ["NEAR: ", { label: "keys a site can ask for", href: "https://docs.near.org/web3-apps/tutorials/wallet-login" }],
-          ["MetaMask: ", { label: "what a token approval is", href: "https://support.metamask.com/stay-safe/safety-in-web3/what-is-a-token-approval/" }],
+          ["MetaMask: ", { label: "what a token approval is", href: "https://support.metamask.com/stay-safe/safety-in-web3/what-is-a-token-approval/" }, " and ", { label: "addresses that look alike", href: "https://support.metamask.com/stay-safe/protect-yourself/wallet-and-hardware/address-poisoning-scams/" }],
           ["Solana: ", { label: "the token program, with its approvals", href: "https://github.com/solana-program/token/blob/main/interface/src/instruction.rs" }],
           ["Cosmos Hub: ", { label: "what a signature can allow", href: "https://docs.cosmos.network/hub/latest/delegators/delegator-security" }],
           ["Ledger: ", { label: "requests you can't read", href: "https://www.ledger.com/academy/topics/ledgersolutions/what-is-clear-signing" }],

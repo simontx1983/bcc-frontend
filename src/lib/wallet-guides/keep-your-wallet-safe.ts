@@ -37,7 +37,7 @@ export const KEEP_WALLET_SAFE: LongPage = {
           ordered: true,
           items: [
             [{ strong: "Keep the phrase offline." }, " Write it on paper or stamp it into metal. Don't take a photo or a screenshot of it. Don't keep it in email, notes, cloud storage or a chat with an AI assistant."],
-            [{ strong: "Tell it to nobody." }, " No wallet maker, exchange, validator or support person needs it. Anyone who asks for it is trying to steal from you. Type it only into your own wallet, when you restore it, and never into a website. The phrase of a hardware wallet goes only into a hardware wallet, never into an app or a computer."],
+            [{ strong: "Tell it to nobody." }, " No wallet maker, exchange, validator or support person needs it. Anyone who asks for it is trying to steal from you. The same goes for a private key. Type the phrase only into your own wallet, when you restore it, and never into a website. The phrase of a hardware wallet goes only into a hardware wallet, never into an app or a computer."],
             [{ strong: "Read before you approve." }, " A wallet shows you what a site is asking for. If you can't tell what it does, say no. More: ", { label: "what your wallet is asking", href: "/what-your-wallet-asks" }],
           ],
         },
