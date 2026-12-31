@@ -511,7 +511,7 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     description: "Crosnest carries messages between blockchains as well as running validators. See what that does for you on Injective, and what it charges.",
     paragraphs: [
       { text: "Crosnest also runs relayers. Those are the programs that carry messages from one blockchain to another, for example when you send coins from Injective to Osmosis. It says it has passed on more than ten million of them." },
-      { text: "On Injective its commission can go up to 15%, by one point a day at most. That's a lower ceiling than its 20% on Osmosis. The rate has been the same since August 2022. Crosnest's public address file lists this validator, ending in vlt3rt." },
+      { text: "On Injective its commission can go up to 15%, by one point a day at most. That's a lower ceiling than its 20% on Osmosis. The rate has been the same since August 2022. Crosnest's public address file lists this validator, ending in vlt3rt. Don't go by the numbers on its staking page, though. On 31 December 2026, parts of it still held filler text and percent signs without a figure." },
     ],
     questions: [
       {

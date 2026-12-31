@@ -220,12 +220,12 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "ATOM Renaissance",
     shortName: "ATOM Renaissance",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2026-12-31",
     title: "ATOM Renaissance: Cosmos Hub validator commission and rank",
     description: "ATOM Renaissance says it won't spend its commission on itself. See what it wants to do with it, what vATOM is and what to know before you try it.",
     paragraphs: [
       { text: "ATOM Renaissance says it won't spend its commission on itself. It keeps it in ATOM and wants to share it later with the people who staked here early. Its website doesn't say how much, when, or who counts as early." },
-      { text: "The team wants to build things that make ATOM more useful. The first is vATOM, a token you get when you stake ATOM through its program, so you can still move it around. That's separate from staking with this validator. The commission can go up to 20%, by one point a day at most. The address on its website ends in 4a9m7d." },
+      { text: "The team wants to build things that make ATOM more useful. The first is vATOM, a token you get when you stake ATOM through its program, so you can still move it around. On 31 December 2026, its website said that no independent expert had checked the program yet, and told people to start small. That's separate from staking with this validator. The commission can go up to 20%, by one point a day at most. The address on its website ends in 4a9m7d." },
     ],
     questions: [
       {

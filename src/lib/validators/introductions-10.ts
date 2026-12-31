@@ -302,12 +302,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "StakeLab.zone",
     shortName: "StakeLab.zone",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "StakeLab.zone: Cosmos Hub validator commission and rank",
     description: "StakeLab.zone is behind a podcast about Cosmos in French. See when the last episode came out, and what its eleven stake cuts add up to.",
     paragraphs: [
       { text: "StakeLab.zone is behind Cosmos France, a podcast and community for people who'd rather follow Cosmos in French. The team says it started in 2020 and that its members are native French speakers. The newest episode and video we found on 28 December 2026 were from January 2026." },
-      { text: "The commission can go up to 20%, by one point a day at most. Trust Wallet's public list has this address, ending in gx6cnv, as StakeLab. We didn't find it on StakeLab's own site." },
+      { text: "The commission can go up to 20%, by one point a day at most. Trust Wallet's public list has this address, ending in gx6cnv, as StakeLab. We didn't find it on StakeLab's own site. StakeLab.zone is also on the list of REStake, a service that adds your rewards to your stake. But from the end of September to 31 December 2026, we found no sign of it running on Cosmos Hub." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 25 December 2026. It also shows eleven stake cuts, each of 0.01%.",
     questions: [
@@ -332,12 +332,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "BlockHunters 🎯",
     shortName: "BlockHunters",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "BlockHunters: Cosmos Hub validator commission and rank",
     description: "BlockHunters interviews the people who build blockchains and puts the talks online. See what else it does, and its limits on Cosmos Hub.",
     paragraphs: [
       { text: "BlockHunters talks to the people behind the networks. Its interview series, BlockHunters Voices, had reached number 51 on its site when we looked on 28 December 2026, with guests from Movement, Aleo, Initia and Linera, among others. That newest one is from August 2025." },
-      { text: "The company says it was founded in Bucharest in 2020, by people who had been mining since 2013. Its Cosmos Hub commission can go up to 20%, by one point a day at most. We didn't find this address, ending in fjqdus, on its home page." },
+      { text: "The company says it was founded in Bucharest in 2020, by people who had been mining since 2013. Its Cosmos Hub commission can go up to 20%, by one point a day at most. We didn't find this address, ending in fjqdus, on its home page. A service called REStake lists BlockHunters as adding people's rewards to their stake. On the chain, we saw nothing of that between the end of September and 31 December 2026." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 12 September 2025.",
     questions: [
@@ -593,17 +593,17 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "FreshSTAKING",
     shortName: "FreshSTAKING",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "FreshSTAKING: Cosmos Hub validator commission and rank",
     description: "FreshSTAKING used to be called FreshATOMS, and its website is now a single picture. See what we could still find out about this validator.",
     paragraphs: [
       { text: "FreshSTAKING went by the name FreshATOMS before, and Trust Wallet's public list still has it that way, with the same address, ending in kfg0gh. The website has become a single picture of the logo. It even asks search engines to stay away." },
-      { text: "So the profile on the chain is all it tells you. That says it has been running since 2019, on its own machines in a data centre, with the signing key kept in a separate device. We can't check any of that from outside. The commission can go up to 20%, by one point a day at most." },
+      { text: "So the profile on the chain is all it tells you. That says it has been running since 2019, on its own machines in a data centre, with the signing key kept in a separate device. We can't check any of that from outside. The commission can go up to 20%, by one point a day at most. The list of REStake says that it adds your rewards to your stake once a day, but we didn't find it doing that even once between the end of September and 31 December 2026." },
     ],
     questions: [
       {
         question: "Can FreshSTAKING add my rewards to my stake?",
-        answer: "Its REStake service has hardly run. Between the end of September and 28 December 2026, we found it on the chain three times, the last on 15 December.",
+        answer: "Not as far as we can see. The account it uses for that only sent four votes between the end of September and 31 December 2026. You can claim your rewards and stake them yourself.",
       },
     ],
     links: [
@@ -691,12 +691,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Snow Fall",
     shortName: "Snow Fall",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "Snow Fall: Cosmos Hub validator commission and rank",
     description: "Snow Fall writes about Cosmos Hub, Akash and other networks in English and French. See what else its two founders do, and what they charge.",
     paragraphs: [
       { text: "Snow Fall keeps a busy blog in English and French. Its Chronicles tell you what's new on networks such as Cosmos Hub, Akash, Flux and Avalanche. Other posts follow how coins do on the market, which says nothing about how well a validator works." },
-      { text: "Two founders run it. Besides staking, they look after computers for people who want to take part in a network without doing the technical work themselves. The commission can't go above 10%, but it can rise by up to five points a day. We didn't find this address, ending in xuw25q, on the pages we read. ECO Stake's public list has it." },
+      { text: "Two founders run it. Besides staking, they look after computers for people who want to take part in a network without doing the technical work themselves. The commission can't go above 10%, but it can rise by up to five points a day. We didn't find this address, ending in xuw25q, on the pages we read. ECO Stake's public list has it. Claim your ATOM rewards yourself: REStake lists Snow Fall as adding them to your stake, but from the end of September to 31 December 2026 we saw no sign of that." },
     ],
     questions: [
       {
