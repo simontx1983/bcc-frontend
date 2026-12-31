@@ -72,7 +72,7 @@ describe("Settings recovery panel — availability", () => {
 
   // The wallet may not be the only way in: X, GitHub or Google can be another.
   it.each([
-    [1, "Add a recovery email, so you can still get in if you lose your wallet."],
+    [1, "Add a recovery email so you can get back in if you lose your wallet."],
     [2, "Add a recovery email so you can get back in if you lose your wallets."],
   ])("with %i verified wallet(s) it says what the email is for", (count, sentence) => {
     render(panel({ kind: "open" }, count));
