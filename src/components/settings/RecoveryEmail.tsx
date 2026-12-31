@@ -91,7 +91,7 @@ export function RecoveryEmailPanel({
         </span>
         <p className="font-serif text-sm text-bcc-text">
           {urgent
-            ? "Your wallet is the only way into this account — add a recovery email so you can't get locked out."
+            ? "Add a recovery email, so you can still get in if you lose your wallet."
             : "Add a recovery email so you can get back in if you lose your wallets."}
         </p>
       </div>

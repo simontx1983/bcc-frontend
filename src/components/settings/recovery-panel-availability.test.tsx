@@ -38,10 +38,10 @@ const wallet: LinkedWallet = {
 
 const onLinkAnotherWallet = vi.fn();
 
-function panel(availability: RecoveryAvailability) {
+function panel(availability: RecoveryAvailability, verifiedWalletCount = 1) {
   return (
     <RecoveryEmailPanel
-      verifiedWalletCount={1}
+      verifiedWalletCount={verifiedWalletCount}
       verifiedWallets={[wallet]}
       onLinkAnotherWallet={onLinkAnotherWallet}
       availability={availability}
@@ -68,6 +68,15 @@ describe("Settings recovery panel — availability", () => {
     expect(screen.queryByRole("button", { name: "Add recovery email" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Link another wallet" }));
     expect(onLinkAnotherWallet).toHaveBeenCalledTimes(1);
+  });
+
+  // The wallet may not be the only way in: X, GitHub or Google can be another.
+  it.each([
+    [1, "Add a recovery email, so you can still get in if you lose your wallet."],
+    [2, "Add a recovery email so you can get back in if you lose your wallets."],
+  ])("with %i verified wallet(s) it says what the email is for", (count, sentence) => {
+    render(panel({ kind: "open" }, count));
+    expect(screen.getByText(sentence)).toBeInTheDocument();
   });
 
   it("relogin: says how, offers no form", () => {
