@@ -25,7 +25,6 @@ const KRAKEN = "/v/kraken01-cosmos-e0meuw";
 const UPBIT = "/v/upbit-staking-cosmos-wdgw30";
 const GOOGLE_CLOUD = "/v/google-cloud-injective-uu33qe";
 const INJECTIVE_FOUNDATION = "/v/injective-foundation-injective-r8xcve";
-const MARGUS_ONE = "/v/margus-8tfj-solana-go8tfj";
 const CROSNEST = "/v/crosnest-cosmos-ujp9wv";
 const ALLNODES = "/v/allnodes-cosmos-3vp77d";
 const KEPLR = "/v/keplr-osmosis-khr3rs";
@@ -68,10 +67,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 369 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(369);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(369);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(369);
+  it("has 368 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(368);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(368);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(368);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -92,7 +91,7 @@ describe("the record", () => {
         ...Array<string>(175).fill(on("28 December 2026")),
         ...Array<string>(38).fill(on("29 December 2026")),
         on("30 December 2026"),
-        ...Array<string | undefined>(40).fill(status === "active" ? on("30 December 2026") : undefined),
+        ...Array<string | undefined>(39).fill(status === "active" ? on("30 December 2026") : undefined),
       ]);
     }
   });
@@ -241,16 +240,12 @@ describe("what depends on a figure", () => {
     expect(ENTRIES.filter((e) => e.onlyAtFullCommission === true).map((e) => e.path)).toEqual([
       GOOGLE_CLOUD,
       INJECTIVE_FOUNDATION,
-      MARGUS_ONE,
     ]);
-    for (const path of [GOOGLE_CLOUD, INJECTIVE_FOUNDATION, MARGUS_ONE]) {
+    for (const path of [GOOGLE_CLOUD, INJECTIVE_FOUNDATION]) {
       const at = (commission_rate: number | null) => validatorIntroduction(card(path, { signals: { commission_rate } }));
       expect(at(1)?.state).toBe("introduction");
       for (const other of [0.99, 0.05, null]) expect(at(other)).toBeNull();
-      // On Solana, a validator that has stopped shows nothing at all.
-      expect(validatorIntroduction(card(path, { signals: { status: "inactive", commission_rate: 0.05 } }))?.state).toBe(
-        path === MARGUS_ONE ? undefined : "inactive",
-      );
+      expect(validatorIntroduction(card(path, { signals: { status: "inactive", commission_rate: 0.05 } }))?.state).toBe("inactive");
     }
   });
 

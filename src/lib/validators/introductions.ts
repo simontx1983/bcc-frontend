@@ -1,5 +1,5 @@
 /**
- * Introductions for 369 validator pages, written by Blue Collar Crypto
+ * Introductions for 368 validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
@@ -14,8 +14,8 @@
  * `introductions-10.ts`, 42 for Injective and Osmosis in
  * `introductions-11.ts` (facts read 2026-12-28), 39 for Juno, Jackal,
  * Dungeon Chain and Cosmos Hub in `introductions-12.ts` (facts read
- * 2026-12-29 and 2026-12-30), and forty more for Solana in
- * `introductions-13.ts` (facts read 2026-12-30).
+ * 2026-12-29 and 2026-12-30), and 39 more for Solana in
+ * `introductions-13.ts` (facts read 2026-12-30 and 2026-12-31).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
