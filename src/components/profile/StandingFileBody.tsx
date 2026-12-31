@@ -752,8 +752,8 @@ function VestingStandingBlock({
         </div>
         <ProgressBar pct={maturityPct} />
         <p className="bcc-mono text-bcc-text-secondary">
-          Vesting runs on its own clock from the day Apprentice was earned
-          — nothing to do here.
+          This grows by itself from the day you signed up and is full after{" "}
+          {vesting.span_days} days. There&apos;s nothing you need to do.
         </p>
       </div>
 

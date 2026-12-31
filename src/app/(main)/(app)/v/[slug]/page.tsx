@@ -67,7 +67,8 @@ export default async function ValidatorProfilePage({ params }: PageProps) {
     throw err;
   }
 
-  // A visitor lands on Backing (EntityTabs' default), but the roster fetches
+  // A visitor lands on Backing (EntityTabs' default, except where the
+  // operator's About tab opens first), but the roster fetches
   // client-side and renders its empty-state copy while `data` is undefined —
   // so a validator WITH attestations invited a first vouch for
   // the whole round-trip, and that is what crawlers saw. Read the first page

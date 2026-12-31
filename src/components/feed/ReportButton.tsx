@@ -31,7 +31,7 @@ import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { Dialog } from "@/components/ui/Dialog";
 import { useDiscardGuard } from "@/components/ui/useDiscardGuard";
 import { useReportContent } from "@/hooks/useReportContent";
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
 import {
   CONTENT_REPORT_COMMENT_MAX_LENGTH,
   type ContentReportReason,
@@ -290,7 +290,7 @@ function humanizeError(err: unknown): string {
       bcc_unavailable: "Reports are temporarily unavailable. Try again shortly.",
       // F-315 (L8): the report path's only 403 is the reporter's own
       // suspension (ContentReportService). The old copy blamed the content.
-      bcc_forbidden: "Your account is suspended, so you can't file reports right now.",
+      bcc_forbidden: ACCOUNT_SUSPENDED_COPY,
       bcc_not_found: "That content no longer exists.",
     },
     "Couldn't file the report. Try again.",

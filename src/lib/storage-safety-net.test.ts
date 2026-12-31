@@ -11,7 +11,10 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 /** Uses whose `try` is in the callers. Each caller was read. */
-const GUARDED_BY_CALLERS = new Set(["src/components/auth/EligibleCommunitiesModal.tsx readStored"]);
+const GUARDED_BY_CALLERS = new Set([
+  "src/components/auth/EligibleCommunitiesModal.tsx readStored",
+  "src/lib/blog/long-form-handoff.ts readArticleDraft",
+]);
 
 function insideTry(node: ts.Node): boolean {
   let child = node;

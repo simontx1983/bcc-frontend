@@ -8,7 +8,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
 const bccFetch = vi.fn();
-vi.mock("@/lib/api/client", () => ({ bccFetch: (...a: unknown[]) => bccFetch(...a) }));
+vi.mock("@/lib/api/client", () => ({
+  bccFetch: (...a: unknown[]) => bccFetch(...a),
+  bccFetchAsClient: (...a: unknown[]) => bccFetch(...a),
+}));
 
 const { resendVerification } = await import("@/lib/api/auth-endpoints");
 
