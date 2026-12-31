@@ -19,7 +19,8 @@
 
 /**
  * A copy older than this many of its windows is served only while the API is
- * not answering (`anon-read-cache.ts`, "How old a served copy can be").
+ * not answering, and only up to its greatest age (`anon-read-cache.ts`, "How
+ * old a served copy can be").
  */
 export const MAX_AGE_WINDOWS = 2;
 

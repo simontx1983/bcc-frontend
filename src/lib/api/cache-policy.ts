@@ -12,23 +12,46 @@
  * not store it). See `lib/api/client.ts` (`revalidate` on RequestOptions).
  *
  * A window is not the most a copy can age. While WordPress answers, a copy
- * is served at most two windows old, and during an outage the last good
- * copy is served (`anon-read-cache.ts`, "How old a served copy can be").
+ * is served at most two windows old. While it doesn't, the last good copy is
+ * served up to its greatest age, `maxCopyAgeSeconds` below
+ * (`anon-read-cache.ts`, "How old a served copy can be").
  *
  * Why these numbers:
  *   - ANON_SSR_REVALIDATE_SECONDS mirrors the backend's existing ~30s
  *     per-viewer view-model cache; 60s here keeps the Vercel→WP round-trip
  *     off the hot path for popular public profiles/entities without making
  *     anything feel stale.
- * The OG image routes use a longer window (1h) declared inline as a literal
- * `export const revalidate` — route-segment config must be a static literal,
- * so it can't import this const. The social card is cosmetic and expensive
- * to render (satori), so 1h absorbs crawler re-fetch + re-share storms while
- * a slowly-drifting reputation number on a share card is harmless.
+ * The OG image routes read with the same 60s, so a new picture shows what
+ * the page shows. It is the finished picture that is kept for an hour
+ * (`OG_CACHE_CONTROL` in `lib/og/card-image.tsx`): it is expensive to render
+ * (satori), and an hour absorbs crawler re-fetch + re-share storms.
  */
 
 /** Anonymous SSR view-model fetches (public profile / entity pages, metadata). */
 export const ANON_SSR_REVALIDATE_SECONDS = 60;
+
+/**
+ * The greatest age of a saved copy, also while the API isn't answering. Past
+ * it, the copy counts as no copy: the page says it can't be loaded.
+ *
+ * Both limits are here and nowhere else. A read gets the shorter one unless
+ * `LONGER_KEPT` names it, so a read somebody adds later starts strict.
+ */
+const MAX_COPY_AGE_SECONDS = 15 * 60;
+const MAX_LONGER_KEPT_AGE_SECONDS = 24 * 60 * 60;
+
+/**
+ * The validator, project and creator pages, the Halls and the trending
+ * hashtags: they name no member. A member's own card (`cards/member/…`) is
+ * not one of them. Whole addresses, so nothing below them slips in.
+ */
+const LONGER_KEPT =
+  /^\/?(?:cards|cards\/(?:validator|project|creator)\/[^/?]+|halls|halls\/[^/?]+|hashtags\/trending)(?:\?|$)/;
+
+/** How old (s) a saved copy of this API path may be when nothing newer can be read. */
+export function maxCopyAgeSeconds(path: string): number {
+  return LONGER_KEPT.test(path) ? MAX_LONGER_KEPT_AGE_SECONDS : MAX_COPY_AGE_SECONDS;
+}
 
 /**
  * The landing page's reputation ledger, GET /floor/ledger (contract §4.36).
