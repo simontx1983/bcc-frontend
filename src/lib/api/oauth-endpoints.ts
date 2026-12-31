@@ -23,9 +23,9 @@
  * was removed when this file landed — it was incompatible with headless
  * callers). No X-WP-Nonce header required.
  *
- * Connecting and disconnecting go out only as the member this tab shows
- * (`onlyAsShownMember`). For connecting that is the START: the server ties
- * the provider's page to the member who asked for it.
+ * Connecting is asked for only as the member this tab shows, like every
+ * change. Its START is a read, hence `onlyAsShownMember`: the server ties the
+ * provider's page to the member who asked for it.
  */
 
 import { bccTrustFetch } from "@/lib/api/bcc-trust-client";
@@ -95,7 +95,6 @@ export function completeX(ticket: string): Promise<XCompleteResponse> {
 export function disconnectX(): Promise<XDisconnectResponse> {
   return bccTrustFetch<XDisconnectResponse>("/x/disconnect", {
     method: "POST",
-    onlyAsShownMember: true,
   });
 }
 
@@ -131,7 +130,6 @@ export function completeGitHub(ticket: string): Promise<GitHubCompleteResponse> 
 export function disconnectGitHub(): Promise<GitHubDisconnectResponse> {
   return bccTrustFetch<GitHubDisconnectResponse>("/github/disconnect", {
     method: "POST",
-    onlyAsShownMember: true,
   });
 }
 

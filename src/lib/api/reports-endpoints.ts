@@ -19,6 +19,5 @@ export function createContentReport(
   return bccFetchAsClient<CreateContentReportResponse>("me/reports", {
     method: "POST",
     body: request,
-    onlyAsShownMember: true,
   });
 }

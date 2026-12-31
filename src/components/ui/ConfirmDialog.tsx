@@ -41,6 +41,11 @@ import { ACCOUNT_SUSPENDED_COPY } from "@/lib/api/errors";
 
 export interface ConfirmDialogProps {
   title: string;
+  /**
+   * Also print the title above the body. For a body that explains the
+   * question without asking it. Off, the title is only the dialog's name.
+   */
+  showTitle?: boolean;
   /** What happens, in plain sentences. No markup. A list is one paragraph each. */
   body: string | readonly string[];
   /**
@@ -64,6 +69,7 @@ export interface ConfirmDialogProps {
 
 export function ConfirmDialog({
   title,
+  showTitle = false,
   body,
   warning,
   confirmLabel,
@@ -130,10 +136,13 @@ export function ConfirmDialog({
       panelClassName="max-w-md flex flex-col gap-4"
     >
       {/* The Dialog's 44px close target sits in the panel's top-right corner
-          (right-3 top-3) and the title is an aria-label only, so
-          the first line on screen is the warning or this body. At phone
-          width (p-6) the right padding keeps it clear of the whole target; a
-          later paragraph starts below it. */}
+          (right-3 top-3) and the title is an aria-label only, unless asked
+          for, so the first line on screen is the title, the warning or this
+          body. At phone width (p-6) the right padding keeps it clear of the
+          whole target; a later paragraph starts below it. */}
+      {showTitle && (
+        <h2 className="bcc-stencil pr-10 text-xl leading-tight text-bcc-text">{title}</h2>
+      )}
       {warning !== undefined && (
         <p
           role={arrived ? "alert" : undefined}

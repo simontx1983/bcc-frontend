@@ -132,6 +132,8 @@ interface ClaimFlowProps {
   onClose: () => void;
 }
 
+type ByHandLead = "Or" | "If it keeps happening,";
+
 type Step =
   | { kind: "explanation" }
   | { kind: "connect"; pending: boolean; error: string | null; installUrl?: string | null }
@@ -149,8 +151,8 @@ type Step =
        * `final`: nothing in this flow can succeed (page already claimed).
        */
       next: "retry" | "other-wallet" | "final";
-      /** The wallet isn't the operator's: the error also offers the way by hand. */
-      notOperator?: boolean;
+      /** Opens the sentence that offers the way by hand after the error; null: no offer. */
+      byHandLead?: ByHandLead | null;
     }
   | { kind: "confirmation" };
 
@@ -327,7 +329,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
         error:
           phase === "link" ? humanizeLinkStepError(err) : humanizeClaimStepError(err, claimability.hint, signChainType),
         next,
-        notOperator: phase === "claim" && next === "other-wallet",
+        byHandLead: phase === "claim" ? claimByHandLead(err, next) : null,
       });
     }
   };
@@ -395,7 +397,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
           error={step.error}
           next={step.next}
           chainType={step.chainType}
-          notOperator={step.notOperator === true}
+          byHandLead={step.byHandLead ?? null}
           onPickAccount={(address) => {
             setStep({ ...step, connection: { ...step.connection, address }, error: null });
           }}
@@ -556,7 +558,7 @@ function SignatureStep({
   error,
   next,
   chainType,
-  notOperator,
+  byHandLead,
   onPickAccount,
   onSign,
   onUseOtherWallet,
@@ -570,7 +572,7 @@ function SignatureStep({
   error: string | null;
   next: "retry" | "other-wallet" | "final";
   chainType: WalletChainType;
-  notOperator: boolean;
+  byHandLead: ByHandLead | null;
   onPickAccount: (address: string) => void;
   onSign: () => void;
   onUseOtherWallet: () => void;
@@ -608,10 +610,10 @@ function SignatureStep({
       </p>
       {error !== null && (
         <ErrorLine message={error}>
-          {notOperator && (
+          {byHandLead !== null && (
             <>
               {" "}
-              Or <ByHandLink>ask our team to link the page by hand</ByHandLink>.
+              {byHandLead} <ByHandLink>ask our team to link the page by hand</ByHandLink>.
             </>
           )}
         </ErrorLine>
@@ -901,6 +903,17 @@ function claimStepNext(err: unknown): "retry" | "other-wallet" | "final" {
   return "retry";
 }
 
+/** Solana only: the vote account couldn't be read. Nothing is wrong with the wallet. */
+function isChainCheckUnavailable(err: unknown): boolean {
+  return isCode(err, "bcc_unavailable") && (err as BccApiError).data?.["reason"] === "verification_unavailable";
+}
+
+/** Our team can link the page when the wallet isn't the operator's, or when the check keeps failing. */
+function claimByHandLead(err: unknown, next: "retry" | "other-wallet" | "final"): ByHandLead | null {
+  if (next === "other-wallet") return "Or";
+  return isChainCheckUnavailable(err) ? "If it keeps happening," : null;
+}
+
 /** The refusals after which the refreshed page has no claim button. */
 function claimButtonGoes(err: unknown): boolean {
   const code = (err as { code?: unknown } | null)?.code;
@@ -958,8 +971,7 @@ function humanizeClaimStepError(err: unknown, unclaimableHint: string | null, ch
   if (reason !== null && reason !== "not_operator") {
     return FORBIDDEN_REASON_COPY[reason];
   }
-  // Solana only: the vote account couldn't be read. Nothing is wrong with the wallet.
-  if (isCode(err, "bcc_unavailable") && (err as BccApiError).data?.["reason"] === "verification_unavailable") {
+  if (isChainCheckUnavailable(err)) {
     return "We couldn't check this on the chain right now. Try again in a few minutes.";
   }
   return humanizeCode(

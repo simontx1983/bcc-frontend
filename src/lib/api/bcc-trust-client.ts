@@ -40,7 +40,7 @@ export interface BccTrustFetchOptions {
   method?: "GET" | "POST" | "DELETE" | undefined;
   body?: unknown;
   signal?: AbortSignal | undefined;
-  /** Send it only as the member this tab shows: see `bccFetchAsClient`. */
+  /** For a read. A change always goes out only as the member shown: see `bccFetchAsClient`. */
   onlyAsShownMember?: true;
 }
 
