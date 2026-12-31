@@ -118,6 +118,7 @@ it("an address that isn't confirmed: the button leads to the card, the code conf
   const { container } = open(OWN, false, false);
   await screen.findByText("Your account has no password yet. Confirm your email first, then you can set one.");
   const target = within(passwordBox()).getByRole("link", { name: "Confirm your email" }).getAttribute("href") ?? "";
+  expect(container.querySelectorAll(target)).toHaveLength(1);
   const card = within(container.querySelector(target) as HTMLElement);
 
   fireEvent.click(card.getByRole("button", { name: "Send code" }));
