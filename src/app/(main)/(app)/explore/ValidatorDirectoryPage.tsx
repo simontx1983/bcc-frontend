@@ -175,7 +175,9 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
           <h2 id="explore-results-heading" className="sr-only">Validator results</h2>
           <DirectoryResults
             filters={applied}
-            pageHref={(page) => validatorListHref(applied, page)}
+            // What the URL leaves out, the links below the list leave out too.
+            pageHref={(page) => validatorListHref(filtersFromUrl, page)}
+            linkQuery={filtersFromUrl.q}
             {...(seed !== undefined ? { seed } : {})}
           />
         </section>

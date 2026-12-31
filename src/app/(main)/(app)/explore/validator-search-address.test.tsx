@@ -15,7 +15,7 @@ const wire = vi.hoisted(() => ({
   // Milliseconds until the page hears of a new URL. Next's own update is a
   // transition, so it isn't there in the same moment.
   delay: 5,
-  lists: [] as Array<{ filters: DirectoryFilters; next: string }>,
+  lists: [] as Array<{ filters: DirectoryFilters; next: string; linkQuery: string | undefined }>,
 }));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
@@ -35,8 +35,8 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/components/directory/DirectoryResults", () => ({
-  DirectoryResults: ({ filters, pageHref }: { filters: DirectoryFilters; pageHref: (page: number) => string }) => {
-    wire.lists.push({ filters, next: pageHref(2) });
+  DirectoryResults: ({ filters, pageHref, linkQuery }: { filters: DirectoryFilters; pageHref: (page: number) => string; linkQuery?: string }) => {
+    wire.lists.push({ filters, next: pageHref(2), linkQuery });
     return null;
   },
 }));
@@ -94,6 +94,7 @@ describe("a whole address", () => {
     expect(list()).toEqual({
       filters: expect.objectContaining({ q: text, chain: "cosmos" }),
       next: "/explore/validators?chain=cosmos&page=2",
+      linkQuery: "",
     });
     expect(url()).toBe("/explore/validators?chain=cosmos");
     expect(written.join()).not.toMatch(/q=/);
@@ -122,6 +123,7 @@ describe("a whole address", () => {
     for (const length of [53, 40, 20, 6]) {
       search(ADDRESS.slice(0, length));
       expect([box().value, list()?.filters.q]).toEqual([ADDRESS.slice(0, length), ADDRESS.slice(0, length)]);
+      expect([list()?.next, list()?.linkQuery]).toEqual(["/explore/validators?page=2", ""]);
     }
     expect(written.join()).not.toMatch(/q=/);
 
@@ -188,6 +190,6 @@ describe("a name", () => {
     open("/explore/validators");
     search("Ever stake");
     expect([box().value, list()?.filters.q, url()]).toEqual(["Ever stake", "Ever stake", "/explore/validators?q=Ever+stake"]);
-    expect(list()?.next).toBe("/explore/validators?q=Ever+stake&page=2");
+    expect([list()?.next, list()?.linkQuery]).toEqual(["/explore/validators?q=Ever+stake&page=2", "Ever stake"]);
   });
 });
