@@ -18,6 +18,7 @@
  */
 
 import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
+import { sendOnce } from "@/lib/api/send-once";
 import { BccApiError } from "@/lib/api/types";
 import type {
   Announcement,
@@ -223,11 +224,7 @@ export function createAnnouncement(
   if (request.mode === "schedule" && request.publish_at !== undefined) {
     body.publish_at = request.publish_at;
   }
-  return bccFetchAsClient<AnnouncementDetail>(announcementsRoot(pageId), {
-    method: "POST",
-    body,
-    onlyAsShownMember: true,
-  });
+  return sendOnce<AnnouncementDetail>(announcementsRoot(pageId), body);
 }
 
 /** PATCH /validators/:pageId/announcements/:id — edit. 409 once archived. */
@@ -358,9 +355,9 @@ export async function listAnnouncementComments(
 export async function createAnnouncementComment(
   request: CreateAnnouncementCommentRequest,
 ): Promise<{ comment: AnnouncementCommentsResponse["items"][number] }> {
-  return bccFetchAsClient<{ comment: AnnouncementCommentsResponse["items"][number] }>(
+  return sendOnce<{ comment: AnnouncementCommentsResponse["items"][number] }>(
     `announcements/${pathId(request.announcementId, "announcement")}/comments`,
-    { method: "POST", body: { body: request.body }, onlyAsShownMember: true },
+    { body: request.body },
   );
 }
 
