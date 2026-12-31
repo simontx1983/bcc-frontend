@@ -131,6 +131,26 @@ describe("changing the display name", () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
+  it("a word that is kept for staff: the field says which, and what was typed stays", async () => {
+    patchProfile.mockRejectedValue(new BccApiError("bcc_display_name_reserved", "raw", 422, null as never));
+    saveName("BCC Support");
+    const sentence = 'Display names can\'t use the words "admin" or "support".';
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    const field = screen.getByRole("textbox", { name: "Display name" });
+    expect(field).toHaveValue("BCC Support");
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription(sentence);
+    fireEvent.change(field, { target: { value: "BCC Helper" } });
+    expect(screen.queryByText(sentence)).toBeNull();
+  });
+
+  it("another refusal with the same status keeps its sentence", async () => {
+    patchProfile.mockRejectedValue(new BccApiError("bcc_invalid_request", "raw", 422, null as never));
+    saveName("New Name");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Display name" })).toBeInvalid());
+    expect(screen.queryByText(/admin/)).toBeNull();
+  });
+
   it("a failed save reads nothing again", async () => {
     patchProfile.mockRejectedValue(new BccApiError("bcc_unavailable", "raw", 503, null as never));
     saveName("New Name");

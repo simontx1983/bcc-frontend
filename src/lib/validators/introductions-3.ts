@@ -152,12 +152,12 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Kiln1",
     shortName: "Kiln1",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
     title: "Kiln1: Solana validator commission and rank",
     description: "Kiln has two Solana validators, Kiln1 and Kiln2. See how they differ, what Kiln says about tips, and what happened to a customer's SOL in 2025.",
     paragraphs: [
       { text: "Kiln1 and Kiln2 belong to the same company, but they take different shares. On 25 December 2026, Kiln1 took 5% of the new SOL and all of the tips from traders. Kiln2 took 7% of each." },
-      { text: "Kiln's documentation lists both. Next to Kiln1's 100% it says \"offchain rebates & compounding\", but not who gets that money back. If you stake from your own wallet, ask Kiln whether that includes you. The vote address here ends in u5v28m." },
+      { text: "Kiln's documentation lists both. Next to Kiln1's 100% it says \"offchain rebates & compounding\", but not who gets that money back. If you stake from your own wallet, ask Kiln whether that includes you. The vote address here ends in u5v28m. In 2025, an attacker got into Kiln's systems and changed a service that prepares transactions, and one customer, the company SwissBorg, lost SOL. Kiln says it found no sign that anyone else did." },
     ],
     questions: [
       {
@@ -202,12 +202,12 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Coinbase 02",
     shortName: "Coinbase 02",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
     title: "Coinbase 02: Solana validator commission and rank",
     description: "Coinbase 02 is one of several Solana validators run by Coinbase. See how to check you have the right address, and how it differs from the app.",
     paragraphs: [
-      { text: "Don't copy this validator's address from the text of Coinbase's guide. On 25 December 2026, the guide to staking SOL showed it with a letter missing. The right one has 44 characters, and the printed one has 43. The link on the validator's name does lead to the right one." },
-      { text: "No validator uses the printed address. Coinbase runs several validators on Solana, and on that day all of the ones we have here took the same: 8% of the new SOL and 8% of the tips from traders." },
+      { text: "Coinbase runs several validators on Solana, and on 25 December 2026 all of the ones we have here took the same: 8% of the new SOL and 8% of the tips from traders." },
+      { text: "Don't copy this validator's address from the text of Coinbase's guide. That day, the guide to staking SOL showed it with a letter missing. The right one has 44 characters, and the printed one has 43. No validator uses the printed address. The link on the validator's name does lead to the right one." },
     ],
     questions: [
       {
@@ -301,11 +301,11 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Shinobi Systems 🚀 stakeview.app",
     shortName: "Shinobi Systems",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
     title: "Shinobi Systems: Solana validator commission and rank",
     description: "Shinobi Systems is the Solana validator behind stakeview.app. See what it says about its software and commission, and what the network showed.",
     paragraphs: [
-      { text: "Shinobi Systems runs a changed version of Solana's software, and its homepage tells you so. It says the changes help it earn more for its votes, and that it's working on versions other operators can use." },
+      { text: "Shinobi Systems runs a changed version of Solana's software, and its homepage tells you so. It says the changes help it earn more for its votes. That page is from 2024, though, and Solana has changed how voting works since then, in October 2026." },
       { text: "The homepage also says it takes 3%. The network showed something else on 25 December 2026: nothing from the new SOL, but all of the tips from traders. Shinobi Systems works only on Solana. Its vote address ends in cKatZ2." },
     ],
     questions: [
@@ -378,12 +378,12 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "stakefish 🐟",
     shortName: "stakefish",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
     title: "stakefish: Solana validator commission and rank",
-    description: "stakefish works on many networks, and Solana is one of them. See both of its commissions here, and which address on its page is this validator's.",
+    description: "See both of stakefish's commissions on Solana, which address on its page is this validator's, and how long it was offline in December 2026.",
     paragraphs: [
       { text: "stakefish tells you about both commissions on its own Solana page: 5% of the new SOL and 10% of the tips that traders pay to go first. The network showed the same on 25 December 2026. Some other operators only mention the first one." },
-      { text: "It works on 17 networks, by its own count. Its Solana page shows more than one address, because it lists two validators. The vote address of this one ends in t6rxNk." },
+      { text: "It works on 17 networks, by its own count. Its Solana page shows more than one address, because it lists two validators. The vote address of this one ends in t6rxNk. It was offline for almost two days in December 2026, from the 14th to the 16th, according to Stakewiz. Stake earns nothing while a validator is offline." },
     ],
     questions: [
       {
