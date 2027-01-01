@@ -94,9 +94,20 @@ describe("where the keyboard is when the pressed button is gone", () => {
     const list = openList();
     press();
     list.loads();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
     list.arrives(1, true);
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
     expect(screen.getByText(END)).toHaveFocus();
+    // The reader's place stays: the line may be below the screen.
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    focus.mockRestore();
+  });
+
+  it("a failed page never stands beside the line that the list is over", () => {
+    const list = openList({ canLoadMore: false, end: END });
+    list.fails();
+    expect(button("Retry")).toBeInTheDocument();
+    expect(screen.queryByText(END)).toBeNull();
   });
 
   it("a failed page: on Retry, and after Retry on Load more", () => {
