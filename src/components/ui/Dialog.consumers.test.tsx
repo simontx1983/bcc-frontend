@@ -23,6 +23,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 // Mocked at the hook/module boundary so the API client — and the env
 // vars it demands at import time — stay out of this test's import graph.
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(async () => undefined) }));
 vi.mock("@/hooks/useReportContent", () => ({
   useReportContent: () => ({ mutate: vi.fn(), isPending: false }),

@@ -20,6 +20,7 @@ import { BccApiError } from "@/lib/api/types";
 const refetch = vi.fn();
 const state = vi.hoisted(() => ({ result: null as unknown }));
 
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/useAdminReports", () => ({
   ADMIN_REPORTS_QUERY_KEY_ROOT: ["admin", "reports"],
   DEFAULT_ADMIN_REPORTS_FILTERS: {
