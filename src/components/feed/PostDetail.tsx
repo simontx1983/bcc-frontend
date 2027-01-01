@@ -31,6 +31,7 @@ import { CommentDrawer } from "@/components/feed/CommentDrawer";
 import { PostActionBar } from "@/components/feed/PostActionBar";
 import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
 import { ReactorStack } from "@/components/feed/ReactorStack";
+import { RepostedOriginal } from "@/components/feed/RepostBlocks";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { formatAbsoluteDateTime } from "@/lib/format";
@@ -191,6 +192,8 @@ export function PostDetail({
           {renderTextWithMentions(summary, readMentions(item.body))}
         </p>
       )}
+
+      <RepostedOriginal item={item} />
 
       <ReactorStack social_proof={item.social_proof} />
 

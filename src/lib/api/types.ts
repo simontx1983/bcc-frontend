@@ -1472,8 +1472,8 @@ export interface HelpfulMarkResponse {
  */
 /**
  * Per-action permission entry on a FeedItem. Mirrors the backend
- * shape: `{allowed, unlock_hint}` per key. Known key today: `can_report`
- * (read by ReportButton). The earlier can_react/can_reply/can_share keys
+ * shape: `{allowed, unlock_hint}` per key. Known keys today: `can_report`
+ * (read by ReportButton), `can_repost` and `can_quote` (RepostButton). The earlier can_react/can_reply/can_share keys
  * were removed 2026-06-11 — never emitted with real values, never read,
  * and `share` had no feature. Unknown keys default to
  * `{allowed: false, unlock_hint: null}` if a future backend ships one
@@ -1645,6 +1645,53 @@ export interface FeedItem {
    * pages they run (`show_operator_on_profile`). The post itself stays.
    */
   page_context?: FeedPageContext | null;
+
+  // ── Reposts ────────────────────────────────────────────────────────
+  // Every field here, and `permissions.can_repost` / `can_quote`, is about
+  // the item's ROOT (a post that is no repost is its own root), so a repost
+  // carries the original's figures. All absent on a kind that can't be
+  // reposted, on the profile Blog tab, and when the lookup failed: no
+  // repost controls then.
+  /**
+   * On a repost, the original as a full item whose own `repost_of` is null;
+   * otherwise null. `author` and `body` on THIS item are the reposter's.
+   * No field tells plain and quote apart: see `isPlainRepost`.
+   */
+  repost_of?: FeedItem | null;
+  /**
+   * True on a QUOTE whose original this viewer can't read (`repost_of` is
+   * then null). Nothing says whose post it was. A plain repost of such an
+   * original is never sent.
+   */
+  repost_of_unavailable?: boolean;
+  /** Members with a plain repost of the root. Null: unknown, never 0. */
+  repost_count?: number | null;
+  /** Quotes of the root. Null: unknown, never 0. */
+  quote_count?: number | null;
+  /** Whether the viewer has a PLAIN repost of the root; a quote doesn't count. */
+  viewer_has_reposted?: boolean;
+}
+
+/**
+ * `POST|DELETE /feed/{id}/repost`. `root_feed_id` ("feed_<n>") is the post
+ * the figures belong to; it differs from the id sent when that was a repost.
+ * A count can be null after a write that worked.
+ */
+export interface RepostState {
+  root_feed_id: string;
+  repost_count: number | null;
+  quote_count: number | null;
+  viewer_has_reposted: boolean;
+}
+
+/** `POST /feed/{id}/quote`: 1 to 500 characters after trimming. */
+export interface QuoteRepostRequest {
+  body: string;
+}
+
+export interface QuoteRepostResponse extends RepostState {
+  /** The new post. */
+  quote_feed_id: string;
 }
 
 export interface FeedPageContext {

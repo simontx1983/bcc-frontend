@@ -120,6 +120,21 @@ async function expectBrowserRead() {
   expect(screen.queryByText("Post from the copy")).toBeNull();
 }
 
+describe("the author's plain repost", () => {
+  it("is left out: it has no words of theirs", async () => {
+    session.status = "authenticated";
+    const repost = { ...post("feed_4", ""), repost_of: post("feed_5", "Somebody else's post") };
+    api.getUserActivity.mockResolvedValue({
+      items: [repost, post("feed_3", "Their own post")],
+      pagination: { has_more: false, next_cursor: null },
+    });
+    await show();
+    await waitFor(() => expect(screen.getByText("Their own post")).toBeInTheDocument());
+    expect(screen.queryByText("Somebody else's post")).toBeNull();
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).not.toContain("/post/feed_4");
+  });
+});
+
 describe("a guest", () => {
   it("sees both copies and asks nothing", async () => {
     await show(seedOf());

@@ -46,6 +46,7 @@
 
 import type { Session } from "next-auth";
 
+import { isPlainRepost } from "@/components/feed/postBody";
 import { MAX_AGE_WINDOWS, SEED_DEADLINE_MS, toAnonSeed, withinDeadline, type AnonSeed } from "@/lib/api/anon-seed";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import type { FeedItem, MemberProfile } from "@/lib/api/types";
@@ -140,7 +141,8 @@ export function startGuestRailSeed(
     posts: withinDeadline(async () => {
       const copy = await getUserActivityAnonSeed(handle, ANON_SSR_REVALIDATE_SECONDS);
       // An answer without a list throws here, which counts as a failed read.
-      return handedOn(copy, copy.data.items.filter((post) => post.id !== item.id).slice(0, MORE_FROM_AUTHOR_COUNT));
+      const shown = copy.data.items.filter((post) => post.id !== item.id && !isPlainRepost(post));
+      return handedOn(copy, shown.slice(0, MORE_FROM_AUTHOR_COUNT));
     }, SEED_DEADLINE_MS),
   };
 }

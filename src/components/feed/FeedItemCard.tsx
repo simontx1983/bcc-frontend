@@ -34,10 +34,11 @@ import {
   ReviewBody,
 } from "@/components/feed/FeedPostBody";
 import { PageContextLine } from "@/components/feed/PageContextLine";
-import { POST_KIND_LABELS, deriveBodySummary } from "@/components/feed/postBody";
+import { POST_KIND_LABELS, deriveBodySummary, isPlainRepost } from "@/components/feed/postBody";
 import { PostActionBar } from "@/components/feed/PostActionBar";
 import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
 import { ReactorStack } from "@/components/feed/ReactorStack";
+import { RepostedByLine, RepostedOriginal } from "@/components/feed/RepostBlocks";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { announceNavigation } from "@/components/preloader/navigation-start";
@@ -54,8 +55,15 @@ export const HOVER_PREFETCH_DWELL_MS = 150;
 function FeedItemCardImpl({
   item,
   canInteract = true,
+  repost,
 }: {
   item: FeedItem;
+  /**
+   * Set when `item` is the ORIGINAL shown for a plain repost: the
+   * reposter's own item, for the "@x reposted" line. Everything else on the
+   * card is the original's.
+   */
+  repost?: FeedItem;
   /**
    * Gates the WRITE affordances only. When false (§4.7.6 non-member
    * group teaser): the reaction rail's buttons are disabled and the
@@ -206,6 +214,8 @@ function FeedItemCardImpl({
       data-bcc-tour="feed.item"
       className="bcc-panel relative flex cursor-pointer flex-col gap-3 p-3.5 pb-2.5 sm:p-4 sm:pb-3"
     >
+      {repost !== undefined && <RepostedByLine repost={repost} />}
+
       {/*
         Sprint 1 Identity Grammar — header is now <AuthorBadge>. Operator
         pill folds into AuthorBadge (driven by author.is_operator); the
@@ -282,6 +292,8 @@ function FeedItemCardImpl({
           </p>
         )}
 
+        <RepostedOriginal item={item} />
+
         <ReactorStack social_proof={item.social_proof} />
       </div>
 
@@ -304,5 +316,16 @@ function FeedItemCardImpl({
 // `item` references should skip re-render. Memoization was previously
 // absent on this surface; adding it as part of Sprint 1 Identity
 // Grammar to keep the new AuthorBadge sub-tree from amplifying churn.
-export const FeedItemCard = memo(FeedItemCardImpl);
+//
+// A plain repost's card is the original under a "reposted" line, so a Stoke
+// or a comment goes to the original and isn't split over copies.
+function FeedItemCardSwitch({ item, canInteract = true }: { item: FeedItem; canInteract?: boolean }) {
+  return isPlainRepost(item) ? (
+    <FeedItemCardImpl item={item.repost_of} repost={item} canInteract={canInteract} />
+  ) : (
+    <FeedItemCardImpl item={item} canInteract={canInteract} />
+  );
+}
+
+export const FeedItemCard = memo(FeedItemCardSwitch);
 FeedItemCard.displayName = "FeedItemCard";
