@@ -126,12 +126,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Coinbase03",
     shortName: "Coinbase03",
     written: "28 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Coinbase03: Cosmos Hub validator commission and rank",
     description: "Three Cosmos Hub validators carry Coinbase's name. See how much more Coinbase03 took than Coinbase02 in December 2026, and how the three differ.",
     paragraphs: [
       { text: "Coinbase03 is one of three validators here with Coinbase in the name. They carry the same identity code and the same website, but they don't all charge the same. On 28 December 2026, Coinbase03 took 20% of the rewards and Coinbase02 took 8%. Coinbase01 took 20% as well." },
-      { text: "Coinbase03's commission was last changed on 10 August 2026. Its limits are the widest the chain allows: up to 100%, in a single step. We didn't find this address, ending in 5dw7sg, on Coinbase's site." },
+      { text: "Coinbase03's commission was last changed on 10 August 2026. Its limits are the widest the chain allows: up to 100%, in a single step. Coinbase's own guide to staking ATOM gives the address of Coinbase02 and not this one, which ends in 5dw7sg." },
     ],
     questions: [
       {
@@ -202,12 +202,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Gate Earn",
     shortName: "Gate Earn",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "Gate Earn: Cosmos Hub validator commission and rank",
     description: "Gate Earn was called BitStack_0 before. See why the old name still shows, and how this differs from staking ATOM in a Gate account.",
     paragraphs: [
       { text: "This validator hasn't always been called Gate Earn. The web address of this page still says \"bitstack-0\", after the name it had when we first listed it. A validator can change its name whenever it likes. What never changes is the address, which ends in hgzez7." },
-      { text: "The record now gives the staking page of Gate, a crypto exchange. We didn't find the address on that page. The commission can go up to 100%, by up to ten points a day." },
+      { text: "The record now gives the staking page of Gate, a crypto exchange. That page doesn't let our tools in, so we couldn't check whether it shows this address. The commission can go up to 100%, by up to ten points a day." },
     ],
     questions: [
       {
@@ -465,12 +465,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Expedition",
     shortName: "Expedition",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "Expedition: Cosmos Hub validator commission and rank",
     description: "Expedition is an NFT community that runs its own validator. See what the group does, where its 1,111 NFTs live, and its commission on Cosmos Hub.",
     paragraphs: [
       { text: "Expedition is a group of people first and a validator second. It came together in spring 2024 around collecting digital art, and it says it has hosted more than 100 live talks since. Its own collection of 1,111 NFTs was made on Stargaze. Today it lives on Cosmos Hub, the network this validator helps to run." },
-      { text: "The commission can't go above 10%, and it can rise by one point a day at most. We didn't find the validator's address, ending in 9lx0ug, on the site, but ECO Stake's public list has it under this name." },
+      { text: "The commission can't go above 10%, and it can rise by one point a day at most. The Restake button on its website leads to this address, ending in 9lx0ug." },
     ],
     questions: [
       {
@@ -617,12 +617,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "IRISNET",
     shortName: "IRISNET",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "IRISNET: Cosmos Hub validator commission and rank",
     description: "IRISNET's validator carries the name of another blockchain, the IRIS network. See why the link on its record doesn't work, and what it charges.",
     paragraphs: [
       { text: "IRISNET is also the name of a blockchain of its own. The IRIS network was built to connect business systems with networks like Cosmos Hub, and it still runs: it made new blocks on 28 December 2026. The validator here describes itself in much the same way." },
-      { text: "The link on its record doesn't help you check that, though. It leads to a page that no longer exists. The IRIS network has its own site, irisnet.org, but we didn't find this address there. It ends in s4y3em. The commission can go up to 100%, by two points a day at most, and was last set in February 2023." },
+      { text: "The link on its record doesn't help you check that, though. It leads to a page that no longer exists. The IRIS network has its own site, irisnet.org, and the Delegate button for Cosmos Hub there leads to this address. It ends in s4y3em. The commission can go up to 100%, by two points a day at most, and was last set in February 2023." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 9 September 2026. It also shows two stake cuts, each of 0.01%.",
     questions: [
@@ -642,12 +642,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "blockscape",
     shortName: "blockscape",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "blockscape: Cosmos Hub validator commission and rank",
     description: "blockscape's Cosmos Hub profile is a warning about losses, not an advert. See what it means for you and which company runs the validator.",
     paragraphs: [
       { text: "blockscape's profile doesn't advertise anything. It's a warning: by staking here, you confirm that you know about the risk of stake cuts, and that Blockscape Finance AG isn't liable if you lose something. Few profiles say it this plainly, but the risk is the same with the others." },
-      { text: "Behind it is a company in Switzerland and Germany that says it has run validators since 2018. Its home page is mainly about Ethereum, but its terms of service describe its Cosmos validator and the same risk. We didn't find this address, ending in kyhe4p, on either page. The commission can go up to 20%, by one point a day at most, and was last set in February 2022." },
+      { text: "Behind it is a company in Switzerland and Germany that says it has run validators since 2018. Its home page is mainly about Ethereum, but its terms of service describe its Cosmos validator and the same risk. The code of its staking app names this address, ending in kyhe4p, for Cosmos Hub. The commission can go up to 20%, by one point a day at most, and was last set in February 2022." },
     ],
     questions: [
       {
@@ -691,12 +691,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Snow Fall",
     shortName: "Snow Fall",
     written: "28 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Snow Fall: Cosmos Hub validator commission and rank",
     description: "Snow Fall writes about Cosmos Hub, Akash and other networks in English and French. See what else its two founders do, and what they charge.",
     paragraphs: [
       { text: "Snow Fall keeps a busy blog in English and French. Its Chronicles tell you what's new on networks such as Cosmos Hub, Akash, Flux and Avalanche. Other posts follow how coins do on the market, which says nothing about how well a validator works." },
-      { text: "Two founders run it. Besides staking, they look after computers for people who want to take part in a network without doing the technical work themselves. The commission can't go above 10%, but it can rise by up to five points a day. We didn't find this address, ending in xuw25q, on the pages we read. ECO Stake's public list has it. Claim your ATOM rewards yourself: REStake lists Snow Fall as adding them to your stake, but from the end of September to 31 December 2026 we saw no sign of that." },
+      { text: "Two founders run it. Besides staking, they look after computers for people who want to take part in a network without doing the technical work themselves. The commission can't go above 10%, but it can rise by up to five points a day. The code of its staking app names this address, ending in xuw25q, for Cosmos Hub. Claim your ATOM rewards yourself: REStake lists Snow Fall as adding them to your stake, but from the end of September to 31 December 2026 we saw no sign of that." },
     ],
     questions: [
       {
@@ -822,12 +822,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "bitszn | valopers.com",
     shortName: "bitszn",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "bitszn: Cosmos Hub validator commission and rank",
     description: "bitszn builds Valopers, a site for looking up validators on dozens of networks. See why its Cosmos Hub commission can't rise any further.",
     paragraphs: [
       { text: "bitszn's commission can't rise. When we checked on 28 December 2026 it took 10%, and 10% is the ceiling it set for itself in 2022. The chain doesn't let anyone raise that later." },
-      { text: "The second name on its record, valopers.com, is its own explorer: a site where you can look up validators and networks. bitszn also made a dashboard for people who stake on Starknet. Its site mentions a \"slash fund\" for losses, but gives no rules and no amount. We didn't find this validator's address, ending in 00x4dq, there." },
+      { text: "The second name on its record, valopers.com, is its own explorer: a site where you can look up validators and networks. bitszn also made a dashboard for people who stake on Starknet. Its site mentions a \"slash fund\" for losses, but gives no rules and no amount. The code of Valopers names this address, ending in 00x4dq, as bitszn's own validator." },
     ],
     questions: [
       {

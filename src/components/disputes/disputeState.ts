@@ -1,6 +1,6 @@
 /**
  * What a dispute looks like to its reader. The one place that reads
- * `awaiting_staff`, `downvote_gone` and `outcome`, so that the lists and the
+ * `awaiting_staff`, `downvote_gone`, `review_deleted` and `outcome`, so that the lists and the
  * dispute's page can't disagree.
  */
 
@@ -12,10 +12,11 @@ import type { Dispute, DisputeStatus, DisputeVoteOutcome, DisputeVoteViewerState
  *   status still reads `reviewing`.
  * - `closed`: the downvote was already gone when the decision was carried
  *   out. Nothing was removed or kept, whatever the status says.
+ * - `review_deleted`: the member deleted the disputed review, which ended it.
  * - `ended`: voting has ended, and this reader gets no result, or it couldn't
  *   be read.
  */
-export type DisputeState = DisputeStatus | "awaiting_staff" | "closed" | "ended";
+export type DisputeState = DisputeStatus | "awaiting_staff" | "closed" | "review_deleted" | "ended";
 
 const DECIDED: Record<DisputeVoteOutcome, DisputeStatus> = {
   upheld: "accepted",
@@ -31,6 +32,7 @@ export function disputeState(dispute: Dispute): DisputeState {
 
 /** An ended vote the reader took part in. */
 export function endedState(item: EndedDisputeItem): DisputeState {
+  if (item.review_deleted === true) return "review_deleted";
   if (item.downvote_gone) return "closed";
   if (item.awaiting_staff) return "awaiting_staff";
   return item.outcome === null ? "dismissed" : DECIDED[item.outcome];
@@ -45,6 +47,7 @@ export function voteState(vote: DisputeVoteViewerState): DisputeState {
     const over = OVER.has(vote.viewer.can_vote.reason_code) || parseServerTime(vote.expires_at) <= Date.now();
     return over ? "ended" : "reviewing";
   }
+  if (vote.review_deleted === true) return "review_deleted";
   if (vote.awaiting_staff === true) return "awaiting_staff";
   if (vote.downvote_gone === true) return "closed";
   if (vote.outcome === undefined) return "ended";

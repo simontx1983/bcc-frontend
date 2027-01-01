@@ -609,6 +609,12 @@ export type ValidatorOnchainStatus = "active" | "inactive" | "jailed" | "unknown
 export interface OnchainSignals {
   status: ValidatorOnchainStatus;
   /**
+   * Contract §3.2 (v1.399), NEAR only: `status` is "inactive" although the
+   * chain still lists the validator, because it did no work in this period.
+   * False for every other reason and chain; absent from a server before it.
+   */
+  listed_without_work?: boolean;
+  /**
    * A 0..1 ratio. On Cosmos it is the share of blocks signed, rounded down;
    * on NEAR, of expected blocks produced; null elsewhere.
    */
@@ -1483,7 +1489,8 @@ export interface HelpfulMarkResponse {
  *       Floor context  → { title, excerpt, full_text: null, author_handle, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
  *       Blog tab ctx   → { title, excerpt, full_text: string, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
  *       Article page   → as the blog tab, plus updated_at?; full_text is empty when the reader may only have the summary
- *     Frontend reads `full_text` to decide whether to render the full
+ *   - announcement → { title, summary, published_at }; `links.self` is its own page (§4.32.8)
+ *     For an article the frontend reads `full_text` to decide whether to render the full
  *     text (blog tab, article page) or the excerpt with a "Read article"
  *     link (Floor) — see §D6 / FeedItemNormalizer. The new
  *     post-PR-A fields (title, category, tags, chain_tags, disclosure,
@@ -6213,6 +6220,8 @@ export interface EndedDisputeItem {
   /** Null until staff have decided, and for a dismissed dispute. */
   outcome: DisputeVoteOutcome | null;
   downvote_gone: boolean;
+  /** It ended because the member deleted the review. Missing on an older backend. */
+  review_deleted?: boolean;
   /** ISO 8601 UTC. */
   closed_at: string | null;
 }
@@ -6278,6 +6287,8 @@ export interface DisputeVoteViewerState {
   tally?: DisputeVoteTally | null;
   /** See `Dispute.downvote_gone`. Comes with `outcome` and `tally`. */
   downvote_gone?: boolean;
+  /** It ended because the member deleted the review. Comes with `outcome`. */
+  review_deleted?: boolean;
 }
 
 /** Live-shift feed row — recent on-chain activity attributed to the member. */

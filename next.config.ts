@@ -3,7 +3,11 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 import { ROUTE_MOVES } from "./src/lib/route-moves";
-import { buildCredentialLinkHeaders, buildSecurityHeaders } from "./src/lib/security-headers";
+import {
+  buildCredentialLinkHeaders,
+  buildNoMoreMessagesHeaders,
+  buildSecurityHeaders,
+} from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -62,6 +66,7 @@ const nextConfig: NextConfig = {
       { source: "/search", headers: buildCredentialLinkHeaders(env) },
       { source: "/members", headers: buildCredentialLinkHeaders(env) },
       { source: "/members/mentors", headers: buildCredentialLinkHeaders(env) },
+      { source: "/no-more-messages", headers: buildNoMoreMessagesHeaders(env) },
     ];
   },
   // Permanent (308) route moves: the retired /settings/* space and the

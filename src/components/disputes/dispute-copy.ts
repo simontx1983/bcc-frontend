@@ -23,6 +23,7 @@ export const RESULT_COPY: Partial<Record<DisputeState, string>> = {
   timeout_no_quorum: "No decision, so the downvote stays.",
   dismissed: "This dispute was closed without a decision.",
   closed: "The downvote was already gone, so there was nothing left to decide.",
+  review_deleted: "This dispute ended because the review was deleted.",
 };
 
 /**

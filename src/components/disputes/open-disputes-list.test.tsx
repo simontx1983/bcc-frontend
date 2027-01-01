@@ -172,6 +172,7 @@ it("the ended votes: how the member voted and what came of it", async () => {
       over(5, { outcome: "upheld", downvote_gone: true }),
       over(6),
       over(7, { outcome: "upheld", my_choice: null }),
+      over(8, { review_deleted: true }),
     ],
   }));
   show(<OpenDisputesList />);
@@ -185,5 +186,6 @@ it("the ended votes: how the member voted and what came of it", async () => {
     "Ended 5You voted: Yes, remove it.The downvote was already gone, so there was nothing left to decide.VOTING ENDED JAN 05, 2099",
     "Ended 6You voted: Yes, remove it.This dispute was closed without a decision.VOTING ENDED JAN 05, 2099",
     "Ended 7The downvote was removed.VOTING ENDED JAN 05, 2099",
+    "Ended 8You voted: Yes, remove it.This dispute ended because the review was deleted.VOTING ENDED JAN 05, 2099",
   ]);
 });

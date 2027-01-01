@@ -72,6 +72,8 @@ async function openWithRows(input: HTMLInputElement) {
 }
 
 beforeEach(() => {
+  // jsdom has none; a row the arrow keys reach is scrolled into view.
+  Element.prototype.scrollIntoView = () => {};
   hoisted.push.mockReset();
   hoisted.getSearchSuggestions.mockReset();
   hoisted.getSearchSuggestions.mockResolvedValue({ items: [NODE] });

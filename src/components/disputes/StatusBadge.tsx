@@ -31,6 +31,7 @@ const CONFIG: Record<DisputeState, { label: string; color: string; background?: 
   timeout_no_quorum: { label: "NO DECISION", ...PLAIN },
   dismissed: { label: "DISMISSED", ...PLAIN },
   closed: { label: "CLOSED", ...PLAIN },
+  review_deleted: { label: "DISMISSED", ...PLAIN },
   ended: { label: "VOTING ENDED", ...PLAIN },
 };
 

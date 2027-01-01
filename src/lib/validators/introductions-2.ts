@@ -219,11 +219,11 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "SG-1",
     shortName: "SG-1",
     written: "25 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "SG-1: Cosmos Hub validator commission and rank",
     description: "SG-1's homepage and its terms both talk about stake cuts. See what each one says, its commission limits and the chain's own record.",
     paragraphs: [
-      { text: "SG-1 runs public connection points that other people's apps can use. Its terms name the company behind it, Hubto GmbH. Its commission on Cosmos Hub can go up to 20%, by up to two points a day. We didn't find this validator's address, which ends in vrj90c, on the SG-1 pages we read." },
+      { text: "SG-1 runs public connection points that other people's apps can use. Its terms name the company behind it, Hubto GmbH. Its commission on Cosmos Hub can go up to 20%, by up to two points a day. The stake button for Cosmos Hub on its website leads to this validator's address, which ends in vrj90c." },
       { text: "It says two different things about paying you back. Its homepage promises \"100% soft slash protection\" on the networks it supports, and says stakers are fully repaid if their stake is cut. A soft slash usually means the small cut for being offline. Its terms of service say cuts won't be refunded. We read both on 25 December 2026. Ask SG-1 which one counts before you rely on it." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 7 November 2024. It also shows two stake cuts, each of 0.01%.",
@@ -301,14 +301,14 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Informal Systems",
     shortName: "Informal Systems",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2027-01-01",
     title: "Informal Systems: Cosmos Hub validator commission and rank",
     description: "This validator still says Informal Systems, but OZ21 runs it now. See what changed for people who stake here, and its commission limits.",
     paragraphs: [
       { text: "The name says Informal Systems, but a company called OZ21 runs this validator now. It bought Informal Systems' staking business, and its website lists this address, which ends in lu9qdv." },
       { text: "OZ21 says it keeps to four networks on purpose: Cosmos Hub, Injective, Monad and Babylon. The commission on Cosmos Hub can go up to 42%, by about 1.2 points a day." },
     ],
-    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 10 November 2019.",
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 10 November 2019. It also shows one stake cut, of 0.01%.",
     questions: [
       {
         question: "Do I have to do anything now that OZ21 runs it?",
@@ -331,12 +331,12 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Coinbase02",
     shortName: "Coinbase02",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2027-01-01",
     title: "Coinbase02: Cosmos Hub validator commission and rank",
     description: "Coinbase02 is the validator Coinbase's own guide names for staking ATOM from your wallet. See its commission limits and how it differs from the app.",
     paragraphs: [
       { text: "Coinbase02 is the validator Coinbase uses in its own guide to staking ATOM from the Keplr wallet. The guide gives this address, which ends in 007nrl." },
-      { text: "Two other validators here, Coinbase01 and Coinbase03, carry the same identity code, but we didn't find their addresses on Coinbase's site. Coinbase02 could raise its commission to 100%, by up to 20 points a day. At 100%, the people staking would get no rewards." },
+      { text: "Two other validators here, Coinbase01 and Coinbase03, carry the same identity code, but the guide doesn't give their addresses. Coinbase02 could raise its commission to 100%, by up to 20 points a day. At 100%, the people staking would get no rewards." },
     ],
     questions: [
       {
