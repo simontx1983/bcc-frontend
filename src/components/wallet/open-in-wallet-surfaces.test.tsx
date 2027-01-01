@@ -10,12 +10,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as LinkFlowModule from "@/lib/wallet/linkFlow";
+import type * as DispatchModule from "@/lib/wallet/dispatch";
 import type { GroupDetailResponse, LinkedWallet } from "@/lib/api/types";
 
 const pointer = vi.hoisted(() => ({ touchOnly: true }));
 const h = vi.hoisted(() => ({
-  runLinkFlow: vi.fn(),
+  connectWallet: vi.fn(),
   linkError: null as unknown,
   recoveryError: null as unknown,
   walletItems: [] as unknown[],
@@ -29,9 +29,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/communities/mad-lads",
 }));
 vi.mock("@/lib/api/client", () => ({ bccFetchAsClient: vi.fn(), bccFetch: vi.fn() }));
-vi.mock("@/lib/wallet/linkFlow", async (importActual) => ({
-  ...(await importActual<typeof LinkFlowModule>()),
-  runLinkFlow: (...a: unknown[]) => h.runLinkFlow(...a),
+vi.mock("@/lib/wallet/dispatch", async (importActual) => ({
+  ...(await importActual<typeof DispatchModule>()),
+  connectWallet: (...a: unknown[]) => h.connectWallet(...a),
 }));
 vi.mock("@/hooks/useWallets", () => ({
   MY_WALLETS_QUERY_KEY: ["bcc", "me", "wallets"],
@@ -96,7 +96,7 @@ async function flush() {
 
 describe("Settings → Wallets, link a wallet", () => {
   it("Solana with no Phantom on a phone: Phantom and Solflare", async () => {
-    h.runLinkFlow.mockRejectedValue(new PhantomUnavailableError());
+    h.connectWallet.mockRejectedValue(new PhantomUnavailableError());
     withClient(<WalletsSection />);
     fireEvent.change(screen.getByLabelText("Chain"), { target: { value: "solana" } });
     fireEvent.click(screen.getByRole("button", { name: "Link wallet" }));
@@ -105,7 +105,7 @@ describe("Settings → Wallets, link a wallet", () => {
   });
 
   it("a declined prompt is not 'not installed': no step", async () => {
-    h.runLinkFlow.mockRejectedValue(new KeplrUserRejectedError("connect"));
+    h.connectWallet.mockRejectedValue(new KeplrUserRejectedError("connect"));
     withClient(<WalletsSection />);
     fireEvent.change(screen.getByLabelText("Chain"), { target: { value: "cosmos" } });
     fireEvent.click(screen.getByRole("button", { name: "Link wallet" }));

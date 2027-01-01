@@ -13,7 +13,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { LEGAL } from "@/lib/legal/config";
+import { LEGAL, LEGAL_RELEASE_DAY } from "@/lib/legal/config";
 
 import CookiesPage from "./cookies/page";
 import PrivacyPage from "./privacy/page";
@@ -95,12 +95,19 @@ describe("Terms of Service", () => {
   });
 });
 
+it("the Terms say who decides a dispute", () => {
+  const { container } = render(<TermsPage />);
+  expect((container.querySelector("section#s7")?.textContent ?? "").replace(/\s+/g, " ")).toContain(
+    "Members vote on disputes and BCC staff make the final decision; outcomes are not legal determinations and we are not liable for them.",
+  );
+});
+
 describe("the trade name on the other legal surfaces", () => {
   it("every document's header line names the operator with its trade name", () => {
     // Each document keeps its own date: only a changed text gets a new one.
     for (const [Page, date] of [
-      [TermsPage, "25 December 2026"],
-      [PrivacyPage, "30 December 2026"],
+      [TermsPage, LEGAL_RELEASE_DAY],
+      [PrivacyPage, LEGAL_RELEASE_DAY],
       [CookiesPage, "31 December 2026"],
     ] as const) {
       const { container } = render(<Page />);
@@ -189,14 +196,17 @@ describe("what the site keeps and passes on (approved 2026-12-25)", () => {
     return read;
   };
 
-  it("section 9 says where the IP address is kept, and no section says it is only hashed", () => {
+  it("section 9 says where the IP address is kept and for how long, and no section says it is only hashed", () => {
     const { container } = render(<PrivacyPage />);
     const paragraphs = [...container.querySelectorAll("section#s9 p")].map((p) => (p.textContent ?? "").replace(/\s+/g, " "));
     expect(paragraphs).toHaveLength(2);
     expect(paragraphs[1]).toBe(
       "IP addresses. We keep your full IP address in our security log, with actions such as changing your password or linking a wallet, to protect accounts and look into abuse. " +
-        "We keep it with each review you give a page, to notice when many reviews come from one place. " +
-        "It is also stored with each post, comment and private message you write. " +
+        "We delete these log entries after 12 months. " +
+        "Entries about staff and moderation actions, owners of pages and communities, reviews, vouches and disputes stay without a time limit, so that a disagreement can still be settled later. " +
+        "After 12 months we remove the IP address from them. They also stay if you delete your account. " +
+        "We keep your IP address with each review you give a page, to notice when many reviews come from one place. " +
+        "We do not store it with your posts, comments or private messages. " +
         "Many emails about your account’s security include the address the request came from. " +
         "The companies that host our site or receive our error reports see it when your browser connects to them, and may keep it in their own logs. " +
         "The device check described in section 4 keeps only a keyed hash of it.",

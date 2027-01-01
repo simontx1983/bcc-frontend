@@ -260,7 +260,7 @@ for (const p of PANELS) {
 describe("OpenDisputeModal — retry inside a live Dialog", () => {
   async function openModal(code = "bcc_unavailable") {
     state.disputableVotes = failed(code, "disputableVotes");
-    wrap(<DisputeCallout pageId={7} pageName="Acme Validator" canDispute />);
+    wrap(<DisputeCallout pageId={7} pageName="Acme Validator" entry={{ state: "open" }} />);
     fireEvent.click(screen.getByRole("button", { name: /open a dispute/i }));
     // the modal is next/dynamic — wait for the chunk
     return waitFor(() => screen.getByRole("dialog"));

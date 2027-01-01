@@ -13,13 +13,22 @@
 
 import { useQueryClient, type QueryClient, type UseMutationOptions } from "@tanstack/react-query";
 
+import { FEED_ITEM_QUERY_KEY_ROOT, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import { GROUP_MEMBERS_QUERY_KEY_ROOT } from "@/hooks/useGroupMembers";
+import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
 
-/** Refetch one group's feed (every channel) and roster. */
+/**
+ * Refetch one group's feed (every channel) and roster, and every other place
+ * that holds its posts: each post says whether the reader may take part
+ * (`permissions.can_interact`), and that has just changed.
+ */
 export function invalidateGroupContent(queryClient: QueryClient, groupId: number): void {
   void queryClient.invalidateQueries({ queryKey: [...GROUP_FEED_QUERY_KEY_ROOT, groupId] });
   void queryClient.invalidateQueries({ queryKey: [...GROUP_MEMBERS_QUERY_KEY_ROOT, groupId] });
+  for (const queryKey of [FEED_QUERY_KEY_ROOT, FEED_ITEM_QUERY_KEY_ROOT, USER_ACTIVITY_QUERY_KEY_ROOT]) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
 }
 
 /**

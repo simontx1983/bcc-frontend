@@ -160,7 +160,7 @@ const BELL_ROWS: ReadonlyArray<BellRow> = [
   {
     key: "bcc_comment_received",
     label: "Comments on your posts",
-    blurb: "Someone commented on a post you wrote. At most one notice per post every 5 minutes.",
+    blurb: "Someone commented on a post you wrote, or under an announcement on your validator's page. At most one notice per post every 5 minutes, and one per announcement until you read it.",
   },
   {
     key: "bcc_attestation_vouch_received",

@@ -609,12 +609,12 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     name: "breskulpeak.com",
     shortName: "BreskulPeak",
     written: "29 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "BreskulPeak: Jackal validator commission and rank",
     description: "BreskulPeak looks after chat groups for blockchain projects, next to running validators. See what it does and how its commission can change.",
     paragraphs: [
       { text: "BreskulPeak also looks after people, not only servers. It moderates chat groups for blockchain projects, and says it passes on what a community wants to the team behind the project. It names Sui and Stride as examples." },
-      { text: "Jackal is on its list of networks. The commission here can go up to 20%, by up to ten points a day, so it could reach that in one step from the 10% it charged on 29 December 2026. We didn't find this address, ending in ztxv8w, on its website." },
+      { text: "Jackal is on its list of networks. The commission here can go up to 20%, by up to ten points a day, so it could reach that in one step from the 10% it charged on 29 December 2026. Its page about Jackal shows this address, ending in ztxv8w." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 8 March 2025. It also shows two stake cuts, each of 0.01%.",
     questions: [
@@ -634,12 +634,12 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     name: "StakeUp",
     shortName: "StakeUp",
     written: "29 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "StakeUp: Jackal validator commission and rank",
     description: "StakeUp explains step by step how to run a server for Jackal. See who that's for, what it charges here and what the chain's record shows.",
     paragraphs: [
       { text: "Want to run your own server for Jackal? StakeUp has free help for that: instructions, recent copies of the chain and public access points. You don't have to stake with StakeUp to use any of it." },
-      { text: "StakeUp says it has worked as a validator since 2021, on machines it owns itself and not in a shared cloud. On Jackal its commission can go up to 20%, by up to five points a day. The record shows no stake cut and no lockout. We didn't find this address, ending in l5zmrq, on its website." },
+      { text: "StakeUp says it has worked as a validator since 2021, on machines it owns itself and not in a shared cloud. On Jackal its commission can go up to 20%, by up to five points a day. The record shows no stake cut and no lockout. The stake button for Jackal on its website leads to this address, ending in l5zmrq." },
     ],
     questions: [
       {
@@ -761,11 +761,11 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     name: "The Hive",
     shortName: "The Hive",
     written: "29 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "The Hive: Dungeon Chain validator commission and rank",
     description: "The Hive adds DGN rewards to people's stake every evening. See why Dungeon Chain froze its key, and what that means for you if you stake here.",
     paragraphs: [
-      { text: "Every evening, The Hive adds rewards to the stake of people who allowed it in REStake and have 0.1 DGN waiting. It does that together with House of the Holy and CryptoDungeon. It takes 5%, the lowest commission Dungeon Chain allows. The Hive's public address file lists this validator, ending in vfjwpz." },
+      { text: "Every evening, The Hive adds rewards to the stake of people who allowed it in REStake and have 0.1 DGN waiting. It does that together with House of the Holy and Dungeon Games, which was called CryptoDungeon until 31 December 2026. It takes 5%, the lowest commission Dungeon Chain allows. The Hive's public address file lists this validator, ending in vfjwpz." },
       { text: "The commission can't change at the moment. The team behind Dungeon Chain says the key that controls this validator was stolen on 25 October 2026, and the chain froze it a day later. The owner now has another wallet, which can only vote and collect what the validator earns. The validator itself keeps running, because it signs blocks with a different key. If the chain ever lifts the freeze, the commission could go up to 10%." },
     ],
     questions: [
@@ -790,11 +790,11 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     name: "House of the Holy",
     shortName: "House of the Holy",
     written: "29 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "House of the Holy: Dungeon Chain validator commission and rank",
     description: "House of the Holy restakes DGN rewards every evening, together with two other validators. See what connects the three and what happened to their keys.",
     paragraphs: [
-      { text: "House of the Holy, The Hive and CryptoDungeon use one and the same account to add rewards to people's stake. It does that every evening, just after 21:00 UTC, for everyone who allowed it in REStake and has 0.1 DGN waiting. We saw it at work on 27 and 28 December 2026." },
+      { text: "House of the Holy, The Hive and Dungeon Games, called CryptoDungeon until 31 December 2026, use one and the same account to add rewards to people's stake. It does that every evening, just after 21:00 UTC, for everyone who allowed it in REStake and has 0.1 DGN waiting. We saw it at work on 27 and 28 December 2026." },
       { text: "The three have more in common: the team behind Dungeon Chain says all their keys were stolen on 25 October 2026. The chain froze them. Since then, the owner of House of the Holy votes and collects from another wallet, but can't change anything about the validator. So the commission stays at 5% for now. Without the freeze, it could go up to 20%. The address ends in pppugd." },
     ],
     questions: [
@@ -946,12 +946,12 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     name: "CroutonDigital",
     shortName: "CroutonDigital",
     written: "29 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "CroutonDigital: Dungeon Chain validator commission and rank",
-    description: "CroutonDigital works for banks and also helps run a blockchain made for games. See who it is, what it charges on Dungeon Chain and what we couldn't find.",
+    description: "CroutonDigital works for banks and also helps run a blockchain made for games. See who it is, what it charges on Dungeon Chain and how high that can go.",
     paragraphs: [
       { text: "Banks and dungeons don't often go together, but they do here. Crouton Digital earns its living by connecting banks, financial technology firms and company accounts to blockchains. It also helps to run Dungeon Chain, which was made for games." },
-      { text: "The company is in Singapore and works with data centres in the EU. Its commission on Dungeon Chain can go up to 20%, by one point a day at most. That's more room than on Jackal, where it's stuck at 10%. Dungeon Chain is on its list of networks, but we didn't find this address, ending in a8frx7, there." },
+      { text: "The company is in Singapore and works with data centres in the EU. Its commission on Dungeon Chain can go up to 20%, by one point a day at most. That's more room than on Jackal, where it's stuck at 10%. Dungeon Chain is on its list of networks, and the code of its staking app names this address, ending in a8frx7." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 27 October 2026.",
     questions: [

@@ -10,7 +10,12 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { buildCredentialLinkHeaders, buildReportOnlyCsp, buildSecurityHeaders } from "./security-headers";
+import {
+  buildCredentialLinkHeaders,
+  buildNoMoreMessagesHeaders,
+  buildReportOnlyCsp,
+  buildSecurityHeaders,
+} from "./security-headers";
 
 const PROD = {
   dev: false,
@@ -147,6 +152,29 @@ describe("S5 security headers", () => {
   ])("and gives it to %s, whose search an old link can fill with an address", (route) => {
     const cfg = readFileSync(resolve(process.cwd(), "next.config.ts"), "utf-8");
     expect(cfg.split(`{ source: "${route}", headers: buildCredentialLinkHeaders(env) }`)).toHaveLength(2);
+  });
+
+  it("/no-more-messages: no referrer, no reports, not indexed, and nothing but its own style and images", () => {
+    const headers = new Map(buildNoMoreMessagesHeaders(PROD).map((h) => [h.key, h.value]));
+    expect([...headers.keys()]).toEqual([
+      "Content-Security-Policy",
+      "Content-Security-Policy-Report-Only",
+      "Referrer-Policy",
+      "X-Robots-Tag",
+    ]);
+    expect(headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    expect(headers.get("Content-Security-Policy-Report-Only")).not.toContain("report-");
+    const csp = headers.get("Content-Security-Policy") ?? "";
+    expect(csp).not.toContain("report-");
+    expect(directive(csp, "default-src")).toEqual(["'none'"]);
+    expect(directive(csp, "frame-ancestors")).toEqual(["'none'"]);
+    expect(csp).not.toContain("script-src");
+
+    const cfg = readFileSync(resolve(process.cwd(), "next.config.ts"), "utf-8");
+    expect(cfg.indexOf('{ source: "/no-more-messages", headers: buildNoMoreMessagesHeaders(env) }')).toBeGreaterThan(
+      cfg.indexOf('{ source: "/:path*", headers: buildSecurityHeaders('),
+    );
   });
 
   it("next.config.ts applies them to every route", () => {

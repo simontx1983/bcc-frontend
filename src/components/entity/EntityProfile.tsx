@@ -51,6 +51,7 @@ import { claimabilityOf } from "@/components/claim/claimability";
 import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, HEADER_PHONE_LINES, SideBlock } from "@/components/detail/DetailLayout";
 import { HeaderMoreMenu, type HeaderMenuItem } from "@/components/detail/HeaderMoreMenu";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
+import { disputeEntry } from "@/components/disputes/dispute-entry";
 import { AnnouncementsSection } from "@/components/announcements/AnnouncementsSection";
 import {
   delegatorGroupHasContent,
@@ -68,12 +69,11 @@ import { LockedStreamPanel } from "@/components/entity/LockedStreamPanel";
 import { FileRail } from "@/components/layout/FileRail";
 import { MESSAGING_UNAVAILABLE_LINE, MessageValidatorButton } from "@/components/messages/MessageValidatorButton";
 import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
-import { AttestationRoster } from "@/components/profile/AttestationRoster";
+import { StreamedAttestationRoster, type StreamedRosterSeed } from "@/components/profile/AttestationRoster";
 import { ReputationSummaryPanel } from "@/components/profile/ReputationSummaryPanel";
 import { ReviewCallout } from "@/components/review/ReviewCallout";
 import { OwnerVerificationBadge, readOwnerVerification } from "@/components/ui/OwnerVerificationBadge";
 import { PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
-import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import type {
   AttestationTargetKind,
   Card,
@@ -185,17 +185,16 @@ export interface EntityProfileProps {
    */
   viewerAuthed: boolean;
   /**
-   * Anonymous server-rendered first page of the attestation roster, seeded
-   * into React Query so the Backing tab — the landing tab — renders real
-   * rows instead of its empty state during the client round-trip.
+   * The visitors' first page of the attestation roster, seeded into React
+   * Query so the Backing tab — the landing tab — renders real rows instead
+   * of its empty state during the client round-trip.
    *
-   * ANONYMOUS VIEWERS ONLY. The read is token-less so the 60s Data-Cache
-   * entry is shared, and the route hands it only to viewers who are
-   * themselves anonymous, so no one is served a cache-shared payload in
-   * place of their own. Authed viewers keep the client fetch. Omitted
-   * entirely → the roster behaves exactly as it did before.
+   * The read is token-less and its 60s Data-Cache entry is shared. A visitor
+   * gets it as it is. A signed-in member gets it only when it is provably
+   * their own list (`lib/api/member-roster-seed`), as a promise the page did
+   * not wait for. Omitted entirely → the browser reads the roster.
    */
-  rosterSeed?: RosterSeed | undefined;
+  rosterSeed?: StreamedRosterSeed | undefined;
   /** Creator pages: the Gallery tab's content (the route renders it). */
   galleryPanel?: ReactNode;
   /** Extra side-column blocks for this page (e.g. a validator's team). */
@@ -220,7 +219,7 @@ export function EntityProfile({
   const ownerless      = isOwnerlessValidator(card);
   // The owner-only vote-dispute gate: the sole dispute entry point, and all
   // the "Act on this page" block holds.
-  const canDispute     = isAllowed(card.permissions, "can_open_dispute");
+  const dispute        = disputeEntry(card.permissions);
   const warning        = standingWarning(card);
   // PR C1: the owner's public verification label (server copy). Null when
   // the field is absent, null or blank, so no chips row appears for it.
@@ -381,7 +380,7 @@ export function EntityProfile({
             about={about}
             viewerAuthed={viewerAuthed}
             backingPanel={
-              <AttestationRoster
+              <StreamedAttestationRoster
                 targetKind={targetKind}
                 targetId={card.id}
                 emptyState={{
@@ -411,6 +410,7 @@ export function EntityProfile({
                         pageName={card.name}
                         canReview={isAllowed(card.permissions, "can_review")}
                         unlockHint={unlockHint(card.permissions, "can_review")}
+                        cautionPermission={card.permissions?.can_review_caution}
                         hasReviewed={card.viewer_has_reviewed}
                         card={card}
                         viewerAuthed={viewerAuthed}
@@ -544,16 +544,10 @@ export function EntityProfile({
             {/* Vouch is in the header only (project owner, 2026-12-27), so
                 the block is there just for the owner's dispute: no empty
                 titled box. */}
-            {canDispute && (
+            {dispute !== null && (
               <SideBlock title="Act on this page">
                 <div className="pt-1">
-                  <DisputeCallout
-                    pageId={card.id}
-                    pageName={card.name}
-                    // can_open_dispute is the owner-only vote-dispute gate —
-                    // the sole dispute entry point.
-                    canDispute={canDispute}
-                  />
+                  <DisputeCallout pageId={card.id} pageName={card.name} entry={dispute} />
                 </div>
               </SideBlock>
             )}

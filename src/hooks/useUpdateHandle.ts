@@ -28,6 +28,7 @@ import { PROFILE_PREFS_QUERY_KEY } from "@/hooks/useProfilePrefs";
 import { updateHandle } from "@/lib/api/onboarding-endpoints";
 import type { BccApiError, HandleUpdateResponse } from "@/lib/api/types";
 import { withSessionLock } from "@/lib/auth/session-lock";
+import { noteNewHandle } from "@/lib/viewer-card";
 
 const LOCK_WAIT_MS = 3_000;
 
@@ -61,6 +62,7 @@ export function useUpdateHandle() {
     },
     onSuccess: (result) => {
       if (result.next_change_at === null) return;
+      noteNewHandle(queryClient, result.handle);
       void queryClient.invalidateQueries({ queryKey: ["user"] });
       void queryClient.invalidateQueries({ queryKey: ["user-profile"] });
       // Carries handle_next_change_at (the cooldown the rename just armed).

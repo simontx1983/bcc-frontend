@@ -1,5 +1,5 @@
 /**
- * Introductions for 577 validator pages, written by Blue Collar Crypto
+ * Introductions for 660 validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
@@ -20,9 +20,13 @@
  * Polkadot in `introductions-15.ts` (facts read 2026-12-31), eighteen more
  * for Solana in `introductions-16.ts` (facts read 2027-01-01), twenty
  * more for Solana in `introductions-17.ts` (facts read 2027-01-01),
- * eighteen more for NEAR in `introductions-18.ts`, seventy more for NEAR in
- * `introductions-20.ts` and `introductions-22.ts`, and twenty-eight more for
- * Polkadot in `introductions-24.ts` (facts read 2027-01-01).
+ * eighteen more for NEAR in `introductions-18.ts`, thirty-one more for
+ * Solana in `introductions-19.ts`, seventy more for NEAR in
+ * `introductions-20.ts` and `introductions-22.ts`, nine more for Cronos POS
+ * in `introductions-21.ts`, twenty-three for Solana, Cosmos Hub and Osmosis
+ * in `introductions-23.ts`, twenty-eight more for Polkadot in
+ * `introductions-24.ts`, and twenty more for Solana in
+ * `introductions-25.ts` (facts read 2027-01-01).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -62,9 +66,13 @@ import { VALIDATOR_INTRODUCTIONS_15 } from "@/lib/validators/introductions-15";
 import { VALIDATOR_INTRODUCTIONS_16 } from "@/lib/validators/introductions-16";
 import { VALIDATOR_INTRODUCTIONS_17 } from "@/lib/validators/introductions-17";
 import { VALIDATOR_INTRODUCTIONS_18 } from "@/lib/validators/introductions-18";
+import { VALIDATOR_INTRODUCTIONS_19 } from "@/lib/validators/introductions-19";
 import { VALIDATOR_INTRODUCTIONS_20 } from "@/lib/validators/introductions-20";
+import { VALIDATOR_INTRODUCTIONS_21 } from "@/lib/validators/introductions-21";
 import { VALIDATOR_INTRODUCTIONS_22 } from "@/lib/validators/introductions-22";
+import { VALIDATOR_INTRODUCTIONS_23 } from "@/lib/validators/introductions-23";
 import { VALIDATOR_INTRODUCTIONS_24 } from "@/lib/validators/introductions-24";
+import { VALIDATOR_INTRODUCTIONS_25 } from "@/lib/validators/introductions-25";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -211,10 +219,10 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "osmovaloper130r77dtdgz3yjyyskhrr3j2c90aqezugkhr3rs",
     name: "Keplr",
     shortName: "Keplr",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Keplr: Osmosis validator commission and rank",
     paragraphs: [
-      { text: "This page is about a validator on Osmosis named Keplr. It isn't the Keplr wallet. You can use the wallet and stake with a different validator. Its commission on Osmosis can't go above 20%, and any increase is limited to one point a day. Keplr, the company behind the wallet, says on its website that it also runs validators. This validator's profile points to that website, and it uses the same identity code as the Cosmos Hub validator Keplr links to. We didn't find this Osmosis address on Keplr's site." },
+      { text: "This page is about a validator on Osmosis named Keplr. It isn't the Keplr wallet. You can use the wallet and stake with a different validator. Its commission on Osmosis can't go above 20%, and any increase is limited to one point a day. Keplr, the company behind the wallet, says on its website that it also runs validators. This validator's profile points to that website, and it uses the same identity code as the Cosmos Hub validator Keplr links to. Keplr's web wallet counts this Osmosis address, which ends in khr3rs, among Keplr's own validators." },
       { text: "In November 2026, some Keplr wallets made with a Google or Apple login were hit by theft. We found no report that this validator was affected." },
     ],
     questions: [
@@ -393,7 +401,7 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     ],
     closedParagraphs: [
       "This validator is no longer active on Cosmos Hub, so ATOM staked here earns nothing. Before it stopped, its record said \"Decommissioning. Re-delegate to Kraken03\" and gave that validator's full address.",
-      "Your ATOM is still yours. You can switch to another validator or unstake. The wait to unstake counts from the day this validator left the active group, so after 21 days there's none.",
+      "Your ATOM is still yours. You can switch to another validator with no wait. You can also unstake, but that takes the usual 21 days, even though this validator has stopped.",
     ],
   },
   {
@@ -666,9 +674,13 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_16,
   ...VALIDATOR_INTRODUCTIONS_17,
   ...VALIDATOR_INTRODUCTIONS_18,
+  ...VALIDATOR_INTRODUCTIONS_19,
   ...VALIDATOR_INTRODUCTIONS_20,
+  ...VALIDATOR_INTRODUCTIONS_21,
   ...VALIDATOR_INTRODUCTIONS_22,
+  ...VALIDATOR_INTRODUCTIONS_23,
   ...VALIDATOR_INTRODUCTIONS_24,
+  ...VALIDATOR_INTRODUCTIONS_25,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));

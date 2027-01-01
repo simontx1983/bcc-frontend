@@ -80,7 +80,7 @@ vi.mock("@/components/profile/AttestationActionCluster", () => ({
   AttestationActionCluster: stub("attestation-cluster"),
 }));
 vi.mock("@/components/profile/AttestationRoster", () => ({
-  AttestationRoster: ({ emptyState }: { emptyState?: { body?: string } }) => (
+  StreamedAttestationRoster: ({ emptyState }: { emptyState?: { body?: string } }) => (
     <div data-testid="roster">{emptyState?.body}</div>
   ),
 }));
@@ -283,6 +283,21 @@ describe("EntityProfile \"Act on this page\" block", () => {
     expect(actBlock()).toBeNull();
     // Vouch is where it always was, in the header.
     expect(screen.getByTestId("attestation-cluster")).not.toBeNull();
+  });
+
+  it("the owner reads why there is no button; a page without a downvote, and a visitor, get neither", () => {
+    const refused = (reason_code: string, unlock_hint: string | null) => ({
+      ...CAN_DISPUTE, can_open_dispute: { allowed: false, unlock_hint, reason_code, next_action_at: null },
+    });
+    for (const [permissions, shown] of [
+      [refused("already_disputed", "The reason."), true],
+      [refused("no_contestable_downvote", null), false],
+      [refused("signin_required", "Sign in first."), false],
+    ] as const) {
+      const { unmount } = renderProfile(card({ is_claimed: true, messaging: OPERATOR, permissions }));
+      expect(actBlock()?.querySelector("[data-testid='dispute']") != null).toBe(shown);
+      unmount();
+    }
   });
 
   it.each(["validator", "project", "creator"])("a claimed %s: the dispute entry for whoever can", (kind) => {
