@@ -18,14 +18,13 @@ import {
   SessionWriteFailedNotice,
 } from "@/components/auth/SessionWriteFailedNotice";
 import {
-  ACCOUNT_SUSPENDED_COPY,
   humanizeConfirmError,
 } from "@/components/settings/profile/AccountConfirm";
 import {
   useRequestRecoveryEmail,
   useVerifyRecoveryEmail,
 } from "@/hooks/useRecoveryEmail";
-import { humanizeCode, isAccountSuspended, isCode } from "@/lib/api/errors";
+import { accountHoldCopy, humanizeCode, isCode } from "@/lib/api/errors";
 import { BccApiError, type LinkedWallet } from "@/lib/api/types";
 import { codeTriesLimitCopy } from "@/lib/auth/code-copy";
 import { formatAbsoluteDateTime } from "@/lib/format";
@@ -463,7 +462,8 @@ export function humanizeRecoveryError(err: unknown): string {
   const provider = humanizeWalletProviderError(err);
   if (provider !== null) return provider;
 
-  if (isAccountSuspended(err)) return ACCOUNT_SUSPENDED_COPY;
+  const held = accountHoldCopy(err);
+  if (held !== null) return held;
   if (isCode(err, "bcc_forbidden") && !hasUsableAt(err)) return SIGN_IN_AGAIN;
   if (err instanceof WrongWalletError || isCode(err, "bcc_forbidden") || isCode(err, "bcc_unavailable")) {
     const refused = humanizeConfirmError(err, "wallet");

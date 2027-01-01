@@ -27,7 +27,7 @@ import { CONFIRM_EMAIL_ID, LINK_WALLET_ID } from "@/components/settings/profile/
 import { useOwnEmailState } from "@/hooks/useAccount";
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
 import type { AccountCredential } from "@/lib/api/account-endpoints";
-import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, accountHoldCopy, isAccountSuspended } from "@/lib/api/errors";
 import { BccApiError, type LinkedWallet } from "@/lib/api/types";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import {
@@ -132,7 +132,7 @@ export function isWalletRefusal(err: unknown, mode: ConfirmMode): boolean {
     mode === "wallet" &&
     err instanceof BccApiError &&
     err.code === "bcc_forbidden" &&
-    !isAccountSuspended(err)
+    accountHoldCopy(err) === null
   );
 }
 
@@ -142,7 +142,8 @@ export function isWalletRefusal(err: unknown, mode: ConfirmMode): boolean {
  * humanizer handles it.
  */
 export function humanizeConfirmError(err: unknown, mode: ConfirmMode): string | null {
-  if (isAccountSuspended(err)) return ACCOUNT_SUSPENDED_COPY;
+  const held = accountHoldCopy(err);
+  if (held !== null) return held;
   if (err instanceof WrongWalletError) {
     return `Your wallet is on a different account. Switch it to ${shortAddress(err.expected)} and try again.`;
   }

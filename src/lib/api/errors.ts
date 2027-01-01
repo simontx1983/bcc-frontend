@@ -9,9 +9,10 @@
  * This module is a handful of small predicates/helpers. There is no central
  * copy registry — each call site owns its own copy map because UX copy
  * evolves per surface (settings vs composer vs auth). The one exception is
- * a suspended account (`ACCOUNT_SUSPENDED_COPY`): the server refuses every
- * write with the same answer, so `humanizeCode` says the same sentence
- * everywhere, before it looks at the call site's map. What we centralize
+ * an account that can't write (`accountHoldCopy`: suspended, or the one
+ * question isn't answered yet): the server refuses every write with the same
+ * answer, so `humanizeCode` says the same sentence everywhere, before it
+ * looks at the call site's map. What we centralize
  * is the branching primitive (`isCode`), the safe code→copy lookup
  * (`humanizeCode`) that REFUSES to fall back to `err.message`, two
  * retryability predicates — `isPermissionDenial` (valid for any read,
@@ -21,7 +22,7 @@
  *
  * The safety property: every UI string returned by `humanizeCode` is
  * authored at the call site, the explicit `defaultCopy` argument, or
- * `ACCOUNT_SUSPENDED_COPY`. The server's `error.message` is never user-visible through
+ * `accountHoldCopy`'s. The server's `error.message` is never user-visible through
  * this helper. That preserves the §Phase γ rule even when the server's
  * copy drifts.
  *
@@ -347,7 +348,7 @@ export function isServiceUnavailable(err: unknown): boolean {
  * Map a BccApiError onto call-site-owned copy without ever leaking the
  * server's `error.message` through to the UI.
  *
- * A suspended member's refusal comes first, whatever the map says about
+ * A refusal about the whole account comes first, whatever the map says about
  * `bcc_forbidden`: on most forms that entry is about something else (a
  * locked field, a rank), and "Try again" never helps.
  *
@@ -366,7 +367,8 @@ export function humanizeCode(
   copyMap: Record<string, string>,
   defaultCopy: string,
 ): string {
-  if (isAccountSuspended(err)) return ACCOUNT_SUSPENDED_COPY;
+  const held = accountHoldCopy(err);
+  if (held !== null) return held;
   if (err instanceof BccApiError) {
     const mapped = copyMap[err.code] ?? copyMap[copyCodeFallback(err) ?? ""];
     if (typeof mapped === "string") {
@@ -408,12 +410,33 @@ export const ACCOUNT_SUSPENDED_COPY = "Your account is suspended, so you can't d
  * decide something besides the sentence, or answers before the helper.
  */
 export function isAccountSuspended(err: unknown): boolean {
+  return isForbiddenFor(err, "account_suspended");
+}
+
+/** What every form says while the one question is open (components/auth/TermsQuestion). */
+export const TERMS_PENDING_COPY = "Answer the question at the bottom of the page first. Then you can do this.";
+
+/**
+ * The same refusal with `reason_code: "terms_pending"`: the member hasn't
+ * answered the one question yet. Once they have, the same press works.
+ */
+export function isTermsPending(err: unknown): boolean {
+  return isForbiddenFor(err, "terms_pending");
+}
+
+/** The sentence for a refusal about the whole account, or null for any other failure. */
+export function accountHoldCopy(err: unknown): string | null {
+  if (isAccountSuspended(err)) return ACCOUNT_SUSPENDED_COPY;
+  return isTermsPending(err) ? TERMS_PENDING_COPY : null;
+}
+
+function isForbiddenFor(err: unknown, reasonCode: string): boolean {
   if (!(err instanceof BccApiError) || err.code !== "bcc_forbidden") return false;
   const data = err.data;
   return (
     data !== null &&
     typeof data === "object" &&
     !Array.isArray(data) &&
-    (data as Record<string, unknown>)["reason_code"] === "account_suspended"
+    (data as Record<string, unknown>)["reason_code"] === reasonCode
   );
 }

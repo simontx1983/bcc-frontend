@@ -11,3 +11,12 @@
 export function sessionSuspended(session: { user?: { suspended?: unknown } } | null | undefined): boolean {
   return session?.user?.suspended === true;
 }
+
+/**
+ * Whether the server has one question open for the member (`terms_pending`,
+ * sent beside `suspended`, only while it is open). Display only as well: the
+ * server holds the writes.
+ */
+export function sessionTermsPending(session: { user?: { termsPending?: unknown } } | null | undefined): boolean {
+  return session?.user?.termsPending === true;
+}

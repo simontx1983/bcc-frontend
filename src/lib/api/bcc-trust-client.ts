@@ -27,6 +27,7 @@ import {
 } from "@/lib/api/client";
 import { supersedingBearer } from "@/lib/auth/current-bearer";
 import { isStaleEpoch } from "@/lib/auth/session-boundary";
+import { noteTermsQuestion } from "@/lib/auth/terms-question";
 
 import { clientEnv } from "@/lib/env";
 import { BccApiError } from "@/lib/api/types";
@@ -155,7 +156,7 @@ async function bccTrustFetchOnce<T>(
       if (!renewed) await resolveAuthFailure(effectiveToken);
     }
     if (isErrorEnvelope(parsed)) {
-      throw new BccApiError(parsed.error.code, parsed.error.message, response.status, parsed);
+      throw noteTermsQuestion(new BccApiError(parsed.error.code, parsed.error.message, response.status, parsed));
     }
     // Tolerance, as for bcc-search: WordPress's own flat error, or JSON from
     // something that isn't our API.

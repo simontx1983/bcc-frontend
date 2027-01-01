@@ -26,6 +26,7 @@
  */
 import { AuthRedirectNotice } from "@/components/auth/AuthRedirectNotice";
 import { SuspendedNotice } from "@/components/auth/SuspendedNotice";
+import { TermsQuestion } from "@/components/auth/TermsQuestion";
 import { KeepFocusPlace } from "@/components/ui/KeepFocusPlace";
 
 export default function MainLayout({
@@ -40,6 +41,9 @@ export default function MainLayout({
       {/* F-582: a suspended member's read-only notice, in the same bottom
           slot, for every (main) layout. Renders nothing otherwise. */}
       <SuspendedNotice />
+      {/* One question for members who joined before the sign-up box, in the
+          same slot. Renders nothing until the server asks. */}
+      <TermsQuestion />
       {/* A button that switches off while it saves keeps its place for the keyboard. */}
       <KeepFocusPlace />
     </>
