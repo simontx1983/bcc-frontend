@@ -11,7 +11,7 @@ import {
   REVIEW_LIMIT_FALLBACK_COPY,
   humanizeReviewError,
 } from "@/components/composer/review-error-copy";
-import { retryAfterSeconds } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, retryAfterSeconds } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
 import { formatAbsoluteDateTime, formatWaitDuration } from "@/lib/format";
 
@@ -119,6 +119,11 @@ describe("a downvote refused with a reason of its own", () => {
 
   it.each([[{ reason: "a_reason_from_later" }], [{}], [null], [undefined]])("%j keeps the general line", (data) => {
     expect(humanizeReviewError(forbidden(data))).toContain("This review can't be posted right now.");
+  });
+
+  it("a suspended member reads that, whatever else the answer holds", () => {
+    const data = { reason: "points_required", points: 1, minimum: 5, reason_code: "account_suspended" };
+    expect(humanizeReviewError(forbidden(data))).toBe(ACCOUNT_SUSPENDED_COPY);
   });
 
   it("the reason counts only with its own code", () => {
