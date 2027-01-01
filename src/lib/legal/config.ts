@@ -42,12 +42,12 @@ export const LEGAL = {
    * Effective + last-updated date shown on each document. Change only the
    * one whose text changed.
    *
-   * Terms: the day the page said what others see of a linked wallet.
+   * Terms: the day it said that BCC staff make the final decision on disputes.
    * Privacy: the day it said how long log entries are kept.
    * Cookies: the day it said that an operator's unsaved links stay there too.
    */
   effectiveDate: {
-    terms: "25 December 2026",
+    terms: LEGAL_RELEASE_DAY,
     privacy: LEGAL_RELEASE_DAY,
     cookies: "31 December 2026",
   },

@@ -95,11 +95,18 @@ describe("Terms of Service", () => {
   });
 });
 
+it("the Terms say who decides a dispute", () => {
+  const { container } = render(<TermsPage />);
+  expect((container.querySelector("section#s7")?.textContent ?? "").replace(/\s+/g, " ")).toContain(
+    "Members vote on disputes and BCC staff make the final decision; outcomes are not legal determinations and we are not liable for them.",
+  );
+});
+
 describe("the trade name on the other legal surfaces", () => {
   it("every document's header line names the operator with its trade name", () => {
     // Each document keeps its own date: only a changed text gets a new one.
     for (const [Page, date] of [
-      [TermsPage, "25 December 2026"],
+      [TermsPage, LEGAL_RELEASE_DAY],
       [PrivacyPage, LEGAL_RELEASE_DAY],
       [CookiesPage, "31 December 2026"],
     ] as const) {
