@@ -110,12 +110,13 @@ describe("jwt → session", () => {
 
   it("the OAuth first sign-in carries it from /auth/oauth", async () => {
     fetchMock.mockResolvedValue(authReply({ ...TOKEN_RESPONSE, can_moderate: true }));
-    const token = await jwt()({
-      token: {},
+    const back = {
       user: { id: "x", email: null, name: "W" },
       account: { type: "oauth", provider: "google", providerAccountId: "g-1" },
       profile: {},
-    });
+    };
+    await (authOptions.callbacks?.signIn as unknown as Cb)(back);
+    const token = await jwt()({ token: {}, ...back });
     expect(token["canModerate"]).toBe(true);
   });
 

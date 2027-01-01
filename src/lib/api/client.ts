@@ -247,7 +247,7 @@ function buildUrl(path: string): string {
   return `${clientEnv.BCC_API_URL}/wp-json/bcc/v1/${trimmed}`;
 }
 
-function isErrorEnvelope(value: unknown): value is ApiErrorBody {
+export function isErrorEnvelope(value: unknown): value is ApiErrorBody {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
   if (typeof v["error"] !== "object" || v["error"] === null) return false;
@@ -287,6 +287,7 @@ import { getSession } from "next-auth/react";
 import {
   currentViewerEpoch,
   endSession,
+  isPrivateRenderBlocked,
   isStaleEpoch,
 } from "@/lib/auth/session-boundary";
 import {
@@ -296,6 +297,7 @@ import {
   supersedingBearer,
 } from "@/lib/auth/current-bearer";
 import { discardToken } from "@/lib/auth/discard-token";
+import { getEstablishedViewer, noteOtherMember } from "@/lib/auth/session-identity";
 import { signOutStartedSince, withSessionLock } from "@/lib/auth/session-lock";
 import { updateSessionBearer, updateSessionBearerUnderLock } from "@/lib/auth/session-update";
 import {
@@ -335,10 +337,17 @@ import {
  * A 401 on a request that carried NO token is an endpoint-specific
  * denial and never touches the session. And a protected request is never
  * retried with a token the server has already refused.
+ *
+ * Whatever changes something (POST, PATCH, PUT, DELETE) is sent only as the
+ * member this tab shows. The browser can be signed in as somebody else before
+ * this tab is told; then nothing goes out and the call ends with
+ * `StaleViewerError`. A read asks for the same with `onlyAsShownMember`, for
+ * example when it starts a change or answers with private data. The same goes
+ * for a page that is being left: it sends no more changes.
  */
 export async function bccFetchAsClient<T>(
   path: string,
-  options: Omit<RequestOptions, "token"> = {}
+  options: Omit<RequestOptions, "token"> & { onlyAsShownMember?: true } = {}
 ): Promise<T> {
   if (typeof window === "undefined") {
     throw new Error(
@@ -355,7 +364,7 @@ export async function bccFetchAsClient<T>(
   // reactive path below asked again with a token just refused or just
   // minted, doubling the load on a rate-limited endpoint.
   const { token: sessionToken, epoch: epochAtDispatch, renewed: refreshAttempted } =
-    await bearerForRequest();
+    await bearerForRequest(options);
   const hadSessionToken = sessionToken !== null;
   let effectiveToken = sessionToken;
 
@@ -425,6 +434,11 @@ export async function bccFetchAsClient<T>(
     if (tokenToRefresh !== null) {
       const refreshed = await renewOnce(tokenToRefresh, epochAtDispatch, false, tryRefresh);
       if (refreshed.kind === "refreshed") {
+        // The member may have left while a new token that couldn't be saved
+        // was looked at. The renewal asks at every other step itself.
+        if (isStaleEpoch(epochAtDispatch)) {
+          throw new StaleViewerError(path);
+        }
         const retried = await bccFetch<T>(path, {
           ...options,
           token: refreshed.token,
@@ -483,8 +497,16 @@ export async function bccFetchAsClient<T>(
  * It THROWS rather than answering "no token" for a member whose sign-in
  * could not be renewed. Sent without one, the request would be answered as
  * for a guest.
+ *
+ * For a request that changes something, and with `onlyAsShownMember`, it also
+ * throws, before anything is sent or renewed, when the session belongs to
+ * another member than this tab shows. Both unknown and signed out pass. And
+ * always on a page that is being left, which only a new document ends
+ * (lib/auth/session-boundary).
  */
-export async function bearerForRequest(): Promise<{
+export async function bearerForRequest(
+  { method = "GET", onlyAsShownMember }: Pick<RequestOptions, "method"> & { onlyAsShownMember?: true } = {},
+): Promise<{
   token: string | null;
   epoch: number;
   renewed: boolean;
@@ -492,8 +514,21 @@ export async function bearerForRequest(): Promise<{
   // Before the session is read, so an answer from before a change of viewer
   // counts as the previous viewer's.
   const epoch = currentViewerEpoch();
+  // Also read before the wait: the tab may be told of the new member during it.
+  const shownMember = getEstablishedViewer();
 
   const session = await getSession();
+  const changes = method !== "GET" || onlyAsShownMember === true;
+  if (changes && isPrivateRenderBlocked()) throw new StaleViewerError("a page being left");
+  if (
+    changes &&
+    session !== null &&
+    shownMember !== null &&
+    session.user.id !== shownMember
+  ) {
+    noteOtherMember(session.user.id);
+    throw new StaleViewerError("reading the session");
+  }
   const live = tokenFromSession(session);
   const ended = session?.bccEndedToken;
   const canRenew = typeof ended === "string" && ended !== "" ? ended : null;
@@ -1018,7 +1053,7 @@ export async function bccSearchFetchAsClient<T>(
   return parsed as T;
 }
 
-function isLegacyWpError(
+export function isLegacyWpError(
   value: unknown
 ): value is { code: string; message: string; data: { status: number } } {
   if (typeof value !== "object" || value === null) return false;

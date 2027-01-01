@@ -25,13 +25,10 @@
  *               same 20 bytes under a different bech32 HRP.
  *   polkadot ✅ `operator_address` is the validator's STASH account, an
  *               account the operator holds and can sign with.
- *   solana   ⛔ `operator_address` is the vote account's `nodePubkey` —
- *               the validator IDENTITY key, which lives on the validator
- *               host. The authority that actually controls a vote account
- *               (`authorizedWithdrawer`) is not stored at all, so there is
- *               nothing to prove against. Adding Phantom would either match
- *               nothing or invite operators to load a hot signing key into
- *               a browser wallet. Deliberately unavailable.
+ *   solana   ✅ the withdraw authority of the validator's vote account,
+ *               read from the chain at the claim. The IDENTITY key never
+ *               counts. Many operators keep the withdraw authority offline,
+ *               so every text that names it also names the way by hand.
  *   evm      ⛔ no EVM validator pages exist — EvmFetcher returns no
  *               validators by design, so there is nothing to claim.
  *
@@ -56,10 +53,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode, isAccountSuspended, isCode, tryAgain } from "@/lib/api/errors";
 import { claimPage } from "@/lib/api/pages-endpoints";
-import { type CardClaimTarget } from "@/lib/api/types";
+import { type BccApiError, type CardClaimTarget } from "@/lib/api/types";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
+import { ByHandLink } from "@/components/claim/ByHandLink";
 import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
 import { claimabilityOf, NO_WALLET_FOR_CHAIN_COPY, UNCLAIMABLE_FALLBACK_COPY } from "@/components/claim/claimability";
 import {
@@ -71,6 +69,8 @@ import {
 import { linkOrConfirmOwnWallet, signLinkChallenge } from "@/lib/wallet/linkFlow";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { Dialog } from "@/components/ui/Dialog";
+import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
+import { refreshAfterWalletChange } from "@/hooks/refresh-after-wallet-change";
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 
 /**
@@ -132,6 +132,8 @@ interface ClaimFlowProps {
   onClose: () => void;
 }
 
+type ByHandLead = "Or" | "If it keeps happening,";
+
 type Step =
   | { kind: "explanation" }
   | { kind: "connect"; pending: boolean; error: string | null; installUrl?: string | null }
@@ -149,6 +151,8 @@ type Step =
        * `final`: nothing in this flow can succeed (page already claimed).
        */
       next: "retry" | "other-wallet" | "final";
+      /** Opens the sentence that offers the way by hand after the error; null: no offer. */
+      byHandLead?: ByHandLead | null;
     }
   | { kind: "confirmation" };
 
@@ -287,13 +291,12 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       // linked to ANOTHER account surfaces as bcc_conflict here.
       await linkOrConfirmOwnWallet(target.chain_slug, linked);
       // The wallet is on the account now, whatever the claim does next:
-      // refresh the wallet list and the profile's wallet badges (the same
-      // keys useLinkWalletMutation invalidates). Done even for a run that
+      // refresh the wallet list and what is built from the wallets (as
+      // useLinkWalletMutation does). Done even for a run that
       // was closed meanwhile — the link landed, so the cache should say so.
       landedRef.current = true;
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: ["user"] });
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      refreshAfterWalletChange(queryClient);
       // Closed or superseded while linking: never go on to claim.
       if (run !== runRef.current) return;
 
@@ -304,6 +307,9 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
         entity_type: target.entity_type,
         entity_id:   target.entity_id,
       });
+      // The menu's "Validator teams" and the page's own-words block read this
+      // list. Also for a run closed meanwhile: the claim landed.
+      void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
       if (run !== runRef.current) return;
 
       buttonGoesRef.current = true;
@@ -314,14 +320,16 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       const next = phase === "claim" ? claimStepNext(err) : linkStepNext(err);
       // Already claimed: the server state differs from what the page shows.
       if (next === "final") landedRef.current = true;
-      if (phase === "claim") buttonGoesRef.current = claimButtonGoes(err);
+      if (phase === "claim" || isAccountSuspended(err)) buttonGoesRef.current = claimButtonGoes(err);
       setStep({
         kind: "signature",
         connection,
         chainType: signChainType,
         pending: false,
-        error: phase === "link" ? humanizeLinkStepError(err) : humanizeClaimStepError(err, claimability.hint),
+        error:
+          phase === "link" ? humanizeLinkStepError(err) : humanizeClaimStepError(err, claimability.hint, signChainType),
         next,
+        byHandLead: phase === "claim" ? claimByHandLead(err, next) : null,
       });
     }
   };
@@ -358,6 +366,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
           pageName={pageName}
           viewerHandle={viewerHandle}
           chainSlug={target.chain_slug}
+          chainType={chainType}
           onContinue={() => { void handleConnect(); }}
           onCancel={handleClose}
         />
@@ -387,6 +396,8 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
           stuck={stuck}
           error={step.error}
           next={step.next}
+          chainType={step.chainType}
+          byHandLead={step.byHandLead ?? null}
           onPickAccount={(address) => {
             setStep({ ...step, connection: { ...step.connection, address }, error: null });
           }}
@@ -412,12 +423,14 @@ function ExplanationStep({
   pageName,
   viewerHandle,
   chainSlug,
+  chainType,
   onContinue,
   onCancel,
 }: {
   pageName: string;
   viewerHandle: string | null;
   chainSlug: string;
+  chainType: WalletChainType | null;
   onContinue: () => void;
   onCancel: () => void;
 }) {
@@ -431,6 +444,13 @@ function ExplanationStep({
         message. After that, <YourAccount handle={viewerHandle} /> runs the page.
         The page and your account stay two separate things.
       </p>
+      {chainType === "solana" && (
+        <p className="mt-3 font-serif text-bcc-text-secondary">
+          On Solana, that key is the withdraw authority of your vote account.
+          The identity key doesn&apos;t count. If you keep the withdraw authority
+          offline, leave it there: <ByHandLink>our team can link the page by hand</ByHandLink>.
+        </p>
+      )}
       <LearnMoreAboutClaiming newTab />
       <p className="bcc-mono mt-2 text-[11px] text-bcc-text-secondary">
         Chain: {chainSlug.toUpperCase()} · Signature only — no transaction, no fees.
@@ -537,6 +557,8 @@ function SignatureStep({
   stuck,
   error,
   next,
+  chainType,
+  byHandLead,
   onPickAccount,
   onSign,
   onUseOtherWallet,
@@ -549,6 +571,8 @@ function SignatureStep({
   stuck: boolean;
   error: string | null;
   next: "retry" | "other-wallet" | "final";
+  chainType: WalletChainType;
+  byHandLead: ByHandLead | null;
   onPickAccount: (address: string) => void;
   onSign: () => void;
   onUseOtherWallet: () => void;
@@ -560,9 +584,18 @@ function SignatureStep({
       <p className="mt-3 font-serif text-bcc-text-secondary">
         {walletName} will pop up with a plain-English message. Signing it
         proves you control{" "}
-        <span className="bcc-mono break-all text-bcc-text">{connection.address}</span>.
-        We match this address against {pageName}&apos;s on-chain operator key —
-        if they match, your account runs the page.
+        <span className="bcc-mono break-all text-bcc-text">{connection.address}</span>.{" "}
+        {chainType === "solana" ? (
+          <>
+            We check on the chain whether this address is the withdraw authority
+            of {pageName}&apos;s vote account. If it is, your account runs the page.
+          </>
+        ) : (
+          <>
+            We match this address against {pageName}&apos;s on-chain operator key —
+            if they match, your account runs the page.
+          </>
+        )}
       </p>
       {connection.accounts !== undefined && connection.accounts.length > 1 && (
         <AccountPicker
@@ -575,7 +608,16 @@ function SignatureStep({
       <p className="bcc-mono mt-4 text-[11px] text-bcc-text-secondary">
         Signing is free. No transaction is broadcast.
       </p>
-      {error !== null && <ErrorLine message={error} />}
+      {error !== null && (
+        <ErrorLine message={error}>
+          {byHandLead !== null && (
+            <>
+              {" "}
+              {byHandLead} <ByHandLink>ask our team to link the page by hand</ByHandLink>.
+            </>
+          )}
+        </ErrorLine>
+      )}
       {pending && stuck && <StuckNote walletName={walletName} />}
       <ButtonRow>
         {error !== null && next === "final" ? (
@@ -791,10 +833,11 @@ function StuckNote({ walletName }: { walletName: string }) {
   );
 }
 
-function ErrorLine({ message }: { message: string }) {
+function ErrorLine({ message, children }: { message: string; children?: React.ReactNode }) {
   return (
     <p role="alert" className="bcc-mono mt-3 text-[11px] text-bcc-text-error">
       {message}
+      {children}
     </p>
   );
 }
@@ -860,6 +903,17 @@ function claimStepNext(err: unknown): "retry" | "other-wallet" | "final" {
   return "retry";
 }
 
+/** Solana only: the vote account couldn't be read. Nothing is wrong with the wallet. */
+function isChainCheckUnavailable(err: unknown): boolean {
+  return isCode(err, "bcc_unavailable") && (err as BccApiError).data?.["reason"] === "verification_unavailable";
+}
+
+/** Our team can link the page when the wallet isn't the operator's, or when the check keeps failing. */
+function claimByHandLead(err: unknown, next: "retry" | "other-wallet" | "final"): ByHandLead | null {
+  if (next === "other-wallet") return "Or";
+  return isChainCheckUnavailable(err) ? "If it keeps happening," : null;
+}
+
 /** The refusals after which the refreshed page has no claim button. */
 function claimButtonGoes(err: unknown): boolean {
   const code = (err as { code?: unknown } | null)?.code;
@@ -872,9 +926,11 @@ function claimButtonGoes(err: unknown): boolean {
  * A link-step failure that a re-sign cannot fix. bcc_conflict here means
  * the wallet is on ANOTHER account (linkOrConfirmOwnWallet already turned
  * this account's own wallet into a success), so the way forward is a
- * different wallet, not RETRY SIGNATURE.
+ * different wallet, not RETRY SIGNATURE. A suspended account is refused
+ * with any wallet.
  */
-function linkStepNext(err: unknown): "retry" | "other-wallet" {
+function linkStepNext(err: unknown): "retry" | "other-wallet" | "final" {
+  if (isAccountSuspended(err)) return "final";
   const code = (err as { code?: unknown } | null)?.code;
   return code === "bcc_conflict" ? "other-wallet" : "retry";
 }
@@ -887,6 +943,7 @@ function linkStepNext(err: unknown): "retry" | "other-wallet" {
 type ForbiddenReason = "suspended" | "entity_not_bound" | "not_operator" | "holder_not_owner" | "not_claimable";
 
 function forbiddenReason(err: unknown): ForbiddenReason | null {
+  if (isAccountSuspended(err)) return "suspended";
   const reason = (err as { data?: Record<string, unknown> | null } | null)?.data?.["reason"];
   return reason === "suspended" ||
     reason === "entity_not_bound" ||
@@ -898,14 +955,14 @@ function forbiddenReason(err: unknown): ForbiddenReason | null {
 }
 
 const FORBIDDEN_REASON_COPY: Record<Exclude<ForbiddenReason, "not_operator" | "not_claimable">, string> = {
-  suspended: "Your account is suspended, so it can't claim pages right now.",
+  suspended: ACCOUNT_SUSPENDED_COPY,
   entity_not_bound: "This page isn't set up to be claimed this way. Refresh the page and try again.",
   holder_not_owner:
     "Holding an NFT from this collection doesn't make you its creator. Only the creator's wallet can claim this page.",
 };
 
 /** Claim: the wallet is verified; this is about the page itself. */
-function humanizeClaimStepError(err: unknown, unclaimableHint: string | null): string {
+function humanizeClaimStepError(err: unknown, unclaimableHint: string | null, chainType: WalletChainType): string {
   const reason = forbiddenReason(err);
   if (reason === "not_claimable") {
     // The card's own hint, never the error's message text (§γ).
@@ -914,15 +971,20 @@ function humanizeClaimStepError(err: unknown, unclaimableHint: string | null): s
   if (reason !== null && reason !== "not_operator") {
     return FORBIDDEN_REASON_COPY[reason];
   }
+  if (isChainCheckUnavailable(err)) {
+    return "We couldn't check this on the chain right now. Try again in a few minutes.";
+  }
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in first.",
       bcc_precondition_failed: "Connect a wallet before claiming this page.",
       bcc_forbidden:
-        "This wallet doesn't match the validator's operator address. Switch to the operator account in your wallet, then connect again.",
+        chainType === "solana"
+          ? "This wallet isn't the withdraw authority of this validator's vote account. Connect the wallet that is."
+          : "This wallet doesn't match the validator's operator address. Switch to the operator account in your wallet, then connect again.",
       bcc_conflict: "This page has already been claimed by another account.",
-      bcc_rate_limited: "Too many attempts — wait a minute and retry.",
+      bcc_rate_limited: `Too many attempts. ${tryAgain(err, "Try again")}.`,
       bcc_not_found: "Page not found. Refresh and try again.",
       bcc_invalid_request: "Couldn't complete the claim. Try again.",
     },

@@ -705,16 +705,20 @@ describe("confirmed baselines, asserted at the source", () => {
     expect([...src.matchAll(/setConfirmed\(/g)]).toHaveLength(2);
   });
 
-  it("the email card compares against the confirmed email, not the prop", () => {
+  it("the email card compares against the address the account has", () => {
     const src = readFileSync(
       resolve(process.cwd(), "src/components/settings/profile/AccountSection.tsx"),
       "utf-8",
     );
-    expect(src).toContain("email.trim() !== confirmedEmail.trim()");
+    expect(src).toContain("email.trim() !== currentEmail.trim()");
     // Verify-before-apply: the baseline moves only when the code is
     // confirmed, to the address the server reports — never on the PATCH,
     // which changes nothing.
-    expect(src).toContain("setConfirmedEmail(outcome.email)");
-    expect(src).not.toContain("setConfirmedEmail(email)");
+    // The verify hook writes that address into the read behind
+    // `currentEmail`; the form only lets go of what was typed.
+    const hook = readFileSync(resolve(process.cwd(), "src/hooks/useAccount.ts"), "utf-8");
+    expect([...hook.matchAll(/setQueryData<MyAccountEmail>/g)]).toHaveLength(1);
+    expect(hook).toMatch(/setQueryData<MyAccountEmail>\(ACCOUNT_EMAIL_QUERY_KEY, \{\s*email: res\.email,/);
+    expect([...src.matchAll(/setTyped\(null\)/g)]).toHaveLength(1);
   });
 });

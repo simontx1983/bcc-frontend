@@ -32,6 +32,7 @@ import {
   updateDelegatorGroup,
 } from "@/lib/api/validator-groups-endpoints";
 import { BccApiError } from "@/lib/api/types";
+import { REMOVED_BY_MODERATOR } from "@/lib/copy/community-join";
 import { useGroupContentRefresh } from "@/hooks/groupContentCache";
 import type {
   CreateDelegatorGroupRequest,
@@ -144,14 +145,13 @@ export function useUpdateDelegatorGroupMutation(
 /**
  * §γ — copy for the verified join, shared by every surface that fires it.
  * "You don't delegate enough" and "couldn't verify" are different problems
- * with different next steps, so they must never read alike. The cooldown
- * shares `bcc_permission_denied` with too little delegation and is told apart
- * by `data.reason_code`. It covers a moderator's removal as well as a leave.
+ * with different next steps, so they must never read alike. A moderator's
+ * removal shares `bcc_permission_denied` with too little delegation and is
+ * told apart by `data.reason_code`.
  */
 export function humanizeValidatorJoinError(err: unknown): string {
-  if (isJoinCooldown(err)) {
-    // No "try again later": a moderator's removal never expires.
-    return "You can't rejoin this group right now, because you recently left it or its moderators removed you.";
+  if (isModeratorRemoval(err)) {
+    return REMOVED_BY_MODERATOR;
   }
   const minimum = joinMinimum(err);
   if (minimum !== null) {
@@ -193,7 +193,11 @@ export function joinMinimum(err: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
-export function isJoinCooldown(err: unknown): boolean {
+/**
+ * A removal or a ban: `opt_out_active` on a join is never the member's own
+ * leave, which an explicit join overrides. It doesn't expire.
+ */
+export function isModeratorRemoval(err: unknown): boolean {
   return (
     err instanceof BccApiError &&
     err.code === "bcc_permission_denied" &&

@@ -174,6 +174,23 @@ describe("what an action says outlives the menu", () => {
     expect(h.removeReview).toHaveBeenCalledWith(9042);
   });
 
+  it("a disputed review: the window says what deleting it does, and sends that", async () => {
+    const mine = profile({ reviewed: true });
+    mine.card.viewer_review_disputed = true;
+    show(mine);
+    fireEvent.click(item("REMOVE YOUR REVIEW"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("If you delete it, the dispute ends");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove review" }));
+    await waitFor(() => expect(h.removeReview).toHaveBeenCalledExactlyOnceWith(9042, { endDispute: true }));
+  });
+
+  it("a review that can't be changed while it is disputed: why", () => {
+    show(profile({ review: { ...lock("Not now."), reason_code: "review_disputed" } }));
+    expect(item("WRITE A REVIEW")).toHaveAccessibleDescription(
+      "This review is disputed, so it can't be changed until the dispute ends.",
+    );
+  });
+
   it("someone you blocked: the line stands without opening the menu", () => {
     render(tree(profile({ blocking: true })));
     expect(row().getByText("Blocked @mara.")).toBeInTheDocument();

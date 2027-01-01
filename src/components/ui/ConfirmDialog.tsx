@@ -34,17 +34,31 @@
  * dismissal paths so the dialog cannot be torn down mid-flight.
  */
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { ACCOUNT_SUSPENDED_COPY } from "@/lib/api/errors";
 
 export interface ConfirmDialogProps {
   title: string;
-  /** Plain sentence explaining what happens. No markup. */
-  body: string;
+  /**
+   * Also print the title above the body. For a body that explains the
+   * question without asking it. Off, the title is only the dialog's name.
+   */
+  showTitle?: boolean;
+  /** What happens, in plain sentences. No markup. A list is one paragraph each. */
+  body: string | readonly string[];
+  /**
+   * What else happens, above `body`. It may arrive while the dialog is open:
+   * then it is read out, and nothing is sent until the next press.
+   */
+  warning?: string | undefined;
   confirmLabel: string;
   cancelLabel: string;
-  /** Shown in place of `confirmLabel` once a previous attempt failed. */
+  /**
+   * Shown in place of `confirmLabel` once a previous attempt failed, except
+   * for a suspended account: no press can help, so nothing says "try again".
+   */
   retryLabel?: string;
   /** Human, code-mapped copy. Never a raw server message. */
   errorMessage?: string | null | undefined;
@@ -55,7 +69,9 @@ export interface ConfirmDialogProps {
 
 export function ConfirmDialog({
   title,
+  showTitle = false,
   body,
+  warning,
   confirmLabel,
   cancelLabel,
   retryLabel,
@@ -65,6 +81,7 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const failed = errorMessage !== null && errorMessage !== undefined && errorMessage !== "";
+  const offersRetry = failed && errorMessage !== ACCOUNT_SUSPENDED_COPY;
 
   /**
    * One-shot latch.
@@ -85,6 +102,17 @@ export function ConfirmDialog({
   useLayoutEffect(() => {
     if (failed && !pending) firedRef.current = false;
   }, [failed, pending]);
+
+  // A warning that came as the answer to a press asks again, so the next
+  // press counts.
+  const [openedWith] = useState(warning);
+  const arrived = warning !== undefined && warning !== openedWith;
+  const askedWith = useRef(warning);
+  useLayoutEffect(() => {
+    if (pending || askedWith.current === warning) return;
+    askedWith.current = warning;
+    firedRef.current = false;
+  }, [warning, pending]);
 
   function handleConfirm() {
     if (pending || firedRef.current) return;
@@ -108,10 +136,29 @@ export function ConfirmDialog({
       panelClassName="max-w-md flex flex-col gap-4"
     >
       {/* The Dialog's 44px close target sits in the panel's top-right corner
-          (right-3 top-3) and the title is an aria-label only, so
-          this body is the first line on screen. At phone width (p-6) the
-          right padding keeps the text clear of the whole target. */}
-      <p className="pr-10 font-serif text-base text-bcc-text">{body}</p>
+          (right-3 top-3) and the title is an aria-label only, unless asked
+          for, so the first line on screen is the title, the warning or this
+          body. At phone width (p-6) the right padding keeps it clear of the
+          whole target; a later paragraph starts below it. */}
+      {showTitle && (
+        <h2 className="bcc-stencil pr-10 text-xl leading-tight text-bcc-text">{title}</h2>
+      )}
+      {warning !== undefined && (
+        <p
+          role={arrived ? "alert" : undefined}
+          className="break-words pr-10 font-serif text-base text-bcc-text"
+        >
+          {warning}
+        </p>
+      )}
+      {(typeof body === "string" ? [body] : body).map((paragraph, i) => (
+        <p
+          key={i}
+          className={`${i === 0 && warning === undefined ? "pr-10 " : ""}break-words font-serif text-base text-bcc-text`}
+        >
+          {paragraph}
+        </p>
+      ))}
 
       {failed && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
@@ -136,11 +183,16 @@ export function ConfirmDialog({
         </button>
         <button
           type="button"
-          onClick={handleConfirm}
+          onClick={(e) => {
+            // The second half of a double click isn't an answer to a warning
+            // that came in between.
+            if (arrived && e.detail > 1) return;
+            handleConfirm();
+          }}
           disabled={pending}
           className="bcc-btn bcc-btn-sm border-2 border-safety/70 text-bcc-danger transition hover:bg-safety/10 disabled:cursor-wait disabled:opacity-50"
         >
-          {pending ? "Working…" : failed ? (retryLabel ?? confirmLabel) : confirmLabel}
+          {pending ? "Working…" : offersRetry ? (retryLabel ?? confirmLabel) : confirmLabel}
         </button>
       </div>
     </Dialog>

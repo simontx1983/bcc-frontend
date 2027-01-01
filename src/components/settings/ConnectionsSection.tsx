@@ -24,6 +24,7 @@
  * in flight → button shows "Opening…". Disconnect → "Disconnecting…".
  */
 
+import { useSession } from "next-auth/react";
 import { useId, useRef, useState } from "react";
 
 import {
@@ -36,11 +37,13 @@ import {
 } from "@/hooks/useOAuthConnections";
 import { useXStatus } from "@/hooks/useOAuthConnections";
 import { useFocusRequest } from "@/hooks/useFocusRequest";
-import { humanizeCode } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
+import { sessionSuspended } from "@/lib/auth/auth-flags";
 import { formatShortDate, pluralize } from "@/lib/format";
-import type {
-  GitHubStatusResponse,
-  XStatusResponse,
+import {
+  BccApiError,
+  type GitHubStatusResponse,
+  type XStatusResponse,
 } from "@/lib/api/types";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -60,6 +63,7 @@ export function ConnectionsSection() {
 
 function XConnectionCard() {
   const status = useXStatus();
+  const { data: session } = useSession();
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const startConnect = useStartXConnect({
@@ -68,7 +72,7 @@ function XConnectionCard() {
       window.location.href = data.auth_url;
     },
     onError: (err) => {
-      setErrorText(humanizeOAuthError(err, "X"));
+      setErrorText(humanizeConnectError(err, "X", sessionSuspended(session)));
     },
   });
 
@@ -124,6 +128,7 @@ function XConnectionCard() {
 
 function GitHubConnectionCard() {
   const status = useGitHubStatus();
+  const { data: session } = useSession();
   const [errorText, setErrorText] = useState<string | null>(null);
   const [noticeText, setNoticeText] = useState<string | null>(null);
   // `isPending` lags a render; the latch keeps a double press to one request.
@@ -134,7 +139,7 @@ function GitHubConnectionCard() {
       window.location.href = data.auth_url;
     },
     onError: (err) => {
-      setErrorText(humanizeOAuthError(err, "GitHub"));
+      setErrorText(humanizeConnectError(err, "GitHub", sessionSuspended(session)));
     },
   });
 
@@ -367,7 +372,7 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
         <ConfirmDialog
           title={`Disconnect ${name}?`}
           // The title isn't on the screen, so the question is here too.
-          body={`Disconnect ${name}? It leaves your profile, and your trust score can go down. You can connect it again later.`}
+          body={`Disconnect ${name}? It leaves your profile. Your Trust Score stays the same. You may no longer be able to sign in with ${name}. You can usually connect it again later.`}
           confirmLabel="Disconnect"
           cancelLabel="Keep it"
           errorMessage={errorText}
@@ -400,24 +405,36 @@ function humanizeGitHubRefreshError(err: unknown): string {
         "We couldn't refresh your GitHub details. Disconnect and connect GitHub again if this keeps happening.",
       rate_limited: "Too many attempts. Wait a moment, then try again.",
       bcc_rate_limited: "Too many attempts. Wait a moment, then try again.",
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
     },
     "We couldn't refresh your GitHub details. Try again.",
   );
 }
 
+/**
+ * Starting a connection is refused by WordPress itself: a bare
+ * `rest_forbidden`, without the reason other refusals carry. With a 403 it
+ * means "suspended" or "the status couldn't be read", so the sign-in's own
+ * flag decides whether to say the first.
+ */
+function humanizeConnectError(err: unknown, providerLabel: string, suspended: boolean): string {
+  const refused = err instanceof BccApiError && err.code === "rest_forbidden" && err.status === 403;
+  return refused && suspended ? ACCOUNT_SUSPENDED_COPY : humanizeOAuthError(err, providerLabel);
+}
+
 function humanizeOAuthError(err: unknown, providerLabel: string): string {
+  const notSetUp = `Connecting ${providerLabel} isn't available right now. Try again later.`;
   return humanizeCode(
     err,
     {
-      x_not_configured: `${providerLabel} OAuth isn't configured on the server. Ask an admin.`,
-      github_not_configured: `${providerLabel} OAuth isn't configured on the server. Ask an admin.`,
+      x_not_configured: notSetUp,
+      github_not_configured: notSetUp,
       rate_limited: "Too many attempts. Wait a moment, then try again.",
       bcc_rate_limited: "Too many attempts. Wait a moment, then try again.",
       invalid_nonce: "Session expired. Refresh the page and retry.",
       share_not_found:
         "We couldn't find a recent tweet linking to this site. Tweet and try again.",
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
     },
     `${providerLabel} request failed. Try again.`,
   );

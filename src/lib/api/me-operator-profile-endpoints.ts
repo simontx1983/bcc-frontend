@@ -1,7 +1,7 @@
 /**
  * The signed-in operator's public profile (contract: "GET /bcc/v1/me/
- * operator-profile" and the routes below it). Only the description (`bio`)
- * is written from here; the server takes links, a brand name and a logo too.
+ * operator-profile" and the routes below it). The description (`bio`) and the
+ * links are written from here; the server takes a brand name and a logo too.
  *
  * One profile per account: a PATCH here shows on every page the account
  * operates.
@@ -9,8 +9,10 @@
 
 import { bccFetchAsClient } from "@/lib/api/client";
 import type { CardPermissionEntry } from "@/lib/api/types";
+import type { OperatorLinkValues } from "@/lib/validators/operator-links";
 
-export interface MeOperatorProfile {
+/** The links are plain addresses, "" when there is none. */
+export interface MeOperatorProfile extends OperatorLinkValues {
   brand_name: string;
   /** Stored text: may carry HTML entities. "" when there is none. */
   bio: string;
@@ -32,9 +34,14 @@ export function getMeOperatorProfileAsClient(signal?: AbortSignal): Promise<MeOp
   return bccFetchAsClient<MeOperatorProfileResponse>("me/operator-profile", { method: "GET", signal });
 }
 
-export function updateMeOperatorBioAsClient(bio: string): Promise<MeOperatorProfileResponse> {
+/** Fields that are left out stay as they are. */
+function save(body: Partial<MeOperatorProfile>): Promise<MeOperatorProfileResponse> {
   return bccFetchAsClient<MeOperatorProfileResponse>("me/operator-profile", {
     method: "PATCH",
-    body: { bio },
+    body,
   });
 }
+
+export const updateMeOperatorBioAsClient = (bio: string) => save({ bio });
+
+export const updateMeOperatorLinksAsClient = (links: Partial<OperatorLinkValues>) => save(links);

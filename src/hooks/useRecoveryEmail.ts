@@ -27,6 +27,7 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 
+import { ACCOUNT_EMAIL_QUERY_KEY } from "@/hooks/useAccount";
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 import { updateSessionBearer } from "@/lib/auth/session-update";
 import {
@@ -152,6 +153,9 @@ export function useVerifyRecoveryEmail(
     },
     onSuccess: (data, code) => {
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
+      // The account section on the same page asks for an email until this read
+      // names one.
+      void queryClient.invalidateQueries({ queryKey: ACCOUNT_EMAIL_QUERY_KEY });
       // useUser keys on ["user", handle]; ["users", …] is the per-profile
       // panel namespace, kept so those refresh too.
       void queryClient.invalidateQueries({ queryKey: ["user"] });

@@ -123,7 +123,7 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
             />
           </div>
           <span
-            className={`bcc-mono ${handleValid ? "text-bcc-text-secondary/70" : "text-bcc-text-error"}`}
+            className={`bcc-mono ${handleValid ? "text-bcc-text-secondary" : "text-bcc-text-error"}`}
             role={handleValid ? undefined : "alert"}
             aria-live="polite"
           >
@@ -151,7 +151,7 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
             onChange={(e) => setEmail(e.target.value)}
             className="min-h-[44px] rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent"
           />
-          <span className="bcc-mono text-bcc-text-secondary/70">
+          <span className="bcc-mono text-bcc-text-secondary">
             It lets you get back in if you lose this wallet. You can add it
             later.
           </span>

@@ -103,7 +103,7 @@ afterEach(() => {
   client.clear();
 });
 
-function renderForm(prefs: object = BASE_PREFS, groupsTyped = true, bio = "Original bio") {
+function renderForm(prefs: object = BASE_PREFS, bio = "Original bio") {
   api.getProfilePrefs.mockResolvedValue(prefs);
   return render(
     <QueryClientProvider client={client}>
@@ -113,7 +113,6 @@ function renderForm(prefs: object = BASE_PREFS, groupsTyped = true, bio = "Origi
         verifications={VERIFICATIONS}
         halls={HALLS}
         groups={GROUPS}
-        groupsTyped={groupsTyped}
         blogTotal={3}
         reviewTotal={4}
       />
@@ -136,7 +135,7 @@ describe("EditAboutForm", () => {
   it("absent prefs read as shown; a stored false reads as hidden", async () => {
     const { container } = renderForm({ ...BASE_PREFS, show_blogs_on_profile: false });
     await loaded(container);
-    for (const section of ["Your bio", "Verifications", "Operator / Projects", "Pages you run", "reviews you wrote"]) {
+    for (const section of ["Your bio", "Verifications", "Communities", "Pages you run", "reviews you wrote"]) {
       expect(pill(container, section)).toHaveAttribute("aria-checked", "true");
     }
     expect(pill(container, "Articles")).toHaveAttribute("aria-checked", "false");
@@ -158,10 +157,10 @@ describe("EditAboutForm", () => {
     await loaded(container);
     expect(saveButton(container)).toBeDisabled();
 
-    fireEvent.click(pill(container, "Operator / Projects"));
+    fireEvent.click(pill(container, "Communities"));
     expect(saveButton(container)).toBeEnabled();
 
-    fireEvent.click(pill(container, "Operator / Projects"));
+    fireEvent.click(pill(container, "Communities"));
     expect(saveButton(container)).toBeDisabled();
   });
 
@@ -169,7 +168,7 @@ describe("EditAboutForm", () => {
     const { container } = renderForm();
     await loaded(container);
 
-    fireEvent.click(pill(container, "Operator / Projects"));
+    fireEvent.click(pill(container, "Communities"));
     fireEvent.click(pill(container, "Your bio"));
     fireEvent.click(pill(container, "reviews you wrote"));
     fireEvent.click(saveButton(container));
@@ -185,7 +184,7 @@ describe("EditAboutForm", () => {
     expect(api.patchProfile).not.toHaveBeenCalled();
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     await waitFor(() => expect(saveButton(container)).toBeDisabled());
-    expect(pill(container, "Operator / Projects")).toHaveAttribute("aria-checked", "false");
+    expect(pill(container, "Communities")).toHaveAttribute("aria-checked", "false");
   });
 
   it("a bio-only edit PATCHes the bio and never the prefs", async () => {
@@ -230,13 +229,12 @@ describe("EditAboutForm", () => {
           verifications={VERIFICATIONS}
           halls={[]}
           groups={[]}
-          groupsTyped
           blogTotal={0}
           reviewTotal={undefined}
         />
       </QueryClientProvider>,
     );
-    expect(pill(container, "Operator / Projects")).toBeDisabled();
+    expect(pill(container, "Communities")).toBeDisabled();
   });
 
   it("never shows a wallet address; reconnect links go to account settings", async () => {
@@ -273,33 +271,27 @@ describe("EditAboutForm", () => {
     expect(within(halls).queryByRole("switch")).toBeNull();
     expect(halls.textContent).toContain("Your Halls always show on your profile.");
     const groups = within(container).getByTestId("edit-card-groups");
-    expect(within(groups).getByRole("switch", { name: "Show on profile: Operator / Projects" })).toBeInTheDocument();
+    expect(within(groups).getByRole("switch", { name: "Show on profile: Communities" })).toBeInTheDocument();
     expect(groups.textContent).toContain("Holders");
     expect(groups.textContent).toContain(
       "Your Halls stay on your profile either way. This includes delegator communities. You still appear in each community's own member list.",
     );
   });
 
-  // The groups card carries the About groups card's title: "Operator /
-  // Projects" with a "Groups · N" line on a typed backend, "Groups" on an
-  // untyped one (AboutGroupsCard). The operator switch hides no About card,
-  // so its card is named for what it hides (the review agent on #295).
+  // The groups card carries the About groups card's title (AboutGroupsCard).
+  // The operator switch hides no About card, so its card is named for what it
+  // hides (the review agent on #295).
   it("the groups card takes the About card's title; the operator card says what it hides", async () => {
-    const typed = renderForm();
-    await loaded(typed.container);
-    const groups = within(typed.container).getByTestId("edit-card-groups");
-    expect(within(groups).getByRole("heading", { level: 2 }).textContent).toBe("Operator / Projects");
-    expect(within(groups).getByRole("heading", { level: 3 }).textContent).toBe("Communities · 1");
-    const operator = within(typed.container).getByTestId("edit-card-operator");
+    const { container } = renderForm();
+    await loaded(container);
+    const groups = within(container).getByTestId("edit-card-groups");
+    expect(within(groups).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Communities · 1"]);
+    const operator = within(container).getByTestId("edit-card-operator");
     expect(within(operator).getByRole("heading", { level: 2 }).textContent).toBe("Pages you run");
-    expect(operator.textContent).toContain("the badges on your member card that count the pages you run");
-    typed.unmount();
-
-    const untyped = renderForm(BASE_PREFS, false);
-    await loaded(untyped.container);
-    const plain = within(untyped.container).getByTestId("edit-card-groups");
-    expect(within(plain).getByRole("heading", { level: 2 }).textContent).toBe("Communities · 1");
-    expect(within(plain).getByRole("switch", { name: "Show on profile: Communities" })).toBeInTheDocument();
+    // The project owner's words.
+    expect(within(operator).getByText(/^This switch covers/).textContent).toBe(
+      "This switch covers the badges on your member card that count the pages you run: validators, projects, NFT collections and DAOs. When it's off, you also don't show up when someone filters members by those pages, and your posts don't say that you run a page. If you run a validator page, people who message it still see your @name. What you post on the page still shows there under your name. Members of its delegator group still see you as the owner.",
+    );
   });
 
   // The count we have is reviews RECEIVED; the card's switch covers reviews
@@ -379,7 +371,7 @@ describe("leaving with unsaved edits", () => {
   /** Comes back after the settings, or the bio, were changed on another page. */
   async function comeBackTo(prefs: Record<string, unknown>, bioNow?: string) {
     client.clear();
-    const { container, unmount } = renderForm(prefs, true, bioNow);
+    const { container, unmount } = renderForm(prefs, bioNow);
     await loaded(container);
     return { container, unmount };
   }
@@ -555,7 +547,6 @@ describe("leaving with unsaved edits", () => {
           verifications={VERIFICATIONS}
           halls={[]}
           groups={[]}
-          groupsTyped
           blogTotal={0}
           reviewTotal={undefined}
         />

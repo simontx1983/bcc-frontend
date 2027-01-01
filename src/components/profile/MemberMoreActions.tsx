@@ -64,6 +64,7 @@ export function MemberMoreActions({
     canReview: isAllowed(profile.card.permissions, "can_review"),
     unlockHint: unlockHint(profile.card.permissions, "can_review"),
     hasReviewed: profile.card.viewer_has_reviewed,
+    card: profile.card,
     viewerAuthed: true,
   });
   // The card's own handle, as the card's Message gets it.

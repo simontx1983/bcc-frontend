@@ -26,6 +26,7 @@ import { memo, useState } from "react";
 
 import { RevokeVouchDialog } from "@/components/profile/RevokeVouchDialog";
 import { useCastAttestation } from "@/hooks/useAttestations";
+import { VOUCH_REFUSAL_COPY, attestationHint } from "@/lib/api/attestation-refusal";
 import { humanizeCode } from "@/lib/api/errors";
 import type {
   AuthorVouchPermission,
@@ -54,23 +55,13 @@ export interface AuthorVouchButtonProps {
 }
 
 function humanizeVouchError(err: BccApiError): string {
-  if (err.code === "bcc_attestation_ineligible") {
-    const data = err.data;
-    if (data !== null && typeof data === "object" && !Array.isArray(data)) {
-      const hint = (data as Record<string, unknown>)["unlock_hint"];
-      if (typeof hint === "string" && hint !== "") {
-        return hint;
-      }
-    }
-  }
+  const hint = attestationHint(err);
+  if (hint !== null) return hint;
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in to vouch.",
-      bcc_rate_limited: "Too many actions just now. Wait a moment.",
-      bcc_attestation_self: "You can't vouch for yourself.",
-      bcc_attestation_fraud_blocked:
-        "Your account is temporarily restricted from vouching.",
+      ...VOUCH_REFUSAL_COPY,
       bcc_not_found: "Vouch not found.",
       bcc_forbidden: "You can only act on your own vouches.",
     },

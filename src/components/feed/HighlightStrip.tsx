@@ -17,7 +17,8 @@
  *   - loading → silent (no skeleton; the strip is supplementary, not
  *     load-bearing for the page)
  *   - error   → silent and let the rest of the page render. A failed
- *     highlights call should never block the Floor.
+ *     highlights call should never block the Floor. Cards already shown
+ *     stay when a later read fails.
  *   - empty   → null (slots collapse, including all three at once)
  *
  * Auth: this component assumes the parent has gated mounting on a
@@ -28,20 +29,23 @@
  * `dismissingIds` set and starts a ~220ms fade/slide-out before the
  * mutation fires. The cache update unmounts the <li> after the
  * animation has visibly completed. Reduced-motion users skip the
- * transition (motion-safe: variants) and unmount on the same tick.
+ * transition (motion-safe: variants) and unmount on the same tick. If the
+ * server refuses, the card comes back.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 
 import type { Route } from "next";
 import Link from "next/link";
 
+import { FILL_COLUMNS } from "@/components/feed/fillColumns";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import {
   useDismissHighlightMutation,
   useHighlights,
 } from "@/hooks/useHighlights";
+import { useRowFocus } from "@/hooks/useRowFocus";
 import type { HighlightItem, HighlightSlot } from "@/lib/api/types";
 
 // Sprint 4 cohesion subtraction: "FOR YOU" renamed → "WORTH KNOWING".
@@ -52,10 +56,10 @@ import type { HighlightItem, HighlightSlot } from "@/lib/api/types";
 // the signal as "things you'd reasonably want to know" — a journalistic
 // posture, not an algorithmic one. The slot still surfaces the same
 // §O2.1 server-resolved positive bucket; only the label changes.
-const SLOT_ACCENT: Record<HighlightSlot, { bar: string; label: string }> = {
-  negative: { bar: "var(--safety)",    label: "WATCH" },
-  positive: { bar: "var(--verified)",  label: "WORTH KNOWING" },
-  external: { bar: "var(--bcc-accent-text)", label: "ON THE FLOOR" },
+const SLOT_ACCENT: Record<HighlightSlot, { bar: string; text: string; label: string }> = {
+  negative: { bar: "var(--safety)",    text: "var(--bcc-text-safety)",  label: "WATCH" },
+  positive: { bar: "var(--verified)",  text: "var(--verified)",         label: "WORTH KNOWING" },
+  external: { bar: "var(--bcc-accent-text)", text: "var(--bcc-accent-text)", label: "ON THE FLOOR" },
 };
 
 // Match the CSS transition window below; the cache update fires after
@@ -71,6 +75,9 @@ export function HighlightStrip() {
   // schedule, so any stale ids in the set become harmless (the matching
   // <li> is gone).
   const [dismissingIds, setDismissingIds] = useState<Set<string>>(new Set());
+  const headingId = useId();
+  const items = query.data?.items ?? [];
+  const { listRef, pressed } = useRowFocus<HTMLElement, string>(items.map(({ id }) => id));
 
   // Pending dismissal timers. Cleared on unmount so a sign-out or route
   // change during the animation window doesn't fire a stale mutate()
@@ -85,17 +92,14 @@ export function HighlightStrip() {
     };
   }, []);
 
-  // Silent failure modes — the strip is supplementary chrome.
-  if (query.isError || query.isLoading) {
-    return null;
-  }
-
-  const items = query.data?.items ?? [];
+  // Loading, failed and empty all show nothing: the strip is supplementary
+  // chrome. Cards already read stay when a later read fails.
   if (items.length === 0) {
     return null;
   }
 
   const handleDismiss = (id: string) => {
+    pressed(id);
     setDismissingIds((prev) => {
       if (prev.has(id)) return prev;
       const next = new Set(prev);
@@ -108,23 +112,24 @@ export function HighlightStrip() {
     // the visual transition to ~0ms anyway.
     const timerId = window.setTimeout(() => {
       pendingTimers.current.delete(timerId);
-      dismiss.mutate(id);
+      // `mutateAsync`: with two cards dismissed at once, `mutate`'s own
+      // callbacks run for the last one only.
+      dismiss.mutateAsync(id).catch(() => {
+        setDismissingIds((prev) => new Set([...prev].filter((other) => other !== id)));
+      });
     }, DISMISS_ANIMATION_MS);
     pendingTimers.current.add(timerId);
   };
 
   return (
-    <section
-      aria-label="Highlights"
-      className="mx-auto mt-2 max-w-6xl px-6 sm:px-8"
-    >
+    <section aria-labelledby={headingId} className="mb-3 mt-2">
       <div className="bcc-mono mb-3 flex items-center gap-3 text-bcc-text-secondary">
         <span className="inline-block h-px w-8 bg-bcc-border" />
-        <span>What to know</span>
+        <h2 id={headingId} className="bcc-mono font-normal text-bcc-text-secondary">What to know</h2>
         <span className="inline-block h-px flex-1 bg-bcc-border" />
       </div>
 
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul ref={listRef} className={`${FILL_COLUMNS} gap-3`}>
         {items.map((item) => (
           <HighlightCard
             key={item.id}
@@ -158,16 +163,18 @@ function HighlightCard({
   onDismiss,
 }: HighlightCardProps) {
   const accent = SLOT_ACCENT[item.slot];
+  const titleId = useId();
 
   return (
     <li
+      tabIndex={-1}
+      aria-labelledby={titleId}
       className={
         "bcc-panel relative overflow-hidden transition-all duration-200 ease-out " +
         (isExiting
           ? "motion-safe:opacity-0 motion-safe:scale-95 motion-safe:-translate-x-2"
           : "opacity-100")
       }
-      style={{ paddingLeft: "16px" }}
     >
       {/* Slot-color accent bar — left edge. */}
       <span
@@ -176,11 +183,11 @@ function HighlightCard({
         style={{ background: accent.bar }}
       />
 
-      <div className="flex flex-col gap-2 px-4 py-3">
+      <div className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
           <span
-            className="bcc-mono text-[9px] tracking-[0.18em]"
-            style={{ color: accent.bar }}
+            className="bcc-mono text-[10px] tracking-[0.18em]"
+            style={{ color: accent.text }}
           >
             {accent.label}
           </span>
@@ -190,17 +197,19 @@ function HighlightCard({
             disabled={isDismissing}
             className={`${HIT_AREA_44} inline-flex text-[var(--bcc-text-secondary)]/70 hover:text-[var(--bcc-text)] disabled:opacity-50`}
             aria-label="Dismiss highlight"
+            aria-describedby={titleId}
           >
             {isDismissing ? <span className="bcc-mono text-[10px]">…</span> : <X size={13} strokeWidth={2} aria-hidden />}
           </button>
         </div>
 
-        <h3 className="bcc-stencil text-base text-[var(--bcc-text)]">{item.title}</h3>
+        <h3 id={titleId} className="bcc-stencil text-base text-[var(--bcc-text)]">{item.title}</h3>
         <p className="font-serif text-sm text-[var(--bcc-text-secondary)]">{item.body}</p>
 
         <Link
           href={item.cta.href as Route}
-          className="bcc-mono mt-1 self-start text-[10px] text-bcc-accent-text hover:underline"
+          aria-describedby={titleId}
+          className={`${HIT_AREA_44} bcc-mono mt-1 self-start text-[10px] text-bcc-accent-text hover:underline`}
         >
           {item.cta.label} →
         </Link>

@@ -182,7 +182,10 @@ describe("JOIN cell from the server's verdict", () => {
 
     it("no hint from the server → the fallback says why", () => {
       renderBar(dossier({ can_join: suspended(null) }));
-      expect(screen.getByRole("button", { name: "Join Atlas" })).toHaveAttribute("title", "Your account is suspended.");
+      expect(screen.getByRole("button", { name: "Join Atlas" })).toHaveAttribute(
+        "title",
+        "Your account is suspended, so you can't do this.",
+      );
     });
   });
 

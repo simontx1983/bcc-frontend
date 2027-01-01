@@ -19,17 +19,27 @@ import type { ReactNode } from "react";
 export function FocusOnClickLink({
   href,
   focusId,
+  onFollow,
   className,
   children,
 }: {
   href: Route;
   /** The id of the element to focus, which must stay mounted. */
   focusId: string;
+  /** Also called when the link is followed. */
+  onFollow?: () => void;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <Link href={href} className={className} onClick={() => document.getElementById(focusId)?.focus()}>
+    <Link
+      href={href}
+      className={className}
+      onClick={() => {
+        document.getElementById(focusId)?.focus();
+        onFollow?.();
+      }}
+    >
       {children}
     </Link>
   );

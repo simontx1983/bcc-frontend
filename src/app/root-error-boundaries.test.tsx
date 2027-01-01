@@ -168,7 +168,8 @@ describe("app/global-error.tsx's document", () => {
     const html = document_();
     // React's server renderer adds an empty <head> of its own.
     expect(html).toMatch(/^<html lang="en" data-theme="dark" data-accent="primary" style="[^"]*">(<head><\/head>)?<body>/);
-    expect(htmlStyle()).toContain("background-color:var(--bcc-night)");
+    // The area around the page takes <body>'s background (page-ground.test.ts).
+    expect(htmlStyle()).not.toContain("background");
     expect(html).toMatch(/<\/body><\/html>$/);
     expect(html.match(/<main\b/g)).toHaveLength(1);
     expect(html).not.toContain(SECRET);

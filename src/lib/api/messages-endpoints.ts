@@ -8,6 +8,7 @@
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
+import { sendOnce } from "@/lib/api/send-once";
 import type {
   ConversationListResponse,
   ConversationThreadResponse,
@@ -71,10 +72,7 @@ export function listQueuedMessages(
 export function startConversation(
   request: StartConversationRequest,
 ): Promise<StartConversationResponse> {
-  return bccFetchAsClient<StartConversationResponse>("me/conversations", {
-    method: "POST",
-    body: request,
-  });
+  return sendOnce<StartConversationResponse>("me/conversations", request);
 }
 
 export interface GetConversationParams {
@@ -124,8 +122,5 @@ export function replyInConversation(
   id: number,
   body: string,
 ): Promise<SendMessageResponse> {
-  return bccFetchAsClient<SendMessageResponse>(`me/conversations/${id}/messages`, {
-    method: "POST",
-    body: { body },
-  });
+  return sendOnce<SendMessageResponse>(`me/conversations/${id}/messages`, { body });
 }

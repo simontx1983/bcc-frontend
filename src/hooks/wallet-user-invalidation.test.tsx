@@ -68,6 +68,21 @@ describe("wallet mutations refresh the useUser cache", () => {
     expect(userInvalidated()).toBe(true);
   });
 
+  // Removing a wallet ends the claims that rest on it (server side).
+  it("useUnlinkWallet refreshes the pages the member runs", async () => {
+    unlinkWallet.mockResolvedValue({ ok: true });
+    const { qc, wrapper } = setup();
+    const key = ["me", "validator-pages", "claims"];
+    qc.setQueryData(key, { items: [{ claim_role: "operator", page_id: 7 }], total: 1 });
+    const { result } = renderHook(() => useUnlinkWallet(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync(5);
+    });
+
+    expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
   it("useLinkWalletMutation invalidates ['user', handle]", async () => {
     runLinkFlow.mockResolvedValue({ address: "0xabc", signature: "sig", walletType: "evm", extra: {} });
     linkWallet.mockResolvedValue({ chain_slug: "ethereum", chain_name: "Ethereum" });
@@ -79,6 +94,36 @@ describe("wallet mutations refresh the useUser cache", () => {
     });
 
     expect(userInvalidated()).toBe(true);
+  });
+
+  // The member's wallets, and everything the server builds from them.
+  const AFTER_A_WALLET_CHANGE = [
+    ["me", "wallets"],
+    ["user"],
+    ["users"],
+    ["onchain", "nft-picker"],
+    ["onchain", "nft-selections"],
+    ["collection-stances", "panel"],
+  ];
+
+  it.each([
+    ["linking", AFTER_A_WALLET_CHANGE],
+    ["removing", [...AFTER_A_WALLET_CHANGE, ["me", "validator-pages", "claims"]]],
+  ])("%s a wallet marks each list stale, and each only once", async (change, expected) => {
+    runLinkFlow.mockResolvedValue({ address: "0xabc", signature: "sig", walletType: "evm", extra: {} });
+    linkWallet.mockResolvedValue({ chain_slug: "ethereum", chain_name: "Ethereum" });
+    unlinkWallet.mockResolvedValue({ ok: true });
+    const { qc, wrapper } = setup();
+    const marked = vi.spyOn(qc, "invalidateQueries");
+    const { result } = renderHook(() => ({ link: useLinkWalletMutation(), remove: useUnlinkWallet() }), { wrapper });
+
+    await act(async () => {
+      if (change === "linking") await result.current.link.mutateAsync({ chainSlug: "ethereum", chainType: "evm" });
+      else await result.current.remove.mutateAsync(5);
+    });
+
+    const keys = marked.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey));
+    expect(keys.sort()).toEqual(expected.map((key) => JSON.stringify(key)).sort());
   });
 
   it("useVerifyRecoveryEmail invalidates ['user', handle]", async () => {
@@ -93,11 +138,14 @@ describe("wallet mutations refresh the useUser cache", () => {
     expect(userInvalidated()).toBe(true);
   });
 
-  it("WalletsSection's inline link flow invalidates the ['user'] prefix", () => {
-    const source = readFileSync(
-      resolve(process.cwd(), "src/components/settings/WalletsSection.tsx"),
-      "utf-8",
-    );
-    expect(source).toContain('invalidateQueries({ queryKey: ["user"] })');
-  });
+  // The shared function itself is run in nft-window-keeps-its-list.test.tsx.
+  it.each(["src/components/settings/WalletsSection.tsx", "src/components/claim/ClaimFlow.tsx"])(
+    "the inline link flow in %s reads everything built from the wallets again",
+    (file) => {
+      const source = readFileSync(resolve(process.cwd(), file), "utf-8");
+      expect(source).toMatch(
+        /queryKey: MY_WALLETS_QUERY_KEY \}\);\s+refreshAfterWalletChange\(queryClient\);/,
+      );
+    },
+  );
 });

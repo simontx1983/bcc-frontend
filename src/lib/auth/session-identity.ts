@@ -188,9 +188,29 @@ export function clearSessionProof(): void {
   notify();
 }
 
+const otherMemberListeners = new Set<(id: string) => void>();
+
+/**
+ * A request read a session that belongs to another member than this tab
+ * shows (`bearerForRequest`), so it was not sent. The page should follow.
+ */
+export function noteOtherMember(id: string): void {
+  for (const listener of [...otherMemberListeners]) {
+    listener(id);
+  }
+}
+
+export function onOtherMember(listener: (id: string) => void): () => void {
+  otherMemberListeners.add(listener);
+  return () => {
+    otherMemberListeners.delete(listener);
+  };
+}
+
 /** Test seam. */
 export function __resetSessionIdentityForTests(): void {
   proof = UNPROVEN;
   established = null;
   listeners.clear();
+  otherMemberListeners.clear();
 }
