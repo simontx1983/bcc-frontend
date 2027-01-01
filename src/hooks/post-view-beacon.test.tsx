@@ -3,8 +3,8 @@
  *
  *   - viewed = at least 50% on screen for 1 s without a break, tab visible;
  *     none for a quick scroll past;
- *   - each post once per visit, one request at a time with a pause between
- *     two, and nothing more after a failure;
+ *   - each post once per visit, collected and sent together: 30 seconds after
+ *     the first, and when the page is left; nothing more after a failure;
  *   - a view goes without a token only when the reader is known to be
  *     signed out. getSession() says null for a failed read too, so in doubt
  *     the views wait, and one of a member who has left is never sent.
@@ -54,9 +54,9 @@ const { usePostViewBeacon, resetPostViewObserverForTests, VIEW_DWELL_MS } = awai
   "@/hooks/usePostViewBeacon"
 );
 const {
+  POST_VIEW_BATCH_MAX,
   POST_VIEW_PAUSE_MS,
-  POST_VIEW_QUEUE_MAX,
-  POST_VIEW_TOKEN_REUSE_MS,
+  POST_VIEW_SENDER_MS,
   resetPostViewBeaconForTests,
   sendPostView,
 } = await import("@/lib/api/post-view-endpoints");
@@ -145,22 +145,34 @@ const io = () => {
   return o;
 };
 const dwell = (ms = VIEW_DWELL_MS) => act(() => vi.advanceTimersByTime(ms));
-/** Lets the next beacon go, if it may go now. Takes a millisecond. */
-const settle = () => act(async () => vi.advanceTimersByTimeAsync(1));
-/** Time for every waiting beacon to go, one after the other. */
-const drain = () => act(async () => vi.advanceTimersByTimeAsync((POST_VIEW_QUEUE_MAX + 10) * POST_VIEW_PAUSE_MS));
+/** The reader leaves the page: what was collected goes now. Takes a millisecond. */
+const settle = () =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+/** Until the next collected views go by themselves. */
+const pause = (ms = POST_VIEW_PAUSE_MS) => act(async () => vi.advanceTimersByTimeAsync(ms));
+
 interface ViewCall {
-  path: string;
   method?: string;
   token?: string | null;
-  body?: unknown;
+  keepalive?: boolean;
+  body: FormData;
 }
-const viewCalls = (): ViewCall[] =>
-  fetchMock.mock.calls.map(([path, opts]) => {
-    const { body, ...rest } = opts as Omit<ViewCall, "path">;
-    return { path: path as string, ...rest, body: Object.fromEntries((body as FormData).entries()) };
+const calls = () => fetchMock.mock.calls.map(([path, options]) => ({ path: path as string, ...(options as ViewCall) }));
+/** What each request said, as the server reads the fields: place → act_ids. */
+const batches = () =>
+  calls().map(({ body }) => {
+    const views: Record<string, number[]> = {};
+    for (const [name, value] of body.entries()) {
+      const place = /^views\[([a-z]+)\]\[\]$/.exec(name)?.[1];
+      if (place === undefined) throw new Error(`the server doesn't know the field ${name}`);
+      (views[place] ??= []).push(Number(value));
+    }
+    return views;
   });
-const paths = () => viewCalls().map((call) => call.path);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -185,7 +197,7 @@ afterEach(() => {
 });
 
 describe("a post counts as viewed after 1 s at 50%, tab visible", () => {
-  it("50% for a full second → one view beacon, with its source and the bare act_id", async () => {
+  it("50% for a full second → one view, with its place and the bare act_id", async () => {
     render(<Post />);
     act(() => io().show(screen.getByTestId("feed_42"), 0.5));
     dwell(VIEW_DWELL_MS - 2);
@@ -193,7 +205,7 @@ describe("a post counts as viewed after 1 s at 50%, tab visible", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     dwell(1);
     await settle();
-    expect(viewCalls()).toEqual([{ path: "posts/42/view", method: "POST", token: "tok", body: { source: "feed" } }]);
+    expect(batches()).toEqual([{ feed: [42] }]);
   });
 
   it("scrolled past in under a second → nothing; the second has to be continuous", async () => {
@@ -292,72 +304,98 @@ describe("a post counts as viewed after 1 s at 50%, tab visible", () => {
   });
 });
 
+const member = (id: string, token: string, expiresAt = Date.now() + 3_600_000) => ({
+  user: { id },
+  bccToken: token,
+  bccTokenExpiresAt: expiresAt,
+});
+const seen = (...ids: number[]) => ids.forEach((id) => sendPostView(id, "feed"));
+const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
 describe("sending stays cheap", () => {
-  it("the first view goes at once; the next ones one at a time, with the pause after each answer", async () => {
-    let answer: () => void = () => {};
-    fetchMock.mockImplementation(() => new Promise<void>((resolve) => (answer = resolve)));
-    for (let id = 1; id <= 3; id++) sendPostView(id, "feed");
-    await settle();
-    expect(paths()).toEqual(["posts/1/view"]);
-
-    // However long the server takes, no second one starts.
-    await vi.advanceTimersByTimeAsync(10 * POST_VIEW_PAUSE_MS);
+  it("nothing goes at once; 30 seconds after the first view, all go in one request", async () => {
+    seen(1);
+    await pause(POST_VIEW_PAUSE_MS - 1_000);
+    sendPostView(2, "tag");
+    seen(3);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await pause(1_000);
+    expect(batches()).toEqual([{ feed: [1, 3], tag: [2] }]);
+    expect(calls()[0]).toMatchObject({ path: "posts/views", method: "POST", token: "tok", keepalive: false });
+    // Nothing new was seen, so nothing more is sent.
+    await pause(10 * POST_VIEW_PAUSE_MS);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    answer();
-    await vi.advanceTimersByTimeAsync(POST_VIEW_PAUSE_MS - 1);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(paths()).toEqual(["posts/1/view", "posts/2/view"]);
   });
 
-  it("a view seen during the pause waits for its end", async () => {
-    sendPostView(1, "feed");
-    await settle();
-    sendPostView(2, "feed");
-    await vi.advanceTimersByTimeAsync(POST_VIEW_PAUSE_MS - 2);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+  it("twenty posts on a page are one request", async () => {
+    seen(...ids(1, 20));
+    await pause();
+    expect(batches()).toEqual([{ feed: ids(1, 20) }]);
   });
 
-  it("says which post and which surface, and nothing else", async () => {
-    sendPostView(1, "feed");
-    await settle();
-    expect(viewCalls()).toEqual([{ path: "posts/1/view", method: "POST", token: "tok", body: { source: "feed" } }]);
-  });
-
-  it("a reader of 50 posts sends 50 requests, never more than 150 in five minutes", async () => {
-    for (let id = 1; id <= 50; id++) {
-      sendPostView(id, "feed");
-      await vi.advanceTimersByTimeAsync(VIEW_DWELL_MS);
+  it("five minutes of steady reading stays far under the server's 30 in five minutes", async () => {
+    for (const id of ids(1, 300)) {
+      seen(id);
+      await pause(1_000);
     }
-    await drain();
-    expect(fetchMock).toHaveBeenCalledTimes(50);
-    expect((5 * 60_000) / POST_VIEW_PAUSE_MS).toBeLessThanOrEqual(150);
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(10);
   });
 
-  it("each post once per visit: not again on another surface, or when its card comes back", async () => {
-    sendPostView(1, "feed");
-    await drain();
-    sendPostView(1, "direct");
-    sendPostView(1, "feed");
-    await drain();
+  it(`at most ${POST_VIEW_BATCH_MAX} in one request; the rest goes with the next`, async () => {
+    expect(POST_VIEW_BATCH_MAX).toBe(50);
+    seen(...ids(1, 60));
+    await pause();
+    expect(batches()).toEqual([{ feed: ids(1, 50) }]);
+    await pause();
+    expect(batches()).toEqual([{ feed: ids(1, 50) }, { feed: ids(51, 60) }]);
+  });
+
+  it.each([
+    ["the page is left", () => window.dispatchEvent(new Event("pagehide"))],
+    ["the tab is hidden", () => setVisibility("hidden")],
+  ])("when %s, what was collected goes at once, in a request that outlives the page", async (_when, leave) => {
+    seen(1, 2);
+    await pause(5_000);
+    leave();
+    await pause(0);
+    expect(batches()).toEqual([{ feed: [1, 2] }]);
+    expect(calls()[0]).toMatchObject({ token: "tok", keepalive: true });
+    await pause(2 * POST_VIEW_PAUSE_MS);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("coming back to the tab, or leaving with nothing new, sends nothing", async () => {
+    setVisibility("hidden");
+    seen(1);
+    await pause();
+    setVisibility("visible");
+    setVisibility("hidden");
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("each post once per visit: not again in another place, or when its card comes back", async () => {
+    seen(1);
+    sendPostView(1, "direct");
+    await pause();
+    sendPostView(1, "direct");
+    seen(1);
+    await settle();
+    expect(batches()).toEqual([{ feed: [1] }]);
   });
 
   it("another reader in the same tab starts a visit of their own", async () => {
-    sendPostView(1, "feed");
-    await drain();
+    seen(1);
+    await pause();
     boundary.epoch += 1;
-    sendPostView(1, "feed");
-    await drain();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    seen(1);
+    await pause();
+    expect(batches()).toEqual([{ feed: [1] }, { feed: [1] }]);
   });
 
   it.each([
     ["the network", new TypeError("Failed to fetch")],
-    ["a limit", new BccApiError("bcc_rate_limited", "x", 429, null)],
+    ["a refusal", new BccApiError("rest_invalid_param", "x", 400, null)],
     ["the server", new BccApiError("bcc_internal_error", "x", 503, null)],
     ["the token", new BccApiError("bcc_unauthorized", "x", 401, null)],
   ])("one failure (%s) ends it for this visit, and the post stays on screen", async (_what, failure) => {
@@ -365,84 +403,72 @@ describe("sending stays cheap", () => {
     render(<Post id="feed_1" />);
     act(() => io().show(screen.getByTestId("feed_1"), 1));
     dwell();
-    sendPostView(2, "feed");
-    await drain();
-    sendPostView(3, "feed");
-    await drain();
-    expect(paths()).toEqual(["posts/1/view"]);
+    await pause();
+    seen(2);
+    await pause();
+    await settle();
+    expect(batches()).toEqual([{ feed: [1] }]);
     expect(screen.getByTestId("feed_1")).toBeInTheDocument();
-  });
-
-  it(`at most ${POST_VIEW_QUEUE_MAX} wait; what comes on top isn't counted, and may be later`, async () => {
-    for (let id = 1; id <= POST_VIEW_QUEUE_MAX + 10; id++) sendPostView(id, "feed");
-    await drain();
-    expect(fetchMock).toHaveBeenCalledTimes(POST_VIEW_QUEUE_MAX);
-    sendPostView(POST_VIEW_QUEUE_MAX + 1, "feed");
-    await drain();
-    expect(fetchMock).toHaveBeenCalledTimes(POST_VIEW_QUEUE_MAX + 1);
-  });
-
-  it("hiding the tab sends nothing faster", async () => {
-    for (let id = 1; id <= 5; id++) sendPostView(id, "feed");
-    await settle();
-    setVisibility("hidden");
-    await settle();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("who it is sent as", () => {
-  const seen = (...ids: number[]) => ids.forEach((id) => sendPostView(id, "feed"));
-  const sentAs = () => viewCalls().map((call) => [call.path, call.token]);
+  const sentAs = () => calls().map((call, i) => [batches()[i]?.["feed"], call.token]);
 
-  it("the session is read without telling the other tabs", async () => {
-    seen(1);
-    await drain();
-    expect(getSessionMock).toHaveBeenCalledWith({ broadcast: false });
+  it("the session is read once for a batch, without telling the other tabs", async () => {
+    seen(1, 2);
+    await pause();
+    expect(getSessionMock.mock.calls).toEqual([[{ broadcast: false }]]);
   });
 
-  it("a signed-out reader's view goes without a token (no member has been here)", async () => {
+  it("a signed-out reader's views go without a token (no member has been here)", async () => {
     getSessionMock.mockResolvedValue(null);
     seen(1, 2);
-    await drain();
-    expect(sentAs()).toEqual([["posts/1/view", null], ["posts/2/view", null]]);
+    await pause();
+    seen(3);
+    await settle();
+    expect(sentAs()).toEqual([[[1, 2], null], [[3], null]]);
   });
 
-  it("an expired token, or a member without a usable one: the views wait, and go with the next one", async () => {
-    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "old", bccTokenExpiresAt: Date.now() - 1 });
+  it("an expired token, or a member without a usable one: the views wait, and go with the next ones", async () => {
+    getSessionMock.mockResolvedValue(member("7", "old", Date.now() - 1));
     seen(1);
-    await drain();
+    await pause();
     getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "" });
     seen(2);
-    await drain();
+    await pause();
+    await settle();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "new", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    getSessionMock.mockResolvedValue(member("7", "new"));
     seen(3);
-    await drain();
-    expect(sentAs()).toEqual([["posts/1/view", "new"], ["posts/2/view", "new"], ["posts/3/view", "new"]]);
+    await pause();
+    expect(sentAs()).toEqual([[[1, 2, 3], "new"]]);
   });
 
   it("while they wait, nothing keeps asking", async () => {
-    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "old", bccTokenExpiresAt: Date.now() - 1 });
+    getSessionMock.mockResolvedValue(member("7", "old", Date.now() - 1));
     seen(1);
-    await drain();
-    await drain();
-    expect(getSessionMock).toHaveBeenCalledTimes(1);
+    await pause();
+    const reads = getSessionMock.mock.calls.length;
+    await pause(10 * POST_VIEW_PAUSE_MS);
+    expect(getSessionMock).toHaveBeenCalledTimes(reads);
+    expect(reads).toBeLessThanOrEqual(2);
   });
 
   it("a null session after a member was on screen is doubt, whoever said they were here", async () => {
     getSessionMock.mockResolvedValue(null);
     noteEstablishedViewer("7");
     seen(1);
-    await drain();
+    await pause();
     __resetSessionIdentityForTests();
     markProvenViewer("7");
     seen(2);
-    await drain();
+    await pause();
     getSessionMock.mockRejectedValue(new Error("session endpoint down"));
     seen(3);
-    await drain();
+    await pause();
+    await settle();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -451,8 +477,8 @@ describe("who it is sent as", () => {
     markProvenAnonymous();
     getSessionMock.mockResolvedValue(null);
     seen(1);
-    await drain();
-    expect(sentAs()).toEqual([["posts/1/view", null]]);
+    await pause();
+    expect(sentAs()).toEqual([[[1], null]]);
   });
 
   it.each([
@@ -461,109 +487,97 @@ describe("who it is sent as", () => {
   ])("while %s, nothing is read or sent; afterwards it is", async (_why, flag) => {
     flag.mockReturnValue(true);
     seen(1);
-    await drain();
+    await pause();
+    await settle();
     expect(getSessionMock).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     flag.mockReturnValue(false);
     seen(2);
-    await drain();
-    expect(sentAs()).toEqual([["posts/1/view", "tok"], ["posts/2/view", "tok"]]);
+    await pause();
+    expect(sentAs()).toEqual([[[1, 2], "tok"]]);
   });
 
   it("another tab signed somebody else in: this tab's views wait, and go as the member it shows", async () => {
     noteEstablishedViewer("7");
-    getSessionMock.mockResolvedValue({ user: { id: "8" }, bccToken: "tok-b", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    getSessionMock.mockResolvedValue(member("8", "tok-b"));
     seen(1);
-    await drain();
+    await pause();
+    await settle();
     expect(fetchMock).not.toHaveBeenCalled();
-    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    getSessionMock.mockResolvedValue(member("7", "tok"));
     seen(2);
-    await drain();
-    expect(sentAs()).toEqual([["posts/1/view", "tok"], ["posts/2/view", "tok"]]);
+    await pause();
+    expect(sentAs()).toEqual([[[1, 2], "tok"]]);
   });
 
-  it("a token read before the tab showed anybody isn't used again for another member", async () => {
+  it("what was read before the tab showed anybody isn't used for another member, or for a member at all if nobody was in it", async () => {
     seen(1);
-    await drain();
+    await pause(1_000);
     noteEstablishedViewer("8");
-    getSessionMock.mockResolvedValue({ user: { id: "8" }, bccToken: "tok-b", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    getSessionMock.mockResolvedValue(member("8", "tok-b"));
+    await settle(); // leaving: no time to read again, so it stays
+    expect(fetchMock).not.toHaveBeenCalled();
+    await pause();
+    expect(sentAs()).toEqual([[[1], "tok-b"]]);
+
+    resetPostViewBeaconForTests();
+    __resetSessionIdentityForTests();
+    fetchMock.mockClear();
+    getSessionMock.mockResolvedValue(null);
     seen(2);
-    await drain();
-    expect(sentAs()).toEqual([["posts/1/view", "tok"], ["posts/2/view", "tok-b"]]);
+    await pause(1_000);
+    noteEstablishedViewer("7");
+    getSessionMock.mockResolvedValue(member("7", "tok"));
+    await pause();
+    expect(sentAs()).toEqual([[[2], "tok"]]);
   });
 
   it("a member who leaves takes their waiting views along", async () => {
-    unknown.mockReturnValue(true);
     seen(1, 2);
-    await drain();
+    await pause(1_000);
     boundary.epoch += 1;
-    unknown.mockReturnValue(false);
     markProvenAnonymous();
     getSessionMock.mockResolvedValue(null);
     seen(9);
-    await drain();
-    expect(sentAs()).toEqual([["posts/9/view", null]]);
+    await pause();
+    expect(sentAs()).toEqual([[[9], null]]);
   });
 
   it("a member who leaves while the session is read: neither their view nor that token is used", async () => {
     getSessionMock.mockImplementationOnce(async () => {
       boundary.epoch += 1;
-      return { user: { id: "7" }, bccToken: "tok-a", bccTokenExpiresAt: Date.now() + 3_600_000 };
+      return member("7", "tok-a");
     });
     seen(1);
-    await drain();
-    getSessionMock.mockResolvedValue({ user: { id: "8" }, bccToken: "tok-b", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    await pause(1_000);
+    getSessionMock.mockResolvedValue(member("8", "tok-b"));
     seen(9);
-    await drain();
-    expect(sentAs()).toEqual([["posts/9/view", "tok-b"]]);
+    await pause();
+    expect(sentAs()).toEqual([[[9], "tok-b"]]);
   });
 
-  it("a member who leaves between two: the rest isn't sent, and a failure of theirs isn't the next one's", async () => {
+  it("a failure of a member who has left isn't the next one's", async () => {
     let fail: () => void = () => {};
     fetchMock.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = () => reject(new Error("gone")))));
-    seen(1, 2);
-    await settle();
+    seen(1);
+    await pause();
     boundary.epoch += 1;
     fail();
-    await drain();
-    expect(paths()).toEqual(["posts/1/view"]);
     seen(9);
-    await drain();
-    expect(paths()).toEqual(["posts/1/view", "posts/9/view"]);
-  });
-});
-
-describe("a member's token is used again for a minute", () => {
-  const tokens = () => viewCalls().map((call) => call.token);
-
-  it("one session read, then a fresh one", async () => {
-    sendPostView(1, "feed");
-    await settle();
-    sendPostView(2, "feed");
-    await vi.advanceTimersByTimeAsync(POST_VIEW_PAUSE_MS);
-    expect(tokens()).toEqual(["tok", "tok"]);
-    expect(getSessionMock).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(POST_VIEW_TOKEN_REUSE_MS);
-    sendPostView(3, "feed");
-    await settle();
-    expect(getSessionMock).toHaveBeenCalledTimes(2);
+    await pause();
+    expect(batches()).toEqual([{ feed: [1] }, { feed: [9] }]);
   });
 
-  it("not past the token's own end", async () => {
-    getSessionMock.mockResolvedValueOnce({ user: { id: "7" }, bccToken: "short", bccTokenExpiresAt: Date.now() + POST_VIEW_PAUSE_MS - 1 });
-    sendPostView(1, "feed");
-    sendPostView(2, "feed");
-    await drain();
-    expect(tokens()).toEqual(["short", "tok"]);
-  });
-
-  it("\"signed out\" is never used again, so who signs in is counted as themselves at once", async () => {
-    getSessionMock.mockResolvedValue(null);
-    sendPostView(1, "feed");
-    await drain();
-    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 });
-    sendPostView(2, "feed");
-    await drain();
-    expect(tokens()).toEqual([null, "tok"]);
+  it("the session is read again after a minute, and never used past the token's own end", async () => {
+    expect(POST_VIEW_SENDER_MS).toBeGreaterThan(POST_VIEW_PAUSE_MS);
+    getSessionMock.mockResolvedValueOnce(member("7", "short", Date.now() + 10_000));
+    seen(1);
+    await pause();
+    expect(sentAs()).toEqual([[[1], "tok"]]);
+    const reads = getSessionMock.mock.calls.length;
+    await pause(POST_VIEW_SENDER_MS);
+    seen(2);
+    await pause();
+    expect(getSessionMock).toHaveBeenCalledTimes(reads + 1);
   });
 });

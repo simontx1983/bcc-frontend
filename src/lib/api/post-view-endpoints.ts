@@ -1,22 +1,20 @@
 /**
- * The post view beacon, `POST /posts/:id/view` (contract §4): a post was
- * read. It says which post and on which surface, nothing about the reader.
- * The route's other kind, a visit to the author's profile, is not sent: it
- * is capped per reader, which takes a code of who the reader is.
+ * Post views, `POST /posts/views` (contract §4): which posts were on the
+ * reader's screen, and in which place. Nothing about the reader.
  *
  * ## It has to stay cheap
  *
- * Every beacon is a request of its own (the route takes one post), from
- * signed-out visitors too, and the server can open only so many database
- * connections a second for everybody together. So, in one tab:
+ * Signed-out visitors send it too, and the server can open only so many
+ * database connections a second for everybody together. So, in one tab:
  *
  *   - each post is counted once per visit, a visit being until the page is
- *     loaded again or another member is here;
- *   - one beacon at a time, and POST_VIEW_PAUSE_MS between two. That is at
- *     most 150 in five minutes, under the server's limit of 240, which it
- *     wouldn't tell us about: it answers 204 then too;
- *   - at most POST_VIEW_QUEUE_MAX wait; more are not counted;
+ *     loaded again or another member is here. The server doesn't recognize a
+ *     repeat;
+ *   - views are collected and go together: POST_VIEW_PAUSE_MS after the
+ *     first one, and when the reader leaves the page or hides the tab. At
+ *     most POST_VIEW_BATCH_MAX in one request; the rest goes with the next;
  *   - the first failure, whatever it is, ends the counting for this visit.
+ *     Over the limit the server answers 204 as well, so we wouldn't know.
  *
  * It goes as form fields, not JSON, and a signed-out visitor's has no other
  * header: the browser then sends it without asking the server first (the
@@ -24,25 +22,27 @@
  * carries their token and can't do without.
  *
  * Nothing here throws, tries again or tells the reader. A view that is lost
- * (also the ones still waiting when a tab closes) is only a lower figure.
+ * is only a lower figure.
  *
  * Not product analytics: this is the counting the privacy policy describes
  * under "Post view counts", not the consent-gated layer in `lib/analytics`.
  *
- * ## Never without a token on a guess
+ * ## Whose views
  *
- * A member's view sent without their token would be counted as a visitor's,
- * with a code made from their IP address and browser, which the privacy
- * policy says happens only when signed out. next-auth's `getSession()` says
- * `null` for a failed read exactly as for "signed out", so a `null` alone
- * proves nothing. While there is doubt, the views WAIT, and go with the next
- * one that comes. Each carries the viewer epoch it was seen in; one of a
- * member who has left is dropped, never sent as whoever is here now. And
- * when another tab has signed somebody else in, this one's views wait too:
- * the session's token would count them as that member's.
+ * The server leaves out a member's own posts and counts the ones only they
+ * may see, so a member's views need their token. next-auth's `getSession()`
+ * says `null` for a failed read exactly as for "signed out", so a `null`
+ * alone proves nothing. While there is doubt, the views WAIT, and go with the
+ * next ones. Each carries the viewer epoch it was seen in; one of a member
+ * who has left is dropped, never sent as whoever is here now. And when
+ * another tab has signed somebody else in, this one's views wait too: the
+ * session's token would count them as that member's.
+ *
+ * The session is read when the first view is collected, because there is no
+ * time to read it while the page is being left.
  *
  * It uses `bccFetch` with the session's token, not `bccFetchAsClient`: a
- * beacon must never refresh a token or end a session.
+ * view must never refresh a token or end a session.
  */
 
 import { getSession } from "next-auth/react";
@@ -59,14 +59,14 @@ import {
 import { getEstablishedViewer, getSessionProof } from "@/lib/auth/session-identity";
 import { POST_VIEW_COUNTS_ON } from "@/lib/legal/post-view-counts";
 
-/** From one beacon's answer to the next beacon. */
-export const POST_VIEW_PAUSE_MS = 2_000;
+/** From the first view collected to the request that sends it. */
+export const POST_VIEW_PAUSE_MS = 30_000;
 
-/** How many may wait. */
-export const POST_VIEW_QUEUE_MAX = 40;
+/** The route's own limit on different posts in one request. */
+export const POST_VIEW_BATCH_MAX = 50;
 
-/** How long a member's token is used again before the session is read again. */
-export const POST_VIEW_TOKEN_REUSE_MS = 60_000;
+/** How long one reading of the session is used. Longer than the pause. */
+export const POST_VIEW_SENDER_MS = 60_000;
 
 interface PendingView {
   actId: number;
@@ -74,10 +74,11 @@ interface PendingView {
   epoch: number;
 }
 
-interface ReusedToken {
-  token: string;
-  /** Whose it is. */
-  member: string;
+/** Who the views are sent as. */
+interface Sender {
+  /** `null` for a reader proven signed out. */
+  token: string | null;
+  member: string | null;
   epoch: number;
   /** Read the session again from then on: a minute, or the token's own end. */
   until: number;
@@ -90,13 +91,11 @@ interface Visit {
   over: boolean;
 }
 
-let queue: PendingView[] = [];
+let pending: PendingView[] = [];
 let visit: Visit | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
-let sending = false;
-/** When the next beacon may go. */
-let notBefore = 0;
-let reused: ReusedToken | null = null;
+let lastRead: Sender | null = null;
+let listening = false;
 
 function currentVisit(): Visit {
   if (visit === null || isStaleEpoch(visit.epoch)) {
@@ -112,47 +111,58 @@ function currentVisit(): Visit {
 export function sendPostView(actId: number, source: PostViewSource): void {
   if (!POST_VIEW_COUNTS_ON || typeof window === "undefined") return;
   const { counted, over, epoch } = currentVisit();
-  if (over || counted.has(actId) || queue.length >= POST_VIEW_QUEUE_MAX) return;
+  if (over || counted.has(actId)) return;
   counted.add(actId);
-  queue.push({ actId, source, epoch });
+  pending.push({ actId, source, epoch });
+  if (!listening) {
+    // Both: a phone may never fire pagehide, and hiding the tab is the last
+    // that is certain to be heard.
+    document.addEventListener("visibilitychange", onLeaving);
+    window.addEventListener("pagehide", onLeaving);
+    listening = true;
+  }
   schedule();
 }
 
 function schedule(): void {
-  if (timer !== null || sending) return;
+  if (timer !== null) return;
   timer = setTimeout(() => {
     timer = null;
-    sending = true;
-    void sendNext().then((more) => {
-      sending = false;
-      if (more) schedule();
-    });
-  }, Math.max(0, notBefore - Date.now()));
+    void (async () => {
+      // In doubt: they wait for the next view, so nothing keeps asking.
+      const sender = knownSender() ?? (await readSender());
+      if (sender !== null) await send(sender.token, false);
+    })();
+  }, POST_VIEW_PAUSE_MS);
+  if (knownSender() === null) void readSender();
 }
 
-/** Sends the oldest view. Never rejects. True when another one may follow. */
-async function sendNext(): Promise<boolean> {
-  queue = queue.filter((view) => !isStaleEpoch(view.epoch));
-  if (queue.length === 0) return false;
-  const token = await sendAs();
-  // In doubt: they wait for the next view, so nothing keeps asking.
-  if (token === HOLD) return false;
-  // Who was here may have left while the session was read.
-  const view = queue.shift();
-  if (view === undefined) return false;
-  if (isStaleEpoch(view.epoch)) return true;
-  const fields = new FormData();
-  fields.set("source", view.source);
+function onLeaving(event: Event): void {
+  if (event.type !== "pagehide" && document.visibilityState !== "hidden") return;
+  const sender = knownSender();
+  if (sender === null || pending.length === 0) return;
+  if (timer !== null) clearTimeout(timer);
+  timer = null;
+  void send(sender.token, true);
+}
+
+/** Sends the oldest views, in one request. Never rejects. */
+async function send(token: string | null, keepalive: boolean): Promise<void> {
+  pending = pending.filter((view) => !isStaleEpoch(view.epoch));
+  const batch = pending.splice(0, POST_VIEW_BATCH_MAX);
+  if (batch.length === 0) return;
+  if (pending.length > 0) schedule();
+  const epoch = currentViewerEpoch();
+  const body = new FormData();
+  for (const view of batch) body.append(`views[${view.source}][]`, String(view.actId));
   try {
-    await bccFetch<void>(`posts/${view.actId}/view`, { method: "POST", token, body: fields });
+    await bccFetch<void>("posts/views", { method: "POST", token, body, keepalive });
   } catch {
-    if (!isStaleEpoch(view.epoch)) {
+    if (!isStaleEpoch(epoch)) {
       currentVisit().over = true;
-      queue = [];
+      pending = [];
     }
   }
-  notBefore = Date.now() + POST_VIEW_PAUSE_MS;
-  return queue.length > 0;
 }
 
 /** A teardown is running, this page is being left, or the app can't confirm who is here. */
@@ -176,52 +186,49 @@ function provenSignedOut(): boolean {
   return getEstablishedViewer() === null;
 }
 
-const HOLD = "hold";
+/** What the last reading of the session said, while it still holds. */
+function knownSender(): Sender | null {
+  if (lastRead === null || sessionInDoubt() || isStaleEpoch(lastRead.epoch) || Date.now() >= lastRead.until) return null;
+  const holds = lastRead.member === null ? provenSignedOut() : isShown(lastRead.member, getEstablishedViewer());
+  return holds ? lastRead : null;
+}
 
-/** The token to send with, `null` for a reader proven signed out, or HOLD. */
-async function sendAs(): Promise<string | null | typeof HOLD> {
-  if (sessionInDoubt()) return HOLD;
+/** Reads the session. `null` while there is doubt. */
+async function readSender(): Promise<Sender | null> {
+  lastRead = null;
+  if (sessionInDoubt()) return null;
   // Before the session is read: the tab may be told of a new member during it.
   const shown = getEstablishedViewer();
-  if (
-    reused !== null &&
-    !isStaleEpoch(reused.epoch) &&
-    Date.now() < reused.until &&
-    isShown(reused.member, shown)
-  ) {
-    return reused.token;
-  }
-  reused = null;
-
   const epoch = currentViewerEpoch();
   let session: Awaited<ReturnType<typeof getSession>>;
   try {
     // No broadcast: this read must not make every other open tab read too.
     session = await getSession({ broadcast: false });
   } catch {
-    return HOLD;
+    return null;
   }
-  if (sessionInDoubt() || isStaleEpoch(epoch)) return HOLD;
-  if (session !== null && !isShown(session.user.id, shown)) return HOLD;
+  if (sessionInDoubt() || isStaleEpoch(epoch)) return null;
   const expiresAt = session?.bccTokenExpiresAt ?? Infinity;
-  if (Date.now() >= expiresAt) return HOLD;
-  const token = tokenFromSession(session);
-  if (session !== null && token !== null) {
-    // Only a token is used again. "Signed out" is not: signing in doesn't
-    // move the epoch.
-    reused = { token, member: session.user.id, epoch, until: Math.min(Date.now() + POST_VIEW_TOKEN_REUSE_MS, expiresAt) };
-    return token;
+  const until = Math.min(Date.now() + POST_VIEW_SENDER_MS, expiresAt);
+  if (session === null) {
+    if (!provenSignedOut()) return null;
+    lastRead = { token: null, member: null, epoch, until };
+  } else {
+    const token = tokenFromSession(session);
+    if (token === null || Date.now() >= expiresAt || !isShown(session.user.id, shown)) return null;
+    lastRead = { token, member: session.user.id, epoch, until };
   }
-  return session === null && provenSignedOut() ? null : HOLD;
+  return lastRead;
 }
 
 /** Tests only: a page just loaded. */
 export function resetPostViewBeaconForTests(): void {
   if (timer !== null) clearTimeout(timer);
   timer = null;
-  queue = [];
+  pending = [];
   visit = null;
-  sending = false;
-  notBefore = 0;
-  reused = null;
+  lastRead = null;
+  document.removeEventListener("visibilitychange", onLeaving);
+  window.removeEventListener("pagehide", onLeaving);
+  listening = false;
 }

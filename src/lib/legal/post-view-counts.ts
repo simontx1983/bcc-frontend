@@ -4,9 +4,12 @@
  * view counts.
  *
  * It sits beside the policy's wording because the two go live together. Turn
- * it on only when the server no longer makes a code per reader, and the owner
- * has approved wording for the plain count: the text below still describes
- * that code, daily unique viewers and profile visits.
+ * it on only when the server counts (its option `bcc_post_views_enabled`, off
+ * by default), and the owner has approved wording for the plain count: the
+ * text below still describes a code per reader, daily unique viewers and
+ * profile visits, which are gone. Being off here is what keeps the stats
+ * panel away: the server answers it with the figures from before while it
+ * counts nothing, and can't tell us that it is off.
  */
 export const POST_VIEW_COUNTS_ON: boolean = false;
 

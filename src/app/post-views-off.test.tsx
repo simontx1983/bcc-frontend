@@ -88,7 +88,8 @@ describe("post views, switched off", () => {
   it("a view that is reported anyway isn't sent", async () => {
     vi.useFakeTimers();
     sendPostView(1, "feed");
-    await vi.advanceTimersByTimeAsync(10_000);
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(bccFetch).not.toHaveBeenCalled();
   });
 

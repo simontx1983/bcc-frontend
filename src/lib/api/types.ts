@@ -1537,44 +1537,34 @@ export interface FeedItemPermission {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Post view counts (contract §4): the view beacon, and the figures an
+// Post view counts (contract §4): the places views are sent with, and the figures an
 // author reads about their own post. Both routes take the activity number.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * `POST /posts/:id/view` `source`. There is deliberately no cold-start
+ * The places in `POST /posts/views`. There is deliberately no cold-start
  * value: cold-start views are recorded as `feed`.
  */
 export type PostViewSource = "feed" | "hot" | "tag" | "profile" | "group" | "direct";
 
-/** The reach totals, always exact. `daily_unique_viewers` is a SUM of daily uniques, never lifetime. */
-export interface PostReachFigures {
-  views: number;
-  daily_unique_viewers: number;
-  profile_visits: number;
-}
-
-/** The three figures a source row carries, in the order `below_floor` lists them. */
-export type PostReachFigureName = keyof PostReachFigures;
-
 /**
  * One source's row (contract §4): the author's per-source floor.
  *
- * A figure under 5 is `null` AND named in `below_floor`: show "<5". A
- * `null` that is not listed could not be read: never "<5", never 0.
+ * Under 5, `views` is `null` and named in `below_floor`: show "<5". A `null`
+ * that is not named could not be read: never "<5", never 0.
  */
 export interface PostReachSourceRow {
   views: number | null;
-  daily_unique_viewers: number | null;
-  profile_visits: number | null;
-  /** Always present; `[]` when nothing in the row is floored. */
-  below_floor: PostReachFigureName[];
+  /** Always present; `[]` when the row is not floored. */
+  below_floor: "views"[];
 }
 
 /** `reach` — a failed read is `available: false`, never zeros. */
 export type PostAnalyticsReach =
-  | (PostReachFigures & {
+  | {
       available: true;
+      /** The exact total. */
+      views: number;
       /**
        * Only the sources the server sends; a missing source had nothing
        * recorded. ⚠ The server sends them in display order (shown views
@@ -1582,17 +1572,14 @@ export type PostAnalyticsReach =
        * re-sort: sorting would rank two "<5" rows against each other.
        */
       by_source: Partial<Record<PostViewSource, PostReachSourceRow>>;
-    })
+    }
   | { available: false };
 
 /** The four engagement counts; any of them may be listed in `unreadable`. */
 export type PostEngagementCount = "reactions" | "comments" | "reposts" | "saves";
 
 /**
- * `engagement`. A count listed in `unreadable` is `null` and is left out of
- * the rate's numerator. `engagement_rate` is per DAILY unique viewer, a
- * conservative lower bound, and `null` (render "—", never 0%) when there is
- * nothing to divide by or reach is unavailable.
+ * `engagement`. A count listed in `unreadable` is `null`.
  */
 export type PostAnalyticsEngagement =
   | {
@@ -1602,7 +1589,6 @@ export type PostAnalyticsEngagement =
       comments: number | null;
       reposts: number | null;
       saves: number | null;
-      engagement_rate: number | null;
     }
   | { available: false };
 
@@ -1722,7 +1708,7 @@ export interface FeedItem {
    * about fifteen minutes. Absent on the profile Blog tab, which does not
    * run the server's feed hydration pipeline.
    *
-   * ℹ Nothing records views until a client sends the §4 view beacon. Until
+   * ℹ Nothing records views until a client sends them (§4). Until
    * one does, every post is under the floor and this key is absent
    * everywhere - the expected state, not a bug. ⚠ And that is a reason to
    * handle "absent", NOT a rollout window after which the field could be

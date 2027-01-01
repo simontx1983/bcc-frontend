@@ -85,7 +85,7 @@ function sharedObserver(): IntersectionObserver | null {
 }
 
 /**
- * Send one `view` beacon for this post once it has been seen. `source`
+ * Count this post once it has been seen. `source`
  * undefined (a surface that does not count views) sends nothing, as does
  * a feed id that is not a post's (`feed_<act_id>`).
  */

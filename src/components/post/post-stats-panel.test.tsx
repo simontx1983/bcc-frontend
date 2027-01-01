@@ -47,24 +47,18 @@ function analytics(over: Partial<PostAnalytics> = {}): PostAnalytics {
     reach: {
       available: true,
       views: 312,
-      daily_unique_viewers: 184,
-      profile_visits: 9,
       // As the server sends it (contract §4, v1.NEXT): display order, each
       // figure under 5 null and named in `below_floor`.
       by_source: {
-        feed: { views: 240, daily_unique_viewers: 150, profile_visits: 7, below_floor: [] },
-        tag: { views: 65, daily_unique_viewers: 29, profile_visits: null, below_floor: ["profile_visits"] },
+        feed: { views: 240, below_floor: [] },
+        tag: { views: 65, below_floor: [] },
         direct: {
           views: null,
-          daily_unique_viewers: null,
-          profile_visits: null,
-          below_floor: ["views", "daily_unique_viewers", "profile_visits"],
+          below_floor: ["views"],
         },
         profile: {
           views: null,
-          daily_unique_viewers: null,
-          profile_visits: null,
-          below_floor: ["views", "daily_unique_viewers", "profile_visits"],
+          below_floor: ["views"],
         },
       },
     },
@@ -75,7 +69,6 @@ function analytics(over: Partial<PostAnalytics> = {}): PostAnalytics {
       comments: 7,
       reposts: 2,
       saves: 4,
-      engagement_rate: 0.1957,
     },
     trust: { available: false, reason: "trust_is_profile_scoped" },
     ...over,
@@ -146,7 +139,7 @@ describe("the stats are cached per viewer", () => {
 
     viewer.id = "9002";
     getMyPostAnalytics.mockResolvedValueOnce(
-      analytics({ reach: { available: true, views: 5, daily_unique_viewers: 4, profile_visits: 0, by_source: {} } }),
+      analytics({ reach: { available: true, views: 5, by_source: {} } }),
     );
     rerender();
     await screen.findByText("5");
@@ -232,11 +225,9 @@ describe("three separate sections", () => {
         reach: {
           available: true,
           views: 305,
-          daily_unique_viewers: 179,
-          profile_visits: 9,
           by_source: {
-            tag: { views: 65, daily_unique_viewers: 29, profile_visits: null, below_floor: ["profile_visits"] },
-            feed: { views: 240, daily_unique_viewers: 150, profile_visits: 7, below_floor: [] },
+            tag: { views: 65, below_floor: [] },
+            feed: { views: 240, below_floor: [] },
           },
         },
       }),
@@ -245,12 +236,6 @@ describe("three separate sections", () => {
     expect(rows).toEqual(["Tags", "Feeds"]);
   });
 
-  it("shows no figure that needs a code of who each reader is, though the server still sends them", async () => {
-    await openWith(analytics());
-    const text = document.body.textContent ?? "";
-    for (const figure of ["184", "150", "29", "19.6", "%"]) expect(text).not.toContain(figure);
-    expect(text).not.toMatch(/unique|profile visits/i);
-  });
 });
 
 describe("the author's per-source floor (contract §4, v1.NEXT)", () => {
@@ -269,10 +254,8 @@ describe("the author's per-source floor (contract §4, v1.NEXT)", () => {
         reach: {
           available: true,
           views: 312,
-          daily_unique_viewers: 184,
-          profile_visits: 9,
           by_source: {
-            feed: { views: null, daily_unique_viewers: 150, profile_visits: 7, below_floor: [] },
+            feed: { views: null, below_floor: [] },
           },
         },
       }),
@@ -310,7 +293,7 @@ describe("unknown is never zero", () => {
   it("an unreadable count is — with COULDN'T READ", async () => {
     await openWith(
       analytics({
-        engagement: { available: true, unreadable: ["saves"], reactions: 23, comments: 7, reposts: 2, saves: null, engagement_rate: 0.17 },
+        engagement: { available: true, unreadable: ["saves"], reactions: 23, comments: 7, reposts: 2, saves: null },
       }),
     );
     const engagement = section(POST_STATS_COPY.engagement);
@@ -324,8 +307,8 @@ describe("a new post (no views yet)", () => {
   it("is calm: 'No views yet.', no sources, no zero grid", async () => {
     await openWith(
       analytics({
-        reach: { available: true, views: 0, daily_unique_viewers: 0, profile_visits: 0, by_source: {} },
-        engagement: { available: true, unreadable: [], reactions: 0, comments: 0, reposts: 0, saves: 0, engagement_rate: null },
+        reach: { available: true, views: 0, by_source: {} },
+        engagement: { available: true, unreadable: [], reactions: 0, comments: 0, reposts: 0, saves: 0 },
       }),
     );
     const reach = section(POST_STATS_COPY.reach);
@@ -339,8 +322,8 @@ describe("a new post (no views yet)", () => {
   it("with no views but a reaction, shows only the non-zero count", async () => {
     await openWith(
       analytics({
-        reach: { available: true, views: 0, daily_unique_viewers: 0, profile_visits: 0, by_source: {} },
-        engagement: { available: true, unreadable: [], reactions: 2, comments: 0, reposts: 0, saves: 0, engagement_rate: null },
+        reach: { available: true, views: 0, by_source: {} },
+        engagement: { available: true, unreadable: [], reactions: 2, comments: 0, reposts: 0, saves: 0 },
       }),
     );
     const engagement = section(POST_STATS_COPY.engagement);

@@ -15,10 +15,6 @@
  * summed, blended, scored or ranked across them. TRUST never shows a
  * number. An unknown value is shown as unknown ("—", "Couldn't read this
  * right now."), never as a zero.
- *
- * Views are the only reach figure. The server also answers with daily unique
- * viewers, profile visits and a rate per unique viewer; those need a code
- * made from who each reader is, so the panel leaves them out.
  */
 
 import Link from "next/link";
