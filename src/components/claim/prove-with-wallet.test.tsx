@@ -5,7 +5,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as KeplrModule from "@/lib/wallet/keplr";
@@ -131,7 +131,9 @@ describe("proving with the wallet", () => {
 
   it("a matching wallet: says what changed, and the page is read again on closing", async () => {
     await sign();
-    expect(await screen.findByRole("heading", { name: "Atlas Validator is proven with your wallet." })).toHaveFocus();
+    const heading = await screen.findByRole("heading", { name: "Atlas Validator is proven with your wallet." });
+    // The focus moves just after the words appear.
+    await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.getByRole("status")).toHaveTextContent(
       'The badge on the page now says "Wallet Verified". Keep this wallet on your account: the page depends on it now.',
     );
@@ -152,7 +154,7 @@ describe("proving with the wallet", () => {
     );
     expect(screen.queryByText(/is proven with your wallet/)).toBeNull();
     const again = screen.getByRole("button", { name: "USE A DIFFERENT WALLET" });
-    expect(again).toHaveFocus();
+    await waitFor(() => expect(again).toHaveFocus());
     connectKeplr.mockResolvedValue({ address: "cosmos1other", chainId: "cosmoshub-4", chainSlug: "cosmos" });
     claimPage.mockResolvedValue({ status: "verified" });
     fireEvent.click(again);
