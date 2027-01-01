@@ -133,9 +133,12 @@ interface ClaimFlowProps {
    * `claim`: an unclaimed page. `prove`: the page's owner, linked by staff or
    * proven by the node key, adds the wallet proof; nothing else changes.
    */
-  purpose?: "claim" | "prove";
+  purpose?: ClaimPurpose;
   onClose: () => void;
 }
+
+/** Why the window is open: see `ClaimFlowProps.purpose`. */
+type ClaimPurpose = "claim" | "prove";
 
 type ByHandLead = "Or" | "If it keeps happening,";
 
@@ -326,7 +329,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, purpo
           connection,
           chainType: signChainType,
           pending: false,
-          error: NOT_THE_OWNER_WALLET,
+          error: notTheOwnerWallet(signChainType),
           next: "other-wallet",
         });
         return;
@@ -347,7 +350,9 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, purpo
         chainType: signChainType,
         pending: false,
         error:
-          phase === "link" ? humanizeLinkStepError(err) : humanizeClaimStepError(err, claimability.hint, signChainType),
+          phase === "link"
+            ? humanizeLinkStepError(err, purpose)
+            : humanizeClaimStepError(err, claimability.hint, signChainType, purpose),
         next,
         // An owner has the page already, so there is nothing to link by hand.
         byHandLead: phase === "claim" && purpose === "claim" ? claimByHandLead(err, next) : null,
@@ -396,6 +401,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, purpo
 
       {step.kind === "connect" && (
         <ConnectStep
+          purpose={purpose}
           chainSlug={target.chain_slug}
           walletName={claimable ? walletNameFor(chainType) : "your wallet"}
           chainType={chainType}
@@ -451,7 +457,7 @@ function ExplanationStep({
   onContinue,
   onCancel,
 }: {
-  purpose: "claim" | "prove";
+  purpose: ClaimPurpose;
   pageName: string;
   viewerHandle: string | null;
   chainSlug: string;
@@ -488,6 +494,13 @@ function ExplanationStep({
           offline, leave it there: <ByHandLink>our team can link the page by hand</ByHandLink>.
         </p>
       )}
+      {purpose === "prove" && chainType === "solana" && (
+        <p className="mt-3 font-serif text-bcc-text-secondary">
+          On Solana, that wallet is the withdraw authority of your vote account.
+          The identity key doesn&apos;t count. If you keep the withdraw authority
+          offline, leave it there: you don&apos;t need this proof to run your page.
+        </p>
+      )}
       {purpose === "claim" && <LearnMoreAboutClaiming newTab />}
       <p className="bcc-mono mt-2 text-[11px] text-bcc-text-secondary">
         Chain: {chainSlug.toUpperCase()} · Signature only — no transaction, no fees.
@@ -505,6 +518,7 @@ function ExplanationStep({
 // ─────────────────────────────────────────────────────────────────────
 
 function ConnectStep({
+  purpose,
   chainSlug,
   walletName,
   chainType,
@@ -516,6 +530,7 @@ function ConnectStep({
   onRetry,
   onCancel,
 }: {
+  purpose: ClaimPurpose;
   chainSlug: string;
   walletName: string;
   /** For the phone's "Open in wallet app" step; null = no wallet for the chain. */
@@ -569,7 +584,7 @@ function ConnectStep({
       {/* On a phone there is no extension to install: open this page in
           the wallet app's own browser instead. */}
       {installUrl !== null && chainType !== null && <OpenInWalletApp chainType={chainType} />}
-      {pending && stuck && <StuckNote walletName={walletName} />}
+      {pending && stuck && <StuckNote purpose={purpose} walletName={walletName} />}
       <ButtonRow>
         <SecondaryButton onClick={onCancel} disabled={pending && !stuck}>
           {pending && stuck ? "CLOSE ANYWAY" : "CANCEL"}
@@ -602,7 +617,7 @@ function SignatureStep({
   onUseOtherWallet,
   onCancel,
 }: {
-  purpose: "claim" | "prove";
+  purpose: ClaimPurpose;
   pageName: string;
   walletName: string;
   connection: WalletConnection;
@@ -617,6 +632,7 @@ function SignatureStep({
   onUseOtherWallet: () => void;
   onCancel: () => void;
 }) {
+  const outcome = purpose === "prove" ? "the badge changes to \"Wallet Verified\"" : "your account runs the page";
   return (
     <>
       <h3 tabIndex={-1} className="bcc-stencil pr-12 text-2xl text-bcc-text outline-none">Sign the challenge</h3>
@@ -624,20 +640,15 @@ function SignatureStep({
         {walletName} will pop up with a plain-English message. Signing it
         proves you control{" "}
         <span className="bcc-mono break-all text-bcc-text">{connection.address}</span>.{" "}
-        {purpose === "prove" ? (
-          <>
-            We match this address against {pageName}&apos;s on-chain operator key —
-            if they match, the badge changes to &quot;Wallet Verified&quot;.
-          </>
-        ) : chainType === "solana" ? (
+        {chainType === "solana" ? (
           <>
             We check on the chain whether this address is the withdraw authority
-            of {pageName}&apos;s vote account. If it is, your account runs the page.
+            of {pageName}&apos;s vote account. If it is, {outcome}.
           </>
         ) : (
           <>
             We match this address against {pageName}&apos;s on-chain operator key —
-            if they match, your account runs the page.
+            if they match, {outcome}.
           </>
         )}
       </p>
@@ -662,7 +673,7 @@ function SignatureStep({
           )}
         </ErrorLine>
       )}
-      {pending && stuck && <StuckNote walletName={walletName} />}
+      {pending && stuck && <StuckNote purpose={purpose} walletName={walletName} />}
       <ButtonRow>
         {error !== null && next === "final" ? (
           // Nothing in this flow can succeed now; a retry would only fail
@@ -700,7 +711,7 @@ function ConfirmationStep({
   viewerHandle,
   onClose,
 }: {
-  purpose: "claim" | "prove";
+  purpose: ClaimPurpose;
   pageName: string;
   viewerHandle: string | null;
   onClose: () => void;
@@ -888,11 +899,12 @@ function AccountPicker({
   );
 }
 
-function StuckNote({ walletName }: { walletName: string }) {
+function StuckNote({ purpose, walletName }: { purpose: ClaimPurpose; walletName: string }) {
   return (
     <p role="status" className="bcc-mono mt-3 text-[11px] text-bcc-text-secondary">
       Still waiting on {walletName}. Check its window. If you close this, approving
-      in your wallet afterwards links and claims nothing — start the claim again.
+      in your wallet afterwards{" "}
+      {purpose === "prove" ? "links and changes nothing — start again." : "links and claims nothing — start the claim again."}
     </p>
   );
 }
@@ -919,7 +931,7 @@ function humanizeWalletError(err: unknown): string {
 }
 
 /** Nonce, signature and wallet link: proving you hold this wallet. */
-function humanizeLinkStepError(err: unknown): string {
+function humanizeLinkStepError(err: unknown, purpose: ClaimPurpose): string {
   if (err instanceof WalletTimeoutError) return WALLET_TIMEOUT_COPY;
   const provider = humanizeWalletProviderError(err);
   if (provider !== null) return provider;
@@ -935,7 +947,9 @@ function humanizeLinkStepError(err: unknown): string {
       // Only reached when the wallet is NOT on this account's own list
       // (linkOrConfirmOwnWallet checked), so the wording can be definite.
       bcc_conflict:
-        "This wallet is linked to a different BCC account. Sign in with that account to claim.",
+        purpose === "prove"
+          ? "This wallet is linked to a different BCC account, so it can't prove this page for you."
+          : "This wallet is linked to a different BCC account. Sign in with that account to claim.",
       bcc_wallet_unverified:
         "This wallet is already on your account but isn't verified yet. Check it in Settings → Wallets.",
       bcc_invalid_request: "The signing request expired. Try signing again.",
@@ -1026,11 +1040,14 @@ const FORBIDDEN_REASON_COPY: Record<Exclude<ForbiddenReason, "not_operator" | "n
 };
 
 /** The owner's wallet proof, when no wallet on the account matches. */
-const NOT_THE_OWNER_WALLET =
-  "This wallet doesn't match the validator's operator address, so the badge stays as it is. Switch to the validator's own wallet, then connect again.";
+function notTheOwnerWallet(chainType: WalletChainType): string {
+  return chainType === "solana"
+    ? "This wallet isn't the withdraw authority of this validator's vote account, so the badge stays as it is. Connect the wallet that is."
+    : "This wallet doesn't match the validator's operator address, so the badge stays as it is. Switch to the validator's own wallet, then connect again.";
+}
 
 /** Claim: the wallet is verified; this is about the page itself. */
-function humanizeClaimStepError(err: unknown, unclaimableHint: string | null, chainType: WalletChainType): string {
+function humanizeClaimStepError(err: unknown, unclaimableHint: string | null, chainType: WalletChainType, purpose: ClaimPurpose): string {
   const reason = forbiddenReason(err);
   if (reason === "not_claimable") {
     // The card's own hint, never the error's message text (§γ).
@@ -1042,6 +1059,7 @@ function humanizeClaimStepError(err: unknown, unclaimableHint: string | null, ch
   if (isChainCheckUnavailable(err)) {
     return "We couldn't check this on the chain right now. Try again in a few minutes.";
   }
+  const failed = purpose === "prove" ? "Couldn't finish the proof. Try again." : "Couldn't complete the claim. Try again.";
   return humanizeCode(
     err,
     {
@@ -1054,8 +1072,8 @@ function humanizeClaimStepError(err: unknown, unclaimableHint: string | null, ch
       bcc_conflict: "This page has already been claimed by another account.",
       bcc_rate_limited: `Too many attempts. ${tryAgain(err, "Try again")}.`,
       bcc_not_found: "Page not found. Refresh and try again.",
-      bcc_invalid_request: "Couldn't complete the claim. Try again.",
+      bcc_invalid_request: failed,
     },
-    "Couldn't complete the claim. Try again.",
+    failed,
   );
 }

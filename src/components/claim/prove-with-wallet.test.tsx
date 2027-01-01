@@ -10,6 +10,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import type * as KeplrModule from "@/lib/wallet/keplr";
 
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" }, serverEnv: {} }));
+
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: { user: { handle: "sam" } }, status: "authenticated" }) }));
