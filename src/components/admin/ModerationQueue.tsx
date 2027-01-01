@@ -11,7 +11,8 @@
  *
  * Filtering surface (server-side):
  *   - Status: pending / resolved / dismissed / all
- *   - Reason: spam / harassment / hate / violence / misinformation /
+ *   - Reason: the three staff look at first (STAFF_FIRST_REASONS) /
+ *     spam / harassment / hate / violence / misinformation /
  *     other / [any]
  *   - Post kind: status / blog / review / photo / gif / [any]
  *   - Reporter handle search: debounced 200ms
@@ -74,6 +75,7 @@ import type {
 import { formatRelativeTime } from "@/lib/format";
 import { isAdminDenial } from "@/lib/api/admin-errors";
 import { humanizeCode } from "@/lib/api/errors";
+import { STAFF_FIRST_REASONS } from "@/lib/reports/staff-first-reasons";
 
 const STATUS_OPTIONS: Array<{ value: ModerationStatusFilter; label: string }> = [
   { value: "pending",   label: "Pending" },
@@ -84,6 +86,7 @@ const STATUS_OPTIONS: Array<{ value: ModerationStatusFilter; label: string }> = 
 
 const REASON_OPTIONS: Array<{ value: ContentReportReason | null; label: string }> = [
   { value: null,             label: "Any" },
+  ...STAFF_FIRST_REASONS.map((r) => ({ value: r.code, label: r.label })),
   { value: "spam",           label: "Spam" },
   { value: "harassment",     label: "Harassment" },
   { value: "hate",           label: "Hate" },
@@ -91,6 +94,10 @@ const REASON_OPTIONS: Array<{ value: ContentReportReason | null; label: string }
   { value: "misinformation", label: "Misinformation" },
   { value: "other",          label: "Other" },
 ];
+
+/** The words of the filter; a reason this list does not know yet shows its code. */
+const reasonLabel = (code: string): string =>
+  REASON_OPTIONS.find((option) => option.value === code)?.label ?? code;
 
 const POST_KIND_OPTIONS: Array<{ value: ModerationTargetPostKind | null; label: string }> = [
   { value: null,     label: "Any" },
@@ -940,7 +947,7 @@ function ReportRow({
           <span
             className="bcc-mono inline-flex items-center rounded-full border-2 border-safety/50 px-2 py-0.5 text-[10px] tracking-[0.18em] text-bcc-text-safety"
           >
-            {item.reason_code.toUpperCase()}
+            {reasonLabel(item.reason_code).toUpperCase()}
           </span>
           {item.currently_hidden && (
             <span

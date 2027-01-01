@@ -40,6 +40,7 @@ import {
   type ContentReportTargetKind,
   type FeedItem,
 } from "@/lib/api/types";
+import { STAFF_FIRST_REASONS } from "@/lib/reports/staff-first-reasons";
 
 /** Whether this viewer is allowed to report `item` at all (drives the menu item's visibility). */
 export function canReportFeedItem(item: FeedItem): boolean {
@@ -99,6 +100,7 @@ interface ReasonOption {
 }
 
 const REASONS: ReasonOption[] = [
+  ...STAFF_FIRST_REASONS.map((r) => ({ ...r, requiresComment: false })),
   { code: "spam",            label: "Spam",            blurb: "Repetitive, off-topic, or commercial.",         requiresComment: false },
   { code: "harassment",      label: "Harassment",      blurb: "Targeted abuse, bullying, or threats.",         requiresComment: false },
   { code: "hate",            label: "Hate",            blurb: "Slurs or discrimination based on identity.",    requiresComment: false },
@@ -164,7 +166,7 @@ export function ReportModal({
     // were; Dialog contributes only the backdrop and the modal behaviour.
     // Backdrop tint is pinned to the original bg-ink/70 with no blur —
     // Dialog's default adds backdrop-blur-sm, which this surface never had.
-    // Panel capped at 90vh on short phones so the 6 reasons + body
+    // Panel capped at 90vh on short phones so the reasons + body
     // textarea + buttons stay reachable via inner scroll instead of
     // spilling off-screen.
     <Dialog

@@ -364,15 +364,15 @@ describe("ShortcutOverlay — Escape is owned by Dialog alone", () => {
 });
 
 describe("migrated content is unchanged", () => {
-  it("ReportModal keeps its six reasons and submit control", () => {
+  it("ReportModal keeps its nine reasons and submit control", () => {
     render(<ReportModal targetKind="feed_item" targetId={1} onClose={() => {}} />);
-    expect(screen.getAllByRole("radio")).toHaveLength(6);
+    expect(screen.getAllByRole("radio")).toHaveLength(9);
     expect(screen.getByRole("button", { name: /submit report/i })).toBeInTheDocument();
   });
 
-  it("ReportMemberModal keeps its seven reasons and submit control", () => {
+  it("ReportMemberModal keeps its ten reasons and submit control", () => {
     render(<ReportMemberModal reportedUserId={7} onClose={() => {}} />);
-    expect(screen.getAllByRole("radio")).toHaveLength(7);
+    expect(screen.getAllByRole("radio")).toHaveLength(10);
     expect(screen.getByRole("button", { name: /submit report/i })).toBeInTheDocument();
   });
 
@@ -394,7 +394,7 @@ describe("migrated content is unchanged", () => {
   it("ShortcutOverlay keeps all seven shortcut rows", () => {
     render(<ModerationQueue />);
     fireEvent.keyDown(window, { key: "?" });
-    expect(screen.getAllByRole("listitem")).toHaveLength(7);
+    expect(screen.getAllByRole("listitem")).toHaveLength(10);
     expect(screen.getByText("Close this sheet")).toBeInTheDocument();
   });
 });

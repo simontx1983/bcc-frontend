@@ -38,6 +38,7 @@ import {
   USER_REPORT_DETAIL_MIN_LENGTH,
   type UserReportReason,
 } from "@/lib/api/types";
+import { STAFF_FIRST_REASONS } from "@/lib/reports/staff-first-reasons";
 
 interface ReportMemberModalProps {
   reportedUserId: number;
@@ -53,6 +54,7 @@ interface ReasonOption {
 }
 
 const REASONS: ReasonOption[] = [
+  ...STAFF_FIRST_REASONS.map((r) => ({ ...r, requiresDetail: false })),
   { code: "spam",           label: "Spam",           blurb: "Repetitive, off-topic, or commercial.",            requiresDetail: false },
   { code: "harassment",     label: "Harassment",     blurb: "Targeted abuse, bullying, or threats.",            requiresDetail: false },
   { code: "fraud",          label: "Fraud",          blurb: "Scams, fake operators, or deceptive claims.",      requiresDetail: false },
