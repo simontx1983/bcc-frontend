@@ -13,8 +13,8 @@
  * left unfilled is glaringly visible (and easy to grep: `[`).
  */
 
-/** The day the new Terms text about disputes goes live. Set it on the day itself. */
-export const LEGAL_RELEASE_DAY = "3 January 2027";
+/** The day the new Terms text about disputes goes live (YYYY-MM-DD). Set it on the day itself. */
+export const LEGAL_RELEASE_DAY = "2027-01-03";
 
 export const LEGAL = {
   /** Trading / product name (public brand). */
@@ -39,8 +39,13 @@ export const LEGAL = {
   privacyEmail: "privacy@bluecollarcrypto.io",
 
   /**
-   * Effective + last-updated date shown on each document. Change only the
-   * one whose text changed.
+   * Effective + last-updated date shown on each document, as YYYY-MM-DD.
+   * Change only the one whose text changed.
+   *
+   * The Terms' and the Privacy Policy's dates are also the names of their
+   * versions: every sign-up sends both, and the server takes only those it
+   * knows (lib/auth/signup-agreement). So a new date goes live on the server
+   * first and here second.
    *
    * Terms: the day it said that BCC staff make the final decision on disputes.
    * Privacy: the day the feedback form went live, with what it saves and what
@@ -49,8 +54,8 @@ export const LEGAL = {
    */
   effectiveDate: {
     terms: LEGAL_RELEASE_DAY,
-    privacy: "30 December 2026",
-    cookies: "31 December 2026",
+    privacy: "2026-12-30",
+    cookies: "2026-12-31",
   },
 
   /** Public site origin, used in copy. */

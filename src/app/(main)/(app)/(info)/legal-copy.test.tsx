@@ -13,6 +13,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { formatDayInWords } from "@/lib/format";
 import { LEGAL, LEGAL_RELEASE_DAY } from "@/lib/legal/config";
 
 import CookiesPage from "./cookies/page";
@@ -106,7 +107,7 @@ describe("the trade name on the other legal surfaces", () => {
   it("every document's header line names the operator with its trade name", () => {
     // Each document keeps its own date: only a changed text gets a new one.
     for (const [Page, date] of [
-      [TermsPage, LEGAL_RELEASE_DAY],
+      [TermsPage, formatDayInWords(LEGAL_RELEASE_DAY)],
       [PrivacyPage, "30 December 2026"],
       [CookiesPage, "31 December 2026"],
     ] as const) {
