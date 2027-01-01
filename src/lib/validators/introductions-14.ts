@@ -306,7 +306,7 @@ export const VALIDATOR_INTRODUCTIONS_14: readonly ValidatorIntroductionEntry[] =
     description: "Salmon is a Solana wallet with open code, and since June 2026 it also runs a validator. See how the two belong together and what it takes.",
     paragraphs: [
       { text: "Salmon makes a wallet for Solana that starts small. It holds only the basics, and you add more functions if you want them. The code is open, and your keys stay with you." },
-      { text: "In June 2026, the team also started this validator. You couldn't stake with it from inside the Salmon app yet: on 31 December 2026, the website still said \"coming soon\". Other wallets for Solana can do it. That day, the validator took 5% of the new SOL and 10% of the tips that traders pay to go first. On 2 December 2026, it was offline for almost two and a half hours. The site links to this validator, and its vote address ends in hWJsCz." },
+      { text: "In June 2026, the team also started this validator. You couldn't stake with it from inside the Salmon app yet: on 31 December 2026, the website still said \"coming soon\". Other wallets for Solana can do it. That day, the validator took 5% of the new SOL and 10% of the tips that traders pay to go first. From July to December 2026, it was offline for more than three hours in all, mostly for a few minutes at a time. The longest time was almost two and a half hours, on 2 December. The site links to this validator, and its vote address ends in hWJsCz." },
     ],
     questions: [
       {
@@ -620,7 +620,7 @@ export const VALIDATOR_INTRODUCTIONS_14: readonly ValidatorIntroductionEntry[] =
     description: "Dragon Trust explains staking and its scams in five languages, from Querétaro in Mexico. See what its guides cover and what it takes.",
     paragraphs: [
       { text: "Most people who lose staked SOL lose it to a scam that only looks like staking. Dragon Trust says so in one of about 30 guides, and shows how to tell the difference. Others explain what a validator's numbers mean, in English, Spanish, Portuguese, Russian and Turkish." },
-      { text: "The validator is in Querétaro, Mexico, far from the European cities where many others are. On 31 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. On 3 December 2026, it was offline for about three hours in all. The vote address on its site ends in DMkHH7." },
+      { text: "The validator is in Querétaro, Mexico, far from the European cities where many others are. On 31 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. From July to December 2026, it was offline for about four hours in all, more than three of them on 3 December. The vote address on its site ends in DMkHH7." },
     ],
     questions: [
       {

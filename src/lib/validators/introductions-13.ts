@@ -886,7 +886,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     description: "Meria is a French company with a licence from the financial regulator. See how long its Solana validator was offline in December 2026.",
     paragraphs: [
       { text: "Meria is a French company that has worked with crypto since 2017. It has a licence from France's financial regulator, the AMF, under the European rules for crypto companies. That licence is about the company's services. It doesn't rate its validator." },
-      { text: "The Solana validator was offline for about three days in December 2026, from the 25th to the 28th, according to Stakewiz. Stake earns nothing during that time. On the 13th, it had already been offline for about three hours. On 30 December 2026, it was back and took 3% of the new SOL and 7% of the tips that traders pay to go first. The vote address on its site ends in KEuydk." },
+      { text: "The Solana validator was offline for about three days in December 2026, from the 25th to the 28th, according to Stakewiz. Stake earns nothing during that time. Before that, it was offline for about an hour in all on 25 August, and for about three hours on 13 December. On 30 December 2026, it was back and took 3% of the new SOL and 7% of the tips that traders pay to go first. The vote address on its site ends in KEuydk." },
     ],
     questions: [
       {
@@ -911,7 +911,7 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     description: "Anagram Staking puts its terms and the company behind it on its website. See what it takes from your rewards and who gets something extra.",
     paragraphs: [
       { text: "Anagram Staking tells you who you're dealing with. Its terms name the company, Reorder the Blocks Ltd., and say that it never holds your SOL." },
-      { text: "Stakers with more than 5,000 SOL get something on top, by its own account, and it arrives by itself. For everyone else it's the normal rewards. On 30 December 2026, it took nothing from the new SOL and nothing from the tips that traders pay to go first. On 1 July 2026, its validator was offline for more than two hours in all. Later outages lasted less than half an hour each. The vote address on its site ends in oUUBBW." },
+      { text: "Stakers with more than 5,000 SOL get something on top, by its own account, and it arrives by itself. For everyone else it's the normal rewards. On 30 December 2026, it took nothing from the new SOL and nothing from the tips that traders pay to go first. From July to December 2026, its validator was offline for more than three and a half hours in all, mostly for a few minutes at a time. More than two of those hours were on 1 July. The vote address on its site ends in oUUBBW." },
     ],
     questions: [
       {
