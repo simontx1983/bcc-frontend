@@ -13,6 +13,9 @@
  * left unfilled is glaringly visible (and easy to grep: `[`).
  */
 
+/** The day the new privacy text about log entries goes live. Set it on the day itself. */
+export const LEGAL_RELEASE_DAY = "3 January 2027";
+
 export const LEGAL = {
   /** Trading / product name (public brand). */
   brand: "Blue Collar Crypto",
@@ -40,13 +43,12 @@ export const LEGAL = {
    * one whose text changed.
    *
    * Terms: the day the page said what others see of a linked wallet.
-   * Privacy: the day the feedback form went live, with what it saves and what
-   * stays in the browser until it is sent.
+   * Privacy: the day it said how long log entries are kept.
    * Cookies: the day it said that an operator's unsaved links stay there too.
    */
   effectiveDate: {
     terms: "25 December 2026",
-    privacy: "30 December 2026",
+    privacy: LEGAL_RELEASE_DAY,
     cookies: "31 December 2026",
   },
 

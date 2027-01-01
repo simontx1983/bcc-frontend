@@ -13,7 +13,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { LEGAL } from "@/lib/legal/config";
+import { LEGAL, LEGAL_RELEASE_DAY } from "@/lib/legal/config";
 
 import CookiesPage from "./cookies/page";
 import PrivacyPage from "./privacy/page";
@@ -100,7 +100,7 @@ describe("the trade name on the other legal surfaces", () => {
     // Each document keeps its own date: only a changed text gets a new one.
     for (const [Page, date] of [
       [TermsPage, "25 December 2026"],
-      [PrivacyPage, "30 December 2026"],
+      [PrivacyPage, LEGAL_RELEASE_DAY],
       [CookiesPage, "31 December 2026"],
     ] as const) {
       const { container } = render(<Page />);
