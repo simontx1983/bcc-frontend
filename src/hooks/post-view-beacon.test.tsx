@@ -182,7 +182,7 @@ beforeEach(() => {
   visibility = "visible";
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visibility });
   fetchMock.mockReset().mockResolvedValue(undefined);
-  getSessionMock.mockReset().mockResolvedValue({ bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 });
+  getSessionMock.mockReset().mockResolvedValue({ user: { id: "7" }, bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 });
   ending.mockReset().mockReturnValue(false);
   unknown.mockReset().mockReturnValue(false);
   boundary.epoch = 0;
@@ -441,7 +441,7 @@ describe("who it is sent as", () => {
   });
 
   it("an expired token, or a member without a usable one: the views wait, and go with the next one", async () => {
-    getSessionMock.mockResolvedValue({ bccToken: "old", bccTokenExpiresAt: Date.now() - 1 });
+    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "old", bccTokenExpiresAt: Date.now() - 1 });
     seen(1);
     await drain();
     getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "" });
@@ -449,14 +449,14 @@ describe("who it is sent as", () => {
     await drain();
     expect(fetchMock).not.toHaveBeenCalled();
 
-    getSessionMock.mockResolvedValue({ bccToken: "new", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "new", bccTokenExpiresAt: Date.now() + 3_600_000 });
     seen(3);
     await drain();
     expect(sentAs()).toEqual([["posts/1/view", "new"], ["posts/2/view", "new"], ["posts/3/view", "new"]]);
   });
 
   it("while they wait, nothing keeps asking", async () => {
-    getSessionMock.mockResolvedValue({ bccToken: "old", bccTokenExpiresAt: Date.now() - 1 });
+    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "old", bccTokenExpiresAt: Date.now() - 1 });
     seen(1);
     await drain();
     await drain();
@@ -502,6 +502,28 @@ describe("who it is sent as", () => {
     expect(sentAs()).toEqual([["posts/1/view", "tok"], ["posts/2/view", "tok"]]);
   });
 
+  it("another tab signed somebody else in: this tab's views wait, and go as the member it shows", async () => {
+    noteEstablishedViewer("7");
+    getSessionMock.mockResolvedValue({ user: { id: "8" }, bccToken: "tok-b", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    seen(1);
+    await drain();
+    expect(fetchMock).not.toHaveBeenCalled();
+    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    seen(2);
+    await drain();
+    expect(sentAs()).toEqual([["posts/1/view", "tok"], ["posts/2/view", "tok"]]);
+  });
+
+  it("a token read before the tab showed anybody isn't used again for another member", async () => {
+    seen(1);
+    await drain();
+    noteEstablishedViewer("8");
+    getSessionMock.mockResolvedValue({ user: { id: "8" }, bccToken: "tok-b", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    seen(2);
+    await drain();
+    expect(sentAs()).toEqual([["posts/1/view", "tok"], ["posts/2/view", "tok-b"]]);
+  });
+
   it("a member who leaves takes their waiting views along", async () => {
     unknown.mockReturnValue(true);
     seen(1, 2);
@@ -518,11 +540,11 @@ describe("who it is sent as", () => {
   it("a member who leaves while the session is read: neither their view nor that token is used", async () => {
     getSessionMock.mockImplementationOnce(async () => {
       boundary.epoch += 1;
-      return { bccToken: "tok-a", bccTokenExpiresAt: Date.now() + 3_600_000 };
+      return { user: { id: "7" }, bccToken: "tok-a", bccTokenExpiresAt: Date.now() + 3_600_000 };
     });
     seen(1);
     await drain();
-    getSessionMock.mockResolvedValue({ bccToken: "tok-b", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    getSessionMock.mockResolvedValue({ user: { id: "8" }, bccToken: "tok-b", bccTokenExpiresAt: Date.now() + 3_600_000 });
     seen(9);
     await drain();
     expect(sentAs()).toEqual([["posts/9/view", "tok-b"]]);
@@ -560,7 +582,7 @@ describe("a member's token is used again for a minute", () => {
   });
 
   it("not past the token's own end", async () => {
-    getSessionMock.mockResolvedValueOnce({ bccToken: "short", bccTokenExpiresAt: Date.now() + POST_VIEW_PAUSE_MS - 1 });
+    getSessionMock.mockResolvedValueOnce({ user: { id: "7" }, bccToken: "short", bccTokenExpiresAt: Date.now() + POST_VIEW_PAUSE_MS - 1 });
     sendPostView(1, "feed");
     sendPostView(2, "feed");
     await drain();
@@ -571,7 +593,7 @@ describe("a member's token is used again for a minute", () => {
     getSessionMock.mockResolvedValue(null);
     sendPostView(1, "feed");
     await drain();
-    getSessionMock.mockResolvedValue({ bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 });
+    getSessionMock.mockResolvedValue({ user: { id: "7" }, bccToken: "tok", bccTokenExpiresAt: Date.now() + 3_600_000 });
     sendPostView(2, "feed");
     await drain();
     expect(tokens()).toEqual([null, "tok"]);

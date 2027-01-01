@@ -35,7 +35,9 @@
  * `null` for a failed read exactly as for "signed out", so a `null` alone
  * proves nothing. While there is doubt, the views WAIT, and go with the next
  * one that comes. Each carries the viewer epoch it was seen in; one of a
- * member who has left is dropped, never sent as whoever is here now.
+ * member who has left is dropped, never sent as whoever is here now. And
+ * when another tab has signed somebody else in, this one's views wait too:
+ * the session's token would count them as that member's.
  *
  * It uses `bccFetch` with the session's token, not `bccFetchAsClient`: a
  * beacon must never refresh a token or end a session.
@@ -45,7 +47,13 @@ import { getSession } from "next-auth/react";
 
 import { bccFetch, tokenFromSession } from "@/lib/api/client";
 import type { PostViewKind, PostViewSource } from "@/lib/api/types";
-import { currentViewerEpoch, isEndingSession, isSessionUnknown, isStaleEpoch } from "@/lib/auth/session-boundary";
+import {
+  currentViewerEpoch,
+  isEndingSession,
+  isPrivateRenderBlocked,
+  isSessionUnknown,
+  isStaleEpoch,
+} from "@/lib/auth/session-boundary";
 import { getEstablishedViewer, getSessionProof } from "@/lib/auth/session-identity";
 
 /** From one beacon's answer to the next beacon. */
@@ -66,6 +74,8 @@ interface PendingView {
 
 interface ReusedToken {
   token: string;
+  /** Whose it is. */
+  member: string;
   epoch: number;
   /** Read the session again from then on: a minute, or the token's own end. */
   until: number;
@@ -145,9 +155,14 @@ async function sendNext(): Promise<boolean> {
   return queue.length > 0;
 }
 
-/** A teardown is running, or the app can't confirm who is here. */
+/** A teardown is running, this page is being left, or the app can't confirm who is here. */
 function sessionInDoubt(): boolean {
-  return isEndingSession() || isSessionUnknown();
+  return isEndingSession() || isPrivateRenderBlocked() || isSessionUnknown();
+}
+
+/** Whether `member` is who this tab shows, as far as it shows anybody yet. */
+function isShown(member: string, shown: string | null): boolean {
+  return shown === null || shown === member;
 }
 
 /**
@@ -166,7 +181,16 @@ const HOLD = "hold";
 /** The token to send with, `null` for a reader proven signed out, or HOLD. */
 async function sendAs(): Promise<string | null | typeof HOLD> {
   if (sessionInDoubt()) return HOLD;
-  if (reused !== null && !isStaleEpoch(reused.epoch) && Date.now() < reused.until) return reused.token;
+  // Before the session is read: the tab may be told of a new member during it.
+  const shown = getEstablishedViewer();
+  if (
+    reused !== null &&
+    !isStaleEpoch(reused.epoch) &&
+    Date.now() < reused.until &&
+    isShown(reused.member, shown)
+  ) {
+    return reused.token;
+  }
   reused = null;
 
   const epoch = currentViewerEpoch();
@@ -178,13 +202,14 @@ async function sendAs(): Promise<string | null | typeof HOLD> {
     return HOLD;
   }
   if (sessionInDoubt() || isStaleEpoch(epoch)) return HOLD;
+  if (session !== null && !isShown(session.user.id, shown)) return HOLD;
   const expiresAt = session?.bccTokenExpiresAt ?? Infinity;
   if (Date.now() >= expiresAt) return HOLD;
   const token = tokenFromSession(session);
-  if (token !== null) {
+  if (session !== null && token !== null) {
     // Only a token is used again. "Signed out" is not: signing in doesn't
     // move the epoch.
-    reused = { token, epoch, until: Math.min(Date.now() + POST_VIEW_TOKEN_REUSE_MS, expiresAt) };
+    reused = { token, member: session.user.id, epoch, until: Math.min(Date.now() + POST_VIEW_TOKEN_REUSE_MS, expiresAt) };
     return token;
   }
   return session === null && provenSignedOut() ? null : HOLD;
