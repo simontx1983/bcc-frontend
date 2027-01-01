@@ -81,7 +81,7 @@ function PostsFromOthers({
   // What is written stays on the screen, also when the answer changes under
   // it: a third post today, or the owner switching the section off.
   const [hasDraft, setHasDraft] = useState(false);
-  const showForm = first !== undefined && !isOwner && (isAllowed(first.permissions, "can_write") || hasDraft);
+  const showForm = first !== undefined && (isAllowed(first.permissions, "can_write") || hasDraft);
 
   // The form goes after the last post of the day, and the focus with it.
   const panelRef = useRef<HTMLDivElement>(null);

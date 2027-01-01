@@ -226,12 +226,13 @@ const POSTS_FROM_OTHERS: TabKey = "posts-from-others";
 
 /**
  * What the address asks for. A bell's link is `?tab=activity&profile_post=…`,
- * which means the posts from others and not the activity beside them.
+ * which means the posts from others and not the activity beside them. Where
+ * the viewer doesn't get that tab, it opens Activity like any unknown one.
  */
-function tabValueOf(params: { get(name: string): string | null } | null, hasPosts: boolean): string | null {
+function tabValueOf(params: { get(name: string): string | null } | null): string | null {
   const tab = params?.get("tab") ?? null;
   const namesPost = profilePostFromAddress(params?.get(PROFILE_POST_PARAM)) !== null;
-  return hasPosts && namesPost && (tab === null || tab === "activity") ? POSTS_FROM_OTHERS : tab;
+  return namesPost && (tab === null || tab === "activity") ? POSTS_FROM_OTHERS : tab;
 }
 
 /**
@@ -702,7 +703,7 @@ export function ProfileTabs({
   const searchParams = useSearchParams();
   // The server's answer for this viewer; absent is no (an older server).
   const hasPosts = profile.shows_profile_posts === true;
-  const urlTab = tabValueOf(searchParams, hasPosts);
+  const urlTab = tabValueOf(searchParams);
   const urlPost = searchParams?.get(PROFILE_POST_PARAM) ?? null;
 
   const refreshPage = useKeptPageRefresh(profile, searchParams);

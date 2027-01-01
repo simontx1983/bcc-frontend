@@ -206,13 +206,14 @@ describe("the posts", () => {
     show();
     const card = await withText("Words of 12.");
     const stoke = () => within(card).getByRole("button", { name: /stoke/i });
-    const look = card.querySelector("svg")!.getAttribute("width");
+    const size = stoke().querySelector("svg")!.getAttribute("width");
+    expect(size).not.toBeNull();
     fireEvent.click(stoke());
 
     await waitFor(() => expect(stoke().textContent).toContain("5"));
     expect(stoke().getAttribute("aria-pressed")).toBe("true");
     expect(writes()).toMatchObject([{ method: "POST", path: "feed/12/stoke" }]);
-    expect(card.querySelector("svg")!.getAttribute("width")).toBe(look);
+    expect(stoke().querySelector("svg")!.getAttribute("width")).toBe(size);
   });
 
   it("can't be stoked where the server says no", async () => {
@@ -362,8 +363,7 @@ describe("writing", () => {
     const said = screen.getAllByRole("status").find((el) => el.textContent === "Posted");
     expect(said).toBeTruthy();
     expect(reads()).toHaveLength(2);
-    expect(document.activeElement?.contains(field())).toBe(true);
-    expect(document.activeElement).not.toBe(field());
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Write something to Mara…" }));
     type("One more");
     expect(screen.getAllByRole("status").every((el) => el.textContent !== "Posted")).toBe(true);
   });
@@ -411,7 +411,8 @@ describe("writing", () => {
     expect(await screen.findByText("Three a day.")).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByText("Words of 13.")).toBeTruthy();
-    await waitFor(() => expect(document.activeElement?.textContent).toContain("Three a day."));
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement?.textContent).toContain("Three a day.");
   });
 });
 

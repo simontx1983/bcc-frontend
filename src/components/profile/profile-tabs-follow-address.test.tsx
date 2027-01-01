@@ -12,6 +12,7 @@
  */
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const reg = vi.hoisted(() => ({
@@ -44,8 +45,10 @@ vi.mock("next/dynamic", () => ({
   default: () => {
     const P = ({ post }: { post?: number | null }) => {
       reg.use?.({ id: "lazy-form", label: "Lazy form", isDirty: reg.dirty, isSaving: reg.saving });
-      // Of the lazy panels only "Posts from others" is given a post.
-      return <div data-testid="lazy-panel">{post !== undefined && <p data-testid="panel-posts">{String(post)}</p>}</div>;
+      // Of the lazy panels only "Posts from others" is given a post. The one
+      // it was opened with: another post has to be another panel.
+      const [openedWith] = useState(post);
+      return <div data-testid="lazy-panel">{openedWith !== undefined && <p data-testid="panel-posts">{String(openedWith)}</p>}</div>;
     };
     P.displayName = "LazyPanel";
     return P;
