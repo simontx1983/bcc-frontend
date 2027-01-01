@@ -270,27 +270,30 @@ describe("2c. phase 2's surfaces use the roles", () => {
     expect(src).not.toMatch(/\bbg-ink text-cardstock\b/); // the slab (the backdrop's bg-ink/70 tint stays)
   });
 
-  it("the feed: both Load more buttons are quiet, dimmed while a page loads or waits", () => {
+  it("the feed: Load more is quiet, dimmed while a page loads or waits", () => {
     const src = read("src/components/feed/FeedView.tsx");
+    // The feed's own button is the one for pages that were all empty so far.
     expect(src).toContain('className={buttonRoleClass("quiet", isLoadingMore)}');
-    expect(src).toContain("className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}");
+    // The end of every list of posts: Home, tags, groups, pages and walls.
+    expect(read("src/components/feed/LoadMorePosts.tsx")).toContain('className={buttonRoleClass("quiet", isLoadingMore)}');
+    for (const list of ["feed/FeedView", "groups/GroupFeedSection", "entity/panels/PageStreamPanel", "profile/panels/ActivityPanel"]) {
+      expect(read(`src/components/${list}.tsx`).match(/<LoadMorePosts\s/g), list).toHaveLength(1);
+    }
     expect(src).not.toMatch(/rounded-lg border border-\[var\(--bcc-border\)\] px-6/);
   });
 
   // The paging buttons of the lists that drew their own box (an ink slab, a
   // 2px or 1px edge): every Load more / Show more is quiet, as the feed's.
   it("the other Load more / Show more buttons are quiet too", () => {
-    const quiet = (file: string, re: RegExp, n = 1) => {
-      expect(read(`src/components/${file}`).match(re) ?? [], file).toHaveLength(n);
+    const quiet = (file: string, re: RegExp) => {
+      expect(read(`src/components/${file}`).match(re) ?? [], file).toHaveLength(1);
     };
     quiet("blog/UserBlogList.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto`\}/g);
     quiet("creator/CreatorGallery.tsx", /className=\{BUTTON_ROLE\.quiet\}/g);
-    quiet("entity/panels/PageStreamPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
     // Busy is aria-disabled (it keeps keyboard focus), so BUTTON_LOCKED dims it.
-    quiet("groups/GroupFeedSection.tsx", /className=\{buttonRoleClass\("quiet", isLoadingMore\)\}/g, 2);
+    quiet("groups/GroupFeedSection.tsx", /className=\{buttonRoleClass\("quiet", isLoadingMore\)\}/g);
     quiet("groups/GroupMembershipAdmin.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} self-start`\}/g);
     quiet("groups/GroupMembersStrip.tsx", /className=\{`\$\{expanded \? buttonRoleClass\("quiet", query\.isFetchingNextPage\) : "[^"]*"\} mx-auto`\}/g);
-    quiet("profile/panels/ActivityPanel.tsx", /className=\{`\$\{BUTTON_ROLE\.quiet\} mx-auto mt-4`\}/g);
   });
 
   it("messages: SEND (thread and new) and + NEW MESSAGE are primary; the New messages jump is secondary on its own fill", () => {
