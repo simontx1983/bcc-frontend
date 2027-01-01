@@ -1473,7 +1473,8 @@ export interface HelpfulMarkResponse {
 /**
  * Per-action permission entry on a FeedItem. Mirrors the backend
  * shape: `{allowed, unlock_hint}` per key. Known keys today: `can_report`
- * (read by ReportButton), `can_repost` and `can_quote` (RepostButton). The earlier can_react/can_reply/can_share keys
+ * (read by ReportButton), `can_repost` and `can_quote` (RepostButton), and
+ * `can_view_analytics`, for the post's author only (PostDetail). The earlier can_react/can_reply/can_share keys
  * were removed 2026-06-11 — never emitted with real values, never read,
  * and `share` had no feature. Unknown keys default to
  * `{allowed: false, unlock_hint: null}` if a future backend ships one
@@ -1482,6 +1483,97 @@ export interface HelpfulMarkResponse {
 export interface FeedItemPermission {
   allowed: boolean;
   unlock_hint: string | null;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Post view counts (contract §4): the view beacon, and the figures an
+// author reads about their own post. Both routes take the activity number.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * `POST /posts/:id/view` `source`. There is deliberately no cold-start
+ * value: cold-start views are recorded as `feed`.
+ */
+export type PostViewSource = "feed" | "hot" | "tag" | "profile" | "group" | "direct";
+
+/** `POST /posts/:id/view` `kind`. `profile_visit` = a click from the post to its author's profile. */
+export type PostViewKind = "view" | "profile_visit";
+
+/** The reach totals, always exact. `daily_unique_viewers` is a SUM of daily uniques, never lifetime. */
+export interface PostReachFigures {
+  views: number;
+  daily_unique_viewers: number;
+  profile_visits: number;
+}
+
+/** The three figures a source row carries, in the order `below_floor` lists them. */
+export type PostReachFigureName = keyof PostReachFigures;
+
+/**
+ * One source's row (contract §4): the author's per-source floor.
+ *
+ * A figure under 5 is `null` AND named in `below_floor`: show "<5". A
+ * `null` that is not listed could not be read: never "<5", never 0.
+ */
+export interface PostReachSourceRow {
+  views: number | null;
+  daily_unique_viewers: number | null;
+  profile_visits: number | null;
+  /** Always present; `[]` when nothing in the row is floored. */
+  below_floor: PostReachFigureName[];
+}
+
+/** `reach` — a failed read is `available: false`, never zeros. */
+export type PostAnalyticsReach =
+  | (PostReachFigures & {
+      available: true;
+      /**
+       * Only the sources the server sends; a missing source had nothing
+       * recorded. ⚠ The server sends them in display order (shown views
+       * first, then the floored rows by name), so keep that order and never
+       * re-sort: sorting would rank two "<5" rows against each other.
+       */
+      by_source: Partial<Record<PostViewSource, PostReachSourceRow>>;
+    })
+  | { available: false };
+
+/** The four engagement counts; any of them may be listed in `unreadable`. */
+export type PostEngagementCount = "reactions" | "comments" | "reposts" | "saves";
+
+/**
+ * `engagement`. A count listed in `unreadable` is `null` and is left out of
+ * the rate's numerator. `engagement_rate` is per DAILY unique viewer, a
+ * conservative lower bound, and `null` (render "—", never 0%) when there is
+ * nothing to divide by or reach is unavailable.
+ */
+export type PostAnalyticsEngagement =
+  | {
+      available: true;
+      unreadable: PostEngagementCount[];
+      reactions: number | null;
+      comments: number | null;
+      reposts: number | null;
+      saves: number | null;
+      engagement_rate: number | null;
+    }
+  | { available: false };
+
+/** `trust` is permanently unavailable per post: trust is earned on the profile. */
+export interface PostAnalyticsTrust {
+  available: false;
+  reason: "trust_is_profile_scoped" | (string & {});
+}
+
+/**
+ * `GET /me/posts/:id/analytics` — owner only (a foreign, missing or
+ * malformed id is the same 404). Three INDEPENDENT sections: never summed,
+ * blended or ranked against each other.
+ */
+export interface PostAnalytics {
+  act_id: number;
+  reach: PostAnalyticsReach;
+  engagement: PostAnalyticsEngagement;
+  trust: PostAnalyticsTrust;
 }
 
 /**
@@ -1588,7 +1680,7 @@ export interface FeedItem {
    * handle "absent", NOT a rollout window after which the field could be
    * tightened: see the permanence note above.
    *
-   * ℹ TYPES ONLY in this change; nothing renders it yet.
+   * ℹ Shown by `PostActionBar`, on every surface with a post's action row.
    */
   view_count?: number;
   /**

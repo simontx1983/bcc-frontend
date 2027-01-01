@@ -17,8 +17,20 @@ import { hasEngagementControls } from "@/components/feed/postBody";
 import { ReactionRail } from "@/components/feed/ReactionRail";
 import { QuoteButton, RepostButton } from "@/components/feed/RepostButton";
 import { ShareButton } from "@/components/feed/ShareButton";
-import { formatRelativeTime } from "@/lib/format";
+import { ViewsIcon } from "@/components/icons/registry";
+import { formatCount, formatRelativeTime } from "@/lib/format";
 import type { FeedItem } from "@/lib/api/types";
+
+/**
+ * The post's public view count, or null for "show nothing". The server sends
+ * the key only when the figure may be shown (from ten views on), and never
+ * says why it is missing. Whatever isn't a positive whole number counts as
+ * missing, so "0 views" can't appear. The ten is the server's: nothing here
+ * compares with it.
+ */
+function publicViewCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+}
 
 export function PostActionBar({
   item,
@@ -68,6 +80,7 @@ export function PostActionBar({
   // populated. See `KINDS_WITHOUT_ENGAGEMENT` for why a reaction grammar
   // cannot express this and why the server half is not sufficient alone.
   const showEngagement = hasEngagementControls(item.post_kind);
+  const viewCount = publicViewCount(item.view_count);
 
   return (
     <footer className={"flex flex-wrap items-center gap-x-3 gap-y-1" + (topBorder ? " border-t border-[var(--bcc-border)] pt-2" : "")}>
@@ -93,11 +106,22 @@ export function PostActionBar({
       />
       <RepostButton item={item} canInteract={canInteract} />
       <QuoteButton item={item} canInteract={canInteract} />
+      {/* The view count and the time sit at the right; the first one there
+          takes the auto margin. */}
+      {viewCount !== null && (
+        <span className="bcc-mono ml-auto inline-flex shrink-0 items-center gap-1 pl-1 text-[12px] text-[var(--bcc-text-secondary)]">
+          <ViewsIcon size={13} strokeWidth={1.8} aria-hidden />
+          {formatCount(viewCount)} {viewCount === 1 ? "view" : "views"}
+        </span>
+      )}
       {timestamp !== undefined && (
         <time
           dateTime={timestamp}
           title={absoluteTitle}
-          className="bcc-mono ml-auto inline-flex shrink-0 items-center gap-1 pl-1 text-[12px] text-[var(--bcc-text-secondary)]"
+          className={
+            "bcc-mono inline-flex shrink-0 items-center gap-1 pl-1 text-[12px] text-[var(--bcc-text-secondary)]" +
+            (viewCount === null ? " ml-auto" : "")
+          }
         >
           <ClockIcon />
           {formatRelativeTime(timestamp)}

@@ -91,7 +91,6 @@ const DELETED_AUDITED: readonly string[] = [
   "OAuthCallbackHandler",
   "PHOTO_CAPTION_MAX_LENGTH",
   "UNREAD_MESSAGE_COUNT_QUERY_KEY",
-  "ViewsIcon",
   "VouchedByIcon",
   "formatJoinedAge",
   "getGroupMembers",
@@ -130,13 +129,13 @@ describe("dead symbols — the scan is honest before it concludes", () => {
     expect(nonEmpty.length).toBe(SOURCES.length);
   });
 
-  it("the removal set is 15 unique names", () => {
-    expect(DELETED).toHaveLength(15);
-    expect(new Set(DELETED).size).toBe(15);
+  it("the removal set is 14 unique names", () => {
+    expect(DELETED).toHaveLength(14);
+    expect(new Set(DELETED).size).toBe(14);
   });
 });
 
-describe("dead symbols — all 15 stay gone", () => {
+describe("dead symbols — all 14 stay gone", () => {
   it("none has come back anywhere in src", () => {
     const back = DELETED.filter((s) => refs(s).length > 0);
     expect(back, `resurrected: ${back.join(", ")}`).toEqual([]);
@@ -162,7 +161,7 @@ describe("dead symbols — the survivors were not collateral damage", () => {
     expect(refs("STATUS_POST_MAX_LENGTH").length).toBeGreaterThan(0);
   });
 
-  it("the icon registry keeps its five live exports", () => {
+  it("the icon registry keeps its six live exports", () => {
     const registry = SOURCES.find((s) => s.path === "components/icons/registry.ts");
     expect(registry).toBeDefined();
     const exported = [...(registry?.code ?? "").matchAll(/as (\w+Icon)\b/g)].map((m) => m[1]);
@@ -176,6 +175,8 @@ describe("dead symbols — the survivors were not collateral damage", () => {
         // same reason as the other four: the set is pinned so a dead-code
         // sweep cannot quietly drop a live icon.
         "MessageIcon",
+        // Back with the use it was first kept for: the public view count on a post.
+        "ViewsIcon",
       ]),
     );
   });
@@ -184,7 +185,7 @@ describe("dead symbols — the survivors were not collateral damage", () => {
     // The point of the pinned set above is that each entry is LIVE. Assert
     // that directly, so adding a name to the list can never be a way to
     // smuggle in an unused export.
-    for (const icon of ["WatchIcon", "VouchIcon", "JoinIcon", "FlipIcon", "MessageIcon"]) {
+    for (const icon of ["WatchIcon", "VouchIcon", "JoinIcon", "FlipIcon", "MessageIcon", "ViewsIcon"]) {
       expect(refs(icon).length, `${icon} has no consumer`).toBeGreaterThan(0);
     }
   });

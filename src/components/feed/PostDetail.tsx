@@ -36,6 +36,10 @@ import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
+import { PostStatsPanel } from "@/components/post/PostStatsPanel";
+import { usePostProfileVisit, usePostViewBeacon } from "@/hooks/usePostViewBeacon";
+import { postActId } from "@/lib/api/feed-ids";
+import { isAllowed } from "@/lib/permissions";
 import type { FeedItem } from "@/lib/api/types";
 
 interface PostDetailProps {
@@ -65,6 +69,13 @@ export function PostDetail({
   // instantly with no client fetch; mutations patch this cache so the
   // rail below reflects Stoke immediately instead of staying frozen.
   const item = useFeedItem(initialItem.id, initialItem).data;
+  // The route's loading preview renders this too: a post counts once per
+  // visit, so the two together are one view.
+  const articleRef = useRef<HTMLElement>(null);
+  usePostViewBeacon(articleRef, item.id, "direct");
+  const countProfileVisit = usePostProfileVisit(item.id, item.author.handle, "direct");
+  // The server says who may see the figures: the author, nobody else.
+  const statsActId = isAllowed(item.permissions, "can_view_analytics") ? postActId(item.id) : null;
   // H8: deleting removes the post from every cached feed and clears its
   // cache entry, but this view keeps rendering from the server-seeded
   // data, so the post stayed on screen with no word that it was gone.
@@ -130,8 +141,8 @@ export function PostDetail({
   }
 
   return (
-    <article className={className}>
-      <header className={isBlog ? "flex min-w-0 flex-col gap-3" : undefined}>
+    <article ref={articleRef} className={className}>
+      <header onClick={countProfileVisit} className={isBlog ? "flex min-w-0 flex-col gap-3" : undefined}>
         {isBlog && <ArticleHeading body={item.body} />}
         <AuthorBadge
           author={item.author}
@@ -207,6 +218,8 @@ export function PostDetail({
         timestamp={item.posted_at}
         absoluteTitle={formatAbsoluteDateTime(item.posted_at)}
       />
+
+      {statsActId !== null && <PostStatsPanel actId={statsActId} />}
 
       {/* A box of its own: the comment field sticks to the bottom of the
           screen, and only as far as the box it is in. Without it the field

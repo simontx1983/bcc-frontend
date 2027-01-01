@@ -2,6 +2,7 @@ import { AnalyticsConsentControl } from "@/components/analytics/AnalyticsConsent
 import { LegalDoc, LegalSection, LegalP, LegalUL } from "@/components/legal/LegalDoc";
 import { ANCHOR_CLASS, TEXT_LINK_CLASS } from "@/components/long-page/frame";
 import { LEGAL } from "@/lib/legal/config";
+import { POST_VIEW_COUNTS_BODY, POST_VIEW_COUNTS_LEAD, POST_VIEW_COUNTS_PUBLIC_LINE } from "@/lib/legal/post-view-counts";
 import { staticPageMetadata } from "@/lib/seo/page-metadata";
 
 export const metadata = staticPageMetadata({
@@ -38,6 +39,9 @@ export default function PrivacyPage() {
           <li><strong>Feedback</strong> — when you send us feedback, we store what you chose and wrote, whether we may message you about it, when you sent it, your account, and whether you ran a validator page at that time. To help us find a problem, we also store the page you were on, whether you used a phone, tablet or computer, your browser&apos;s name and main version, the size of your browser window, whether you used light or dark mode, and the version of our site. For the home page, Explore, validators, projects, NFT collections, guides and information pages, we store which page it was, never what you searched for. For every other page, such as profiles, posts, communities, messages, disputes and your own account pages, we store only the type of page. We don&apos;t store your IP address, location, wallet or email address with your feedback. Our team reads it in our staff area. A copy of what you wrote, with the kind of feedback and the page but without your name, goes to our team mailbox. We delete your feedback 12 months after you send it, or when you delete your account. We delete the copy in our mailbox within 12 months, even if you delete your account earlier.</li>
           <li><strong>Authentication data from single sign-on</strong> — if you sign in with Google, X or GitHub, we receive basic profile information (such as your email and identifier) from that provider.</li>
         </LegalUL>
+        <LegalP>
+          <strong>{POST_VIEW_COUNTS_LEAD}</strong> {POST_VIEW_COUNTS_BODY} {POST_VIEW_COUNTS_PUBLIC_LINE}
+        </LegalP>
       </LegalSection>
 
       <LegalSection n={3} heading="How we use information">
