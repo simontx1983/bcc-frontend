@@ -304,8 +304,24 @@ export interface ReviewPermissionEntry extends CardPermissionEntry {
   next_action_at?: string | null;
 }
 
+/**
+ * A permission that also needs points earned on BCC. `points` are the
+ * viewer's own, rounded down, and `minimum` is how many are needed. Both are
+ * set for `points_required` and when allowed, otherwise null.
+ */
+export interface PointsPermissionEntry extends CardPermissionEntry {
+  points: number | null;
+  minimum: number | null;
+}
+
 export interface CardPermissions {
   can_review: ReviewPermissionEntry;
+  /**
+   * May the viewer give a `caution` review here? Only on ONE card (a page or
+   * a profile). Null in every list, and missing on an older backend: not
+   * asked, so behave as before. Read it with `readGate` (lib/points-gate).
+   */
+  can_review_caution?: PointsPermissionEntry | null;
   can_watch: CardPermissionEntry;
   /** §V1.5 — endorse this entity (page-cards only; member cards always denied). */
   can_endorse: CardPermissionEntry;
@@ -349,13 +365,17 @@ export interface CardPermissions {
   can_claim?: CardPermissionEntry;
   /**
    * §7 owner vote-dispute entry (DisputeCallout → OpenDisputeModal →
-   * POST /disputes). Owner-only: mirrors DisputeController's
-   * Permissions::owns_page write gate exactly — no feature ladder.
+   * POST /disputes). For the page's owner, or the reviewed member on their
+   * own card. When refused to them, `reason_code` is
+   * `no_contestable_downvote` (no hint), `already_disputed`,
+   * `dispute_limit_reached` (then `next_action_at`, ISO UTC, says when the
+   * next one is possible), `reporter_limit_reached` or `unavailable`.
+   * In a list of cards `allowed` only means the viewer owns the page.
    * This is the SOLE dispute gate (the dead can_dispute "attestation
    * cast" gate was retired). Optional during rollout; isAllowed()
    * treats absent as denied.
    */
-  can_open_dispute?: CardPermissionEntry;
+  can_open_dispute?: CardPermissionEntry & { next_action_at?: string | null };
   /**
    * Validator-messaging gate — may the viewer open a DM about this
    * page? Additive/optional during the backend rollout, exactly like
@@ -5954,11 +5974,12 @@ export const DISPUTE_REASON_MAX_LENGTH = 1000;
 //
 // Two flows:
 //   1. OPEN — page owner files a dispute against a downvote on their page
-//      (POST /bcc/v1/disputes). A community vote opens on the case.
+//      (POST /bcc/v1/disputes). A community vote opens on the case, and
+//      BCC staff confirm its result or decide differently.
 //   2. COMMUNITY VOTE — eligible members cast uphold / reject ballots
 //      (POST /disputes/{id}/vote), can change or withdraw them, and read
 //      their own C10-safe viewer state (GET /disputes/{id}/vote). Tallies
-//      stay sealed until the vote closes.
+//      stay sealed until staff have decided.
 //
 // Read flow (already wired): the user's profile "Disputes" tab reads from
 // /users/:handle/disputes, which reflects the dispute rows the user has
@@ -6003,8 +6024,8 @@ export interface OpenDisputeRequest {
 
 /**
  * Response body for POST /bcc/v1/disputes. The server returns the
- * created dispute id and a human-readable confirmation message. We
- * surface the message verbatim in the success toast.
+ * created dispute id and a human-readable confirmation message. The site
+ * uses its own words, with a link to the dispute.
  */
 export interface OpenDisputeResponse {
   dispute_id: number;
@@ -6015,14 +6036,15 @@ export interface OpenDisputeResponse {
  * Status enum for a dispute row, mirrored from the backend's
  * BCC\Trust\Disputes\Domain\DisputeStatus class.
  *
- *   - reviewing          → community vote open
- *   - accepted           → the vote upheld the dispute; the disputed
- *                          downvote was struck
- *   - rejected           → the vote rejected the dispute; the downvote
- *                          stands
- *   - dismissed          → admin force-resolved against the reporter
- *   - timeout_no_quorum  → the vote expired inconclusive (quorum/majority
- *                          never met); downvote stands but no reporter
+ *   - reviewing          → community vote open, or closed and waiting for
+ *                          staff (`awaiting_staff`)
+ *   - accepted           → staff decided the downvote was unfair; it was
+ *                          struck
+ *   - rejected           → staff decided to keep the downvote
+ *   - dismissed          → the dispute ended without a decision about the
+ *                          downvote
+ *   - timeout_no_quorum  → no decision: the vote had no clear result and
+ *                          staff made none; downvote stands but no reporter
  *                          penalty (distinguished from rejected on purpose)
  */
 export type DisputeStatus =
@@ -6036,10 +6058,9 @@ export type DisputeStatus =
  * One row in the /disputes/mine list (reporter view) — the controller's
  * formatDispute() shape.
  *
- * C10: NO tallies here at any status. While the community vote is open
- * nothing may expose running totals, and the closed tally is served
- * exclusively by GET /disputes/{id}/vote (the outcome is carried by
- * `status`).
+ * C10: NO tallies here at any status. Until staff have decided nothing may
+ * expose totals, and the closed tally is served exclusively by
+ * GET /disputes/{id}/vote (the outcome is carried by `status`).
  */
 export interface Dispute {
   /** Dispute id — passed to /disputes/{id}/vote. */
@@ -6054,9 +6075,21 @@ export interface Dispute {
   /** Empty string when no evidence link was attached. */
   evidence_url: string;
   status: DisputeStatus;
+  /**
+   * Voting has ended and staff haven't decided. `status` still reads
+   * `reviewing`. Optional: an older backend doesn't send it.
+   */
+  awaiting_staff?: boolean;
+  /**
+   * The downvote was already gone when the decision was carried out, so
+   * nothing was removed or kept: show the dispute as closed, whatever
+   * `status` says. Also `false` when it couldn't be read. Optional: an older
+   * backend doesn't send it.
+   */
+  downvote_gone?: boolean;
   /** ISO 8601 UTC. */
   created_at: string;
-  /** ISO 8601 UTC. Null while the community vote is open. */
+  /** ISO 8601 UTC. Null until the decision is carried out. */
   resolved_at: string | null;
 }
 
@@ -6073,9 +6106,9 @@ export interface CastDisputeVoteRequest {
 }
 
 /**
- * Closed-vote outcome vocabulary (DisputeVoteService::OUTCOME_TO_VIEW):
- * `upheld` → dispute accepted / downvote struck, `rejected` → downvote
- * stands, `inconclusive` → quorum/majority never met (pairs with the
+ * What staff decided (DisputeVoteService::DECISION_TO_VIEW), which can differ
+ * from the members' vote: `upheld` → dispute accepted / downvote struck,
+ * `rejected` → downvote stands, `inconclusive` → no decision (pairs with the
  * `timeout_no_quorum` dispute status; no reporter penalty).
  */
 export type DisputeVoteOutcome = "upheld" | "rejected" | "inconclusive";
@@ -6091,6 +6124,75 @@ export interface DisputeVoteViewer {
   my_effective_weight: number | null;
   can_change: boolean;
   can_withdraw: boolean;
+  /**
+   * How often the viewer can still change their vote, or vote again after
+   * taking it back. 0 once the vote takes no more votes.
+   */
+  changes_left: number;
+  /** ISO 8601 UTC. When their vote can be changed or taken back; null when that is now, or without a vote. */
+  next_action_at: string | null;
+  /**
+   * May the viewer vote on this dispute, or change their vote? Taking a vote
+   * back is `can_withdraw` alone.
+   */
+  can_vote: PointsPermissionEntry;
+}
+
+/** What a dispute is about: a page, or a member whose review is disputed. */
+export interface DisputePage {
+  /** Null for a page type without a card. */
+  kind: "validator" | "project" | "creator" | "member" | null;
+  /** For a member, a general sentence. */
+  title: string;
+  /** Relative frontend path. */
+  url: string | null;
+}
+
+/** The text of a dispute. It never says who gave the downvote. */
+export interface DisputeCase {
+  page: DisputePage;
+  /** What the page owner wrote. */
+  reason: string;
+  evidence_url: string | null;
+  /** ISO 8601 UTC. */
+  filed_at: string | null;
+  /** Null once the downvote is no longer shown; `text` is null for one without words. */
+  downvote: { text: string | null } | null;
+}
+
+/** A dispute the viewer may vote on. */
+export interface OpenDisputeItem {
+  id: number;
+  page: DisputePage;
+  reason: string;
+  /** ISO 8601 UTC. */
+  expires_at: string | null;
+  my_choice: DisputeVoteChoice | null;
+}
+
+/** An ended vote the viewer took part in. */
+export interface EndedDisputeItem {
+  id: number;
+  page: DisputePage;
+  my_choice: DisputeVoteChoice | null;
+  awaiting_staff: boolean;
+  /** Null until staff have decided, and for a dismissed dispute. */
+  outcome: DisputeVoteOutcome | null;
+  downvote_gone: boolean;
+  /** ISO 8601 UTC. */
+  closed_at: string | null;
+}
+
+/**
+ * GET /bcc/v1/disputes/open, the dispute room. `items` is empty when
+ * `viewer.can_vote` refuses. A page can hold fewer rows than asked for, even
+ * none, while `has_more` is true. `ended` comes on the first page only.
+ */
+export interface DisputeRoomResponse {
+  viewer: { can_vote: PointsPermissionEntry };
+  items: OpenDisputeItem[];
+  ended: EndedDisputeItem[];
+  pagination: { next_cursor: string | null; has_more: boolean };
 }
 
 /**
@@ -6109,8 +6211,12 @@ export interface DisputeVoteTally {
  * refreshed state). Served `Cache-Control: private, no-store`.
  *
  * While `status === "open"`: status + windows + the viewer's own ballot
- * facts ONLY. `outcome`, `closed_at`, and `tally` appear exclusively
- * after close.
+ * facts ONLY. After close: `closed_at` and `awaiting_staff`. `outcome`,
+ * `tally` and `downvote_gone` come once staff have decided, and only for
+ * members who voted, the owner who filed the dispute and the member who gave
+ * the downvote. A closed state with none of the three and
+ * `awaiting_staff: false` is for everybody else, or couldn't be read: show no
+ * result.
  */
 export interface DisputeVoteViewerState {
   dispute_id: number;
@@ -6123,12 +6229,21 @@ export interface DisputeVoteViewerState {
   /** ISO 8601 UTC — the vote resolves inconclusive at this deadline. */
   expires_at: string;
   viewer: DisputeVoteViewer;
-  /** Closed-only. Null when the closure recorded no outcome. */
+  /** Null for a viewer who may not read it. */
+  case: DisputeCase | null;
+  /** Closed-only. */
+  awaiting_staff?: boolean;
+  /** Staff's decision. Absent until they have decided; null when dismissed. */
   outcome?: DisputeVoteOutcome | null;
   /** Closed-only. ISO 8601 UTC. */
   closed_at?: string | null;
-  /** Closed-only. */
-  tally?: DisputeVoteTally;
+  /**
+   * The members' votes. Absent until staff have decided, when dismissed, and
+   * when too few votes counted to show them; read null as absent.
+   */
+  tally?: DisputeVoteTally | null;
+  /** See `Dispute.downvote_gone`. Comes with `outcome` and `tally`. */
+  downvote_gone?: boolean;
 }
 
 /** Live-shift feed row — recent on-chain activity attributed to the member. */

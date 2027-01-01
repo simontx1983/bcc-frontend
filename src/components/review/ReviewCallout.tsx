@@ -60,7 +60,7 @@ import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/compo
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { humanizeCode } from "@/lib/api/errors";
 import { removeReview } from "@/lib/api/posts-endpoints";
-import type { Card } from "@/lib/api/types";
+import type { Card, PointsPermissionEntry } from "@/lib/api/types";
 import { deletingEndsDispute, disputedReviewLock, DISPUTED_REVIEW_COPY } from "@/lib/copy/disputed-review";
 import { REMOVE_REVIEW_COPY } from "@/lib/copy/remove-review";
 import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
@@ -93,6 +93,8 @@ interface ReviewCalloutProps {
    * at view-model assembly time. Null when allowed.
    */
   unlockHint: string | null;
+  /** `permissions.can_review_caution`, passed on to the form. Absent = not asked. */
+  cautionPermission?: PointsPermissionEntry | null | undefined;
   hasReviewed: boolean;
   /** The card: whether a dispute stands in the way of deleting or writing. */
   card?: Pick<Card, "permissions" | "viewer_review_disputed"> | undefined;
@@ -124,6 +126,7 @@ export function useReviewAction({
   pageName,
   canReview,
   unlockHint,
+  cautionPermission,
   hasReviewed,
   card,
   viewerAuthed,
@@ -305,6 +308,7 @@ export function useReviewAction({
               ? { reviewTargetId: target.pageId }
               : { reviewTargetUserId: target.userId })}
             reviewTargetName={pageName}
+            cautionPermission={cautionPermission}
             onReviewPosted={() => setJustPosted(true)}
             onClose={() => {
               setOpen(false);

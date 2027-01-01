@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   refresh: vi.fn(),
   params: new URLSearchParams(),
   posted: null as null | (() => void),
+  caution: undefined as unknown,
 }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
 vi.mock("next/navigation", () => ({
@@ -28,8 +29,9 @@ vi.mock("@/hooks/useBlocks", () => ({
   useUnblockUser: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/components/composer/Composer", () => ({
-  Composer: (p: { reviewTargetUserId?: number; onReviewPosted: () => void; onClose: () => void }) => {
+  Composer: (p: { reviewTargetUserId?: number; cautionPermission?: unknown; onReviewPosted: () => void; onClose: () => void }) => {
     h.posted = p.onReviewPosted;
+    h.caution = p.cautionPermission;
     return (
       <div role="dialog" aria-label={`Review of member ${p.reviewTargetUserId}`}>
         <button type="button" onClick={p.onClose}>Close</button>
@@ -49,15 +51,16 @@ const lock = (unlock_hint: string | null) => ({ allowed: false, unlock_hint });
 function profile({
   permissions = {},
   review = allow,
+  caution,
   reviewed = false,
   blocking = false,
-}: { permissions?: Record<string, unknown>; review?: unknown; reviewed?: boolean; blocking?: boolean } = {}): MemberProfile {
+}: { permissions?: Record<string, unknown>; review?: unknown; caution?: unknown; reviewed?: boolean; blocking?: boolean } = {}): MemberProfile {
   return {
     user_id: 42,
     handle: "mara",
     viewer_blocking: blocking,
     permissions: { can_message: allow, can_report: allow, can_block: allow, ...permissions },
-    card: { id: 42, handle: "mara", review_target_id: 9042, viewer_has_reviewed: reviewed, permissions: { can_review: review } },
+    card: { id: 42, handle: "mara", review_target_id: 9042, viewer_has_reviewed: reviewed, permissions: { can_review: review, can_review_caution: caution } },
   } as unknown as MemberProfile;
 }
 
@@ -85,6 +88,7 @@ beforeEach(() => {
   h.refresh.mockReset();
   h.params = new URLSearchParams();
   h.posted = null;
+  h.caution = undefined;
   window.matchMedia = ((q: string) => ({
     matches: false, media: q, onchange: null,
     addEventListener: () => {}, removeEventListener: () => {},
@@ -202,5 +206,12 @@ describe("what an action says outlives the menu", () => {
     h.params = new URLSearchParams("compose=review");
     render(tree(profile()));
     expect(row().getByRole("dialog", { name: "Review of member 42" })).toBeInTheDocument();
+  });
+
+  it("the review form gets the card's own answer about Caution", () => {
+    h.params = new URLSearchParams("compose=review");
+    const caution = { allowed: false, unlock_hint: null, reason_code: "points_required", points: 1.2, minimum: 3 };
+    render(tree(profile({ caution })));
+    expect(h.caution).toBe(caution);
   });
 });

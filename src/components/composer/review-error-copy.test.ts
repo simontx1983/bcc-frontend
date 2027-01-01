@@ -99,6 +99,36 @@ describe("a review that a dispute stands in the way of", () => {
   });
 });
 
+describe("a downvote refused with a reason of its own", () => {
+  const forbidden = (data: unknown) =>
+    new BccApiError("bcc_forbidden", "RAW SERVER TEXT", 403, {
+      error: { code: "bcc_forbidden", message: "x", status: 403, data },
+    } as never);
+
+  it.each([
+    [{ reason: "downvote_after_dispute" }, "You can't downvote this page again. BCC staff decided your earlier downvote was unfair."],
+    [{ reason: "tier_required" }, "Caution needs Trusted or Elite standing."],
+    [{ reason: "verification_required" }, "Caution needs a linked wallet or GitHub."],
+    [
+      { reason: "points_required", points: 2.9, minimum: 5 },
+      "Caution needs 5 points earned on BCC. You have 2.9. Reviews, vouches and backing from other members count. Wallet points don't.",
+    ],
+  ])("%j says that reason", (data, words) => {
+    expect(humanizeReviewError(forbidden(data))).toBe(words);
+  });
+
+  it.each([[{ reason: "a_reason_from_later" }], [{}], [null], [undefined]])("%j keeps the general line", (data) => {
+    expect(humanizeReviewError(forbidden(data))).toContain("This review can't be posted right now.");
+  });
+
+  it("the reason counts only with its own code", () => {
+    const other = new BccApiError("bcc_unavailable", "x", 503, {
+      error: { code: "bcc_unavailable", message: "x", status: 503, data: { reason: "downvote_after_dispute" } },
+    } as never);
+    expect(humanizeReviewError(other)).toBe("We couldn't post this review right now. Try again shortly.");
+  });
+});
+
 describe("formatWaitDuration", () => {
   it("rounds UP, so the named wait is never shorter than the real one", () => {
     expect(formatWaitDuration(61)).toBe("2 minutes");

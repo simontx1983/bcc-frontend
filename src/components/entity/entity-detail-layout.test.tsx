@@ -69,7 +69,13 @@ vi.mock("@/components/messages/MessageValidatorButton", async (original) => ({
 }));
 vi.mock("@/components/profile/ReputationSummaryPanel", () => ({ ReputationSummaryPanel: stub("standing") }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
-vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: stub("review-callout") }));
+const review = vi.hoisted(() => ({ caution: undefined as unknown }));
+vi.mock("@/components/review/ReviewCallout", () => ({
+  ReviewCallout: (props: { cautionPermission?: unknown }) => {
+    review.caution = props.cautionPermission;
+    return <div data-testid="review-callout" />;
+  },
+}));
 vi.mock("@/components/claim/ClaimCallout", () => ({ ClaimCallout: stub("claim") }));
 vi.mock("@/components/profile/AttestationRoster", () => ({ StreamedAttestationRoster: stub("roster") }));
 vi.mock("@/components/entity/panels/CardReviewsPanel", () => ({ CardReviewsPanel: stub("reviews") }));
@@ -203,6 +209,16 @@ describe("1. regression guard: the page-image edit moved from the hero card to t
     const header = screen.getByRole("banner");
     expect(header.querySelector('[style*="width: 64px"]')).not.toBeNull();
     expect(header.querySelector('[style*="width: 108px"]')).toBeNull();
+  });
+});
+
+describe("the review form", () => {
+  it("gets the card's own answer about Caution", () => {
+    const can_review_caution = { allowed: false, unlock_hint: null, reason_code: "points_required", points: 1.2, minimum: 3 };
+    renderPage(card({ permissions: { ...card().permissions, can_review_caution } }));
+    fireEvent.click(screen.getByRole("tab", { name: /Reviews/ }));
+    expect(screen.getByTestId("review-callout")).toBeInTheDocument();
+    expect(review.caution).toBe(can_review_caution);
   });
 });
 
@@ -378,7 +394,7 @@ describe("2b. the menu beside the name (project owner, 2026-12-26)", () => {
 
 describe("4. the side column", () => {
   it("Standing, About, Facts, the page's own blocks, and the owner's Act on this page", () => {
-    renderPage(card({ permissions: { ...card().permissions, can_open_dispute: { allowed: true, unlock_hint: null } } }), { side: <section aria-label="Team">team</section> });
+    renderPage(card({ permissions: { ...card().permissions, can_open_dispute: ALLOW } }), { side: <section aria-label="Team">team</section> });
     const aside = screen.getByRole("complementary");
     const blocks = within(aside).getAllByRole("region").map((r) => r.getAttribute("aria-label"));
     expect(blocks).toEqual(["Standing", "About", "Facts", "Team", "Act on this page"]);

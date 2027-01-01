@@ -51,6 +51,7 @@ import { claimabilityOf } from "@/components/claim/claimability";
 import { DetailBody, DETAIL_CONTAINER, DetailHeader, DetailPage, HEADER_PHONE_LINES, SideBlock } from "@/components/detail/DetailLayout";
 import { HeaderMoreMenu, type HeaderMenuItem } from "@/components/detail/HeaderMoreMenu";
 import { DisputeCallout } from "@/components/disputes/DisputeCallout";
+import { disputeEntry } from "@/components/disputes/dispute-entry";
 import { AnnouncementsSection } from "@/components/announcements/AnnouncementsSection";
 import {
   delegatorGroupHasContent,
@@ -218,7 +219,7 @@ export function EntityProfile({
   const ownerless      = isOwnerlessValidator(card);
   // The owner-only vote-dispute gate: the sole dispute entry point, and all
   // the "Act on this page" block holds.
-  const canDispute     = isAllowed(card.permissions, "can_open_dispute");
+  const dispute        = disputeEntry(card.permissions);
   const warning        = standingWarning(card);
   // PR C1: the owner's public verification label (server copy). Null when
   // the field is absent, null or blank, so no chips row appears for it.
@@ -409,6 +410,7 @@ export function EntityProfile({
                         pageName={card.name}
                         canReview={isAllowed(card.permissions, "can_review")}
                         unlockHint={unlockHint(card.permissions, "can_review")}
+                        cautionPermission={card.permissions?.can_review_caution}
                         hasReviewed={card.viewer_has_reviewed}
                         card={card}
                         viewerAuthed={viewerAuthed}
@@ -542,16 +544,10 @@ export function EntityProfile({
             {/* Vouch is in the header only (project owner, 2026-12-27), so
                 the block is there just for the owner's dispute: no empty
                 titled box. */}
-            {canDispute && (
+            {dispute !== null && (
               <SideBlock title="Act on this page">
                 <div className="pt-1">
-                  <DisputeCallout
-                    pageId={card.id}
-                    pageName={card.name}
-                    // can_open_dispute is the owner-only vote-dispute gate —
-                    // the sole dispute entry point.
-                    canDispute={canDispute}
-                  />
+                  <DisputeCallout pageId={card.id} pageName={card.name} entry={dispute} />
                 </div>
               </SideBlock>
             )}

@@ -8,7 +8,7 @@
  *   2. Phone bar: Home · Explore · ＋ · Communities · Menu signed in;
  *      Home · Explore · Members · Communities · Menu for a guest.
  *   3. Phone Menu: the who block, every section, the "You" group (the
- *      avatar menu's items, with the My cases pill rule), legal links.
+ *      avatar menu's items, with the Disputes pill rule), legal links.
  *   4. The model: Explore is lucide Compass, no nav item points at a moved
  *      route, Disputes is no primary item, the Watching tour target stays.
  *
@@ -257,7 +257,7 @@ describe("3. phone Menu", () => {
     const you = screen.getByRole("navigation", { name: "You" });
     const links = within(you).getAllByRole("link");
     expect(links.map((a) => a.textContent?.trim())).toEqual([
-      "My profile", "Standing", "My Reliability", "Validator teams", "My cases", "Settings",
+      "My profile", "Standing", "My Reliability", "Validator teams", "Disputes", "Settings",
     ]);
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "/u/anvil", "/me/progression", "/me/reliability", "/me/validator-pages", "/disputes", "/u/me?tab=profile",
@@ -274,7 +274,7 @@ describe("3. phone Menu", () => {
     render(<MainOffcanvas open onClose={() => {}} />);
     const links = within(screen.getByRole("navigation", { name: "You" })).getAllByRole("link");
     expect(links.map((a) => a.textContent?.trim())).toEqual([
-      "My profile", "Standing", "My Reliability", "My cases", "Settings",
+      "My profile", "Standing", "My Reliability", "Disputes", "Settings",
     ]);
   });
 
@@ -296,16 +296,16 @@ describe("3. phone Menu", () => {
     render(<MainOffcanvas open onClose={() => {}} />);
     expect(rowLabels(primaryNav())).toEqual(["Home", "Explore", "Members", "Communities", "Articles", "Education"]);
     expect(screen.queryByRole("navigation", { name: "You" })).toBeNull();
-    expect(screen.queryByRole("link", { name: /My cases|My profile|Standing|Settings/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Disputes|My profile|Standing|Settings/ })).toBeNull();
     for (const name of ["Terms", "Privacy", "Cookies"]) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     }
   });
 
   it.each([
-    [1, "My cases 1 open"],
-    [3, "My cases 3 open"],
-  ])("My cases shows the pill for %s", (count, name) => {
+    [1, "Disputes 1 open"],
+    [3, "Disputes 3 open"],
+  ])("Disputes shows the pill for %s", (count, name) => {
     state.badges = { disputes_open: count };
     render(<MainOffcanvas open onClose={() => {}} />);
     const link = screen.getByRole("link", { name });
@@ -318,17 +318,17 @@ describe("3. phone Menu", () => {
     ["-1", -1],
     ["1.5", 1.5],
     ['"2"', "2"],
-  ])("My cases shows no pill for %s", (_label, value) => {
+  ])("Disputes shows no pill for %s", (_label, value) => {
     state.badges = { disputes_open: value };
     render(<MainOffcanvas open onClose={() => {}} />);
-    expect(screen.getByRole("link", { name: "My cases" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Disputes" })).toBeInTheDocument();
     expect(screen.queryByTestId("open-cases-pill")).toBeNull();
   });
 
-  it("My cases shows no pill when the field is absent", () => {
+  it("Disputes shows no pill when the field is absent", () => {
     state.badges = { messages_unread: 0 };
     render(<MainOffcanvas open onClose={() => {}} />);
-    expect(screen.getByRole("link", { name: "My cases" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Disputes" })).toBeInTheDocument();
     expect(screen.queryByTestId("open-cases-pill")).toBeNull();
   });
 
@@ -355,10 +355,10 @@ describe("4. the nav model", () => {
     }
   });
 
-  it("Disputes is no primary item; it is My cases in the You items", () => {
+  it("Disputes is no primary item; it is in the You items", () => {
     expect(ALL.map((item) => item.label)).not.toContain("Disputes");
     expect(ALL.map((item) => item.href)).not.toContain("/disputes");
-    expect(YOU_ITEMS.find((item) => item.href === "/disputes")?.label).toBe("My cases");
+    expect(YOU_ITEMS.find((item) => item.href === "/disputes")?.label).toBe("Disputes");
   });
 
   it("the rendered sidebar and Menu link to no moved route", () => {
