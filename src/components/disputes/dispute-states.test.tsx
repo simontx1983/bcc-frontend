@@ -135,6 +135,13 @@ describe("after the vote", () => {
     expect(box()).not.toHaveTextContent(/votes counted|final decision/);
   });
 
+  it("the review was deleted: the same badge, and why it ended", async () => {
+    const text = await page(endedVote({ outcome: null, review_deleted: true }, voted));
+    expect(text).toContain("DISMISSED");
+    expect(box()).toHaveTextContent("This dispute ended because the review was deleted.");
+    expect(box()).not.toHaveTextContent(/closed without a decision|votes counted|final decision/);
+  });
+
   it("a member who had no part in it reads that it ended, and nothing about how", async () => {
     const text = await page({ ...endedVote(), case: null });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Dispute №12");

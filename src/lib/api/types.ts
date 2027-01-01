@@ -6220,6 +6220,8 @@ export interface EndedDisputeItem {
   /** Null until staff have decided, and for a dismissed dispute. */
   outcome: DisputeVoteOutcome | null;
   downvote_gone: boolean;
+  /** It ended because the member deleted the review. Missing on an older backend. */
+  review_deleted?: boolean;
   /** ISO 8601 UTC. */
   closed_at: string | null;
 }
@@ -6285,6 +6287,8 @@ export interface DisputeVoteViewerState {
   tally?: DisputeVoteTally | null;
   /** See `Dispute.downvote_gone`. Comes with `outcome` and `tally`. */
   downvote_gone?: boolean;
+  /** It ended because the member deleted the review. Comes with `outcome`. */
+  review_deleted?: boolean;
 }
 
 /** Live-shift feed row — recent on-chain activity attributed to the member. */
