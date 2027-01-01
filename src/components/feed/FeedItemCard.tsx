@@ -28,6 +28,7 @@ import { PrefetchKind } from "next/dist/client/components/router-reducer/router-
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
 import {
+  AnnouncementBody,
   BlogExcerptBody,
   GifBody,
   PhotoBody,
@@ -281,6 +282,8 @@ function FeedItemCardImpl({
         {isReview && <ReviewBody body={item.body} />}
 
         {isBlog && <BlogExcerptBody item={item} />}
+
+        {item.post_kind === "announcement" && <AnnouncementBody item={item} />}
 
         {isPhoto && <PhotoBody item={item} />}
 

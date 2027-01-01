@@ -75,6 +75,7 @@ import type {
   ColdStartResponse,
 } from "@/lib/api/types";
 import { hallKicker, shownChain } from "@/lib/communities/chain-catalog";
+import { communityPath } from "@/lib/communities/community-path";
 
 interface DiscoverPanelProps {
   /** Parent passes `feed.items.length === 0` — gate mounting here. */
@@ -291,7 +292,7 @@ function HallCard({ hall }: { hall: ColdStartHall }) {
   return (
     <li>
       <Link
-        href={`/communities/${hall.slug}` as Route}
+        href={communityPath(hall.slug)}
         className="bcc-panel block px-3 py-3 transition hover:bg-bcc-surface-hover"
         style={{
           borderLeft:

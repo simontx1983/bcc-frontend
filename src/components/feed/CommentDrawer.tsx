@@ -54,6 +54,7 @@ import {
   Send,
   X,
 } from "lucide-react";
+import type { Route } from "next";
 import { useSession } from "next-auth/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -84,6 +85,7 @@ import {
 } from "@/components/feed/UnsentComments";
 import { StokeFlame } from "@/components/feed/StokeFlame";
 import { stokeAccessibleName } from "@/components/feed/stoke-name";
+import type { PostCommunity } from "@/components/feed/takePart";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { DisabledReason } from "@/components/ui/DisabledReason";
@@ -156,6 +158,8 @@ interface CommentDrawerProps {
    * its composer.
    */
   canInteract?: boolean;
+  /** The post's community, so a closed thread can link to it by name. */
+  community?: PostCommunity | null;
   /** Focus the composer textarea + scroll it into view on mount. */
   focusComposer?: boolean;
   /**
@@ -210,6 +214,7 @@ export function CommentDrawer({
   feedId,
   isOpen,
   canInteract = true,
+  community = null,
   focusComposer = false,
   topDivider = true,
   onDraftChange,
@@ -307,6 +312,7 @@ export function CommentDrawer({
           feedId={feedId}
           isOpen={isOpen}
           canInteract={canInteract}
+          community={community}
           topDivider={topDivider}
           isAuthed={isAuthed}
           signedOut={signedOut}
@@ -359,6 +365,7 @@ interface CommentThreadProps {
   feedId: string;
   isOpen: boolean;
   canInteract: boolean;
+  community: PostCommunity | null;
   topDivider: boolean;
   isAuthed: boolean;
   /** Settled signed-out (not loading): the reaction pills become sign-in links. */
@@ -375,6 +382,7 @@ function CommentThread({
   feedId,
   isOpen,
   canInteract,
+  community,
   topDivider,
   isAuthed,
   signedOut,
@@ -547,7 +555,20 @@ function CommentThread({
     if (query.error?.code === "bcc_forbidden") {
       return (
         <div className={"bcc-mono " + dividerPad + "text-[11px] text-[var(--bcc-text-secondary)]"}>
-          Join the group to see this thread.
+          {/* By name only where joining helps. Somebody whose request is
+              waiting, who was banned, or whose status isn't known keeps the
+              plain line. */}
+          {community !== null && (signedOut || community.joinHelps) ? (
+            <>
+              Join{" "}
+              <Link href={community.link as Route} className="text-[var(--bcc-text)] underline">
+                {community.name}
+              </Link>{" "}
+              to read the comments and take part.
+            </>
+          ) : (
+            "Join the group to see this thread."
+          )}
         </div>
       );
     }

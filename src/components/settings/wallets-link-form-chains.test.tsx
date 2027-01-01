@@ -10,18 +10,24 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type * as DispatchModule from "@/lib/wallet/dispatch";
+
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null }) }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
-const h = vi.hoisted(() => ({ getChains: vi.fn(), runLinkFlow: vi.fn(), linkWallet: vi.fn() }));
+const h = vi.hoisted(() => ({ getChains: vi.fn(), connectWallet: vi.fn(), signLinkChallenge: vi.fn(), linkWallet: vi.fn() }));
 vi.mock("@/lib/api/auth-endpoints", () => ({ linkWallet: (...a: unknown[]) => h.linkWallet(...a) }));
 vi.mock("@/lib/api/chains-endpoints", () => ({ getChains: (...a: unknown[]) => h.getChains(...a) }));
 vi.mock("@/lib/wallet/linkFlow", () => ({
-  runLinkFlow: (...a: unknown[]) => h.runLinkFlow(...a),
+  signLinkChallenge: (...a: unknown[]) => h.signLinkChallenge(...a),
   humanizeLinkError: () => "Wallet unavailable.",
+}));
+vi.mock("@/lib/wallet/dispatch", async (importActual) => ({
+  ...(await importActual<typeof DispatchModule>()),
+  connectWallet: (...a: unknown[]) => h.connectWallet(...a),
 }));
 vi.mock("@/components/onchain/CollectionStancePanel", () => ({ CollectionStancePanel: () => null }));
 vi.mock("@/hooks/useWallets", () => ({
@@ -78,7 +84,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.runLinkFlow.mockResolvedValue({ address: "0xabc", signature: "sig", walletType: "metamask", extra: {} });
+  h.connectWallet.mockResolvedValue({ address: "0xabc", chainId: "", source: "" });
+  h.signLinkChallenge.mockResolvedValue({ address: "0xabc", signature: "sig", walletType: "metamask", extra: {} });
   h.linkWallet.mockResolvedValue({ chain_slug: "ethereum", chain_name: "Ethereum" });
 });
 afterEach(cleanup);
@@ -113,7 +120,8 @@ describe("WalletsSection — the link form's chain list and GET /chains", () => 
     await waitFor(() => expect(offered()).not.toContain("polygon"));
     expect(select().value).toBe("ethereum");
     fireEvent.click(screen.getByRole("button", { name: /^link/i }));
-    await waitFor(() => expect(h.runLinkFlow).toHaveBeenCalledTimes(1));
-    expect(h.runLinkFlow).toHaveBeenCalledWith("ethereum", "evm");
+    await waitFor(() => expect(h.linkWallet).toHaveBeenCalledTimes(1));
+    expect(h.connectWallet.mock.calls).toEqual([["ethereum", "evm"]]);
+    expect(h.signLinkChallenge.mock.calls).toEqual([["ethereum", "evm", expect.objectContaining({ address: "0xabc" })]]);
   });
 });

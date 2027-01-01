@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ArticleHeading, ArticleReading } from "@/components/blog/ArticleReading";
 import {
+  AnnouncementBody,
   GifBody,
   PhotoBody,
   ReviewBody,
@@ -32,6 +33,7 @@ import { PostActionBar } from "@/components/feed/PostActionBar";
 import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
 import { ReactorStack } from "@/components/feed/ReactorStack";
 import { RepostedOriginal } from "@/components/feed/RepostBlocks";
+import { mayTakePart, postCommunity } from "@/components/feed/takePart";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { formatAbsoluteDateTime } from "@/lib/format";
@@ -193,6 +195,10 @@ export function PostDetail({
 
       {isBlog && <ArticleReading item={item} />}
 
+      {/* An old link to the card's post page: the text and the discussion are
+          on the announcement's own page. */}
+      {item.post_kind === "announcement" && <AnnouncementBody item={item} />}
+
       {isPhoto && <PhotoBody item={item} />}
 
       {isGif && <GifBody item={item} />}
@@ -227,7 +233,8 @@ export function PostDetail({
         <CommentDrawer
           feedId={item.id}
           isOpen
-          canInteract={canInteract}
+          canInteract={canInteract && mayTakePart(item)}
+          community={postCommunity(item)}
           focusComposer={focusComposer}
         />
       </div>

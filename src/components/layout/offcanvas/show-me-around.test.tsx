@@ -18,7 +18,7 @@ vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: session.data, status: session.data ? "authenticated" : "unauthenticated" }),
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/settings" }));
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useViewerCard", () => ({ useViewerCard: () => null }));
 // MainOffcanvas / SiteHeader read the open-case count from /me/badges.
 vi.mock("@/hooks/useOpenCaseCount", () => ({ useOpenCaseCount: () => null }));
 vi.mock("@/lib/auth/session-boundary", () => ({ endSession: vi.fn() }));

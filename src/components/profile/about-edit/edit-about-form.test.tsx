@@ -290,7 +290,7 @@ describe("EditAboutForm", () => {
     expect(within(operator).getByRole("heading", { level: 2 }).textContent).toBe("Pages you run");
     // The project owner's words.
     expect(within(operator).getByText(/^This switch covers/).textContent).toBe(
-      "This switch covers the badges on your member card that count the pages you run: validators, projects, NFT collections and DAOs. When it's off, you also don't show up when someone filters members by those pages, and your posts don't say that you run a page. If you run a validator page, people who message it still see your @name. What you post on the page still shows there under your name. Members of its delegator group still see you as the owner.",
+      "This switch covers the badges on your member card that count the pages you run: validators, projects, NFT collections and DAOs. When it's off, you also don't show up when someone filters members by those pages, and your posts don't say that you run a page. Your announcements show on their page only, not in feeds or on your profile. If you run a validator page, people who message it still see your @name. What you post on the page still shows there under your name. Members of its delegator group still see you as the owner.",
     );
   });
 

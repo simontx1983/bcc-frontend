@@ -426,7 +426,8 @@ export function EditAboutForm({
             This switch covers the badges on your member card that count the pages you run:
             validators, projects, NFT collections and DAOs. When it&apos;s off, you also don&apos;t
             show up when someone filters members by those pages, and your posts don&apos;t say that
-            you run a page. If you run a validator page, people who message it still see your @name.
+            you run a page. Your announcements show on their page only, not in feeds or on your
+            profile. If you run a validator page, people who message it still see your @name.
             What you post on the page still shows there under your name. Members of its delegator
             group still see you as the owner.
           </p>

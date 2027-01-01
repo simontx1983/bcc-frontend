@@ -2,8 +2,8 @@
 
 /**
  * SeedUserQuery — hands the server's read of the signed-in viewer's own
- * profile to the client cache, so `useUser(me)` (the site header, the side
- * menu's identity card) does not read it a second time.
+ * profile to the client cache, so `useUser(me)` (their own author card, the
+ * header while its card is not known yet) does not read it a second time.
  *
  * Per viewer, never shared. The page renders this only after a read made
  * with the viewer's own token (`getUser(me, token)`, which no shared cache
@@ -31,7 +31,7 @@
  * Renders nothing.
  */
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useLayoutEffect } from "react";
 
@@ -50,16 +50,22 @@ export function SeedUserQuery({
   /** When the server started the read (ms since the epoch). */
   readAt: number;
 }) {
-  const queryClient = useQueryClient();
   const { data: session, status } = useSession();
   const viewer = status === "authenticated" ? session.user.handle : null;
-
-  useLayoutEffect(() => {
-    if (viewer !== handle || isEndingSession()) return;
-    const key = userQueryKey(handle);
-    if (queryClient.getQueryState(key)?.data !== undefined) return;
-    queryClient.setQueryData(key, profile, { updatedAt: Math.min(Date.now(), readAt) });
-  }, [queryClient, viewer, handle, profile, readAt]);
+  useSeedOnce(viewer === handle, userQueryKey(handle), profile, readAt);
 
   return null;
+}
+
+/** The rules above, for any read of the viewer's own data. */
+export function useSeedOnce(isOwn: boolean, key: QueryKey, data: unknown, readAt: number): void {
+  const queryClient = useQueryClient();
+  const hash = JSON.stringify(key);
+
+  useLayoutEffect(() => {
+    if (!isOwn || isEndingSession()) return;
+    const seedKey = JSON.parse(hash) as QueryKey;
+    if (queryClient.getQueryState(seedKey)?.data !== undefined) return;
+    queryClient.setQueryData(seedKey, data, { updatedAt: Math.min(Date.now(), readAt) });
+  }, [queryClient, isOwn, hash, data, readAt]);
 }

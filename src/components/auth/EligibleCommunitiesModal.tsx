@@ -69,6 +69,7 @@ import { useReportArrivalWindow } from "@/lib/arrival-window";
 import { humanizeCode } from "@/lib/api/errors";
 import { scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
 import type { HolderGroupItem } from "@/lib/api/types";
+import { communityPath } from "@/lib/communities/community-path";
 import { COMMUNITY_NOT_SET_UP } from "@/lib/copy/community-join";
 
 /** How long after the page the server is asked. */
@@ -441,7 +442,7 @@ function EligibleRow({
         {joined ? (
           <Link
             ref={openRef}
-            href={`/communities/${encodeURIComponent(item.slug)}` as Route}
+            href={communityPath(item.slug)}
             onClick={onOpen}
             aria-label={`Open ${item.name}`}
             className={BUTTON_ROLE.quiet}

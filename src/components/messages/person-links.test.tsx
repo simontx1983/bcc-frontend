@@ -11,7 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => false }));
 const page = vi.hoisted(() => ({ conversation: {} as unknown }));
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "3" }), usePathname: () => "/messages/3" }));
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ id: "3" }),
+  usePathname: () => "/messages/3",
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ status: "authenticated", data: { user: { id: "1" } } }) }));
 vi.mock("@/hooks/useConversationThread", () => ({
   useConversationThread: () => ({
@@ -130,7 +134,7 @@ describe("nobody to go to", () => {
 describe("the name at the top of the conversation", () => {
   const top = (conversation: { is_group: boolean; peer: MessageUserMini | null; participants: MessageUserMini[] }) => {
     page.conversation = { id: 3, ...conversation };
-    render(<ConversationPage />);
+    render(<QueryClientProvider client={new QueryClient()}><ConversationPage /></QueryClientProvider>);
     const heading = screen.getByRole("heading", { level: 1 });
     return { text: heading.textContent, hrefs: hrefs(heading), stops: stops(heading) };
   };

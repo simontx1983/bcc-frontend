@@ -16,6 +16,9 @@
  * Each name in the heading goes to that person's profile, except the
  * viewer's own (project owner, 2026-12-27). It is the only way there from a
  * conversation nobody else has written in yet.
+ *
+ * Beside the title of a conversation with one person, the dots with Report
+ * and Block (ConversationMoreMenu).
  */
 
 import type { Route } from "next";
@@ -25,6 +28,7 @@ import { useSession } from "next-auth/react";
 import { Fragment, useLayoutEffect, useRef } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
+import { ConversationMoreMenu } from "@/components/messages/ConversationMoreMenu";
 import { MessageComposer } from "@/components/messages/MessageComposer";
 import { ThreadView } from "@/components/messages/ThreadView";
 import { useConversationThread } from "@/hooks/useConversationThread";
@@ -100,18 +104,25 @@ function Conversation() {
         >
           ← INBOX
         </Link>
-        <h1
-          className="bcc-stencil mt-3 text-bcc-text leading-[0.95]"
-          style={{ fontSize: "clamp(1.5rem, 4vw, 2.5rem)" }}
-        >
-          {data !== undefined ? (
-            <Title conversation={data.conversation} viewerId={viewerId} />
-          ) : loading ? (
-            "Loading…"
-          ) : (
-            "Conversation"
+        {/* The dots stand beside the title, also when it takes two lines; what
+            they have to say (`<p>`s) goes under both. */}
+        <div className="relative z-20 mt-3 flex flex-wrap items-center gap-x-3 [&>p]:basis-full [&>p]:pt-2">
+          <h1
+            className="bcc-stencil min-w-0 text-bcc-text leading-[0.95] [&:not(:last-child)]:max-w-[calc(100%-3.5rem)]"
+            style={{ fontSize: "clamp(1.5rem, 4vw, 2.5rem)" }}
+          >
+            {data !== undefined ? (
+              <Title conversation={data.conversation} viewerId={viewerId} />
+            ) : loading ? (
+              "Loading…"
+            ) : (
+              "Conversation"
+            )}
+          </h1>
+          {isAuthed && data !== undefined && (
+            <ConversationMoreMenu conversation={data.conversation} items={thread.items} viewerId={viewerId} />
           )}
-        </h1>
+        </div>
         {data !== undefined && data.conversation.is_group && (
           <p className="mt-2 bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
             GROUP · {data.conversation.participants.length} PARTICIPANTS

@@ -14,9 +14,9 @@
  * Each mutation returns the full updated `MemberProfile` so the caller
  * can swap its local state directly without a separate refetch. The rest of
  * the profile page is server-rendered; callers bring it up to date with
- * `router.refresh()`. The header and the phone menu read the member through
- * `useUser`, which a refresh does not touch, so every mutation here marks
- * that entry out of date itself.
+ * `router.refresh()`. A refresh does not touch what the tab holds in its query
+ * cache, so every mutation here brings that up to date itself: the header's and
+ * the side menu's picture and name (`lib/viewer-card`), and `useUser`.
  */
 
 import { useMutation, useQueryClient, type UseMutationOptions } from "@tanstack/react-query";
@@ -33,6 +33,7 @@ import {
 } from "@/lib/api/profile-endpoints";
 import type { BccApiError, MemberProfile } from "@/lib/api/types";
 import { prepareImage } from "@/lib/images/prepare-image";
+import { noteSavedCard } from "@/lib/viewer-card";
 
 type SaveOptions<TVariables> = Omit<
   UseMutationOptions<MemberProfile, BccApiError | Error, TVariables>,
@@ -48,7 +49,9 @@ function useProfileSave<TVariables>(
     ...rest,
     mutationFn,
     onSuccess: (...args) => {
-      // Not awaited: the save is done, the header catches up by itself.
+      // The header and the side menu show it at once.
+      noteSavedCard(queryClient, args[0]);
+      // Not awaited: the save is done, an open author card catches up by itself.
       void queryClient.invalidateQueries({ queryKey: ["user"] });
       return onSuccess?.(...args);
     },

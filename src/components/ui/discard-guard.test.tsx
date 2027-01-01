@@ -16,8 +16,8 @@ vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/hooks/useUserActivity", () => ({ USER_DISPUTES_QUERY_KEY_ROOT: ["user-disputes"] }));
 vi.mock("@/hooks/useDisputes", () => ({
-  DISPUTABLE_VOTES_QUERY_KEY_ROOT: ["disputes", "votes"],
-  useDisputableVotes: () => ({ data: api.votes, isPending: false, isError: false, isSuccess: true }),
+  DISPUTES_QUERY_KEY_ROOT: ["disputes"],
+  useDisputableVotes: () => ({ data: { pages: [api.votes] }, isPending: false, isError: false, isSuccess: true }),
   useOpenDispute: () => ({ mutateAsync: api.dispute, isPending: done.pending }),
 }));
 vi.mock("@/hooks/useReportUser", () => ({
@@ -54,7 +54,7 @@ const WINDOWS = [
     title: "Open a dispute on Example",
     question: "Discard this dispute?",
     fields: ["dispute-reason", "dispute-evidence"],
-    show: (onClose: () => void) => <OpenDisputeModal pageId={7} pageName="Example" onClose={onClose} />,
+    show: (onClose: () => void) => <OpenDisputeModal onOpened={() => {}} pageId={7} pageName="Example" onClose={onClose} />,
   },
   {
     name: "report",

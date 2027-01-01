@@ -18,9 +18,9 @@
  * path). The page itself owns the privacy gate; this builder only governs
  * the shareable preview tags.
  *
- * The canonical is built from the route prefix the caller passes, not
- * from `GroupDetailResponse.links.self`: the server still emits /halls/…
- * for Halls, which now forwards here.
+ * The canonical is built from the route prefix the caller passes and the
+ * group's own slug, not from `GroupDetailResponse.links.self`: the server
+ * still emits /halls/… for Halls, which now forwards here.
  */
 
 import type { Metadata } from "next";
@@ -50,10 +50,6 @@ export async function buildGroupMetadata({
   slug,
   pathPrefix,
 }: GroupMetadataInput): Promise<Metadata> {
-  // Build the canonical from the route + slug up front so even the 404
-  // head carries a stable URL.
-  const canonical = `${pathPrefix}/${encodeURIComponent(slug)}`;
-
   let group;
   try {
     // What guests see. A secret group or any transient failure → safe
@@ -64,6 +60,9 @@ export async function buildGroupMetadata({
   }
 
   const { title, description } = groupSearchText(group);
+  // The slug as the server stores it, whatever spelling was opened. It is
+  // URL-safe as it is (see community-path.ts).
+  const canonical = `${pathPrefix}/${group.slug}`;
 
   // No image entries — the opengraph-image.tsx / twitter-image.tsx
   // convention routes own them. The generated card is a wide 1200×630

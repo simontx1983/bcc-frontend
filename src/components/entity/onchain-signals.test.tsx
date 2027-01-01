@@ -74,7 +74,23 @@ describe("Facts and the On-chain tab never repeat a figure", () => {
     ]);
   });
 
-  it("an unknown status says what that means; no other status does", () => {
+  it("an inactive NEAR validator the chain still lists says so, and only then", () => {
+    const status = (signals: Partial<OnchainSignals>) => entityFacts(asCard({ ...FULL, ...signals }))[0];
+
+    expect(status({ status: "inactive", listed_without_work: true })).toEqual({
+      label: "Status",
+      value: "Inactive",
+      note: "NEAR still lists this validator, but its record shows no work in this period.",
+    });
+    expect(status({ status: "inactive", listed_without_work: false })).toEqual({ label: "Status", value: "Inactive" });
+    expect(status({ status: "inactive" })).toEqual({ label: "Status", value: "Inactive" });
+    expect(status({ status: "active", listed_without_work: true })).toEqual({ label: "Status", value: "Active" });
+    expect(
+      entityFacts(asCard({ ...FULL, status: "inactive", listed_without_work: true })).filter((fact) => fact.note !== undefined),
+    ).toHaveLength(1);
+  });
+
+  it("an unknown status says what that means; an active one needs nothing", () => {
     expect(entityFacts(asCard({ ...BARE, status: "unknown" }))[0]).toEqual({
       label: "Status",
       value: "Unknown",

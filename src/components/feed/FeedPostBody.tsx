@@ -12,7 +12,7 @@
  * tree.
  */
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -100,29 +100,74 @@ export function ReviewBody({ body }: { body: Record<string, unknown> }) {
 
 export function BlogExcerptBody({ item }: { item: Pick<FeedItem, "body" | "links"> }) {
   const { body, links } = item;
-  const title    = readString(body, "title") ?? "";
-  const excerpt  = readString(body, "excerpt") ?? "";
-  const category = readString(body, "category");
-  const chainTags = readBlogChainTags(body);
 
   return (
+    <TitledExcerpt
+      title={readString(body, "title") ?? ""}
+      text={readString(body, "excerpt") ?? ""}
+      href={links.self}
+      linkText="READ ARTICLE →"
+    >
+      <ArticleLabels category={readString(body, "category")} chainTags={readBlogChainTags(body)} />
+    </TitledExcerpt>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Announcement variant (contract §4.32.8) — title and summary; the text
+// and the discussion are on the announcement's own page, never here.
+// ─────────────────────────────────────────────────────────────────────
+
+export function AnnouncementBody({ item }: { item: Pick<FeedItem, "body" | "links"> }) {
+  const { body, links } = item;
+  const title = readString(body, "title");
+  if (title === null) return null;
+
+  return (
+    <TitledExcerpt
+      title={title}
+      text={readString(body, "summary") ?? ""}
+      // A post link means that its validator page can't be opened: there is
+      // no own page to read it on.
+      href={links.self.startsWith("/post/") ? "" : links.self}
+      linkText="READ ANNOUNCEMENT →"
+    />
+  );
+}
+
+/** A title over a short text, with a link to the page that has the rest. */
+function TitledExcerpt({
+  title,
+  text,
+  href,
+  linkText,
+  children,
+}: {
+  title: string;
+  text: string;
+  /** "" draws no link. */
+  href: string;
+  linkText: string;
+  children?: ReactNode;
+}) {
+  return (
     <div className="flex min-w-0 flex-col gap-2 break-words">
-      <ArticleLabels category={category} chainTags={chainTags} />
+      {children}
       {title !== "" && (
         <h3 className="bcc-stencil text-lg text-[var(--bcc-text)] leading-tight sm:text-xl">
           {title}
         </h3>
       )}
-      {excerpt !== "" && (
-        <p className="font-serif text-[var(--bcc-text)] whitespace-pre-line break-words">{excerpt}</p>
+      {text !== "" && (
+        <p className="font-serif text-[var(--bcc-text)] whitespace-pre-line break-words">{text}</p>
       )}
-      {links.self !== "" && (
+      {href !== "" && (
         <Link
-          href={links.self as Route}
+          href={href as Route}
           prefetch={false}
           className="bcc-mono self-start text-[11px] tracking-[0.18em] text-[var(--bcc-text-secondary)] hover:text-[var(--bcc-text)] hover:underline"
         >
-          READ ARTICLE →
+          {linkText}
         </Link>
       )}
     </div>

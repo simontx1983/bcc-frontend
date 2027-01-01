@@ -14,7 +14,7 @@ vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: { user: { handle: "anvil" } }, status: "authenticated" }),
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/settings" }));
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useViewerCard", () => ({ useViewerCard: () => null }));
 vi.mock("@/hooks/useOpenCaseCount", () => ({ useOpenCaseCount: () => null }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
 

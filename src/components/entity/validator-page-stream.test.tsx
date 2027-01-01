@@ -62,7 +62,7 @@ vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: () => n
 vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: () => null }));
 vi.mock("@/components/claim/ClaimCallout", () => ({ ClaimCallout: () => null }));
 vi.mock("@/components/profile/AttestationRoster", () => ({
-  AttestationRoster: () => null,
+  StreamedAttestationRoster: () => null,
 }));
 
 const bccFetchAsClient = vi.fn();

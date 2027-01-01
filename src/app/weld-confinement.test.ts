@@ -75,13 +75,13 @@ const MIGRATED = [
   "src/components/onchain/NftPickerModal.tsx",
 ] as const;
 
-/** The four that stay — all on fixed-dark grounds, all already passing. The two
- *  profile panel eyebrows went when those panels left the cream sheet. */
+/** The three that stay — all on fixed-dark grounds, all already passing. The two
+ *  profile panel eyebrows went when those panels left the cream sheet, the
+ *  EXHIBIT A stamp when the dispute's page was rebuilt. */
 const FIXED_DARK_WELD = [
   ["src/app/globals.css", ".bcc-caution-tape gradient"],
   ["src/app/globals.css", ".bcc-grade"],
   ["src/app/globals.css", '.bcc-pill[data-status="open"]'],
-  ["src/components/disputes/CaseBody.tsx", "EXHIBIT A stamp"],
 ] as const;
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -101,10 +101,10 @@ describe("weld confinement — preconditions", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// 2. Exactly two migrated, exactly six remaining
+// 2. Exactly two migrated, exactly three remaining
 // ─────────────────────────────────────────────────────────────────────────
 
-describe("the consumer split is exactly 2 migrated / 4 remaining", () => {
+describe("the consumer split is exactly 2 migrated / 3 remaining", () => {
   it("neither migrated file references weld any more", () => {
     for (const f of MIGRATED) {
       expect(read(f), `${f} still uses weld`).not.toMatch(
@@ -113,18 +113,18 @@ describe("the consumer split is exactly 2 migrated / 4 remaining", () => {
     }
   });
 
-  it("repo-wide, weld survives in exactly the four known sites", () => {
-    // Four textual sites across two files: globals.css holds three
-    // (tape gradient, .bcc-grade, the open pill) and CaseBody the fourth.
+  it("repo-wide, weld survives in exactly the three known sites", () => {
+    // Three textual sites, all in globals.css: tape gradient, .bcc-grade,
+    // the open pill.
     const hits = FILES.flatMap((f) =>
       [...f.code.matchAll(/text-weld|bg-weld|border-weld|var\(--weld\)/g)].map(() => f.path),
     );
-    expect(hits).toHaveLength(4);
+    expect(hits).toHaveLength(3);
     const files = [...new Set(hits)].sort();
     expect(files).toEqual([...new Set(FIXED_DARK_WELD.map(([p]) => p.replace("src/", "")))].sort());
   });
 
-  it("every surviving consumer is one of the four audited fixed-dark sites", () => {
+  it("every surviving consumer is one of the three audited fixed-dark sites", () => {
     for (const [file] of FIXED_DARK_WELD) {
       expect(read(file)).toMatch(/text-weld|bg-weld|border-weld|var\(--weld\)/);
     }

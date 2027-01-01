@@ -64,6 +64,7 @@ import { AnnouncementListItem } from "@/components/announcements/AnnouncementLis
 import { AnnouncementManagement } from "@/components/announcements/AnnouncementManagement";
 import { AnnouncementOwnerActions } from "@/components/announcements/AnnouncementOwnerActions";
 import { AnnouncementReportControl } from "@/components/announcements/AnnouncementReportControl";
+import { FirstAnnouncementHint } from "@/components/announcements/PagesYouRunOff";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
@@ -511,7 +512,7 @@ function ActiveSectionData({
         heading={`No announcements from ${validatorName} yet.`}
         hint={
           canCreate
-            ? "Post your first announcement — it appears here and once in the feed."
+            ? <FirstAnnouncementHint />
             : noOperator
               ? null
               : "When the operator posts an update, it will show up here."

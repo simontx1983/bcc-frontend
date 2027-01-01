@@ -25,9 +25,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
+import { PagesYouRunOffNote } from "@/components/announcements/PagesYouRunOff";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { Spinner } from "@/components/ui/Spinner";
-import { announcementWriteFailure } from "@/lib/announcements/write-copy";
+import { CHECK_TEXT_AND_TIME, announcementWriteFailure } from "@/lib/announcements/write-copy";
 import { humanizeCode } from "@/lib/api/errors";
 import type {
   AnnouncementPublishMode,
@@ -202,12 +203,12 @@ export function AnnouncementComposer({
   const showFutureDateError = touched && (scheduleNeedsFutureDate || staleSchedule);
 
   const failureCopy = isEdit
-    ? announcementWriteFailure("save", error)
+    ? announcementWriteFailure("save", error, variant === "edit-scheduled" ? CHECK_TEXT_AND_TIME : undefined)
     : humanizeCode(
         error,
         {
           bcc_forbidden: "You're not the verified operator of this validator any more.",
-          bcc_invalid_request: "Check the title, summary, body and publication time.",
+          bcc_invalid_request: CHECK_TEXT_AND_TIME,
           bcc_rate_limited: "Posting too fast — give it a moment and try again.",
           bcc_unauthorized: "Sign in again to post this announcement.",
         },
@@ -343,6 +344,8 @@ export function AnnouncementComposer({
           className={`${FIELD} resize-y font-serif`}
         />
       </div>
+
+      <PagesYouRunOffNote />
 
       {variant === "create" && (
         <fieldset className="flex flex-col gap-1">
