@@ -340,6 +340,7 @@ const typeRow = async (number: number, name: "Name" | "Address", value: string) 
 const addLink = () => screen.queryByRole("button", { name: "Add a link" });
 const press = (button: HTMLElement | null) => {
   if (button === null) throw new Error("no button");
+  button.focus();
   fireEvent.click(button);
 };
 const remove = async (number: number) => press(within(await row(number)).getByRole("button", { name: "Remove" }));
