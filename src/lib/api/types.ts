@@ -4526,6 +4526,15 @@ export interface WalletNonceResponse {
   expires_at: string;
 }
 
+/**
+ * A text for a wallet sign-in or sign-up. `nonce` is its code, which goes
+ * back with the signature; null when there is none to send back.
+ */
+export interface WalletSignInText {
+  message: string;
+  nonce: string | null;
+}
+
 export interface LinkWalletRequest {
   wallet_address: string;
   /** base64 signature returned by Keplr's signArbitrary. */
@@ -4560,6 +4569,8 @@ export interface WalletLoginRequest {
   wallet_address: string;
   /** base64 signature from the wallet's signArbitrary. */
   signature: string;
+  /** The code of the signed text (WalletSignInText). Left out when there is none. */
+  nonce?: string;
   /** Wallet-specific verification data (Keplr pub_key, etc.). */
   extra?: Record<string, unknown>;
 }
@@ -4567,6 +4578,8 @@ export interface WalletLoginRequest {
 export interface WalletSignupRequest {
   wallet_address: string;
   signature: string;
+  /** As in WalletLoginRequest. */
+  nonce?: string;
   /** §B6 handle rules — server is authoritative. */
   handle: string;
   display_name?: string;

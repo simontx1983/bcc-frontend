@@ -25,12 +25,14 @@
  */
 
 import { bccFetch, bccFetchAsClient } from "@/lib/api/client";
+import { BccApiError } from "@/lib/api/types";
 import type {
   AuthTokenResponse,
   VerifyEmailResponse,
   LinkWalletRequest,
   LinkWalletResponse,
   WalletNonceResponse,
+  WalletSignInText,
   WalletSignupRequest,
 } from "@/lib/api/types";
 
@@ -340,30 +342,32 @@ export function linkWallet(
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * GET /auth/wallet-nonce — anonymous wallet-signature challenge.
- * Same response shape as /auth/nonce, no session required.
+ * POST /auth/wallet-nonce: a text to sign that belongs to this request
+ * alone. Its `nonce` goes back in the body of /auth/wallet-login or
+ * /auth/wallet-signup, and nowhere else: not in an address, a log or an
+ * error report.
  *
- * Cache-buster `_t=<ms>` appended to defeat edge / reverse-proxy caches
- * (LiteSpeed, Hostinger, Cloudflare) that key on full URL incl. query
- * string. The OPTIONS preflight for this endpoint has previously been
- * pinned by such caches when an early request landed before the
- * CorsHandler had Cache-Control: no-store wired in; a unique URL per
- * call sidesteps any current OR future stale entry without needing
- * operator-side purges. Server-side this just adds an ignored query
- * param — WP REST routes don't care.
+ * A server without the POST answers 404 and is asked with the older GET;
+ * then no code is sent back. Every other failure is the caller's.
  */
-export function getPublicWalletNonce(
+export async function getPublicWalletNonce(
   params: NonceQueryParams
-): Promise<WalletNonceResponse> {
-  const search = new URLSearchParams({
-    chain_slug:     params.chain_slug,
-    wallet_address: params.wallet_address,
-    _t:             Date.now().toString(),
-  });
-  return bccFetch<WalletNonceResponse>(
+): Promise<WalletSignInText> {
+  const body = { chain_slug: params.chain_slug, wallet_address: params.wallet_address };
+  try {
+    const own = await bccFetch<WalletNonceResponse>("auth/wallet-nonce", { method: "POST", body });
+    return { message: own.message, nonce: own.nonce };
+  } catch (err) {
+    if (!(err instanceof BccApiError) || err.status !== 404) throw err;
+  }
+
+  // `_t`: caches in front of the server key on the whole address.
+  const search = new URLSearchParams({ ...body, _t: Date.now().toString() });
+  const older = await bccFetch<WalletNonceResponse>(
     `auth/wallet-nonce?${search.toString()}`,
     { method: "GET" }
   );
+  return { message: older.message, nonce: null };
 }
 
 // NOTE: there is deliberately no walletLogin() wrapper here — wallet

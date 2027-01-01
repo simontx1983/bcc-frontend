@@ -621,6 +621,7 @@ export const authOptions: NextAuthOptions = {
       credentials: {
         wallet_address: { label: "Wallet Address", type: "text" },
         signature:      { label: "Signature",      type: "text" },
+        nonce:          { label: "Nonce",          type: "text" },
         extra:          { label: "Extra (JSON)",   type: "text" },
       },
       async authorize(credentials) {
@@ -647,6 +648,9 @@ export const authOptions: NextAuthOptions = {
         return await callBccAuth(`${clientEnv.BCC_API_URL}/wp-json/bcc/v1/auth/wallet-login`, {
           wallet_address: walletAddress,
           signature,
+          // Only when it was sent: the server checks a nonce that is there,
+          // an empty one too, against the one text it names.
+          ...(credentials?.nonce !== undefined ? { nonce: credentials.nonce } : {}),
           extra,
         });
       },

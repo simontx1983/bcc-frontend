@@ -20,6 +20,7 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
   "src/lib/api/auth-endpoints.ts resend2faCode": "signing in",
   "src/lib/api/auth-endpoints.ts oauthComplete": "signing in",
   "src/lib/api/auth-endpoints.ts signup": "signing up",
+  "src/lib/api/auth-endpoints.ts getPublicWalletNonce": "signing in or up",
   "src/lib/api/auth-endpoints.ts walletSignup": "signing up",
   "src/lib/api/auth-endpoints.ts verifyEmail": "a link names its account; a code goes through the client",
   "src/lib/api/auth-endpoints.ts resendVerification": "by handle, for somebody who could not sign in; an address goes through the client",

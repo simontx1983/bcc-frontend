@@ -439,28 +439,37 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
 // Internals — connect/sign + login/signup branches.
 // ─────────────────────────────────────────────────────────────────────
 
+/** A signature, and the code of the text it is for (null: none to send back). */
+interface SignedText {
+  signature: string;
+  extra: Record<string, string>;
+  nonce: string | null;
+}
+
 async function fetchAndSign(
   chainSlug: string,
   chainType: WalletChainType,
   connection: WalletConnection,
-) {
-  const nonce = await getPublicWalletNonce({
+): Promise<SignedText> {
+  const text = await getPublicWalletNonce({
     chain_slug:     chainSlug,
     wallet_address: connection.address,
   });
+  const signed = await signWalletChallenge(chainSlug, chainType, connection, text.message);
 
-  return signWalletChallenge(chainSlug, chainType, connection, nonce.message);
+  return { ...signed, nonce: text.nonce };
 }
 
 async function runLogin(
   connection: WalletConnection,
-  signed: { signature: string; extra: Record<string, string> },
+  signed: SignedText,
   /** Sign-in mode's hand-off; a sign-up's own step 2 passes none. */
   onWalletNotLinked?: () => void,
 ): Promise<void> {
   const result = await signIn("wallet", {
     wallet_address: connection.address,
     signature:      signed.signature,
+    ...(signed.nonce !== null ? { nonce: signed.nonce } : {}),
     extra:          JSON.stringify(signed.extra),
     redirect:       false,
   });
@@ -491,7 +500,7 @@ async function runLogin(
 /** Step 1 of a sign-up: create the account and link the wallet. */
 async function runSignup(
   connection: WalletConnection,
-  signed: { signature: string; extra: Record<string, string> },
+  signed: SignedText,
   props: WalletAuthButtonProps,
 ): Promise<void> {
   const handle = (props.handle ?? "").trim().toLowerCase();
@@ -501,6 +510,7 @@ async function runSignup(
   await walletSignup({
     wallet_address: connection.address,
     signature:      signed.signature,
+    ...(signed.nonce !== null ? { nonce: signed.nonce } : {}),
     extra:          signed.extra,
     handle,
     ...(displayName !== "" ? { display_name: displayName } : {}),

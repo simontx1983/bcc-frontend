@@ -76,7 +76,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.connect.mockResolvedValue({ address: "0xabc", chainSlug: "ethereum" });
   let n = 0;
-  h.nonce.mockImplementation(() => Promise.resolve({ message: `nonce-${String(++n)}`, nonce: "n", expires_at: "" }));
+  h.nonce.mockImplementation(() => Promise.resolve({ message: `nonce-${String(++n)}`, nonce: `code-${String(n)}` }));
   let s = 0;
   h.sign.mockImplementation(() => Promise.resolve({ signature: `sig-${String(++s)}`, extra: {} }));
   h.walletSignup.mockResolvedValue({ ok: true });
@@ -122,6 +122,35 @@ describe("a sign-up that finishes", () => {
     expect(h.walletSignup.mock.calls[0]?.[0]).toMatchObject({ signature: "sig-1", handle: "jo-welds" });
     expect(h.signIn).toHaveBeenCalledWith("wallet", expect.objectContaining({ signature: "sig-2" }));
     expect(accountCreated()).toBeNull();
+  });
+});
+
+describe("the code of the signed text", () => {
+  it("goes back with its own signature: the first to the sign-up, the second to the sign-in", async () => {
+    renderSignup();
+    fireEvent.click(signUpButton());
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(h.walletSignup.mock.calls[0]?.[0]).toMatchObject({ signature: "sig-1", nonce: "code-1" });
+    expect(h.signIn).toHaveBeenCalledWith("wallet", expect.objectContaining({ signature: "sig-2", nonce: "code-2" }));
+  });
+
+  it("goes back from the sign-in page too", async () => {
+    render(<WalletAuthButton mode="login" onSuccess={onSuccess} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with wallet" }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(h.signIn).toHaveBeenCalledWith("wallet", expect.objectContaining({ signature: "sig-1", nonce: "code-1" }));
+  });
+
+  it("is left out, not empty, when there is none", async () => {
+    h.nonce.mockResolvedValue({ message: "Sign this", nonce: null });
+    renderSignup();
+    fireEvent.click(signUpButton());
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(h.walletSignup.mock.calls[0]?.[0]).not.toHaveProperty("nonce");
+    expect(h.signIn.mock.calls[0]?.[1]).not.toHaveProperty("nonce");
   });
 });
 
