@@ -126,7 +126,7 @@ describe.each([
     const refresh = await publishOwnPost();
     fireEvent.click(loadMore());
     await settle();
-    expect(screen.getByRole("button", { name: "Loading…" })).toBeDisabled();
+    expect(loadMore()).toHaveAttribute("aria-busy", "true");
     await refresh.release();
     await settle();
     expect(rows()).toEqual(["mine", "a", "b", "c"]);
