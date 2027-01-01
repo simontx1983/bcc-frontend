@@ -62,6 +62,9 @@ const refusal = (data?: Record<string, unknown>) =>
   } as never);
 /** What the server answers to every write of a suspended member. */
 const suspended = () => refusal({ reason_code: "account_suspended" });
+/** The same refusal while the member hasn't answered the one question (auth/TermsQuestion). */
+const unanswered = () => refusal({ reason_code: "terms_pending" });
+const ANSWER_FIRST = "Answer the question at the bottom of the page first. Then you can do this.";
 
 describe("the shared helper", () => {
   const MAP = { bcc_forbidden: "That field is locked." };
@@ -69,6 +72,10 @@ describe("the shared helper", () => {
   it("a suspension comes before the form's own words", () => {
     expect(humanizeCode(suspended(), MAP, "Try again.")).toBe(SENTENCE);
     expect(humanizeCode(suspended(), {}, "Try again.")).toBe(SENTENCE);
+  });
+
+  it("so does the open question", () => {
+    expect(humanizeCode(unanswered(), MAP, "Try again.")).toBe(ANSWER_FIRST);
   });
 
   it.each([[undefined], [{ reason_code: "not_claimer" }], [{ reason: "below_neutral" }]])(
@@ -106,6 +113,7 @@ describe("the text functions that decide something themselves", () => {
     ["a recovery email", humanizeRecoveryError],
   ])("%s", (_what, text) => {
     expect(text(suspended())).toBe(SENTENCE);
+    expect(text(unanswered())).toBe(ANSWER_FIRST);
   });
 
   it("the ranked feed, which names a reason of its own", () => {

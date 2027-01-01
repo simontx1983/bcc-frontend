@@ -139,6 +139,12 @@ export interface AuthTokenResponse {
    * server refuses every write. Optional: absent means "unknown".
    */
   suspended?: boolean;
+  /**
+   * The member has one question open (components/auth/TermsQuestion): the
+   * server holds their writes until it is answered. Sent beside `suspended`
+   * only while that is so; absent means nothing to ask.
+   */
+  terms_pending?: true;
 }
 
 export interface HandleUpdateResponse {

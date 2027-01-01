@@ -31,7 +31,7 @@ import {
   X_STATUS_QUERY_KEY,
 } from "@/hooks/useOAuthConnections";
 import { completeGitHub, completeX } from "@/lib/api/oauth-endpoints";
-import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended, isTermsPending, TERMS_PENDING_COPY } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
 import { signInHref } from "@/lib/auth/sign-in-link";
 import {
@@ -56,7 +56,8 @@ type FailureCopy =
   | "linked-elsewhere"
   | "no-account"
   | "too-many"
-  | "suspended";
+  | "suspended"
+  | "terms-pending";
 
 function copyForReason(reason: LinkFailureReason, provider: LinkProvider | null): FailureCopy {
   if (reason === "invalid_state") return "expired";
@@ -70,6 +71,7 @@ function copyForReason(reason: LinkFailureReason, provider: LinkProvider | null)
 function copyForError(err: unknown): FailureCopy | "signed-out" {
   if (!(err instanceof BccApiError)) return "generic";
   if (isAccountSuspended(err)) return "suspended";
+  if (isTermsPending(err)) return "terms-pending";
   if (err.status === 401) return "signed-out";
   if (err.status === 429) return "too-many";
   if (err.status === 409) return "linked-elsewhere";
@@ -90,6 +92,8 @@ function failureText(copy: FailureCopy, provider: LinkProvider | null): string {
       return "Too many attempts. Please wait a minute and try again.";
     case "suspended":
       return ACCOUNT_SUSPENDED_COPY;
+    case "terms-pending":
+      return TERMS_PENDING_COPY;
     default:
       return `We couldn't connect ${label}. Please try again from your account settings.`;
   }

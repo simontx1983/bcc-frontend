@@ -44,6 +44,8 @@ declare module "next-auth" {
      * when unknown (not sent, or a session from before the field).
      */
     suspended?: boolean;
+    /** `terms_pending` from the auth responses. DISPLAY ONLY; present only while the question is open. */
+    termsPending?: true;
   }
 
   interface Session {
@@ -56,6 +58,8 @@ declare module "next-auth" {
       canModerate?: boolean;
       /** Mirrors User.suspended. Display only; absent means unknown. */
       suspended?: boolean;
+      /** Mirrors User.termsPending. Display only; absent means nothing to ask. */
+      termsPending?: true;
       /**
        * HMAC of the user id under a server-only key: the only identifier
        * analytics ever receives. Null when the key is not configured.
@@ -101,5 +105,7 @@ declare module "next-auth/jwt" {
     canModerate?: boolean;
     /** Display only; set at sign-in and on a server re-read (refresh). */
     suspended?: boolean;
+    /** Display only; the same way, and only while the question is open. */
+    termsPending?: true;
   }
 }

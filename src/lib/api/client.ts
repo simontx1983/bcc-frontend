@@ -25,6 +25,7 @@
 import type { Session } from "next-auth";
 
 import { clientEnv } from "@/lib/env";
+import { noteTermsQuestion } from "@/lib/auth/terms-question";
 import { toAnonSeed, type AnonSeed } from "./anon-seed";
 import type { ApiErrorBody, ApiSuccess } from "./types";
 import { BccApiError } from "./types";
@@ -164,13 +165,13 @@ export async function bccFetch<T>(
 
   // Error envelope: {error: {code, message, status}, _meta: ...}
   if (isErrorEnvelope(parsed)) {
-    throw new BccApiError(
+    throw noteTermsQuestion(new BccApiError(
       parsed.error.code,
       parsed.error.message,
       parsed.error.status,
       parsed,
       requestId
-    );
+    ));
   }
 
   // Non-2xx without proper envelope — unexpected; surface generically.

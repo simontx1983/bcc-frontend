@@ -139,19 +139,21 @@ interface SignedInUser {
   inGoodStanding: boolean;
   canModerate?: boolean;
   suspended?: boolean;
+  termsPending?: true;
 }
 
 /**
  * The session fields of a server answer whose identity was checked: an auth
  * response, or GET /auth/session.
  *
- * The three flags are display only; the server decides on every request.
+ * The flags are display only; the server decides on every request.
  * `in_good_standing` defaults to false, so a backend without the field
  * shows nothing. The other two stay ABSENT, not false, when the answer has
- * no boolean (bcc-trust #876; contract v1.136, F-582).
+ * no boolean (bcc-trust #876; contract v1.136, F-582). `terms_pending` is
+ * sent only while the question is open, so absent means nothing to ask.
  */
 function signedInUser(
-  data: { user_id: number; handle: string; in_good_standing?: unknown; can_moderate?: unknown; suspended?: unknown },
+  data: { user_id: number; handle: string; in_good_standing?: unknown; can_moderate?: unknown; suspended?: unknown; terms_pending?: unknown },
   bccToken: string,
   bccTokenExpiresAt: number,
 ): SignedInUser {
@@ -163,6 +165,7 @@ function signedInUser(
     inGoodStanding: data.in_good_standing === true,
     ...(typeof data.can_moderate === "boolean" ? { canModerate: data.can_moderate } : {}),
     ...(typeof data.suspended === "boolean" ? { suspended: data.suspended } : {}),
+    ...(data.terms_pending === true ? { termsPending: true as const } : {}),
   };
 }
 
@@ -175,6 +178,7 @@ interface BccSessionData {
   in_good_standing?: unknown;
   can_moderate?: unknown;
   suspended?: unknown;
+  terms_pending?: unknown;
 }
 
 /**
@@ -223,13 +227,14 @@ async function readBccSession(bccToken: string, timeoutMs: number): Promise<BccS
  */
 async function fetchCurrentSession(
   bccToken: string,
-): Promise<{ userId: string; handle: string; suspended?: boolean } | null> {
+): Promise<{ userId: string; handle: string; suspended?: boolean; termsPending: boolean } | null> {
   try {
-    const { user_id, handle, suspended } = await readBccSession(bccToken, 5_000);
+    const { user_id, handle, suspended, terms_pending } = await readBccSession(bccToken, 5_000);
     return {
       userId: String(user_id),
       handle,
       ...(typeof suspended === "boolean" ? { suspended } : {}),
+      termsPending: terms_pending === true,
     };
   } catch {
     return null;
@@ -715,6 +720,8 @@ export const authOptions: NextAuthOptions = {
         if (typeof canModerate === "boolean") token.canModerate = canModerate;
         const suspended: unknown = result.suspended;
         if (typeof suspended === "boolean") token.suspended = suspended;
+        const termsPending: unknown = result.terms_pending;
+        if (termsPending === true) token.termsPending = true;
         return token;
       }
 
@@ -729,6 +736,8 @@ export const authOptions: NextAuthOptions = {
         else delete token.canModerate;
         if (typeof user.suspended === "boolean") token.suspended = user.suspended;
         else delete token.suspended;
+        if (user.termsPending === true) token.termsPending = true;
+        else delete token.termsPending;
       }
 
       // Phase β.3 silent-refresh hook. When the SPA's
@@ -788,8 +797,10 @@ export const authOptions: NextAuthOptions = {
         // unknown standing stays unknown (no notice).
         if (next.refreshStanding === true && usable) {
           const current = await fetchCurrentSession(token.bccToken);
-          if (current !== null && current.userId === String(token.id) && current.suspended !== undefined) {
-            token.suspended = current.suspended;
+          if (current !== null && current.userId === String(token.id)) {
+            if (current.suspended !== undefined) token.suspended = current.suspended;
+            if (current.termsPending) token.termsPending = true;
+            else delete token.termsPending;
           }
         }
       }
@@ -816,6 +827,8 @@ export const authOptions: NextAuthOptions = {
         ...(typeof token.canModerate === "boolean" ? { canModerate: token.canModerate } : {}),
         // Display only: the suspension notice. Absent means unknown.
         ...(typeof token.suspended === "boolean" ? { suspended: token.suspended } : {}),
+        // Display only: the one open question (TermsQuestion).
+        ...(token.termsPending === true ? { termsPending: true as const } : {}),
         // Keyed, server-computed analytics pseudonym; null (no identify)
         // when ANALYTICS_ID_SECRET is unset.
         analyticsId: typeof token.id === "string" ? analyticsIdFor(token.id) : null,
