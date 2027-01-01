@@ -47,6 +47,7 @@ import { LOCKED_FOR_STAFF_COPY, lockedForStaff } from "@/components/admin/valida
 import { StepUpDialog } from "@/components/admin/validators/StepUpDialog";
 import { useCancelValidatorOwnerLink, useRevokeValidatorOwner } from "@/hooks/useAdminValidators";
 import type {
+  AdminClaimHoldState,
   AdminValidatorPageOwner,
   AdminValidatorPageRelationships,
   AdminValidatorRevokeReason,
@@ -83,10 +84,12 @@ function When({ iso }: { iso: string }) {
 
 export interface OwnerPanelProps {
   data: AdminValidatorPageRelationships;
+  /** Undefined until it is read, and on a server without holds. */
+  claimHold?: AdminClaimHoldState | undefined;
   onNotice: (notice: OwnerPanelNotice | null) => void;
 }
 
-export function OwnerPanel({ data, onNotice }: OwnerPanelProps) {
+export function OwnerPanel({ data, claimHold, onNotice }: OwnerPanelProps) {
   const pageId = data.page.page_id;
   // With the chain: one operator can have pages of the same name on several.
   const chain = data.page.chain.name.trim();
@@ -98,7 +101,9 @@ export function OwnerPanel({ data, onNotice }: OwnerPanelProps) {
   if (data.conflict_users.length > 0) {
     body = <ConflictState data={data} />;
   } else if (owner === null) {
-    body = <LinkOwnerForm pageId={pageId} pageName={pageName} onNotice={onNotice} />;
+    body = (
+      <LinkOwnerForm pageId={pageId} pageName={pageName} claimHold={claimHold} onNotice={onNotice} />
+    );
   } else if (staffMayAct(owner)) {
     body = (
       <StaffOwnerState
@@ -342,8 +347,7 @@ function RevokeOwner({ pageId, pageName, owner, reasons, onNotice }: StaffOwnerS
       {confirming && (
         <StepUpDialog
           pageId={pageId}
-          action="revoke_owner"
-          targetUserId={owner.user.user_id}
+          subject={{ action: "revoke_owner", target_user_id: owner.user.user_id }}
           title={`Revoke @${owner.user.handle} as the owner of ${pageName}`}
           write={{
             isPending: revoke.isPending,
@@ -435,8 +439,7 @@ function CancelLink({
       {confirming && (
         <StepUpDialog
           pageId={pageId}
-          action="cancel_link"
-          targetUserId={owner.user.user_id}
+          subject={{ action: "cancel_link", target_user_id: owner.user.user_id }}
           title={`Cancel the link of @${owner.user.handle} to ${pageName}`}
           write={{
             isPending: cancel.isPending,

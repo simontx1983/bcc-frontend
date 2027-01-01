@@ -14,6 +14,8 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 
 import { AdminUserPicker } from "@/components/admin/validators/AdminUserPicker";
+import { HOLD_COPY, HOLD_NOTE_MAX } from "@/components/admin/validators/claim-hold-copy";
+import { AdminTextField } from "@/components/admin/validators/AdminTextField";
 import {
   ADMIN_FIELD_ERROR_CLASS,
   ADMIN_INPUT_CLASS,
@@ -25,7 +27,7 @@ import { EVIDENCE_TYPE_LABEL, EVIDENCE_TYPE_ORDER } from "@/components/admin/val
 import type { OwnerPanelNotice } from "@/components/admin/validators/OwnerNotice";
 import { StepUpDialog } from "@/components/admin/validators/StepUpDialog";
 import { useLinkValidatorOwner } from "@/hooks/useAdminValidators";
-import type { AdminUserRef, ValidatorEvidenceType } from "@/lib/api/types";
+import type { AdminClaimHoldState, AdminUserRef, ValidatorEvidenceType } from "@/lib/api/types";
 import { counterToneClass } from "@/lib/counter-tone";
 
 export const EVIDENCE_NOTE_MAX = 2000;
@@ -44,7 +46,7 @@ export const LINK_COPY = {
   linked: "Owner linked. Every admin has been notified.",
 } as const;
 
-type LinkField = "user_id" | "verification_method" | "evidence_note" | "evidence_ref";
+type LinkField = "user_id" | "verification_method" | "evidence_note" | "evidence_ref" | "owner_yes";
 
 /** A 422's `data.field` → this form's field. The step-up's target is the picked user. */
 const SERVER_FIELD: Readonly<Record<string, LinkField>> = {
@@ -53,6 +55,7 @@ const SERVER_FIELD: Readonly<Record<string, LinkField>> = {
   verification_method: "verification_method",
   evidence_note: "evidence_note",
   evidence_ref: "evidence_ref",
+  owner_yes: "owner_yes",
 };
 
 const FIELD_ORDER: ReadonlyArray<LinkField> = [
@@ -60,6 +63,7 @@ const FIELD_ORDER: ReadonlyArray<LinkField> = [
   "verification_method",
   "evidence_note",
   "evidence_ref",
+  "owner_yes",
 ];
 
 function isEvidenceUrl(value: string): boolean {
@@ -74,14 +78,16 @@ function isEvidenceUrl(value: string): boolean {
 export interface LinkOwnerFormProps {
   pageId: number;
   pageName: string;
+  claimHold?: AdminClaimHoldState | undefined;
   onNotice: (notice: OwnerPanelNotice | null) => void;
 }
 
-export function LinkOwnerForm({ pageId, pageName, onNotice }: LinkOwnerFormProps) {
+export function LinkOwnerForm({ pageId, pageName, claimHold, onNotice }: LinkOwnerFormProps) {
   const [user, setUser] = useState<AdminUserRef | null>(null);
   const [evidenceType, setEvidenceType] = useState<ValidatorEvidenceType | "">("");
   const [note, setNote] = useState("");
   const [ref, setRef] = useState("");
+  const [ownerYes, setOwnerYes] = useState("");
   const [errors, setErrors] = useState<Partial<Record<LinkField, string>>>({});
   const [confirming, setConfirming] = useState(false);
   const link = useLinkValidatorOwner(pageId);
@@ -92,12 +98,14 @@ export function LinkOwnerForm({ pageId, pageName, onNotice }: LinkOwnerFormProps
     verification_method: `${idPrefix}-type`,
     evidence_note: `${idPrefix}-note`,
     evidence_ref: `${idPrefix}-ref`,
+    owner_yes: `${idPrefix}-yes`,
   };
   const pickerRef = useRef<HTMLInputElement>(null);
   const changeRef = useRef<HTMLButtonElement>(null);
   const typeRef = useRef<HTMLSelectElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const refRef = useRef<HTMLInputElement>(null);
+  const yesRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
   const focusField = (field: LinkField) => {
     const el = {
@@ -105,6 +113,7 @@ export function LinkOwnerForm({ pageId, pageName, onNotice }: LinkOwnerFormProps
       verification_method: typeRef.current,
       evidence_note: noteRef.current,
       evidence_ref: refRef.current,
+      owner_yes: yesRef.current,
     }[field];
     el?.focus();
   };
@@ -119,6 +128,8 @@ export function LinkOwnerForm({ pageId, pageName, onNotice }: LinkOwnerFormProps
 
   const trimmedNote = note.trim();
   const trimmedRef = ref.trim();
+  const needsYes = claimHold?.link_needs_yes === true;
+  const trimmedYes = needsYes ? ownerYes.trim() : "";
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -128,6 +139,7 @@ export function LinkOwnerForm({ pageId, pageName, onNotice }: LinkOwnerFormProps
     if (trimmedNote === "") found.evidence_note = LINK_COPY.noteRequired;
     if (trimmedRef === "") found.evidence_ref = LINK_COPY.refRequired;
     else if (!isEvidenceUrl(trimmedRef)) found.evidence_ref = LINK_COPY.refInvalid;
+    if (needsYes && trimmedYes === "") found.owner_yes = HOLD_COPY.yesRequired;
     setErrors(found);
     const first = FIELD_ORDER.find((f) => found[f] !== undefined);
     if (first !== undefined) {
@@ -164,6 +176,11 @@ export function LinkOwnerForm({ pageId, pageName, onNotice }: LinkOwnerFormProps
             {LINK_COPY.heading}
           </h3>
           <p className="mt-1 font-serif text-bcc-text-secondary">{LINK_COPY.intro}</p>
+          {claimHold !== undefined && (claimHold.hold !== null || claimHold.owner_key_hold_elsewhere) && (
+            <p className="mt-2 font-serif text-bcc-text">
+              {claimHold.hold !== null ? HOLD_COPY.linkOnHold : HOLD_COPY.linkElsewhere}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -278,6 +295,25 @@ export function LinkOwnerForm({ pageId, pageName, onNotice }: LinkOwnerFormProps
           {fieldError("evidence_ref")}
         </div>
 
+        {needsYes && (
+          <AdminTextField
+            id={ids.owner_yes}
+            label={HOLD_COPY.yes}
+            help={HOLD_COPY.yesHelp}
+            max={HOLD_NOTE_MAX}
+            multiline
+            value={ownerYes}
+            error={errors.owner_yes}
+            inputRef={(el) => {
+              yesRef.current = el;
+            }}
+            onChange={(value) => {
+              setOwnerYes(value);
+              clearError("owner_yes");
+            }}
+          />
+        )}
+
         <div className="flex justify-end">
           <button type="submit" className={ADMIN_PRIMARY_BUTTON_CLASS}>
             Link owner
@@ -288,8 +324,7 @@ export function LinkOwnerForm({ pageId, pageName, onNotice }: LinkOwnerFormProps
       {confirming && user !== null && evidenceType !== "" && (
         <StepUpDialog
           pageId={pageId}
-          action="link_owner"
-          targetUserId={user.user_id}
+          subject={{ action: "link_owner", target_user_id: user.user_id }}
           title={`Link @${user.handle} as the owner of ${pageName}`}
           write={{
             isPending: link.isPending,
@@ -302,12 +337,17 @@ export function LinkOwnerForm({ pageId, pageName, onNotice }: LinkOwnerFormProps
                   verification_method: evidenceType,
                   evidence_note: trimmedNote,
                   evidence_ref: trimmedRef,
+                  ...(trimmedYes === "" ? {} : { owner_yes: trimmedYes }),
                   ...proof,
                 },
                 {
-                  onSuccess: () => {
+                  onSuccess: (res) => {
                     closeDialog();
-                    onNotice({ tone: "status", text: LINK_COPY.linked });
+                    onNotice(
+                      res.mail_sent === false
+                        ? { tone: "alert", text: HOLD_COPY.linkedNoMail }
+                        : { tone: "status", text: LINK_COPY.linked },
+                    );
                   },
                   onError,
                 },
