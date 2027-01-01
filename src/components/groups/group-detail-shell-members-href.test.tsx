@@ -68,4 +68,14 @@ describe("GroupDetailShell → GroupMembershipStrip membersHref", () => {
     expect(screen.queryByTestId("strip")).toBeNull();
     expect(screen.getByText("hall controls")).toBeInTheDocument();
   });
+
+  it("staff who may edit the community get the button beside the strip; nobody else does", () => {
+    const { rerender } = render(<GroupDetailShell group={{ ...GROUP, can_edit: true }} />);
+    expect(screen.getByRole("button", { name: "Edit community" })).toBeInTheDocument();
+    expect(screen.getByTestId("strip")).toBeInTheDocument();
+    for (const group of [GROUP, { ...GROUP, can_edit: false }]) {
+      rerender(<GroupDetailShell group={group} />);
+      expect(screen.queryByRole("button", { name: "Edit community" })).toBeNull();
+    }
+  });
 });

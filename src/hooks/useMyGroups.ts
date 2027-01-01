@@ -25,6 +25,7 @@
 import {
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
   type InfiniteData,
   type QueryKey,
@@ -41,20 +42,27 @@ import {
   createPlainGroup,
   declineGroupInvite,
   denyJoinRequest,
+  getCommunitySettings,
   getGroupInvites,
   getGroupJoinRequests,
   getMyGroupInvites,
   inviteToGroup,
   joinPlainGroup,
   leavePlainGroup,
+  removeCommunityCover,
   requestJoinGroup,
   revokeGroupInvite,
   setGroupPostPolicy,
   transferGroupOwnership,
+  updateCommunitySettings,
 } from "@/lib/api/my-groups-endpoints";
 import { invalidateGroupContent, useGroupContentRefresh } from "@/hooks/groupContentCache";
 import {
   BccApiError,
+  type CommunityCoverRemovedResponse,
+  type CommunitySettings,
+  type CommunitySettingsUpdate,
+  type CommunitySettingsUpdateResponse,
   type CreatePlainGroupRequest,
   type CreatePlainGroupResponse,
   type GroupJoinRequestItem,
@@ -393,4 +401,47 @@ export function useInviteToGroupMutation(options: DecisionMutationOptions = {}) 
 /** POST …/invites/:user_id/revoke — withdraw an outstanding invitation. */
 export function useRevokeGroupInviteMutation(options: DecisionMutationOptions = {}) {
   return useDecisionMutation(revokeGroupInvite, [GROUP_INVITES_QUERY_KEY_ROOT], false, options);
+}
+
+// ── Staff edit a member's community (site administrators) ────────────
+
+const COMMUNITY_SETTINGS_QUERY_KEY_ROOT = ["me", "group-settings"] as const;
+
+/** Read anew each time the form opens: an old text would be saved over a newer one. */
+export function useCommunitySettings(groupId: number) {
+  return useQuery<CommunitySettings, BccApiError>({
+    queryKey: [...COMMUNITY_SETTINGS_QUERY_KEY_ROOT, groupId],
+    queryFn: ({ signal }) => getCommunitySettings(groupId, signal),
+    staleTime: 0,
+    gcTime: 0,
+    // A refetch under a half-written form must not move it.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+}
+
+/** The answer holds the community as it is now, so the form shows what was kept. */
+export function useUpdateCommunitySettings(groupId: number) {
+  const queryClient = useQueryClient();
+  const queryKey = [...COMMUNITY_SETTINGS_QUERY_KEY_ROOT, groupId];
+  return useMutation<CommunitySettingsUpdateResponse, BccApiError, CommunitySettingsUpdate>({
+    mutationFn: (changes) => updateCommunitySettings(groupId, changes),
+    onSuccess: async ({ settings, now_hidden }) => {
+      if (settings !== null) queryClient.setQueryData(queryKey, settings);
+      // Saved, but not read back.
+      else if (!now_hidden) await queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
+
+export function useRemoveCommunityCover(groupId: number) {
+  const queryClient = useQueryClient();
+  return useMutation<CommunityCoverRemovedResponse, BccApiError, void>({
+    mutationFn: () => removeCommunityCover(groupId),
+    onSuccess: () =>
+      queryClient.setQueryData<CommunitySettings>([...COMMUNITY_SETTINGS_QUERY_KEY_ROOT, groupId], (old) =>
+        old === undefined ? undefined : { ...old, cover_url: null },
+      ),
+  });
 }

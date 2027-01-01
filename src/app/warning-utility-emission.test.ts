@@ -209,6 +209,8 @@ const CALLERS = [
   // Validator admin PR B: the link form's evidence note and reference.
   ["src/components/admin/validators/LinkOwnerForm.tsx", true],
   ["src/components/operator/OperatorDescriptionEditor.tsx", false],
+  // Staff edit a community: the description.
+  ["src/components/groups/EditCommunityDialog.tsx", false],
 ] as const;
 
 describe("all fourteen call sites across eleven files", () => {

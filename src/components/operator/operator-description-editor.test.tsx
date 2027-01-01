@@ -311,7 +311,10 @@ it("a failed save keeps the text for later too", async () => {
   show();
   await type("My long explanation");
   fireEvent.click(save());
-  await screen.findByRole("alert");
+  // The server may have saved it, and only not been able to read it back.
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Your description may not have been saved. Your text is still here. Press Save again to make sure.",
+  );
   expect(kept()).toBe("My long explanation");
 });
 

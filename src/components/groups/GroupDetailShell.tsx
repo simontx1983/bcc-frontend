@@ -43,6 +43,7 @@ import { collectionFacts } from "@/components/cards/collection-facts";
 import { communityAccessLabel } from "@/components/cards/community-access";
 import { ShareButton } from "@/components/common/ShareButton";
 import { DetailBody, DetailHeader, DetailPage, SideBlock } from "@/components/detail/DetailLayout";
+import { EditCommunityButton } from "@/components/groups/EditCommunityButton";
 import { GroupAboutPanel } from "@/components/groups/GroupAboutPanel";
 import { GroupFeedSection } from "@/components/groups/GroupFeedSection";
 import { GroupMembershipAdmin } from "@/components/groups/GroupMembershipAdmin";
@@ -200,7 +201,8 @@ export function GroupDetailShell({
               ),
             }
           : {})}
-        actions={actions}
+        // Staff edit a member's community; a Hall has its own actions here.
+        actions={actions ?? (group.can_edit === true ? <EditCommunityButton groupId={group.id} /> : undefined)}
         aside={membershipStrip}
         {...(showShare
           ? { share: <ShareButton path={sharePath} title={group.name} ariaLabel={`Share ${group.name}`} /> }
