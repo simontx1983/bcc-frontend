@@ -189,6 +189,7 @@ describe("who can get in", () => {
     press("MAKE INVITE-ONLY");
     expect(await screen.findByText("This community is invite-only now. Staff can't open it any more.")).toBeInTheDocument();
     expect(screen.getByText(/2 people asked to join meanwhile/)).toBeInTheDocument();
+    expect(screen.getByText(/can see the old version for a few minutes/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Name")).toBeNull();
     press("Go to communities");
     expect(net.push).toHaveBeenCalledWith("/communities");
@@ -203,6 +204,7 @@ describe("who can get in", () => {
     };
     press("MAKE INVITE-ONLY");
     expect(await screen.findByText(/Most likely it's secret now/)).toBeInTheDocument();
+    expect(await screen.findByText(/can see the old version for a few minutes/)).toBeInTheDocument();
   });
 
   it("an unconfirmed change that didn't happen says that it's as open as before", async () => {
@@ -236,6 +238,13 @@ describe("who can get in", () => {
 });
 
 describe("the picture", () => {
+  it("without a picture there is nothing to press, and it only says that none was found", async () => {
+    stored = { ...STORED, cover_url: null };
+    await open();
+    expect(screen.getByText("No picture found here.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove picture" })).toBeNull();
+  });
+
   it("says that the photo post stays, then deletes it", async () => {
     await open();
     press("Remove picture");

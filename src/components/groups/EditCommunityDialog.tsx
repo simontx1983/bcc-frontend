@@ -42,7 +42,8 @@ const NAME_MIN = 3;
 const NAME_MAX = 100;
 const DESCRIPTION_MAX = 2000;
 
-const SAVED = "Saved. Visitors who are signed out can see the old version for a few minutes.";
+const OLD_VERSION = "Visitors who are signed out can see the old version for a few minutes.";
+const SAVED = `Saved. ${OLD_VERSION}`;
 const NOT_LOGGED = "The staff log has no entry for this. Please tell the BCC developers.";
 const GONE = "This community can't be opened. Most likely it's secret now, or it was deleted.";
 const TEXT_UNCONFIRMED = "We couldn't confirm that everything was saved. Your text is still here. Try again.";
@@ -190,6 +191,7 @@ function hiddenLines(answer: CommunitySettingsUpdateResponse, asked: boolean): s
     asked
       ? "This community is invite-only now. Staff can't open it any more."
       : "Saved. Staff can't open this community any more, most likely because somebody made it invite-only meanwhile.",
+    OLD_VERSION,
     ...(left > 0
       ? [`${left === 1 ? "1 person" : `${left} people`} asked to join meanwhile. Only the community's owner can answer.`]
       : []),
@@ -361,7 +363,8 @@ function PrivacyPart({ groupId, saved, reload, unsavedText, onBusy, onHidden }: 
         const now = await reload();
         if (now.isSuccess && now.data.privacy === privacy) changed(true);
         else if (now.isSuccess) setError("It wasn't changed. The community is still as open as before. Try again.");
-        // A "not found" ends the form by itself.
+        else if (privacy === "secret" && isCode(now.error, "bcc_not_found")) onHidden([GONE, OLD_VERSION]);
+        // Any other "not found" ends the form by itself.
         else setError("We couldn't confirm the change. Try again.");
       }
     } finally {
@@ -462,7 +465,7 @@ function PicturePart({ groupId, coverUrl, onBusy }: { groupId: number; coverUrl:
           </button>
         </>
       ) : (
-        <p className="font-serif text-base text-bcc-text">{remove.isSuccess ? "The picture is removed." : "It has no picture."}</p>
+        <p className="font-serif text-base text-bcc-text">{remove.isSuccess ? "The picture is removed." : "No picture found here."}</p>
       )}
       {remove.isSuccess && remove.data.audit_degraded && <Note text={NOT_LOGGED} failed={false} />}
       {asking && (
