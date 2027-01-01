@@ -134,6 +134,7 @@ describe("the source scan actually sees the components", () => {
       "AnnouncementReportControl.tsx",
       "AnnouncementsPanel.tsx",
       "AnnouncementsSection.tsx",
+      "PagesYouRunOff.tsx",
     ]);
   });
 });
