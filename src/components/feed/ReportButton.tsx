@@ -7,7 +7,8 @@
  * longer sits as its own footer link) so the footer reads as one quiet
  * action row instead of duplicating Report in two places. This module
  * exports the modal + `canReportFeedItem`/`resolveTargetId` so
- * `PostOverflowMenu` can drive it; it has no button of its own.
+ * `PostOverflowMenu` can drive it; it has no button of its own. A comment's
+ * "⋯" menu opens the same window.
  *
  * Clicking the menu's "Report" item opens a modal with a reason picker
  * + optional comment + submit. After a successful submit (or "existing"
@@ -33,6 +34,7 @@ import { useDiscardGuard } from "@/components/ui/useDiscardGuard";
 import { useReportContent } from "@/hooks/useReportContent";
 import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
 import {
+  type Comment,
   CONTENT_REPORT_COMMENT_MAX_LENGTH,
   type ContentReportReason,
   type ContentReportTargetKind,
@@ -60,6 +62,12 @@ export function resolveTargetId(item: FeedItem): number {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
   }
   return 0;
+}
+
+/** A comment is reported under its own number, as a feed item too. 0 when it has none. */
+export function commentReportTargetId(comment: Comment): number {
+  const digits = /^comment_([1-9]\d*)$/.exec(comment.comment_id)?.[1];
+  return digits === undefined ? 0 : Number(digits);
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -234,7 +242,7 @@ export function ReportModal({
               maxLength={CONTENT_REPORT_COMMENT_MAX_LENGTH + 100}
               placeholder={
                 commentRequired
-                  ? "What's wrong with this post?"
+                  ? `What's wrong with this ${subjectLabel}?`
                   : "Add context if it helps."
               }
               className="bcc-mono w-full resize-y rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 text-bcc-text placeholder:text-bcc-text-placeholder focus:border-bcc-accent focus:outline-none focus:ring-1 focus:ring-bcc-accent"

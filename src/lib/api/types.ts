@@ -1145,8 +1145,9 @@ export interface OnboardingSuggestions {
  *  - following strict-time-ordered posts from cards the viewer follows
  *              (excludes signals — those have their own tab)
  *  - signals   on-chain events only, time-ordered
+ *  - groups    posts of every group and Hall the viewer is an active member of
  */
-export type FeedScope = "for_you" | "following" | "signals";
+export type FeedScope = "for_you" | "following" | "signals" | "groups";
 
 /**
  * Author block on every feed item. Loose — backend may expand this
@@ -1338,6 +1339,8 @@ export interface Comment {
   posted_at: string;
   permissions: {
     can_delete: FeedItemPermission;
+    /** Missing on a backend that takes no reports on comments: not offered. */
+    can_report?: FeedItemPermission;
   };
   /**
    * Comment Stoke state (§3.5) — a plain X-"like" toggle, NOT the post
@@ -5319,7 +5322,8 @@ export type ModerationTargetPostKind =
   | "blog"
   | "review"
   | "photo"
-  | "gif";
+  | "gif"
+  | "comment";
 
 export interface ModerationReporterRef {
   user_id: number;
@@ -5334,7 +5338,9 @@ export interface ModerationTargetRef {
   target_id: number;
   /** Trimmed body text (excerpt for blog, content head for status/gif). Empty for kinds without bodies. */
   preview: string;
-  /** Semantic post kind (status, blog, review, photo, gif, ...). Null when the activity row was deleted. */
+  /** The picture of a reported comment. Null for every other kind; missing on an older backend. */
+  media?: CommentMedia | null;
+  /** Semantic post kind (status, blog, review, photo, gif, comment, ...). Null when the activity row was deleted. */
   post_kind: string | null;
   /** Canonical post permalink (/u/{handle}/post/{code}). Empty when the code or author handle could not resolve. */
   post_url: string;

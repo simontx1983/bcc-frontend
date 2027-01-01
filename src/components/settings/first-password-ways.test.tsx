@@ -31,9 +31,14 @@ vi.mock("@/hooks/useWalletChainGroups", async () => {
   const { groupedWalletChains } = await import("@/lib/wallet/chain-catalog");
   return { useWalletChainGroups: () => ({ data: groupedWalletChains() }) };
 });
+// Linking connects the wallet first, then has it sign.
+vi.mock("@/lib/wallet/dispatch", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  connectWallet: async () => ({ address: "0xabc", chainId: "", source: "" }),
+}));
 vi.mock("@/lib/wallet/linkFlow", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  runLinkFlow: async () => ({ address: "0xabc", signature: "s", walletType: "user", extra: {} }),
+  signLinkChallenge: async () => ({ address: "0xabc", signature: "s", walletType: "user", extra: {} }),
 }));
 // Adding an email signs with the linked wallet the member picked.
 vi.mock("@/lib/wallet/confirmFlow", async (importOriginal) => ({

@@ -63,6 +63,8 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 describe("join/leave refreshes the group's feed and roster", () => {
   it.each(HOOKS)("%s", async (_label, useHook) => {
+    // Home keeps its lists for ten minutes, so My Groups has to be told.
+    client.setQueryData(["feed", "groups"], { pages: [] });
     const spy = vi.spyOn(client, "invalidateQueries");
     const callerOnSuccess = vi.fn();
     const { result } = renderHook(() => useHook({ onSuccess: callerOnSuccess }), { wrapper });
@@ -78,6 +80,7 @@ describe("join/leave refreshes the group's feed and roster", () => {
     expect(keys).toContain('["feed"]');
     expect(keys).toContain('["feedItem"]');
     expect(keys).toContain('["users","activity"]');
+    expect(client.getQueryState(["feed", "groups"])?.isInvalidated).toBe(true);
     expect(callerOnSuccess).toHaveBeenCalledTimes(1);
     expect(callerOnSuccess.mock.calls[0]?.[1]).toBe(77);
   });

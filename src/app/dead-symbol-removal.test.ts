@@ -161,7 +161,7 @@ describe("dead symbols — the survivors were not collateral damage", () => {
     expect(refs("STATUS_POST_MAX_LENGTH").length).toBeGreaterThan(0);
   });
 
-  it("the icon registry keeps its six live exports", () => {
+  it("the icon registry keeps its seven live exports", () => {
     const registry = SOURCES.find((s) => s.path === "components/icons/registry.ts");
     expect(registry).toBeDefined();
     const exported = [...(registry?.code ?? "").matchAll(/as (\w+Icon)\b/g)].map((m) => m[1]);
@@ -177,6 +177,8 @@ describe("dead symbols — the survivors were not collateral damage", () => {
         "MessageIcon",
         // Back with the use it was first kept for: the public view count on a post.
         "ViewsIcon",
+        // Home's My Groups tab (FeedTabs).
+        "GroupsIcon",
       ]),
     );
   });
@@ -185,7 +187,7 @@ describe("dead symbols — the survivors were not collateral damage", () => {
     // The point of the pinned set above is that each entry is LIVE. Assert
     // that directly, so adding a name to the list can never be a way to
     // smuggle in an unused export.
-    for (const icon of ["WatchIcon", "VouchIcon", "JoinIcon", "FlipIcon", "MessageIcon", "ViewsIcon"]) {
+    for (const icon of ["WatchIcon", "VouchIcon", "JoinIcon", "FlipIcon", "MessageIcon", "ViewsIcon", "GroupsIcon"]) {
       expect(refs(icon).length, `${icon} has no consumer`).toBeGreaterThan(0);
     }
   });

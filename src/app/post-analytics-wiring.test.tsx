@@ -57,7 +57,7 @@ const code = (p: string) => stripComments(read(p), p);
 
 describe("1. every post surface names its view source", () => {
   const EXPECTED: [string, string][] = [
-    ["src/components/feed/FeedView.tsx", 'listKey={scope} viewSource="feed" />'],
+    ["src/components/feed/FeedView.tsx", 'viewSource={scope === "groups" ? "group" : "feed"}'],
     ["src/components/feed/FeedView.tsx", '<FeedBody {...query} viewSource="hot" />'],
     ["src/components/feed/TagFeedView.tsx", 'viewSource="tag"'],
     ["src/components/feed/DiscoverPanel.tsx", 'viewSource="feed"'], // cold-start counts as feed

@@ -38,4 +38,6 @@ export {
   MessageSquare as MessageIcon,
   /** Views — the public view count on a post. Watch is Binoculars to leave this free. */
   Eye as ViewsIcon,
+  /** My Groups — the Communities nav row's glyph, for the same reason. */
+  Globe as GroupsIcon,
 } from "lucide-react";

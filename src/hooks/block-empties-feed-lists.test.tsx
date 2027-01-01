@@ -60,7 +60,7 @@ const list = (...items: Array<ReturnType<typeof post>>) =>
   ({ items, pagination: { next_cursor: null, has_more: false } }) as unknown as FeedResponse;
 const BEFORE = list(post("theirs", BLOCKED), post("other", 7));
 const AFTER = list(post("other", 7));
-const SCOPES = ["for_you", "following", "signals"] as const;
+const SCOPES = ["for_you", "following", "groups"] as const;
 
 /** A promise the test settles by hand. */
 function deferred<T>() {
@@ -110,7 +110,7 @@ afterEach(() => {
 });
 
 describe("after a block", () => {
-  it.each(["For You", "Watching", "Signals"])("%s holds none of their kept posts, also before the fresh read is back", async (tab) => {
+  it.each(["For You", "Watching", "My Groups"])("%s holds none of their kept posts, also before the fresh read is back", async (tab) => {
     for (const scope of SCOPES) client.setQueryData(["feed", scope], { pages: [BEFORE], pageParams: [null] });
     await block();
     for (const scope of SCOPES) expect(kept(scope)).toBeUndefined();
