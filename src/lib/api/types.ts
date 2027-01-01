@@ -1521,7 +1521,8 @@ export interface HelpfulMarkResponse {
  * Per-action permission entry on a FeedItem. Mirrors the backend
  * shape: `{allowed, unlock_hint}` per key. Known keys: `can_report`
  * (read by ReportButton), `can_delete`, `can_repost` and `can_quote`
- * (RepostButton), and `can_interact` (contract
+ * (RepostButton), `can_view_analytics`, for the post's author only
+ * (PostDetail), and `can_interact` (contract
  * v1.393): only on a community's post and only for a signed-in reader, may
  * they react and comment; its hint is there when joining would help. A
  * missing `can_interact` means unknown, not no. The earlier can_react/can_reply/can_share keys
@@ -1533,6 +1534,80 @@ export interface HelpfulMarkResponse {
 export interface FeedItemPermission {
   allowed: boolean;
   unlock_hint: string | null;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Post view counts (contract §4): the places views are sent with, and the figures an
+// author reads about their own post. Both routes take the activity number.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * The places in `POST /posts/views`. There is deliberately no cold-start
+ * value: cold-start views are recorded as `feed`.
+ */
+export type PostViewSource = "feed" | "hot" | "tag" | "profile" | "group" | "direct";
+
+/**
+ * One source's row (contract §4): the author's per-source floor.
+ *
+ * Under 5, `views` is `null` and named in `below_floor`: show "<5". A `null`
+ * that is not named could not be read: never "<5", never 0.
+ */
+export interface PostReachSourceRow {
+  views: number | null;
+  /** Always present; `[]` when the row is not floored. */
+  below_floor: "views"[];
+}
+
+/** `reach` — a failed read is `available: false`, never zeros. */
+export type PostAnalyticsReach =
+  | {
+      available: true;
+      /** The exact total. */
+      views: number;
+      /**
+       * Only the sources the server sends; a missing source had nothing
+       * recorded. ⚠ The server sends them in display order (shown views
+       * first, then the floored rows by name), so keep that order and never
+       * re-sort: sorting would rank two "<5" rows against each other.
+       */
+      by_source: Partial<Record<PostViewSource, PostReachSourceRow>>;
+    }
+  | { available: false };
+
+/** The four engagement counts; any of them may be listed in `unreadable`. */
+export type PostEngagementCount = "reactions" | "comments" | "reposts" | "saves";
+
+/**
+ * `engagement`. A count listed in `unreadable` is `null`.
+ */
+export type PostAnalyticsEngagement =
+  | {
+      available: true;
+      unreadable: PostEngagementCount[];
+      reactions: number | null;
+      comments: number | null;
+      reposts: number | null;
+      saves: number | null;
+    }
+  | { available: false };
+
+/** `trust` is permanently unavailable per post: trust is earned on the profile. */
+export interface PostAnalyticsTrust {
+  available: false;
+  reason: "trust_is_profile_scoped" | (string & {});
+}
+
+/**
+ * `GET /me/posts/:id/analytics` — owner only (a foreign, missing or
+ * malformed id is the same 404). Three INDEPENDENT sections: never summed,
+ * blended or ranked against each other.
+ */
+export interface PostAnalytics {
+  act_id: number;
+  reach: PostAnalyticsReach;
+  engagement: PostAnalyticsEngagement;
+  trust: PostAnalyticsTrust;
 }
 
 /**
@@ -1633,13 +1708,13 @@ export interface FeedItem {
    * about fifteen minutes. Absent on the profile Blog tab, which does not
    * run the server's feed hydration pipeline.
    *
-   * ℹ Nothing records views until a client sends the §4 view beacon. Until
+   * ℹ Nothing records views until a client sends them (§4). Until
    * one does, every post is under the floor and this key is absent
    * everywhere - the expected state, not a bug. ⚠ And that is a reason to
    * handle "absent", NOT a rollout window after which the field could be
    * tightened: see the permanence note above.
    *
-   * ℹ TYPES ONLY in this change; nothing renders it yet.
+   * ℹ Shown by `PostActionBar`, on every surface with a post's action row.
    */
   view_count?: number;
   /**
@@ -2232,7 +2307,10 @@ export type NotificationKind =
   | "bcc_validator_team_ended"
   // To a member whom staff made the owner of a community that had none. Bell
   // only; the link opens the community.
-  | "bcc_community_owner_appointed";
+  | "bcc_community_owner_appointed"
+  // E-342. To a member on whose profile somebody wrote. Bell only; the link
+  // opens that post in the profile's "Posts from others".
+  | "bcc_profile_post";
 
 export interface NotificationActor {
   id: number;
@@ -5264,7 +5342,9 @@ export type ModerationTargetPostKind =
   | "review"
   | "photo"
   | "gif"
-  | "comment";
+  | "comment"
+  // E-342: a post on somebody else's profile.
+  | "profile_post";
 
 export interface ModerationReporterRef {
   user_id: number;
@@ -7131,6 +7211,12 @@ export interface MemberProfile {
    * for anonymous viewers and self-views.
    */
   viewer_blocking: boolean;
+  /**
+   * E-342: does this viewer get the "Posts from others" section here? The
+   * server's answer, and the only thing that makes the section exist.
+   * Absent (an older server, or switched off) is the same as `false`.
+   */
+  shows_profile_posts?: boolean;
   links: MemberLinks;
   // Own-only blocks — present iff `is_self === true`.
   living?: MemberLiving;
@@ -7555,7 +7641,9 @@ export type BellEventType =
   | "bcc_validator_team_invited"
   // To a member whose accepted role on such a team ended. Bell only; the
   // link opens the page.
-  | "bcc_validator_team_ended";
+  | "bcc_validator_team_ended"
+  // E-342. Somebody wrote on the member's profile. Bell only.
+  | "bcc_profile_post";
 
 export interface NotificationPrefs {
   email_digest: boolean;
@@ -9099,4 +9187,66 @@ export interface FloorLedgerResponse {
   items: FloorLedgerItem[];
   /** A coarse label, `"7d"` today. Not a parseable duration — display only. */
   window: string;
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// Posts from others on a member's profile (E-342).
+// `GET` and `POST /users/:handle/profile-posts`, `DELETE /profile-posts/:id`.
+//
+// Such a post lives on that profile only: it has no page of its own, no
+// Share, no "helpful", no repost and no view count. Its comments, stokes and
+// reports use the routes every other post has, under its `feed_id`.
+// ────────────────────────────────────────────────────────────────────────
+
+/** A `{allowed, unlock_hint}` entry that also says why not, for a program. */
+export interface ReasonedPermission extends FeedItemPermission {
+  reason_code: string | null;
+}
+
+/** The server sends the tier's slug in every summary; `MemberSummary` only has its word. */
+export type ProfilePostAuthor = MemberSummary & { reputation_tier: ReputationTier };
+
+export interface ProfilePost {
+  /** The bare number: what a bell's link and a report name. */
+  id: number;
+  /** `feed_<id>`, for the routes that take a feed id. */
+  feed_id: string;
+  /** Plain text. Never markup, and an "@name" in it is not a mention. */
+  body: string;
+  author: ProfilePostAuthor;
+  posted_at: string;
+  /** What this viewer can read, as on the Floor. */
+  comment_count: number;
+  stoke_count: number;
+  viewer_has_stoked: boolean;
+  permissions: {
+    can_delete: ReasonedPermission;
+    can_report: ReasonedPermission;
+    can_comment: ReasonedPermission;
+    can_stoke: ReasonedPermission;
+  };
+}
+
+export interface ProfilePostsResponse {
+  /**
+   * Newest first. A page can hold fewer posts than asked for, even none, and
+   * still have a next one: the list ends when `next_cursor` is null.
+   */
+  items: ProfilePost[];
+  /** The post asked for with `post`. Left out of `items`. Null: not for this viewer, gone, or not asked. */
+  linked_post: ProfilePost | null;
+  pagination: { next_cursor: string | null };
+  /** The site-wide switch. While it is false nobody can write; older posts stay. */
+  posting_enabled: boolean;
+  /**
+   * For the profile's owner only: does their own setting let others write?
+   * Null for every other viewer, and when it could not be read.
+   */
+  owner_allows: boolean | null;
+  max_length: number;
+  permissions: { can_write: ReasonedPermission };
+}
+
+export interface CreateProfilePostResponse {
+  post: ProfilePost;
 }

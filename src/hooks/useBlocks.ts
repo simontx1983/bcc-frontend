@@ -52,6 +52,7 @@ import type {
 import { CONVERSATION_QUERY_KEY_ROOT } from "@/hooks/useConversation";
 import { CONVERSATIONS_QUERY_KEY_ROOT } from "@/hooks/useConversations";
 import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
+import { PROFILE_POSTS_QUERY_KEY_ROOT } from "@/hooks/useProfilePosts";
 import { SUGGESTED_MEMBERS_QUERY_KEY } from "@/hooks/useSuggestedMembers";
 import { tellWatchButtonsBlocked } from "@/hooks/useViewerWatch";
 import { patchViewerWatchInCache } from "@/hooks/useWatch";
@@ -102,6 +103,7 @@ export function useBlockUser(
       // fails, the feed shows its load error with Retry, not the old posts.
       void queryClient.resetQueries({ queryKey: FEED_QUERY_KEY_ROOT });
       askOtherWindowsToEmptyFeeds();
+      void queryClient.resetQueries({ queryKey: PROFILE_POSTS_QUERY_KEY_ROOT });
       patchViewerWatchInCache(queryClient, "member", userId, null);
       tellWatchButtonsBlocked(userId);
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
@@ -138,6 +140,7 @@ export function useUnblockUser(
       void queryClient.invalidateQueries({ queryKey: MY_BLOCKS_QUERY_KEY_ROOT });
       // `["feed"]` covers every Floor feed, the Hot one included.
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: PROFILE_POSTS_QUERY_KEY_ROOT });
       // An unblock restores no watches; the member may be suggested again.
       void queryClient.invalidateQueries({ queryKey: SUGGESTED_MEMBERS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: CONVERSATION_QUERY_KEY_ROOT });

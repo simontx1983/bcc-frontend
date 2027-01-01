@@ -15,6 +15,7 @@ import {
   type UseQueryOptions,
 } from "@tanstack/react-query";
 
+import { PROFILE_POSTS_QUERY_KEY_ROOT } from "@/hooks/useProfilePosts";
 import {
   getProfilePrefs,
   patchProfilePrefs,
@@ -54,6 +55,9 @@ export function useUpdateProfilePrefs(
     mutationFn: (body) => patchProfilePrefs(body),
     onSuccess: (data) => {
       queryClient.setQueryData<ProfilePrefs>(PROFILE_PREFS_QUERY_KEY, data);
+      // Who may write on this profile, and whether this member may write on
+      // others, follows these settings (E-342).
+      void queryClient.invalidateQueries({ queryKey: PROFILE_POSTS_QUERY_KEY_ROOT });
       callerOnSuccess?.(data);
     },
     ...rest,

@@ -33,11 +33,11 @@ import { Suspense, use, useEffect } from "react";
 
 import { Composer } from "@/components/composer/Composer";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
+import { LoadMorePosts } from "@/components/feed/LoadMorePosts";
 import { LivingHeader } from "@/components/profile/LivingHeader";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { PanelEmpty } from "@/components/ui/PanelParts";
 import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
-import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { useNextPageAfterRefresh } from "@/hooks/useNextPageAfterRefresh";
 import {
   USER_ACTIVITY_QUERY_KEY_ROOT,
@@ -235,7 +235,7 @@ function ActivityPanelData({
       {liveShiftBlock}
       {isOwner && <Composer variant="inline" defaultMode="status" />}
       {items.map((item) => (
-        <FeedItemCard key={item.id} item={item} />
+        <FeedItemCard key={item.id} item={item} viewSource="profile" />
       ))}
 
       {/* A failed REFRESH is not a failed cursor. The retained pages and
@@ -249,34 +249,22 @@ function ActivityPanelData({
         <ProfileReadFailure error={query.error} message={failureCopy} {...refetchProps} />
       )}
 
-      {/* Cursor safety: while the NEXT cursor is failed, LOAD MORE is
-          withdrawn so it cannot advance past — and skip — the page that
-          failed. Retry resumes that same cursor via loadMore();
-          ordinary paging returns once the query is progressing again. */}
-      {query.isFetchNextPageError ? (
-        <ProfileReadFailure error={query.error} message={failureCopy} {...nextPageProps} />
-      ) : (
-        query.hasNextPage &&
-        !denied && (
-          <button
-            type="button"
-            onClick={loadMore}
-            disabled={isLoadingMore}
-            className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}
-          >
-            {isLoadingMore ? "Loading…" : "Load more"}
-          </button>
-        )
-      )}
-
       {/* "End of the wall" is a claim about the SERVER having no more
           rows. A failed next page means we do not know that, so the
           claim is withheld until the cursor is healthy again. */}
-      {!query.hasNextPage && !query.isFetchNextPageError && items.length > 0 && (
-        <p className="bcc-mono mt-4 text-center text-bcc-text-secondary">
-          End of the wall.
-        </p>
-      )}
+      <LoadMorePosts
+        pages={query.data.pages}
+        listKey={handle}
+        canLoadMore={query.hasNextPage && !denied}
+        isLoadingMore={isLoadingMore}
+        onLoadMore={loadMore}
+        failure={
+          query.isFetchNextPageError ? (
+            <ProfileReadFailure error={query.error} message={failureCopy} {...nextPageProps} />
+          ) : null
+        }
+        end={!query.hasNextPage && items.length > 0 ? "End of the wall." : null}
+      />
     </div>
   );
 }

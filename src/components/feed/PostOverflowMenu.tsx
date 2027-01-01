@@ -21,6 +21,10 @@
  * back on "⋯", and then open their dialog, which returns focus there when
  * it closes.
  *
+ * A post on a profile (E-342) has no address of its own, so no Copy link, and
+ * is deleted by its own route, its comments with it. Whoever may neither
+ * report nor delete it gets no "⋯".
+ *
  * Deleting the card of a review you wrote deletes the review itself, so the
  * dialog then says what goes, in the words of "Remove your review"
  * (`DeletePostDialog`).
@@ -34,7 +38,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal } from "lucide-react";
 
 import { canReportFeedItem, ReportModal, resolveTargetId } from "@/components/feed/ReportButton";
-import { readString } from "@/components/feed/postBody";
+import { isProfilePost, readString } from "@/components/feed/postBody";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
@@ -47,18 +51,20 @@ import { humanizeCode, retryAfterSeconds } from "@/lib/api/errors";
 import type { FeedItem } from "@/lib/api/types";
 import type { ViewerScope } from "@/lib/auth/viewer-scope";
 import { deletingEndsDispute, DISPUTED_REVIEW_COPY } from "@/lib/copy/disputed-review";
+import { PROFILE_POSTS_COPY } from "@/lib/copy/profile-posts";
 import { REMOVE_REVIEW_COPY } from "@/lib/copy/remove-review";
 import { focusWhatIsLeft, placesAround } from "@/lib/dom/focus-after-removal";
 import { formatWaitDuration } from "@/lib/format";
 
 /** §γ — keyed on err.code, never err.message. */
-function humanizeDeletePostError(err: unknown): string {
+function humanizeDeletePostError(err: unknown, onProfile: boolean): string {
   const wait = retryAfterSeconds(err);
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in again to delete this post.",
-      bcc_forbidden: "You can only delete your own posts.",
+      // Not true on a profile: its owner deletes what others wrote there.
+      ...(onProfile ? {} : { bcc_forbidden: "You can only delete your own posts." }),
       bcc_not_found: "This post was already deleted.",
       bcc_rate_limited: `This post wasn't deleted. Try again in ${wait === null ? "a few minutes" : formatWaitDuration(wait)}.`,
     },
@@ -96,6 +102,7 @@ function DeletePostDialog({
   const queryClient = useQueryClient();
   const deleteMutation = useDeletePostMutation();
   const review = ownReviewBehind(item, useViewerScope());
+  const onProfile = isProfilePost(item.post_kind);
   // The writer's own disputed review: the item says so, or the server's
   // refusal did.
   const [refusedAsDisputed, setRefusedAsDisputed] = useState(false);
@@ -109,19 +116,21 @@ function DeletePostDialog({
     <ConfirmDialog
       title="Delete this post?"
       body={
-        review === null
-          ? "It will be removed everywhere it appears."
-          : REMOVE_REVIEW_COPY.body(review.name, review.whose)
+        onProfile
+          ? PROFILE_POSTS_COPY.beforeDeleting
+          : review === null
+            ? "It will be removed everywhere it appears."
+            : REMOVE_REVIEW_COPY.body(review.name, review.whose)
       }
       warning={disputed ? DISPUTED_REVIEW_COPY.beforeDeleting : undefined}
       confirmLabel="DELETE"
       cancelLabel="CANCEL"
       retryLabel="TRY AGAIN"
-      errorMessage={deleteFailure !== null ? humanizeDeletePostError(deleteFailure) : null}
+      errorMessage={deleteFailure !== null ? humanizeDeletePostError(deleteFailure, onProfile) : null}
       pending={deleteMutation.isPending}
       onConfirm={() => {
         deleteMutation.reset();
-        deleteMutation.mutate({ feedId: item.id, endDispute: disputed }, {
+        deleteMutation.mutate({ feedId: item.id, endDispute: disputed, ...(onProfile ? { profilePostId: item.external_id } : {}) }, {
           onError: (err) => {
             if (deletingEndsDispute(err)) setRefusedAsDisputed(true);
           },
@@ -155,10 +164,12 @@ export function PostOverflowMenu({
   const { copied, copy } = useCopyConfirm();
   const canReport = item !== undefined && canReportFeedItem(item);
   const canDelete = item !== undefined && item.permissions["can_delete"]?.allowed === true;
-  // Items in DOM order: Copy link, then Report and Delete when shown.
-  const reportIndex = 1;
-  const deleteIndex = canReport ? 2 : 1;
-  const menu = useMenuButton({ itemCount: 1 + (canReport ? 1 : 0) + (canDelete ? 1 : 0) });
+  const canCopyLink = item === undefined || !isProfilePost(item.post_kind);
+  // Items in DOM order, each only when shown: Copy link, Report, Delete.
+  const reportIndex = canCopyLink ? 1 : 0;
+  const deleteIndex = reportIndex + (canReport ? 1 : 0);
+  const itemCount = deleteIndex + (canDelete ? 1 : 0);
+  const menu = useMenuButton({ itemCount });
 
   // Set once the post is deleted, just before its row leaves the list.
   const aroundRef = useRef<HTMLElement[] | null>(null);
@@ -168,6 +179,8 @@ export function PostOverflowMenu({
     },
     [],
   );
+
+  if (itemCount === 0) return null;
 
   return (
     <div className="relative shrink-0">
@@ -198,19 +211,21 @@ export function PostOverflowMenu({
           onClick={(e) => e.stopPropagation()}
           className="bcc-panel absolute right-0 top-full z-20 mt-1 min-w-[140px] p-1"
         >
-          <button
-            type="button"
-            role="menuitem"
-            ref={menu.itemRef(0)}
-            tabIndex={menu.activeIndex === 0 ? 0 : -1}
-            onMouseEnter={() => menu.hover(0)}
-            onClick={() => {
-              void copy(`${window.location.origin}${selfHref}`);
-            }}
-            className="bcc-mono flex min-h-[44px] w-full items-center rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-secondary)] hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]"
-          >
-            {copied ? "Copied" : "Copy link"}
-          </button>
+          {canCopyLink && (
+            <button
+              type="button"
+              role="menuitem"
+              ref={menu.itemRef(0)}
+              tabIndex={menu.activeIndex === 0 ? 0 : -1}
+              onMouseEnter={() => menu.hover(0)}
+              onClick={() => {
+                void copy(`${window.location.origin}${selfHref}`);
+              }}
+              className="bcc-mono flex min-h-[44px] w-full items-center rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-secondary)] hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]"
+            >
+              {copied ? "Copied" : "Copy link"}
+            </button>
+          )}
           {canReport && (
             <button
               type="button"

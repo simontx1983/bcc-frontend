@@ -1,10 +1,12 @@
 /**
- * The two validator team bell kinds: invited to a team, and no longer on it.
+ * The bells a server may not send yet: the two of a validator team (invited,
+ * no longer on it), and a post on the member's profile.
  *
- * Both are bell-only member kinds: one bell toggle each, shown ONLY once the
+ * All are bell-only member kinds: one bell toggle each, shown ONLY once the
  * server's prefs carry its key. Against a server that does not send that
- * bell, a row would be a toggle the server drops on save. Neither gets a push
- * toggle. Fixtures only.
+ * bell, a row would be a toggle the server drops on save. None gets a push
+ * toggle. The one for a post on the profile also needs that section: the
+ * server sends its key while the section is switched off, too. Fixtures only.
  */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -63,6 +65,11 @@ describe.each([
     LABEL: "Removed from a validator team",
     BLURB: "You were removed from a validator page's team, or the team ended. The notice links to the page.",
   },
+  {
+    KEY: "bcc_profile_post",
+    LABEL: "Posts on your profile",
+    BLURB: "@somebody wrote on your profile.",
+  },
 ])("the switch $LABEL", ({ KEY, LABEL, BLURB }) => {
   beforeEach(() => {
     mutate.mockReset();
@@ -70,7 +77,7 @@ describe.each([
   });
 
   it("appears exactly once when the server sends its key, and never as a push toggle", () => {
-    render(<NotificationPrefsForm />);
+    render(<NotificationPrefsForm profilePostsOn />);
     // The push section is rendering its event rows, or this proves nothing.
     expect(screen.getByRole("heading", { name: "Browser push" })).toBeInTheDocument();
     expect(screen.getAllByText(LABEL)).toHaveLength(1);
@@ -78,7 +85,7 @@ describe.each([
   });
 
   it("saves as a bell preference and nothing else", () => {
-    render(<NotificationPrefsForm />);
+    render(<NotificationPrefsForm profilePostsOn />);
     const toggle = screen.getByRole("checkbox", { name: new RegExp(LABEL) });
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);
@@ -89,18 +96,28 @@ describe.each([
 
   it("a server whose prefs lack the key shows no row", () => {
     setBell({});
-    render(<NotificationPrefsForm />);
+    render(<NotificationPrefsForm profilePostsOn />);
     expect(screen.queryByText(LABEL)).toBeNull();
   });
 
   it("the server's value is shown, not the default", () => {
     setBell({ [KEY]: false });
-    render(<NotificationPrefsForm />);
+    render(<NotificationPrefsForm profilePostsOn />);
     expect(screen.getByRole("checkbox", { name: new RegExp(LABEL) })).not.toBeChecked();
   });
 
   it("the row's explanation says what the notice does and where it links", () => {
-    render(<NotificationPrefsForm />);
+    render(<NotificationPrefsForm profilePostsOn />);
     expect(screen.getByText(BLURB)).toBeInTheDocument();
   });
+});
+
+it("the switch for posts on your profile needs the section as well as the server's key", () => {
+  setBell({ bcc_profile_post: true, bcc_validator_team_invited: true });
+  render(<NotificationPrefsForm />);
+  expect(screen.getByText("Validator team invitation")).toBeInTheDocument();
+  expect(screen.queryByText("Posts on your profile")).toBeNull();
+  cleanup();
+  render(<NotificationPrefsForm profilePostsOn />);
+  expect(screen.getByText("Posts on your profile")).toBeInTheDocument();
 });

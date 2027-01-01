@@ -1,0 +1,168 @@
+/**
+ * The post view counts, across the surfaces:
+ *
+ *   1. every surface that renders posts names its view source (the
+ *      contract's set, and no cold-start value: cold-start counts as feed);
+ *   2. the post page shows its stats disclosure only when the SERVER says
+ *      so (`permissions.can_view_analytics`), and asks for nothing until
+ *      it is opened.
+ *
+ * All with the switch on; post-views-off.test.tsx holds what ships while it
+ * is off.
+ */
+
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { stripComments } from "@/app/source-comments.testing";
+import type { FeedItem, FeedItemPermission } from "@/lib/api/types";
+import type * as PostViewCounts from "@/lib/legal/post-view-counts";
+
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+vi.mock("@/lib/legal/post-view-counts", async (importActual) => ({
+  ...(await importActual<typeof PostViewCounts>()),
+  POST_VIEW_COUNTS_ON: true,
+}));
+vi.mock("next-auth/react", () => ({
+  useSession: () => ({ data: null, status: "unauthenticated" }),
+  getSession: async () => null,
+  signOut: vi.fn(async () => undefined),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), prefetch: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/post/feed_1",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/components/feed/CommentDrawer", () => ({ CommentDrawer: () => <div data-testid="comment-thread" /> }));
+const getMyPostAnalytics = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api/post-analytics-endpoints", () => ({ getMyPostAnalytics }));
+const postView = vi.hoisted(() => ({ sendPostView: vi.fn() }));
+vi.mock("@/lib/api/post-view-endpoints", () => postView);
+
+const { PostDetail } = await import("@/components/feed/PostDetail");
+
+const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
+/** Code only, so prose in a comment can neither satisfy nor trip a check. */
+const code = (p: string) => stripComments(read(p), p);
+
+describe("1. every post surface names its view source", () => {
+  const EXPECTED: [string, string][] = [
+    ["src/components/feed/FeedView.tsx", 'viewSource={scope === "groups" ? "group" : "feed"}'],
+    ["src/components/feed/FeedView.tsx", '<FeedBody {...query} viewSource="hot" />'],
+    ["src/components/feed/TagFeedView.tsx", 'viewSource="tag"'],
+    ["src/components/feed/DiscoverPanel.tsx", 'viewSource="feed"'], // cold-start counts as feed
+    ["src/components/groups/GroupFeedSection.tsx", 'viewSource="group"'],
+    ["src/components/profile/panels/ActivityPanel.tsx", 'viewSource="profile"'],
+    ["src/components/entity/panels/PageStreamPanel.tsx", 'viewSource="profile"'],
+    ["src/components/feed/PostDetail.tsx", 'usePostViewBeacon(articleRef, item.id, "direct")'],
+  ];
+
+  it.each(EXPECTED)("%s: %s", (file, needle) => {
+    expect(code(file)).toContain(needle);
+  });
+
+  it("every production <FeedItemCard> passes a viewSource (a new surface must choose one)", () => {
+    for (const file of [
+      "src/components/feed/FeedView.tsx",
+      "src/components/feed/DiscoverPanel.tsx",
+      "src/components/groups/GroupFeedSection.tsx",
+      "src/components/profile/panels/ActivityPanel.tsx",
+      "src/components/entity/panels/PageStreamPanel.tsx",
+    ]) {
+      const tags = code(file).match(/<FeedItemCard\b[^>]*>/g) ?? [];
+      expect(tags.length, `${file} renders no FeedItemCard: the scan is broken`).toBeGreaterThan(0);
+      for (const tag of tags) {
+        expect(tag, file).toContain("viewSource=");
+      }
+    }
+  });
+
+  it("the posts from others on a profile have no view count, so they name none", () => {
+    const tags = code("src/components/profile/panels/PostsFromOthersPanel.tsx").match(/<FeedItemCard\b[^>]*>/g) ?? [];
+    expect(tags).toHaveLength(2);
+    for (const tag of tags) expect(tag).not.toContain("viewSource");
+  });
+
+  it("there is no cold-start source", () => {
+    expect(read("src/lib/api/types.ts")).toContain(
+      'export type PostViewSource = "feed" | "hot" | "tag" | "profile" | "group" | "direct";',
+    );
+  });
+});
+
+describe("2. the post page's stats disclosure is the server's call", () => {
+  const BASE = {
+    id: "feed_1",
+    post_kind: "status",
+    external_id: 100,
+    posted_at: "2026-11-05T00:00:00Z",
+    scope_tags: [],
+    author: { user_id: 7, handle: "anvil", reputation_tier: "neutral", reputation_tier_label: "Neutral" },
+    body: { text: "my own words" },
+    reactions: { kind_grammar: "social", counts: {}, viewer_reaction: null, viewer_has_stoked: false, stoke_count: 0 },
+    permissions: {},
+    links: { self: "/post/feed_1", author: "/u/anvil" },
+  };
+  const item = (permissions: Record<string, FeedItemPermission>) => ({ ...BASE, permissions }) as unknown as FeedItem;
+
+  beforeAll(() => {
+    window.matchMedia = ((q: string) => ({
+      matches: false, media: q, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {},
+      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  });
+  beforeEach(() => {
+    getMyPostAnalytics.mockReset();
+  });
+  afterEach(cleanup);
+
+  // Typed as the server's real entry, so a fixture it would never send fails tsc.
+  function show(permissions: Record<string, FeedItemPermission>) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <PostDetail item={item(permissions)} />
+      </QueryClientProvider>,
+    );
+  }
+
+  const disclosure = () => screen.queryByRole("button", { name: /STATS FOR THIS POST/ });
+
+  it("no can_view_analytics (a backend before it) → no disclosure", () => {
+    show({ can_delete: { allowed: true, unlock_hint: null } });
+    expect(disclosure()).toBeNull();
+  });
+
+  it("not the author → no disclosure, and nothing is requested to find out", () => {
+    show({ can_view_analytics: { allowed: false, unlock_hint: null } });
+    expect(disclosure()).toBeNull();
+    expect(getMyPostAnalytics).not.toHaveBeenCalled();
+  });
+
+  it("the author → the disclosure, collapsed; the request goes out only when it opens", async () => {
+    show({ can_view_analytics: { allowed: true, unlock_hint: null } });
+    const button = disclosure();
+    expect(button).not.toBeNull();
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(getMyPostAnalytics).not.toHaveBeenCalled();
+    getMyPostAnalytics.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(button as HTMLElement);
+    expect(getMyPostAnalytics).toHaveBeenCalledTimes(1);
+    expect(getMyPostAnalytics.mock.calls[0]?.[0]).toBe(1);
+  });
+
+  it("opening the author's profile from the post sends nothing: that count would need a code per reader", () => {
+    postView.sendPostView.mockClear();
+    show({});
+    const authorLink = document.querySelector('header a[href="/u/anvil"]') as HTMLAnchorElement;
+    expect(authorLink).not.toBeNull();
+    authorLink.addEventListener("click", (e) => e.preventDefault()); // jsdom does not navigate
+    fireEvent.click(authorLink);
+    expect(postView.sendPostView).not.toHaveBeenCalled();
+  });
+});

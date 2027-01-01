@@ -22,6 +22,18 @@ export function formatWaitDuration(seconds: number): string {
 }
 
 /**
+ * A count as shown on a post: as written below 10,000 ("9,999"), then with
+ * one decimal ("12.4k", "1.2M"), rounded DOWN, so it is never overstated.
+ * The locale is fixed: a card renders on the server and again in the
+ * browser, and two locales would disagree ("9,999" and "9.999").
+ */
+export function formatCount(n: number): string {
+  if (n < 10_000) return n.toLocaleString("en-US");
+  const [value, unit] = n < 1_000_000 ? [n / 1_000, "k"] : [n / 1_000_000, "M"];
+  return `${Math.floor(value * 10) / 10}${unit}`;
+}
+
+/**
  * A server timestamp as ISO 8601, for a `<time dateTime>`. The server sends
  * ISO 8601 ("2026-05-15T12:34:56Z") or a MySQL datetime
  * ("2026-05-15 12:34:56"); both are UTC, but the second doesn't say so,

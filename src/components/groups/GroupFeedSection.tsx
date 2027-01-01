@@ -35,6 +35,7 @@ import { memo, useCallback } from "react";
 import { Composer } from "@/components/composer/Composer";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
+import { LoadMorePosts } from "@/components/feed/LoadMorePosts";
 import { GroupGatedNotice } from "@/components/groups/GroupGatedNotice";
 import { GroupPostPolicyToggle } from "@/components/groups/GroupPostPolicyToggle";
 import { useEmptyPageAutoFetch } from "@/hooks/useEmptyPageAutoFetch";
@@ -430,45 +431,17 @@ function GroupFeedBodyData({
           cursor is still coherent so paging stays open. */}
       {query.isRefetchError && <LoadFailure message={failureCopy} {...refetchProps} />}
 
-      {/* Cursor safety: while the NEXT page is failed, LOAD MORE is
-          withdrawn so it cannot advance past the page that failed. */}
-      {query.isFetchNextPageError ? (
-        <LoadFailure message={failureCopy} {...nextPageProps} />
-      ) : (
-        query.hasNextPage &&
-        !denied && (
-          // Same as the past-bound block above: the button stays put and
-          // keeps focus while the next page loads. `aria-disabled` +
-          // `aria-busy`, not `disabled` (the browser blurs a focused
-          // control that turns disabled), and a constant name, so the
-          // focused button isn't renamed mid-press. handleLoadMore ignores
-          // a press while a page loads or waits.
-          <div className="mx-auto mt-4 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleLoadMore}
-              aria-disabled={isLoadingMore}
-              aria-busy={isLoadingMore}
-              className={buttonRoleClass("quiet", isLoadingMore)}
-            >
-              Load more
-            </button>
-            {isLoadingMore && (
-              <span className="text-[var(--bcc-accent-text)]">
-                <Spinner size={18} />
-              </span>
-            )}
-          </div>
-        )
-      )}
-
       {/* "End of the feed" is a claim about the SERVER having no more
           posts. A failed next page means we do not know that. */}
-      {!query.hasNextPage && !query.isFetchNextPageError && items.length > 0 && (
-        <p className="bcc-mono mt-4 text-center text-bcc-text-secondary">
-          End of the feed.
-        </p>
-      )}
+      <LoadMorePosts
+        pages={query.data?.pages ?? []}
+        listKey={`${groupId}:${channel}`}
+        canLoadMore={query.hasNextPage && !denied}
+        isLoadingMore={isLoadingMore}
+        onLoadMore={handleLoadMore}
+        failure={query.isFetchNextPageError ? <LoadFailure message={failureCopy} {...nextPageProps} /> : null}
+        end={!query.hasNextPage && items.length > 0 ? "End of the feed." : null}
+      />
     </div>
   );
 }
@@ -521,5 +494,5 @@ const GroupFeedItem = memo(function GroupFeedItem({
   item: FeedItem;
   canInteract: boolean;
 }) {
-  return <FeedItemCard item={item} canInteract={canInteract} />;
+  return <FeedItemCard item={item} canInteract={canInteract} viewSource="group" />;
 });

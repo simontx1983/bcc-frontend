@@ -33,6 +33,7 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
   "src/lib/api/client.ts tryRefresh": "renews the bearer it is given",
   // Asks the same question itself.
   "src/lib/api/account-endpoints.ts deleteAccount": "asks bearerForRequest({ onlyAsShownMember: true })",
+  "src/lib/api/post-view-endpoints.ts send": "counts a view; holds it back when another member is signed in, and never renews or ends a sign-in",
   // Not from this tab to our API as a member.
   "src/lib/auth.ts callBccAuth": "our server, signing in",
   "src/lib/auth.ts askBccOauth": "our server, signing in",

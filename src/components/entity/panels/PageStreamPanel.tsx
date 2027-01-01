@@ -32,8 +32,8 @@
 import { Composer } from "@/components/composer/Composer";
 import { LockedStreamPanel } from "@/components/entity/LockedStreamPanel";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
+import { LoadMorePosts } from "@/components/feed/LoadMorePosts";
 import { LoadFailure } from "@/components/ui/LoadFailure";
-import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { usePageFeed } from "@/hooks/useFeed";
@@ -145,36 +145,21 @@ function PageStreamBody({
   return (
     <div className={`${POSTS_COLUMN} flex flex-col gap-4`}>
       {items.map((item) => (
-        <FeedItemCard key={item.id} item={item} />
+        <FeedItemCard key={item.id} item={item} viewSource="profile" />
       ))}
 
       {query.isRefetchError && <LoadFailure message={failureCopy} {...refetchProps} />}
 
-      {/* Cursor safety: while the NEXT page is failed, LOAD MORE is withdrawn
-          so it cannot advance past the page that failed. */}
-      {query.isFetchNextPageError ? (
-        <LoadFailure message={failureCopy} {...nextPageProps} />
-      ) : (
-        query.hasNextPage &&
-        !denied && (
-          <button
-            type="button"
-            onClick={loadMore}
-            disabled={isLoadingMore}
-            className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}
-          >
-            {isLoadingMore ? "Loading…" : "Load more"}
-          </button>
-        )
-      )}
-
       {/* "End of the feed" is a claim about the server having no more posts.
           A failed next page means we do not know that. */}
-      {!query.hasNextPage && !query.isFetchNextPageError && items.length > 0 && (
-        <p className="bcc-mono mt-4 text-center text-bcc-text-secondary">
-          End of the feed.
-        </p>
-      )}
+      <LoadMorePosts
+        pages={query.data?.pages ?? []}
+        canLoadMore={query.hasNextPage && !denied}
+        isLoadingMore={isLoadingMore}
+        onLoadMore={loadMore}
+        failure={query.isFetchNextPageError ? <LoadFailure message={failureCopy} {...nextPageProps} /> : null}
+        end={!query.hasNextPage && items.length > 0 ? "End of the feed." : null}
+      />
     </div>
   );
 }

@@ -35,7 +35,9 @@
  */
 
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -147,6 +149,9 @@ const THREAD_INDENT = 14;
 /** Drill-control copy (Tia wanted something other than "Continue thread"). */
 const CONTINUE_LABEL = "Follow the thread";
 
+/** Read by every comment's row, however deep: see `offersHelpful`. */
+const OffersHelpful = createContext(true);
+
 interface CommentDrawerProps {
   feedId: string;
   isOpen: boolean;
@@ -160,6 +165,8 @@ interface CommentDrawerProps {
   canInteract?: boolean;
   /** The post's community, so a closed thread can link to it by name. */
   community?: PostCommunity | null;
+  /** False where a comment can't be marked helpful (under a post on a profile). */
+  offersHelpful?: boolean;
   /** Focus the composer textarea + scroll it into view on mount. */
   focusComposer?: boolean;
   /**
@@ -215,6 +222,7 @@ export function CommentDrawer({
   isOpen,
   canInteract = true,
   community = null,
+  offersHelpful = true,
   focusComposer = false,
   topDivider = true,
   onDraftChange,
@@ -308,19 +316,21 @@ export function CommentDrawer({
           {THREAD_WITHDRAWN_COPY}
         </div>
       ) : (
-        <CommentThread
-          feedId={feedId}
-          isOpen={isOpen}
-          canInteract={canInteract}
-          community={community}
-          topDivider={topDivider}
-          isAuthed={isAuthed}
-          signedOut={signedOut}
-          sort={sort}
-          onSortChange={setSort}
-          onReplyTarget={setReplyTarget}
-          onDenied={withdrawAndDropReplyContext}
-        />
+        <OffersHelpful.Provider value={offersHelpful}>
+          <CommentThread
+            feedId={feedId}
+            isOpen={isOpen}
+            canInteract={canInteract}
+            community={community}
+            topDivider={topDivider}
+            isAuthed={isAuthed}
+            signedOut={signedOut}
+            sort={sort}
+            onSortChange={setSort}
+            onReplyTarget={setReplyTarget}
+            onDenied={withdrawAndDropReplyContext}
+          />
+        </OffersHelpful.Provider>
       )}
 
       {/* Non-member group teaser (canInteract=false): suppress both the
@@ -1285,6 +1295,7 @@ function CommentActionRail({
   // the rail (ReactionFailureNotice).
   const feedback = useReactionFailure();
   const unavailableReasonId = useId();
+  const offersHelpful = useContext(OffersHelpful);
   return (
     <>
       {/* gap-3: every control in this row carries HIT_AREA_44, and its
@@ -1336,14 +1347,18 @@ function CommentActionRail({
             cosmetic Stoke/Reply/Share cluster by a thin divider (same
             grammar as the feed action bar). Enabled on the same authed +
             member gate as Stoke. */}
-        <span aria-hidden className="mx-0.5 h-3.5 w-px self-center bg-[var(--bcc-border)]" />
-        <CommentHelpfulButton
-          feedId={feedId}
-          comment={comment}
-          canInteract={canStoke}
-          signIn={signInToReact}
-          feedback={feedback}
-        />
+        {offersHelpful && (
+          <>
+            <span aria-hidden className="mx-0.5 h-3.5 w-px self-center bg-[var(--bcc-border)]" />
+            <CommentHelpfulButton
+              feedId={feedId}
+              comment={comment}
+              canInteract={canStoke}
+              signIn={signInToReact}
+              feedback={feedback}
+            />
+          </>
+        )}
         <time
           dateTime={timestamp}
           title={timestamp}

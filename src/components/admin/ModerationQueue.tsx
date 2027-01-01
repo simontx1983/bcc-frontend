@@ -73,6 +73,7 @@ import type {
 } from "@/lib/api/types";
 import { formatRelativeTime } from "@/lib/format";
 import { isAdminDenial } from "@/lib/api/admin-errors";
+import { PROFILE_POSTS_PROPOSED_COPY } from "@/lib/copy/profile-posts";
 import { humanizeCode } from "@/lib/api/errors";
 
 const STATUS_OPTIONS: Array<{ value: ModerationStatusFilter; label: string }> = [
@@ -100,6 +101,15 @@ const POST_KIND_OPTIONS: Array<{ value: ModerationTargetPostKind | null; label: 
   { value: "photo",  label: "Photo" },
   { value: "gif",    label: "GIF" },
   { value: "comment", label: "Comment" },
+];
+
+/**
+ * With "Post on a profile" (E-342) only once the queue has shown such a
+ * report: a server without them refuses the filter.
+ */
+const WITH_PROFILE_POSTS: typeof POST_KIND_OPTIONS = [
+  ...POST_KIND_OPTIONS,
+  { value: "profile_post", label: PROFILE_POSTS_PROPOSED_COPY.staffKind },
 ];
 
 /**
@@ -227,6 +237,10 @@ export function ModerationQueue() {
 
   // Which report the keyboard is on (see useReportMark).
   const items: ModerationReportItem[] = query.data?.items ?? [];
+  // Stays once seen, also on a page without one.
+  const [seesProfilePosts, setSeesProfilePosts] = useState(false);
+  if (!seesProfilePosts && items.some((item) => item.target.post_kind === "profile_post")) setSeesProfilePosts(true);
+  const postKindOptions = seesProfilePosts ? WITH_PROFILE_POSTS : POST_KIND_OPTIONS;
   const { markedId, markReport, markDecided, step } = useReportMark(
     query.data === undefined || updating ? null : items.map((item) => item.id),
     JSON.stringify([filters, page]),
@@ -366,6 +380,7 @@ export function ModerationQueue() {
       <div className="flex flex-col gap-4">
         <FilterPanel
           filters={filters}
+          postKindOptions={postKindOptions}
           onStatusChange={handleStatusChange}
           onReasonChange={handleReasonChange}
           onPostKindChange={handlePostKindChange}
@@ -405,6 +420,7 @@ export function ModerationQueue() {
     <div className="flex flex-col gap-4">
       <FilterPanel
         filters={filters}
+        postKindOptions={postKindOptions}
         onStatusChange={handleStatusChange}
         onReasonChange={handleReasonChange}
         onPostKindChange={handlePostKindChange}
@@ -530,6 +546,7 @@ const FIELD_CLASS = `${FILTER_SELECT_CLASS} tracking-normal`;
 
 interface FilterPanelProps {
   filters: AdminReportsFilters;
+  postKindOptions: typeof POST_KIND_OPTIONS;
   onStatusChange: (next: ModerationStatusFilter) => void;
   onReasonChange: (next: ContentReportReason | null) => void;
   onPostKindChange: (next: ModerationTargetPostKind | null) => void;
@@ -546,6 +563,7 @@ interface FilterPanelProps {
 
 function FilterPanel({
   filters,
+  postKindOptions,
   onStatusChange,
   onReasonChange,
   onPostKindChange,
@@ -588,7 +606,7 @@ function FilterPanel({
       <FilterSelect
         id="bcc-mod-kind"
         label="POST KIND"
-        options={POST_KIND_OPTIONS}
+        options={postKindOptions}
         value={filters.postKind}
         onChange={onPostKindChange}
       />

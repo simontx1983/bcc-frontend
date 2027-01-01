@@ -38,6 +38,8 @@ export interface RequestOptions {
   token?: string | null | undefined;
   /** Forwarded to fetch — React Query passes one for cancellation. */
   signal?: AbortSignal | undefined;
+  /** Let the request finish after the page that made it is gone (`fetch`'s own option). */
+  keepalive?: boolean | undefined;
   /** Additional headers; merged on top of defaults. */
   headers?: Record<string, string> | undefined;
   /**
@@ -67,7 +69,7 @@ export async function bccFetch<T>(
   path: string,
   options: RequestOptions = {}
 ): Promise<T> {
-  const { method = "GET", body, token, signal, headers: extraHeaders, cache, revalidate } = options;
+  const { method = "GET", body, token, signal, keepalive, headers: extraHeaders, cache, revalidate } = options;
 
   // Anonymous reads go through the shared outcome cache (a "gone" answer
   // replaces the saved copy; a temporary failure keeps it). Only inside the
@@ -129,6 +131,9 @@ export async function bccFetch<T>(
   }
   if (signal !== undefined) {
     init.signal = signal;
+  }
+  if (keepalive !== undefined) {
+    init.keepalive = keepalive;
   }
   if (cache !== undefined) {
     init.cache = cache;
