@@ -24,7 +24,7 @@
  * thirty-one more for Solana in `introductions-19.ts` (facts read
  * 2027-01-01), nine more for Cronos POS in `introductions-21.ts` (facts
  * read 2027-01-01), and twenty-three for Solana, Cosmos Hub and Osmosis in
- * `introductions-22.ts` (facts read 2027-01-01).
+ * `introductions-23.ts` (facts read 2027-01-01).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -66,7 +66,7 @@ import { VALIDATOR_INTRODUCTIONS_17 } from "@/lib/validators/introductions-17";
 import { VALIDATOR_INTRODUCTIONS_18 } from "@/lib/validators/introductions-18";
 import { VALIDATOR_INTRODUCTIONS_19 } from "@/lib/validators/introductions-19";
 import { VALIDATOR_INTRODUCTIONS_21 } from "@/lib/validators/introductions-21";
-import { VALIDATOR_INTRODUCTIONS_22 } from "@/lib/validators/introductions-22";
+import { VALIDATOR_INTRODUCTIONS_23 } from "@/lib/validators/introductions-23";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -670,7 +670,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_18,
   ...VALIDATOR_INTRODUCTIONS_19,
   ...VALIDATOR_INTRODUCTIONS_21,
-  ...VALIDATOR_INTRODUCTIONS_22,
+  ...VALIDATOR_INTRODUCTIONS_23,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));

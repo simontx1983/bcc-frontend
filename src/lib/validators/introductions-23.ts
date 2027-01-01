@@ -1,12 +1,12 @@
 /**
- * List 22 of the validator introductions: twenty for Solana and three for Cosmos Hub and Osmosis,
+ * List 23 of the validator introductions: twenty for Solana and three for Cosmos Hub and Osmosis,
  * words approved by the project owner. The rules, and what each field means, are in
  * `introductions.ts`, which joins the lists. Import them from there.
  */
 
 import type { ValidatorIntroductionEntry } from "@/lib/validators/introductions";
 
-export const VALIDATOR_INTRODUCTIONS_22: readonly ValidatorIntroductionEntry[] = [
+export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] = [
   {
     path: "/v/jd549h-hybb-solana-urhybb",
     operatorAddress: "JD549HsbJHeEKKUrKgg4Fj2iyv2RGjsV7NTZjZUrHybB",
