@@ -13,8 +13,8 @@
  * so the two have one rule.
  *
  * Returns:
- *   - `loadMore`: for every way to a further page (button, sentinel, Retry,
- *     the empty-page run). It ignores repeats: `cancelRefetch: false` makes
+ *   - `loadMore`: for every way to a further page (button, Retry, the
+ *     empty-page run). It ignores repeats: `cancelRefetch: false` makes
  *     a second call join a read under way, so they send one request.
  *   - `isLoadingMore`: the page is loading or waits. The caller shows its
  *     loading state.
