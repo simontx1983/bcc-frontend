@@ -6193,12 +6193,19 @@ export const USER_REPORT_DETAIL_MAX_LENGTH = 1000;
  */
 export const USER_REPORT_DETAIL_MIN_LENGTH = 10;
 
-export interface CreateUserReportRequest {
-  reported_user_id: number;
+/**
+ * Exactly one of the two: a member, or the operator of a validator page by
+ * the page's id. The website never knows who that member is.
+ */
+export type UserReportTarget =
+  | { reported_user_id: number; page_id?: never }
+  | { page_id: number; reported_user_id?: never };
+
+export type CreateUserReportRequest = UserReportTarget & {
   reason_key: UserReportReason;
   /** Required (server-enforced) when reason_key === "other". */
   reason_detail?: string;
-}
+};
 
 export type CreateUserReportResponse = {
   message: string;

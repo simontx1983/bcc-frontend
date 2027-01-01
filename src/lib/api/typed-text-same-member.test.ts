@@ -162,6 +162,7 @@ describe.each<[string, () => Promise<unknown>]>([
   ["a new community", () => createPlainGroup({ name: "Hello", chain: "cosmos" })],
   ["a report about a post", () => createContentReport({ target_kind: "feed_item", target_id: 3, reason_code: "other", comment: "Hello" })],
   ["a report about a member", () => reportUser({ reported_user_id: 5, reason_key: "other", reason_detail: "Hello" })],
+  ["a report about a validator page", () => reportUser({ page_id: 5, reason_key: "other", reason_detail: "Hello" })],
   ["a message to the team", () => sendFeedback(FEEDBACK)],
   ["an announcement", () => createAnnouncement(3, ANNOUNCEMENT)],
   ["a changed announcement", () => updateAnnouncement(3, "4", { body: "Hello" })],
