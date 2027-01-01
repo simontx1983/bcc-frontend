@@ -296,12 +296,12 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "Stakin by The Tie",
     shortName: "Stakin by The Tie",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2027-01-01",
     title: "Stakin by The Tie: Cosmos Hub validator commission and rank",
     description: "Stakin has the same owner as Staking Rewards, a website about validators. See what that means for you, and who Stakin's insurance is for.",
     paragraphs: [
       { text: "Stakin has the same owner as Staking Rewards, a website where people look up and compare validators. That owner is The Tie, a company that sells crypto data to professional investors. It bought Stakin in January 2026 and Staking Rewards in July." },
-      { text: "Stakin works mostly for companies, but it also has a free dashboard for following your stake. The most it can charge is 20%, and it takes steps of one point a day to get there. We didn't find this validator's address on Stakin's website. It ends in ulclj2." },
+      { text: "Stakin works mostly for companies, but it also has a free dashboard for following your stake. The most it can charge is 20%, and it takes steps of one point a day to get there. Stakin's page about Cosmos Hub shows this validator's address, which ends in ulclj2." },
     ],
     questions: [
       {
@@ -597,14 +597,14 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "Onbloc Node",
     shortName: "Onbloc Node",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2027-01-01",
     title: "Onbloc Node: Cosmos Hub validator commission and rank",
     description: "Onbloc makes a wallet and other tools for Gno.land, a project of one of the founders of Cosmos. See who pays for that and what this validator does.",
     paragraphs: [
       { text: "Onbloc spends most of its time on another network: Gno.land, a project led by one of the founders of Cosmos. For Gno.land it makes a wallet called Adena, an explorer called GnoScan and a place to swap coins called GnoSwap." },
       { text: "The company is from South Korea. That same founder invested in it in 2022, and later NewTendermint, a company in the US, did too. On Cosmos Hub, Onbloc can charge 30% at most, and it can only add one point a day. Its homepage links to this validator, ending in 9jkk7m." },
     ],
-    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 21 February 2026. It also shows two stake cuts, each of 0.01%.",
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 31 December 2026. It also shows three stake cuts, each of 0.01%.",
     questions: [
       {
         question: "Can I use the Adena wallet to stake ATOM?",
@@ -804,12 +804,12 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "EthicalNode (new)",
     shortName: "EthicalNode (new)",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2027-01-01",
     title: "EthicalNode (new): Cosmos Hub validator commission and rank",
     description: "EthicalNode is made for Muslims who want to stake. See who checks the networks it offers and why there are two validators with this name.",
     paragraphs: [
       { text: "EthicalNode is made for Muslims who want to stake in line with their faith. It says Islamic scholars look at every network before it offers staking there. Its website also lets you look up coins, and it comes in several languages, among them English, Turkish and Indonesian." },
-      { text: "This is the newer of its two validators on Cosmos Hub, and the one it wants you to use. We didn't find the address on its website, but the old validator points here in its own name. This one ends in jd69tl and can charge 20% at most, with one point as the biggest step in a day." },
+      { text: "This is the newer of its two validators on Cosmos Hub, and the one it wants you to use. Its website offers this one for Cosmos Hub, and the old validator points here in its own name. This one ends in jd69tl and can charge 20% at most, with one point as the biggest step in a day." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 2 April 2026. It also shows one stake cut of 0.01%.",
     questions: [],
