@@ -52,7 +52,6 @@ import {
   Minimize2,
   MoreHorizontal,
   Send,
-  X,
 } from "lucide-react";
 import type { Route } from "next";
 import { useSession } from "next-auth/react";
@@ -89,7 +88,6 @@ import { StokeFlame } from "@/components/feed/StokeFlame";
 import { stokeAccessibleName } from "@/components/feed/stoke-name";
 import type { PostCommunity } from "@/components/feed/takePart";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Dialog } from "@/components/ui/Dialog";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
