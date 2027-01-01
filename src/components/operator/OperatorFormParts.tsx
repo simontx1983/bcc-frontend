@@ -4,7 +4,7 @@
  * The words about one form stay in that form.
  */
 
-import { useId, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { useOperatorProfile } from "@/hooks/useOperatorProfile";
@@ -28,6 +28,35 @@ export interface OperatorFormProps {
   labelledBy: string;
 }
 
+/** Somebody who did one of these is somewhere on purpose. */
+const MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
+/**
+ * A link to this form (`#anchor`) is followed before the forms are there; the
+ * answer makes the one above it longer and pushes this one down. Puts it back
+ * in place once, unless the reader has moved on since.
+ */
+function useStaysInPlace(anchor: string, loaded: boolean): void {
+  const waiting = useRef(false);
+  useEffect(() => {
+    if (!loaded) {
+      waiting.current = window.location.hash === `#${anchor}`;
+      const leave = () => {
+        waiting.current = false;
+      };
+      for (const move of MOVES) window.addEventListener(move, leave, { capture: true, passive: true });
+      return () => {
+        for (const move of MOVES) window.removeEventListener(move, leave, { capture: true });
+      };
+    }
+    if (!waiting.current) return;
+    waiting.current = false;
+    // One frame later: text that comes back from an earlier visit is drawn by then.
+    const frame = window.requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: "start" }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [anchor, loaded]);
+}
+
 export function OperatorFormSection({
   anchor,
   copy,
@@ -39,6 +68,7 @@ export function OperatorFormSection({
 }) {
   const profile = useOperatorProfile();
   const headingId = useId();
+  useStaysInPlace(anchor, profile.data !== undefined);
 
   return (
     <section id={anchor} aria-labelledby={headingId} className="bcc-panel mb-10 scroll-mt-20 p-5 sm:p-6">
