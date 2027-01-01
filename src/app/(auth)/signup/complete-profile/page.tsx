@@ -41,6 +41,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Suspense, useEffect, useRef, useState } from "react";
 
+import { AgeConfirmation, useAgeConfirmation } from "@/components/auth/AgeConfirmation";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { noteSignupCompleted, signupMethodForProvider } from "@/lib/analytics/posthog";
 import { oauthComplete } from "@/lib/api/auth-endpoints";
@@ -163,6 +164,8 @@ function CompleteProfileContent() {
   // edited in between.
   const mailedTo = useRef<string | null>(null);
 
+  const age = useAgeConfirmation();
+
   const handleErrorKind = checkHandleLocal(handle);
   const handleValid     = handleErrorKind === null && handle.length >= 3;
   const handleHint      = formatHandleHint(handle, handleErrorKind);
@@ -172,6 +175,7 @@ function CompleteProfileContent() {
     e.preventDefault();
     if (!handleValid || !emailValid || pt === undefined || pt === "") return;
     setError(null);
+    if (!age.confirmOrAsk()) return;
     setSubmitting(true);
 
     try {
@@ -352,6 +356,8 @@ function CompleteProfileContent() {
             className="bcc-auth-input"
           />
         </div>
+
+        <AgeConfirmation {...age.box} />
 
         {error !== null && (
           <p role="alert" className="bcc-auth-error">{error}</p>

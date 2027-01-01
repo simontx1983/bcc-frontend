@@ -18,6 +18,7 @@ import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { tickEighteen } from "@/test-support/tick-eighteen";
 
 vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
@@ -112,6 +113,7 @@ describe("the pages that send people to /verify-email", () => {
     fireEvent.change(document.getElementById("email") as HTMLElement, { target: { value: ` ${ADDRESS} ` } });
     fireEvent.change(document.getElementById("password") as HTMLElement, { target: { value: "longpassword" } });
     fireEvent.change(document.getElementById("handle") as HTMLElement, { target: { value: "jo-welds" } });
+    tickEighteen();
     fireEvent.submit(screen.getByRole("button", { name: "Create account" }));
 
     await waitFor(() => expect(h.replace).toHaveBeenCalledTimes(1));
