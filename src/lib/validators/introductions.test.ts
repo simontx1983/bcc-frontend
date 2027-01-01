@@ -68,10 +68,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 441 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(441);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(441);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(441);
+  it("has 461 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(461);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(461);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(461);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -97,6 +97,7 @@ describe("the record", () => {
         ...Array<string | undefined>(15).fill(status === "active" ? on("31 December 2026") : undefined),
         ...Array<string>(2).fill(on("31 December 2026")), // ANAMIX and COSMOTRON/01 carry their own text while not active
         ...Array<string | undefined>(18).fill(status === "active" ? on("1 January 2027") : undefined),
+        ...Array<string | undefined>(20).fill(status === "active" ? on("1 January 2027") : undefined),
       ]);
     }
   });
@@ -135,9 +136,8 @@ describe("the record", () => {
     expect(JSON.stringify(ENTRIES)).not.toMatch(/[⟨⟩]/u);
     for (const { href } of ENTRIES.flatMap((e) => e.links.flatMap((row) => row.links))) {
       if (href.startsWith("/explore/validators?chain=")) expect(validatorChainLabel(href.split("=")[1] ?? "")).not.toBeNull();
-      else if (href === "/what-is-staking") expect(GUIDE_PATHS).toContain(href);
       else if (href.startsWith("/staking/")) expect(stakingPageAt(href.slice("/staking/".length))).not.toBeNull();
-      else expect(href).toMatch(/^\/v\/.+-[a-z0-9]{4,6}$/u);
+      else if (!GUIDE_PATHS.includes(href)) expect(href).toMatch(/^\/v\/.+-[a-z0-9]{4,6}$/u);
     }
   });
 });
