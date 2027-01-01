@@ -50,7 +50,7 @@ import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation"
 import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { signInHref } from "@/lib/auth/sign-in-link";
 import { type ProviderHandoff, takeProviderHandoffCookie } from "@/lib/auth/provider-token-handoff";
-import { AGREEMENT_MISSING_CODE, AGREEMENT_MISSING_COPY } from "@/lib/auth/signup-agreement";
+import { AGREEMENT_ERROR_COPY, SIGNUP_AGREEMENT_FIELDS } from "@/lib/auth/signup-agreement";
 import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
 import { readSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { asSignupProvider, writeSignupProvider } from "@/lib/onboarding/signup-provider";
@@ -69,7 +69,7 @@ const ERROR_COPY: Record<string, string> = {
   // the same form is always safe (a retry after success signs in as that
   // account), so the form stays as it is.
   bcc_unavailable:         "We're still finishing your sign-up. Try again in a moment.",
-  [AGREEMENT_MISSING_CODE]: AGREEMENT_MISSING_COPY,
+  ...AGREEMENT_ERROR_COPY,
   bcc_unknown:             "Something went wrong. Please try again.",
 };
 
@@ -182,7 +182,7 @@ function CompleteProfileContent() {
       const jwt = await oauthComplete({
         provider_token: pt,
         handle:         handle.trim().toLowerCase(),
-        age_and_terms_confirmed: true,
+        ...SIGNUP_AGREEMENT_FIELDS,
         ...(displayName.trim() !== "" ? { display_name: displayName.trim() } : {}),
         ...(needsEmail ? { email: email.trim() } : {}),
       });

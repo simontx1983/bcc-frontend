@@ -57,7 +57,7 @@ import {
   walletInstallUrl,
   type WalletConnection,
 } from "@/lib/wallet/dispatch";
-import { AGREEMENT_MISSING_CODE, AGREEMENT_MISSING_COPY } from "@/lib/auth/signup-agreement";
+import { AGREEMENT_ERROR_COPY, SIGNUP_AGREEMENT_FIELDS } from "@/lib/auth/signup-agreement";
 import { AccountPicker } from "@/components/wallet/AccountPicker";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 
@@ -80,7 +80,7 @@ const ERROR_COPY: Record<string, string> = {
   bcc_invalid_handle:         "Pick a valid handle first (3–20 chars, lowercase + digits + hyphens).",
   bcc_handle_reserved:        "That handle is reserved.",
   bcc_conflict:               "That handle is already taken.",
-  [AGREEMENT_MISSING_CODE]:   AGREEMENT_MISSING_COPY,
+  ...AGREEMENT_ERROR_COPY,
   bcc_invalid_state:          "Account is missing a handle. Contact support.",
   bcc_rate_limited:           "Too many wallet attempts. Try again in a minute.",
   bcc_network_error:          "Couldn't reach the server. Check your connection.",
@@ -512,7 +512,7 @@ async function runSignup(
     signature:      signed.signature,
     extra:          signed.extra,
     handle,
-    age_and_terms_confirmed: true,
+    ...SIGNUP_AGREEMENT_FIELDS,
     ...(displayName !== "" ? { display_name: displayName } : {}),
     ...(emailRaw !== ""    ? { email: emailRaw } : {}),
   });

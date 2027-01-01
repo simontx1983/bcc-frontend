@@ -20,6 +20,7 @@ import {
   providerHandoffCookieValue,
 } from "@/lib/auth/provider-token-handoff";
 import { BccApiError } from "@/lib/api/types";
+import { LEGAL } from "@/lib/legal/config";
 import type * as DispatchModule from "@/lib/wallet/dispatch";
 
 vi.mock("@/hooks/useWalletChainGroups", async () => {
@@ -182,7 +183,12 @@ describe.each(WAYS)("creating an account with $way", ({ fill, button, creates })
 
     press(button);
     await waitFor(() => expect(creates()).toHaveBeenCalledTimes(1));
-    expect(creates().mock.calls[0]?.[0]).toMatchObject({ age_and_terms_confirmed: true });
+    // The versions are the dates on the two pages, in the form the server compares.
+    expect(creates().mock.calls[0]?.[0]).toMatchObject({
+      age_and_terms_confirmed: true,
+      terms_version: LEGAL.effectiveDate.terms,
+      privacy_version: LEGAL.effectiveDate.privacy,
+    });
   });
 
   it("taking the tick away again asks again", async () => {
@@ -194,12 +200,15 @@ describe.each(WAYS)("creating an account with $way", ({ fill, button, creates })
     expect(creates()).not.toHaveBeenCalled();
   });
 
-  it("the server misses the answer: it says so, and what was typed stays", async () => {
-    creates().mockRejectedValue(new BccApiError("bcc_age_not_confirmed", "RAW", 400, null));
+  it.each([
+    ["misses the answer", "bcc_age_not_confirmed", 400, MESSAGE],
+    ["knows a newer text", "bcc_terms_changed", 409, "Our Terms have changed. Please reload the page."],
+  ])("the server %s: it says so, and what was typed stays", async (_what, code, status, line) => {
+    creates().mockRejectedValue(new BccApiError(code, "RAW", status, null));
     await fill();
     fireEvent.click(box());
     press(button);
-    expect(await screen.findByText(MESSAGE)).toHaveAttribute("role", "alert");
+    expect(await screen.findByText(line)).toHaveAttribute("role", "alert");
     expect(screen.getByLabelText(/^Handle/)).toHaveValue("jo-welds");
     expect(screen.queryByText("RAW")).toBeNull();
   });
@@ -224,6 +233,10 @@ describe("the wallet button without a box", () => {
     expect(h.connect).not.toHaveBeenCalled();
     expect(h.walletSignup).not.toHaveBeenCalled();
   });
+});
+
+it("both versions are dates the server can compare", () => {
+  for (const day of [LEGAL.effectiveDate.terms, LEGAL.effectiveDate.privacy]) expect(day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });
 
 describe("who isn't asked", () => {

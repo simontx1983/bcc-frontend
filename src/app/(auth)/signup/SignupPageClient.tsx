@@ -41,7 +41,7 @@ import {
 import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
 import { signInHref } from "@/lib/auth/sign-in-link";
-import { AGREEMENT_MISSING_CODE, AGREEMENT_MISSING_COPY } from "@/lib/auth/signup-agreement";
+import { AGREEMENT_ERROR_COPY, SIGNUP_AGREEMENT_FIELDS } from "@/lib/auth/signup-agreement";
 import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
 import { keepForEmailLink, rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 
@@ -50,7 +50,7 @@ const ERROR_COPY: Record<string, string> = {
   bcc_handle_reserved: "That handle is reserved.",
   bcc_conflict:        "That handle or email is already taken.",
   bcc_internal_error:  "Server error. Try again.",
-  [AGREEMENT_MISSING_CODE]: AGREEMENT_MISSING_COPY,
+  ...AGREEMENT_ERROR_COPY,
   bcc_unknown:         "Sign-up failed. Try again, or contact support if the issue persists.",
   // UI audit B-09: the request never reached the server.
   [NETWORK_ERROR_CODE]: NETWORK_ERROR_COPY,
@@ -179,7 +179,7 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
         email:   trimmedEmail,
         password,
         handle:  handle.trim().toLowerCase(),
-        age_and_terms_confirmed: true,
+        ...SIGNUP_AGREEMENT_FIELDS,
         ...(trimmedDisplayName !== "" ? { display_name: trimmedDisplayName } : {}),
       });
     } catch (err) {

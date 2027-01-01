@@ -7,10 +7,10 @@
  * and wallet), /signup/complete-profile (Google, X and GitHub) and /login's
  * wallet sign-up prompt.
  *
- * The screen calls `confirmOrAsk()` when the visitor goes on, and sends
- * `age_and_terms_confirmed: true` with the sign-up. The server keeps the
- * record and adds the versions and the time itself. The sentence under the
- * box names the device check that runs at sign-up.
+ * The screen calls `confirmOrAsk()` when the visitor goes on, and sends the
+ * answer with the versions shown here (SIGNUP_AGREEMENT_FIELDS). The server
+ * keeps the record and adds the time. The sentence under the box names the
+ * device check that runs at sign-up.
  *
  * Not `required`: the browser would then answer in its own words. Both
  * documents open in a new tab, so nothing typed is lost; on

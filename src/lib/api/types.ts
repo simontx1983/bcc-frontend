@@ -4570,7 +4570,16 @@ export interface WalletLoginRequest {
   extra?: Record<string, unknown>;
 }
 
-export interface WalletSignupRequest {
+/** What every sign-up sends with a ticked box, and only then. */
+export interface SignupAgreementFields {
+  /** 18 or older, and the Terms. Only `true` counts. */
+  age_and_terms_confirmed: true;
+  /** The versions the person was shown: each document's date, YYYY-MM-DD. */
+  terms_version: string;
+  privacy_version: string;
+}
+
+export interface WalletSignupRequest extends SignupAgreementFields {
   wallet_address: string;
   signature: string;
   /** §B6 handle rules — server is authoritative. */
@@ -4579,8 +4588,6 @@ export interface WalletSignupRequest {
   /** Optional. When blank, server mints a deterministic placeholder. */
   email?: string;
   extra?: Record<string, unknown>;
-  /** The sign-up box: 18 or older, and the Terms. Only `true` counts. */
-  age_and_terms_confirmed: true;
 }
 
 export interface ClaimPageRequest {

@@ -15,6 +15,7 @@ import {
   TEXT_LINK_CLASS,
 } from "@/components/long-page/frame";
 import { SectionTabs, type SectionTab } from "@/components/ui/SectionTabs";
+import { formatDayInWords } from "@/lib/format";
 import { LEGAL, LEGAL_ROUTES } from "@/lib/legal/config";
 
 /**
@@ -63,7 +64,7 @@ export function LegalDoc({
             className="bcc-mono mt-4 text-[var(--bcc-text-secondary)]"
             style={{ fontSize: "12px", letterSpacing: "0.14em" }}
           >
-            Effective {LEGAL.effectiveDate[docKey]} · Operated by {LEGAL.entity}, doing business as {LEGAL.dba}.
+            Effective {formatDayInWords(LEGAL.effectiveDate[docKey])} · Operated by {LEGAL.entity}, doing business as {LEGAL.dba}.
           </p>
         </header>
 
