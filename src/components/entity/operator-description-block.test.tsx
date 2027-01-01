@@ -9,7 +9,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PageTabs, SideAbout } from "@/components/entity/PageTabs";
-import type { Card } from "@/lib/api/types";
+import type { Card, OperatorLink } from "@/lib/api/types";
 import { operatorAbout } from "@/lib/validators/operator-about";
 
 const claims = vi.hoisted(() => vi.fn());
@@ -37,14 +37,21 @@ function page(bio: string | null, overrides: Partial<Card> = {}): Card {
   } as Card;
 }
 
-type Saved = { website?: string; x?: string; discord?: string; telegram?: string };
+type Saved = { website?: string; x?: string; discord?: string; telegram?: string; youtube?: string; own?: OperatorLink[] };
 const withLinks = (bio: string, saved: Saved, overrides: Partial<Card> = {}) =>
   page(bio, {
     operator_profile: {
       brand_name: "",
       bio,
       website_url: saved.website ?? "",
-      socials: { x: saved.x ?? "", discord: saved.discord ?? "", telegram: saved.telegram ?? "" },
+      // A server from before YouTube and own links sends neither.
+      socials: {
+        x: saved.x ?? "",
+        discord: saved.discord ?? "",
+        telegram: saved.telegram ?? "",
+        ...(saved.youtube !== undefined && { youtube: saved.youtube }),
+      },
+      ...(saved.own !== undefined && { links: saved.own }),
       logo_url: null,
     },
     ...overrides,
@@ -206,6 +213,39 @@ describe("the operator's links", () => {
       "noopener",
       ...Array(3).fill("ugc nofollow noopener noreferrer"),
     ]);
+  });
+
+  it("YouTube and their own links follow, each own link with the site it leads to", () => {
+    const own = [
+      { label: "Status page", url: "https://status.ironforge.example/now" },
+      { label: "x.com", url: "https://elsewhere.example" },
+      { label: "Status page", url: "https://other.example" },
+    ];
+    show(withLinks("", { ...ALL, youtube: "https://youtube.com/@ironforge", own }));
+    const links = screen.getAllByRole("link").slice(4);
+    expect(links.map((a) => a.textContent?.replace(/\s+/g, " "))).toEqual([
+      "YouTube (opens in a new tab)",
+      "Status page status.ironforge.example (opens in a new tab)",
+      "x.com elsewhere.example (opens in a new tab)",
+      "Status page other.example (opens in a new tab)",
+    ]);
+    for (const link of links) {
+      expect(link).toHaveAttribute("rel", "ugc nofollow noopener noreferrer");
+      expect(link).toHaveAttribute("target", "_blank");
+    }
+  });
+
+  it("an own link alone makes the tab, and its name is drawn as it was typed", () => {
+    const name = "<b>A&amp;B</b>";
+    const { container } = show(withLinks("", { youtube: "", own: [{ label: name, url: "https://a.example/" }] }));
+    expect(openTab()).toBe("About");
+    expect(screen.getByRole("link")).toHaveTextContent(`${name} a.example`);
+    expect(container.querySelector("b")).toBeNull();
+  });
+
+  it("an own link that leads nowhere on the web isn't shown, nor YouTube on another site", () => {
+    show(withLinks("", { youtube: "https://www.youtube.com/redirect?q=a", own: [{ label: "Docs", url: "javascript:alert(1)" }] }));
+    expectNoAbout();
   });
 
   it("show without a description, with a line of their own", () => {

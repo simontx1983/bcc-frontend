@@ -28,6 +28,8 @@ export function ActionRailButton({
   ariaDescribedBy,
   title,
   disabled = false,
+  busy = false,
+  pressed,
   soon = false,
 }: {
   icon: ReactNode;
@@ -45,12 +47,22 @@ export function ActionRailButton({
   ariaDescribedBy?: string;
   title?: string;
   disabled?: boolean;
+  /**
+   * Its request is under way: dimmed, but still focusable, because a browser
+   * takes the focus off a disabled button. The caller ignores the press.
+   */
+  busy?: boolean;
+  /** For a toggle only: what it is now. Omit on a plain action. */
+  pressed?: boolean | undefined;
   /** "Coming soon" stub — same look/hover, but non-interactive. */
   soon?: boolean;
 }) {
   const classes =
     `${HIT_AREA_44} bcc-mono inline-flex min-h-[26px] items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] text-[var(--bcc-text-secondary)] transition-colors duration-150 hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]` +
-    (soon ? " cursor-not-allowed opacity-70" : " disabled:cursor-not-allowed disabled:opacity-60");
+    (soon ? " cursor-not-allowed opacity-70" : " disabled:cursor-not-allowed disabled:opacity-60") +
+    (busy ? " cursor-not-allowed opacity-60" : "");
+  // A tint behind the whole pill, as Helpful has: below sm there is no label.
+  const on = pressed === true;
 
   const content = (
     <>
@@ -73,10 +85,17 @@ export function ActionRailButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
+      aria-disabled={busy || undefined}
+      aria-pressed={pressed}
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedBy}
       title={title ?? ariaLabel}
       className={classes}
+      style={
+        on
+          ? { color: "var(--bcc-text)", backgroundColor: "color-mix(in srgb, var(--bcc-success) 14%, transparent)" }
+          : undefined
+      }
     >
       {content}
     </button>

@@ -647,12 +647,29 @@ export interface ChainStopped {
   year: number | null;
 }
 
+/** One of an operator's own links. `label` is plain text as typed: draw it as text, don't decode it. */
+export interface OperatorLink {
+  label: string;
+  url: string;
+}
+
+/** The limits the server checks when an operator's links are saved. */
+export interface OperatorLinkLimits {
+  /** How many links of their own. */
+  max: number;
+  label_max: number;
+  url_max: number;
+}
+
 /** Stored text, entities and all: decode before showing, never as markup. */
 export interface CardOperatorProfile {
   brand_name: string;
   bio: string;
   website_url: string;
-  socials: { x: string; discord: string; telegram: string };
+  /** `youtube` is absent on a backend before the field. */
+  socials: { x: string; discord: string; telegram: string; youtube?: string };
+  /** In the operator's order, [] when there are none. Absent on a backend before the field. */
+  links?: OperatorLink[];
   logo_url: string | null;
 }
 
@@ -1503,7 +1520,8 @@ export interface HelpfulMarkResponse {
 /**
  * Per-action permission entry on a FeedItem. Mirrors the backend
  * shape: `{allowed, unlock_hint}` per key. Known keys: `can_report`
- * (read by ReportButton), `can_delete`, and `can_interact` (contract
+ * (read by ReportButton), `can_delete`, `can_repost` and `can_quote`
+ * (RepostButton), and `can_interact` (contract
  * v1.393): only on a community's post and only for a signed-in reader, may
  * they react and comment; its hint is there when joining would help. A
  * missing `can_interact` means unknown, not no. The earlier can_react/can_reply/can_share keys
@@ -1678,6 +1696,53 @@ export interface FeedItem {
    * pages they run (`show_operator_on_profile`). The post itself stays.
    */
   page_context?: FeedPageContext | null;
+
+  // ── Reposts ────────────────────────────────────────────────────────
+  // Every field here, and `permissions.can_repost` / `can_quote`, is about
+  // the item's ROOT (a post that is no repost is its own root), so a repost
+  // carries the original's figures. All absent on a kind that can't be
+  // reposted, on the profile Blog tab, and when the lookup failed: no
+  // repost controls then.
+  /**
+   * On a repost, the original as a full item whose own `repost_of` is null;
+   * otherwise null. `author` and `body` on THIS item are the reposter's.
+   * No field tells plain and quote apart: see `isPlainRepost`.
+   */
+  repost_of?: FeedItem | null;
+  /**
+   * True on a QUOTE whose original this viewer can't read (`repost_of` is
+   * then null). Nothing says whose post it was. A plain repost of such an
+   * original is never sent.
+   */
+  repost_of_unavailable?: boolean;
+  /** Members with a plain repost of the root. Null: unknown, never 0. */
+  repost_count?: number | null;
+  /** Quotes of the root. Null: unknown, never 0. */
+  quote_count?: number | null;
+  /** Whether the viewer has a PLAIN repost of the root; a quote doesn't count. */
+  viewer_has_reposted?: boolean;
+}
+
+/**
+ * `POST|DELETE /feed/{id}/repost`. `root_feed_id` ("feed_<n>") is the post
+ * the figures belong to; it differs from the id sent when that was a repost.
+ * A count can be null after a write that worked.
+ */
+export interface RepostState {
+  root_feed_id: string;
+  repost_count: number | null;
+  quote_count: number | null;
+  viewer_has_reposted: boolean;
+}
+
+/** `POST /feed/{id}/quote`: 1 to 500 characters after trimming. */
+export interface QuoteRepostRequest {
+  body: string;
+}
+
+export interface QuoteRepostResponse extends RepostState {
+  /** The new post. */
+  quote_feed_id: string;
 }
 
 export interface FeedPageContext {
@@ -7846,6 +7911,12 @@ export interface GroupDetailResponse {
    * `pending_request_count !== null` (closed groups only).
    */
   can_manage_membership?: boolean;
+  /**
+   * Whether THIS viewer may edit the community as staff: a site
+   * administrator, on a member-made community that isn't secret. Absent on a
+   * backend without the staff routes: treat as `false`.
+   */
+  can_edit?: boolean;
   feed_visible: boolean;
   members_visible: boolean;
   /**
@@ -7892,6 +7963,56 @@ export interface GroupDetailResponse {
    * hero card (CardFactory with JOIN wiring).
    */
   card: Card;
+}
+
+/** What staff can make a community: privacy only becomes stricter. */
+export type StricterCommunityPrivacy = Exclude<GroupDiscoveryPrivacy, "open">;
+
+/** GET /me/groups/:id/settings, the staff form's values (§4.7.3). */
+export interface CommunitySettings {
+  id: number;
+  slug: string;
+  name: string;
+  /** The whole text as stored, HTML included. Show it as text only. */
+  description: string;
+  privacy: GroupDiscoveryPrivacy;
+  /** The stricter values only, never the current one. */
+  privacy_options: Array<{
+    value: StricterCommunityPrivacy;
+    allowed: boolean;
+    reason_code: "trust_minimum" | "open_requests" | "unavailable" | null;
+  }>;
+  /** Null without a picture, or when it can't be read. */
+  cover_url: string | null;
+  links: { self: string };
+}
+
+/** PATCH /me/groups/:id/settings. Only what changed: the last save wins. */
+export interface CommunitySettingsUpdate {
+  name?: string;
+  description?: string;
+  privacy?: StricterCommunityPrivacy;
+}
+
+export interface CommunitySettingsUpdateResponse {
+  group_id: number;
+  changed: Array<"name" | "description" | "privacy">;
+  /** Null when the community is hidden from staff now, or couldn't be read back. */
+  settings: CommunitySettings | null;
+  /** Secret now, or its privacy can't be read: staff can't open it any more. */
+  now_hidden: boolean;
+  /** Requests to join that came in during a change to secret. Null = not counted. */
+  open_requests_left: number | null;
+  /** The change stands, but the staff log has no entry for it. */
+  audit_degraded: boolean;
+}
+
+/** DELETE /me/groups/:id/cover. */
+export interface CommunityCoverRemovedResponse {
+  group_id: number;
+  /** False = there was none. */
+  removed: boolean;
+  audit_degraded: boolean;
 }
 
 /**

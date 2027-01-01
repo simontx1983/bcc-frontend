@@ -28,6 +28,13 @@ import { usePathname } from "next/navigation";
 import { isInfiniteFeedData } from "@/hooks/useFeedCache";
 import type { FeedItem } from "@/lib/api/types";
 
+/** The post with this address: the item itself, or the original it reposts. */
+function postAt(item: FeedItem, pathname: string): FeedItem | null {
+  if (item.links.self === pathname) return item;
+  const original = item.repost_of;
+  return isFeedItem(original) && original.links.self === pathname ? original : null;
+}
+
 /** Is a cached value, or a row in a cached list, a post with an address of its own? */
 function isFeedItem(data: unknown): data is FeedItem {
   if (data === null || typeof data !== "object" || !("id" in data) || !("links" in data)) return false;
@@ -41,13 +48,16 @@ export function useCachedFeedItemByPath(): FeedItem | null {
 
   for (const [, data] of queryClient.getQueriesData({})) {
     if (isFeedItem(data)) {
-      if (data.links.self === pathname) return data;
+      const hit = postAt(data, pathname);
+      if (hit !== null) return hit;
       continue;
     }
     if (isInfiniteFeedData(data)) {
       for (const page of data.pages) {
-        const hit = page.items.find((item) => isFeedItem(item) && item.links.self === pathname);
-        if (hit !== undefined) return hit;
+        for (const item of page.items) {
+          const hit = isFeedItem(item) ? postAt(item, pathname) : null;
+          if (hit !== null) return hit;
+        }
       }
     }
   }

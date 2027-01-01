@@ -96,6 +96,17 @@ const stokes = () => screen.getAllByRole("button", { name: /stoke/i });
 const helpfuls = () => screen.getAllByRole("button", { name: /helpful/i });
 
 describe.each(PLACES)("%s", (_place, ui) => {
+  it.each([
+    ["off for somebody outside", OUTSIDER, true],
+    ["on for a member", MEMBER, false],
+  ])("Repost and Quote are %s", (_who, entry, off) => {
+    const item = post(entry);
+    show(ui({ ...item, permissions: { ...item.permissions, can_repost: MEMBER, can_quote: MEMBER } }));
+    for (const name of ["Repost", "Quote this post"]) {
+      for (const button of screen.getAllByRole("button", { name })) expect(button).toHaveProperty("disabled", off);
+    }
+  });
+
   it("switches the reactions off for somebody outside, and leaves Share and Comment on", () => {
     show(ui(post(OUTSIDER)));
 

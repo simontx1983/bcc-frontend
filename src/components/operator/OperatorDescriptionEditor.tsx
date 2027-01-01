@@ -59,6 +59,8 @@ const SAVE_ERRORS: Record<string, string> = {
   bcc_forbidden: "Your account can't change this description. Your text is still here.",
   bcc_invalid_request: "That description can't be saved. Use plain text, up to 1,000 characters.",
   bcc_rate_limited: "Saving too fast. Wait a moment and try again.",
+  // The server saved it, but could not read it back for its answer.
+  bcc_unavailable: "Your description may not have been saved. Your text is still here. Press Save again to make sure.",
 };
 const SAVE_FAILED = "Your description could not be saved. Your text is still here. Try again.";
 

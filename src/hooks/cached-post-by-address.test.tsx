@@ -155,6 +155,15 @@ describe("what is remembered but isn't a post", () => {
     expect(found()?.links.self).toBe(SELF);
   });
 
+  it("finds the original inside a repost, in a list or on its own page", () => {
+    const repost = { ...post("/u/bo/post/rrrrrrrr"), id: "feed_12", repost_of: post() };
+    qc.setQueryData(FEED_ITEM_QUERY_KEY("feed_12"), repost);
+    expect(found()?.id).toBe("feed_9");
+    qc.clear();
+    qc.setQueryData([...FEED_QUERY_KEY_ROOT, "all"], inPages(page(repost)));
+    expect(found()?.id).toBe("feed_9");
+  });
+
   it("doesn't take a post with another address", () => {
     qc.setQueryData([...FEED_QUERY_KEY_ROOT, "all"], inPages(page(post("/u/ada/post/zzzzzzzz"))));
     qc.setQueryData(FEED_ITEM_QUERY_KEY("feed_8"), post("/u/ada/post/yyyyyyyy"));

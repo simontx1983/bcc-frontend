@@ -129,6 +129,15 @@ describe("what is read and handed over", () => {
     expect((await seed?.posts)?.data.map((post) => post.id)).toEqual(["feed_2", "feed_3"]);
   });
 
+  it("leaves out a plain repost, and takes the next post instead", async () => {
+    const repost = { id: "feed_2", post_kind: "status", body: { text: "" }, repost_of: { id: "feed_90" } };
+    api.getUserActivityAnonSeed.mockResolvedValue(
+      toAnonSeed({ items: [repost, { id: "feed_3" }, { id: "feed_4" }] }, Date.now(), 60),
+    );
+    const seed = startGuestRailSeed(null, new Headers(COMPUTER), ITEM);
+    expect((await seed?.posts)?.data.map((post) => post.id)).toEqual(["feed_3", "feed_4"]);
+  });
+
   it("an author with no other post hands over an empty list, which is an answer", async () => {
     api.getUserActivityAnonSeed.mockResolvedValue(posts("feed_1"));
     expect((await startGuestRailSeed(null, new Headers(COMPUTER), ITEM)?.posts)?.data).toEqual([]);

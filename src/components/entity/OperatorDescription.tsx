@@ -54,15 +54,16 @@ function RunBy() {
 function Links({ links }: { links: ShownOperatorLink[] }) {
   return (
     <ul className="mt-3 flex flex-wrap gap-x-5">
-      {links.map((link) => (
-        <li key={link.name} className="min-w-0">
+      {links.map((link, place) => (
+        // Two links of their own may have the same name.
+        <li key={place} className="min-w-0">
           <a
             href={link.href}
             target="_blank"
             rel={link.rel}
             className="inline-flex min-h-[44px] max-w-full flex-wrap items-center gap-x-2 text-[15px] text-bcc-text"
           >
-            <span className="underline underline-offset-4">{link.name}</span>{" "}
+            <span className="min-w-0 break-words underline underline-offset-4">{link.name}</span>{" "}
             {link.site !== null && (
               // Never cut off: the end of a long name is the part that says whose it is.
               <span className="min-w-0 break-all text-[13px] text-bcc-text-secondary">{link.site}</span>

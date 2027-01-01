@@ -204,18 +204,21 @@ const CALLERS = [
   ["src/components/composer/Composer.tsx", true],
   ["src/components/disputes/OpenDisputeModal.tsx", true],
   ["src/components/feed/CommentDrawer.tsx", false],
+  ["src/components/feed/RepostButton.tsx", false],
   ["src/components/messages/MessageComposer.tsx", false],
   // Validator admin PR B: the link form's evidence note and reference.
   ["src/components/admin/validators/LinkOwnerForm.tsx", true],
   ["src/components/operator/OperatorDescriptionEditor.tsx", false],
+  // Staff edit a community: the description.
+  ["src/components/groups/EditCommunityDialog.tsx", false],
 ] as const;
 
-describe("all thirteen call sites across ten files", () => {
-  it("the caller inventory is exactly thirteen sites in ten files", () => {
+describe("all fifteen call sites across twelve files", () => {
+  it("the caller inventory is exactly fifteen sites in twelve files", () => {
     const total = FILES.filter((f) => /counterToneClass\(/.test(f.code) && !f.path.startsWith("lib/"))
       .flatMap((f) => [...f.code.matchAll(/counterToneClass\(/g)]).length;
-    expect(total).toBe(13); // Composer holds three, LinkOwnerForm two
-    expect(CALLERS).toHaveLength(10);
+    expect(total).toBe(15); // Composer holds three, LinkOwnerForm two
+    expect(CALLERS).toHaveLength(12);
   });
 
   for (const [file, threeRung] of CALLERS) {

@@ -21,6 +21,8 @@ import {
   HandHelping,
   Image as LucideImage,
   MessageCircle,
+  MessageSquareQuote,
+  Repeat2,
   Sparkles,
   SquareArrowOutUpRight,
   Zap,
@@ -57,6 +59,14 @@ export function FlameIcon({
       />
     </svg>
   );
+}
+
+export function RepostIcon({ size = 17, className }: { size?: number; className?: string }) {
+  return <Repeat2 size={size} className={className} aria-hidden strokeWidth={1.8} />;
+}
+
+export function QuoteIcon({ size = 17, className }: { size?: number; className?: string }) {
+  return <MessageSquareQuote size={size} className={className} aria-hidden strokeWidth={1.8} />;
 }
 
 export function ReplyIcon({ size = 17, className }: { size?: number; className?: string }) {

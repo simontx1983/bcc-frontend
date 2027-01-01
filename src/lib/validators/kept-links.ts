@@ -7,16 +7,23 @@
  */
 
 import { ANON_SCOPE, scopedKey, type ViewerScope } from "@/lib/auth/viewer-scope";
+import type { OperatorLink } from "@/lib/api/types";
 import { OPERATOR_LINKS, type OperatorLinkValues } from "@/lib/validators/operator-links";
 
 export const LINKS_DRAFT_KEY = "bcc.validator.links";
 
-/** Only the boxes that were changed. */
+/** Only the boxes that were changed. Their own links are one list: all of them, or none. */
 export type OperatorLinksDraft = Partial<OperatorLinkValues>;
 
 function keyFor(scope: ViewerScope): string | null {
   return scope === ANON_SCOPE ? null : scopedKey(LINKS_DRAFT_KEY, scope);
 }
+
+const isOwnLink = (row: unknown): row is OperatorLink =>
+  typeof row === "object" &&
+  row !== null &&
+  typeof (row as Partial<OperatorLink>).label === "string" &&
+  typeof (row as Partial<OperatorLink>).url === "string";
 
 /** What was kept; null when nothing usable was. An emptied box is a change too. */
 export function readKeptLinks(scope: ViewerScope): OperatorLinksDraft | null {
@@ -29,6 +36,10 @@ export function readKeptLinks(scope: ViewerScope): OperatorLinksDraft | null {
     for (const { field } of OPERATOR_LINKS) {
       const value = (raw as Record<string, unknown>)[field];
       if (typeof value === "string") draft[field] = value;
+    }
+    const { links } = raw as { links?: unknown };
+    if (Array.isArray(links) && links.every(isOwnLink)) {
+      draft.links = links.map(({ label, url }) => ({ label, url }));
     }
     return Object.keys(draft).length > 0 ? draft : null;
   } catch {
