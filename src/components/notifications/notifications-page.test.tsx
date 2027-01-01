@@ -232,6 +232,7 @@ describe("Mark all read", () => {
   it("goes when it is done, and the keyboard goes to the list", async () => {
     state.unread = 4;
     const view = render(bell());
+    await screen.findByRole("list", { name: "Notifications" });
     const markAll = await button();
     markAll.focus();
     fireEvent.click(markAll);
