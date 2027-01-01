@@ -7833,6 +7833,12 @@ export interface GroupDetailResponse {
    * `pending_request_count !== null` (closed groups only).
    */
   can_manage_membership?: boolean;
+  /**
+   * Whether THIS viewer may edit the community as staff: a site
+   * administrator, on a member-made community that isn't secret. Absent on a
+   * backend without the staff routes: treat as `false`.
+   */
+  can_edit?: boolean;
   feed_visible: boolean;
   members_visible: boolean;
   /**
@@ -7879,6 +7885,56 @@ export interface GroupDetailResponse {
    * hero card (CardFactory with JOIN wiring).
    */
   card: Card;
+}
+
+/** What staff can make a community: privacy only becomes stricter. */
+export type StricterCommunityPrivacy = Exclude<GroupDiscoveryPrivacy, "open">;
+
+/** GET /me/groups/:id/settings, the staff form's values (§4.7.3). */
+export interface CommunitySettings {
+  id: number;
+  slug: string;
+  name: string;
+  /** The whole text as stored, HTML included. Show it as text only. */
+  description: string;
+  privacy: GroupDiscoveryPrivacy;
+  /** The stricter values only, never the current one. */
+  privacy_options: Array<{
+    value: StricterCommunityPrivacy;
+    allowed: boolean;
+    reason_code: "trust_minimum" | "open_requests" | "unavailable" | null;
+  }>;
+  /** Null without a picture, or when it can't be read. */
+  cover_url: string | null;
+  links: { self: string };
+}
+
+/** PATCH /me/groups/:id/settings. Only what changed: the last save wins. */
+export interface CommunitySettingsUpdate {
+  name?: string;
+  description?: string;
+  privacy?: StricterCommunityPrivacy;
+}
+
+export interface CommunitySettingsUpdateResponse {
+  group_id: number;
+  changed: Array<"name" | "description" | "privacy">;
+  /** Null when the community is hidden from staff now, or couldn't be read back. */
+  settings: CommunitySettings | null;
+  /** Secret now, or its privacy can't be read: staff can't open it any more. */
+  now_hidden: boolean;
+  /** Requests to join that came in during a change to secret. Null = not counted. */
+  open_requests_left: number | null;
+  /** The change stands, but the staff log has no entry for it. */
+  audit_degraded: boolean;
+}
+
+/** DELETE /me/groups/:id/cover. */
+export interface CommunityCoverRemovedResponse {
+  group_id: number;
+  /** False = there was none. */
+  removed: boolean;
+  audit_degraded: boolean;
 }
 
 /**
