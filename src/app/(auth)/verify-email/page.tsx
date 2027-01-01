@@ -60,8 +60,6 @@ import {
 import { StaleViewerError } from "@/lib/api/client";
 import { isCode, retryAfterSeconds } from "@/lib/api/errors";
 import { BccApiError, type VerifyEmailResponse } from "@/lib/api/types";
-import { suspendedCredential } from "@/lib/auth/auth-flags";
-import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { newAccountScope } from "@/lib/auth/new-account-scope";
 import {
   codeMailLimitCopy,
@@ -242,16 +240,7 @@ function VerifyEmailContent() {
     const returnTo = await takeSignupReturnTo(tokenResp.handle);
     setSignInPage(signInHref(returnTo));
     try {
-      const result = await signIn("bcc-verified", {
-        user_id:          String(tokenResp.user_id),
-        handle:           tokenResp.handle,
-        token:            tokenResp.token,
-        expires_in:       String(tokenResp.expires_in),
-        in_good_standing: String(tokenResp.in_good_standing),
-        ...canModerateCredential(tokenResp),
-        ...suspendedCredential(tokenResp),
-        redirect:         false,
-      });
+      const result = await signIn("bcc-verified", { token: tokenResp.token, redirect: false });
       if (result?.ok) {
         // Verification is what completes a password signup. Owed to the
         // next allowed pageview: this route's events are dropped. The
