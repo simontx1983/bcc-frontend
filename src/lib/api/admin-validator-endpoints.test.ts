@@ -13,11 +13,15 @@ vi.mock("@/lib/api/client", () => ({
 
 const {
   cancelValidatorOwnerLink,
+  endClaimHold,
+  getAdminClaimHold,
+  getAdminClaimHolds,
   getAdminValidatorDirectory,
   getAdminValidatorPageHistory,
   getAdminValidatorPageRelationships,
   getValidatorRelationshipHealth,
   getValidatorRelationshipHistory,
+  holdClaiming,
   linkValidatorOwner,
   resendValidatorStepUp,
   revokeValidatorOwner,
@@ -143,5 +147,38 @@ describe("step-up and ownership writes (PR B)", () => {
     await cancelValidatorOwnerLink(40, 77, { note: "", ...proof });
     expect(pathOf()).toBe("admin/validator-pages/40/relationships/77/cancel");
     expect(optionsOf()).toEqual({ method: "POST", body: { note: "", ...proof } });
+  });
+});
+
+describe("the claiming hold", () => {
+  const fields = { source: "https://blog.example/notice", named_address: "", note: "the operator's own page", owner_yes: "" };
+
+  it("reads one page's state and the list of holds", async () => {
+    await getAdminClaimHold(12);
+    await getAdminClaimHolds();
+    expect(bccFetchAsClient.mock.calls.map(([path, o]) => [path, (o as { method: string }).method])).toEqual([
+      ["admin/validator-pages/12/claim-hold", "GET"],
+      ["admin/claim-holds", "GET"],
+    ]);
+  });
+
+  it.each([
+    { action: "hold_claiming" as const, ...fields, current_password: "a-fresh-one-9" },
+    { action: "end_claim_hold" as const, hold_id: 6, reason: "over", current_password: "a-fresh-one-9" },
+  ])("starts the confirmation of $action on the hold's own route", async (body) => {
+    await startValidatorStepUp(12, body);
+    expect(pathOf()).toBe("admin/validator-pages/12/claim-hold/step-up");
+    expect(optionsOf()).toEqual({ method: "POST", body });
+  });
+
+  it("POSTs the hold and its end unchanged", async () => {
+    const proof = { step_up_id: "su-1", code: "123456" };
+    const end = { hold_id: 6, reason: "over", ...proof };
+    await holdClaiming(12, { ...fields, ...proof });
+    await endClaimHold(12, end);
+    expect(bccFetchAsClient.mock.calls).toEqual([
+      ["admin/validator-pages/12/claim-hold", { method: "POST", body: { ...fields, ...proof } }],
+      ["admin/validator-pages/12/claim-hold/end", { method: "POST", body: end }],
+    ]);
   });
 });

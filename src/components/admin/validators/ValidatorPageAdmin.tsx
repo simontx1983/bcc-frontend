@@ -18,12 +18,14 @@ import { useId, useState } from "react";
 
 import { AdminField } from "@/components/admin/validators/AdminField";
 import { AdminReadFailure } from "@/components/admin/validators/AdminReadFailure";
+import { ClaimHoldPanel } from "@/components/admin/validators/ClaimHoldPanel";
 import { HistoryList } from "@/components/admin/validators/HistoryList";
 import { OwnerNotice, type OwnerPanelNotice } from "@/components/admin/validators/OwnerNotice";
 import { OwnerPanel } from "@/components/admin/validators/OwnerPanel";
 import { LockedMarker, lockedForStaff, StatePill } from "@/components/admin/validators/StatePill";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import {
+  useAdminClaimHold,
   useAdminValidatorPage,
   useAdminValidatorPageHistory,
 } from "@/hooks/useAdminValidators";
@@ -37,6 +39,7 @@ export function ValidatorPageAdmin({ pageId }: { pageId: number }) {
   // Started beside the page read rather than after it: both depend only
   // on the page id.
   const history = useAdminValidatorPageHistory(pageId);
+  const claimHold = useAdminClaimHold(pageId);
   const [notice, setNotice] = useState<OwnerPanelNotice | null>(null);
 
   if (query.isPending) {
@@ -68,7 +71,8 @@ export function ValidatorPageAdmin({ pageId }: { pageId: number }) {
         <AdminReadFailure error={query.error} subject={SUBJECT} onRetry={() => void query.refetch()} />
       )}
       <OwnerNotice notice={notice} />
-      <OwnerPanel data={data} onNotice={setNotice} />
+      <OwnerPanel data={data} claimHold={claimHold.data} onNotice={setNotice} />
+      <ClaimHoldPanel query={claimHold} title={data.page.title} onNotice={setNotice} />
       <PageHistory query={history} />
     </div>
   );

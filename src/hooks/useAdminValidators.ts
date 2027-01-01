@@ -34,11 +34,15 @@ import { useEffect, useState } from "react";
 
 import {
   cancelValidatorOwnerLink,
+  endClaimHold,
+  getAdminClaimHold,
+  getAdminClaimHolds,
   getAdminValidatorDirectory,
   getAdminValidatorPageHistory,
   getAdminValidatorPageRelationships,
   getValidatorRelationshipHealth,
   getValidatorRelationshipHistory,
+  holdClaiming,
   linkValidatorOwner,
   resendValidatorStepUp,
   revokeValidatorOwner,
@@ -58,6 +62,11 @@ import {
 import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
 import { rateLimitedRetryDelay, retryRateLimitedRead } from "@/lib/api/errors";
 import type {
+  AdminClaimHoldEndRequest,
+  AdminClaimHoldListResponse,
+  AdminClaimHoldRequest,
+  AdminClaimHoldState,
+  AdminClaimHoldWriteResponse,
   AdminUserRef,
   AdminValidatorDirectoryResponse,
   AdminValidatorPageRelationships,
@@ -294,10 +303,13 @@ function refreshOwnershipReads(queryClient: QueryClient, pageId: number): void {
   void queryClient.invalidateQueries({ queryKey: adminValidatorPageQueryKey(pageId) });
   void queryClient.invalidateQueries({ queryKey: [...ADMIN_VALIDATORS_QUERY_KEY_ROOT, "history"] });
   void queryClient.invalidateQueries({ queryKey: [...ADMIN_VALIDATORS_QUERY_KEY_ROOT, "directory"] });
+  void queryClient.invalidateQueries({ queryKey: CLAIM_HOLDS_QUERY_KEY });
   // A write appends to the hash-chained log, so the health check moves too.
   void queryClient.invalidateQueries({ queryKey: [...ADMIN_VALIDATORS_QUERY_KEY_ROOT, "health"] });
   void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
 }
+
+const CLAIM_HOLDS_QUERY_KEY = [...ADMIN_VALIDATORS_QUERY_KEY_ROOT, "claim-holds"] as const;
 
 export function useStartValidatorStepUp(pageId: number) {
   const queryClient = useQueryClient();
@@ -350,4 +362,41 @@ export function useCancelValidatorOwnerLink(pageId: number) {
     CancelValidatorOwnerLinkResponse,
     { linkId: number; body: CancelValidatorOwnerLinkRequest }
   >(pageId, ({ linkId, body }) => cancelValidatorOwnerLink(pageId, linkId, body));
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Claiming on hold
+// ─────────────────────────────────────────────────────────────────────
+
+/** Under the page's key, so each ownership write refreshes it too. */
+export function useAdminClaimHold(pageId: number) {
+  return useQuery<AdminClaimHoldState, BccApiError>({
+    queryKey: [...adminValidatorPageQueryKey(pageId), "claim-hold"],
+    queryFn: ({ signal }) => getAdminClaimHold(pageId, signal),
+    staleTime: 15_000,
+    retry: retryAdminRead,
+    retryDelay: rateLimitedRetryDelay,
+  });
+}
+
+export function useAdminClaimHolds() {
+  return useQuery<AdminClaimHoldListResponse, BccApiError>({
+    queryKey: CLAIM_HOLDS_QUERY_KEY,
+    queryFn: ({ signal }) => getAdminClaimHolds(signal),
+    staleTime: 30_000,
+    retry: retryAdminRead,
+    retryDelay: rateLimitedRetryDelay,
+  });
+}
+
+export function useHoldClaiming(pageId: number) {
+  return useOwnershipWrite<AdminClaimHoldWriteResponse, AdminClaimHoldRequest>(pageId, (body) =>
+    holdClaiming(pageId, body),
+  );
+}
+
+export function useEndClaimHold(pageId: number) {
+  return useOwnershipWrite<AdminClaimHoldWriteResponse, AdminClaimHoldEndRequest>(pageId, (body) =>
+    endClaimHold(pageId, body),
+  );
 }

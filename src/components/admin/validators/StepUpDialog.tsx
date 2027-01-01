@@ -3,9 +3,9 @@
 /**
  * StepUpDialog — the owner-level confirmation every validator admin V1
  * write passes: the admin's password, then a code emailed to their
- * account address. Shared by link, revoke and cancel.
+ * account address. Shared by link, revoke, cancel and the claiming hold.
  *
- *   Step 1 "Confirm it's you": POST step-up {action, target_user_id,
+ *   Step 1 "Confirm it's you": POST step-up {...subject,
  *          current_password}. The password is checked there, so a wrong
  *          one sends no email.
  *   Step 2 "Enter the code": "Resend code" waits out `resend_after`;
@@ -57,7 +57,7 @@ import {
 } from "@/lib/api/admin-errors";
 import { isCode, isServiceUnavailable } from "@/lib/api/errors";
 import { BccApiError } from "@/lib/api/types";
-import type { ValidatorStepUpAction, ValidatorStepUpProof } from "@/lib/api/types";
+import type { ValidatorStepUpProof, ValidatorStepUpSubject } from "@/lib/api/types";
 
 export const STEP_UP_COPY = {
   passwordHeading: "Confirm it's you",
@@ -91,6 +91,11 @@ export const CONFLICT_COPY: Readonly<Record<string, string>> = {
   validator_has_operator: "One of this page's validators already has a verified operator.",
   already_cancelled: "This link was already cancelled.",
   not_cancellable: "This link can no longer be cancelled.",
+  second_person_needed:
+    "One person can't both put claiming on hold and link the owner. Ask another administrator, or write when and where the platform owner said yes.",
+  already_on_hold: "Claiming is already on hold for this validator. The latest details are shown.",
+  hold_ended: "This hold has already ended. The latest details are shown.",
+  nothing_to_hold: "Nobody can claim this page with a wallet, so there is nothing to put on hold.",
 };
 
 /** A 409 with a reason this build doesn't know. */
@@ -108,7 +113,7 @@ export type StepUpErrorOutcome =
   /** Close the dialog; the caller shows `message` and the reads refresh. */
   | { kind: "close"; message: string }
   /** A 422 naming a field. */
-  | { kind: "field"; field: string };
+  | { kind: "field"; field: string; reason: string | null };
 
 /**
  * Where a failed step-up start, resend or write leaves the dialog, and
@@ -156,7 +161,9 @@ export function stepUpErrorOutcome(
       return { kind: "close", message: STEP_UP_COPY.targetNotEligible };
     }
     const field = invalidField(err);
-    return field !== null ? { kind: "field", field } : stay(STEP_UP_COPY.rejected);
+    return field !== null
+      ? { kind: "field", field, reason: invalidReason(err) }
+      : stay(STEP_UP_COPY.rejected);
   }
   if (isCode(err, "bcc_rate_limited") || (err instanceof BccApiError && err.status === 429)) {
     return stay(STEP_UP_COPY.rateLimited);
@@ -184,9 +191,8 @@ export interface StepUpWrite {
 
 export interface StepUpDialogProps {
   pageId: number;
-  action: ValidatorStepUpAction;
-  /** The user the write acts on: the owner to link, revoke or cancel. */
-  targetUserId: number;
+  /** What the confirmation is bound to: the action and what it acts on. */
+  subject: ValidatorStepUpSubject;
   /** The dialog's name and eyebrow, e.g. "Link an owner". */
   title: string;
   write: StepUpWrite;
@@ -197,7 +203,7 @@ export interface StepUpDialogProps {
    * (it closes the dialog and shows the error there); false keeps the
    * dialog open with a general line.
    */
-  onFieldError: (field: string) => boolean;
+  onFieldError: (field: string, reason: string | null) => boolean;
   onClose: () => void;
 }
 
@@ -208,8 +214,7 @@ interface ActiveStepUp {
 
 export function StepUpDialog({
   pageId,
-  action,
-  targetUserId,
+  subject,
   title,
   write,
   onConflict,
@@ -296,7 +301,7 @@ export function StepUpDialog({
           refocus();
         } else if (outcome.field === "step_up_id") {
           restart(STEP_UP_COPY.restart);
-        } else if (!onFieldError(outcome.field)) {
+        } else if (!onFieldError(outcome.field, outcome.reason)) {
           setError(STEP_UP_COPY.rejected);
         }
         return;
@@ -314,7 +319,7 @@ export function StepUpDialog({
     latch.current = true;
     setError(null);
     start.mutate(
-      { action, target_user_id: targetUserId, current_password: password },
+      { ...subject, current_password: password },
       {
         onSuccess: (res) => {
           latch.current = false;
