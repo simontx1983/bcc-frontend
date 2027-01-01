@@ -14,7 +14,7 @@
  */
 
 /** The day the new Terms text about disputes goes live. Set it on the day itself. */
-export const LEGAL_RELEASE_DAY = "3 January 2027";
+export const LEGAL_RELEASE_DAY = "1 January 2027";
 
 export const LEGAL = {
   /** Trading / product name (public brand). */
