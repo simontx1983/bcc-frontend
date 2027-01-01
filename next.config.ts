@@ -3,7 +3,11 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 import { ROUTE_MOVES } from "./src/lib/route-moves";
-import { buildCredentialLinkHeaders, buildSecurityHeaders } from "./src/lib/security-headers";
+import {
+  buildCredentialLinkHeaders,
+  buildNoMoreMessagesHeaders,
+  buildSecurityHeaders,
+} from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -52,6 +56,17 @@ const nextConfig: NextConfig = {
       // After the rule above: for the same header key, the last match wins.
       { source: "/reset-password", headers: buildCredentialLinkHeaders(env) },
       { source: "/verify-email", headers: buildCredentialLinkHeaders(env) },
+      // An old link to a search can still hold a whole address.
+      { source: "/explore/validators", headers: buildCredentialLinkHeaders(env) },
+      { source: "/explore/projects", headers: buildCredentialLinkHeaders(env) },
+      { source: "/explore", headers: buildCredentialLinkHeaders(env) },
+      { source: "/explore/validator-communities", headers: buildCredentialLinkHeaders(env) },
+      { source: "/explore/creators", headers: buildCredentialLinkHeaders(env) },
+      { source: "/communities", headers: buildCredentialLinkHeaders(env) },
+      { source: "/search", headers: buildCredentialLinkHeaders(env) },
+      { source: "/members", headers: buildCredentialLinkHeaders(env) },
+      { source: "/members/mentors", headers: buildCredentialLinkHeaders(env) },
+      { source: "/no-more-messages", headers: buildNoMoreMessagesHeaders(env) },
     ];
   },
   // Permanent (308) route moves: the retired /settings/* space and the

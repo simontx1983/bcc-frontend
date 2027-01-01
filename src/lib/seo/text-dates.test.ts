@@ -22,6 +22,10 @@ const staking = await import("@/lib/staking/what-is-staking");
 const choose = await import("@/lib/validators/how-to-choose");
 const validator = await import("@/lib/validators/what-is-a-validator");
 const { VALIDATOR_INTRODUCTIONS } = await import("@/lib/validators/introductions");
+const walletAsks = await import("@/lib/wallet-guides/what-your-wallet-asks");
+const walletKinds = await import("@/lib/wallet-guides/which-wallet-for-which-chain");
+const walletSafe = await import("@/lib/wallet-guides/keep-your-wallet-safe");
+const walletWhat = await import("@/lib/wallet-guides/what-is-a-crypto-wallet");
 const { sitemapIndexXml, urlsetXml } = await import("@/lib/seo/sitemap-xml");
 const { GUIDE_DATES, textChangedOn } = await import("@/lib/seo/text-dates");
 
@@ -54,6 +58,10 @@ const PAGES: ReadonlyMap<string, unknown> = new Map<string, unknown>([
   [choose.HOW_TO_CHOOSE_PATH, [choose.HOW_TO_CHOOSE_DESCRIPTION, choose.HOW_TO_CHOOSE]],
   [times.UNSTAKING_TIMES_PATH, [times.UNSTAKING_TIMES_DESCRIPTION, times.UNSTAKING_TIMES]],
   [risks.STAKING_RISKS_PATH, [risks.STAKING_RISKS_DESCRIPTION, risks.STAKING_RISKS]],
+  [walletWhat.WHAT_IS_A_WALLET_PATH, [walletWhat.WHAT_IS_A_WALLET_TITLE, walletWhat.WHAT_IS_A_WALLET_DESCRIPTION, walletWhat.WHAT_IS_A_WALLET]],
+  [walletSafe.KEEP_WALLET_SAFE_PATH, [walletSafe.KEEP_WALLET_SAFE_TITLE, walletSafe.KEEP_WALLET_SAFE_DESCRIPTION, walletSafe.KEEP_WALLET_SAFE]],
+  [walletAsks.WALLET_ASKS_PATH, [walletAsks.WALLET_ASKS_TITLE, walletAsks.WALLET_ASKS_DESCRIPTION, walletAsks.WALLET_ASKS]],
+  [walletKinds.WHICH_WALLET_PATH, [walletKinds.WHICH_WALLET_TITLE, walletKinds.WHICH_WALLET_DESCRIPTION, walletKinds.WHICH_WALLET]],
   ...Object.values(STAKING_CHAIN_PAGES).map((page): [string, unknown] => [stakingPagePath(page), page]),
   ...[...VALIDATOR_INTRODUCTIONS, ...HALL_INTRODUCTIONS, ...NFT_INTRODUCTIONS].map((entry): [string, unknown] => [entry.path, entry]),
 ]);
@@ -95,7 +103,7 @@ describe("the day moves with the words", () => {
 
 describe("the days", () => {
   it("every text has a real one, not in the future and not before the first text", () => {
-    expect(PAGES.size).toBe(13 + VALIDATOR_INTRODUCTIONS.length + HALL_INTRODUCTIONS.length + NFT_INTRODUCTIONS.length);
+    expect(PAGES.size).toBe(17 + VALIDATOR_INTRODUCTIONS.length + HALL_INTRODUCTIONS.length + NFT_INTRODUCTIONS.length);
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     for (const path of PAGES.keys()) {
       const day = textChangedOn(path) ?? "";
@@ -105,7 +113,7 @@ describe("the days", () => {
     }
   });
 
-  it("the guides' list has every staking guide on /education, and nothing else", () => {
+  it("the guides' list has every guide of ours on /education, and nothing else", () => {
     expect(Object.keys(GUIDE_DATES).sort()).toEqual(GUIDE_PATHS.filter((path) => path !== "/for-validators").sort());
   });
 
@@ -127,7 +135,7 @@ describe("in the sitemap", () => {
 
   it("every address with an emoji finds its day, as the server sends it (codes in small letters), in capitals or plain", () => {
     // Copied from the live sitemap.
-    expect(textChangedOn(`${SITE}/v/%f0%9f%90%a0stake-fish-cosmos-2lcnj0`)).toBe("2026-12-27");
+    expect(textChangedOn(`${SITE}/v/%f0%9f%90%a0stake-fish-cosmos-2lcnj0`)).toBe("2026-12-31");
     const entries = VALIDATOR_INTRODUCTIONS.filter(({ path }) => /[^\x20-\x7e]/u.test(path));
     expect(entries.length).toBeGreaterThan(10);
     for (const { path, changed } of entries) {

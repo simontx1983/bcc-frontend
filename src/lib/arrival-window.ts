@@ -1,49 +1,44 @@
 /**
- * Is the "You already qualify" window coming, open, or neither?
+ * What opens by itself and is on screen right now: the "You already qualify"
+ * window, or a celebration. The explainers listen, so that they never cover
+ * one of them.
  *
- * That window opens by itself after a page load, when the server has said
- * what the member qualifies for. An explainer also starts by itself, so
- * without this the two could lie on top of each other. The window
- * (EligibleCommunitiesModal) reports here; the explainers listen. The two
- * sit in different provider trees, hence a module store and not a context.
- *
- * "clear" is the start value: nothing has reported, so no window is coming.
- * The window's code loads a moment after the page (app/providers.tsx), and
- * the place it is loaded for already reports "asking".
+ * That window opens by itself a few seconds after a page load, when nothing
+ * else is open (EligibleCommunitiesModal). An explainer also starts by
+ * itself, so without this it could start on top of the window. A celebration
+ * is there for 1.5 seconds and is shown once, so an explainer on top of it
+ * would take it away for good. They sit in different provider trees, hence a
+ * module store and not a context.
  */
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
-export type ArrivalWindow = "clear" | "asking" | "open";
-
-let current: ArrivalWindow = "clear";
-const listeners = new Set<() => void>();
-
-function set(next: ArrivalWindow): void {
-  if (next === current) return;
-  current = next;
-  for (const listener of listeners) listener();
+function onScreen() {
+  let current = false;
+  const listeners = new Set<() => void>();
+  const set = (next: boolean): void => {
+    if (next === current) return;
+    current = next;
+    for (const listener of listeners) listener();
+  };
+  const subscribe = (listener: () => void): (() => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  return {
+    useIsOn: (): boolean => useSyncExternalStore(subscribe, () => current, () => false),
+    /** Before the browser paints, so that the two are never seen together. */
+    useReport: (on: boolean): void => {
+      useLayoutEffect(() => {
+        set(on);
+        return () => set(false);
+      }, [on]);
+    },
+  };
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+/** For the window: report while mounted. */
+export const { useIsOn: useArrivalWindowOpen, useReport: useReportArrivalWindow } = onScreen();
 
-export function useArrivalWindow(): ArrivalWindow {
-  return useSyncExternalStore(subscribe, () => current, () => "clear");
-}
-
-/** For the window, and for the place it is loaded for: report while mounted. */
-export function useReportArrivalWindow(state: ArrivalWindow): void {
-  useEffect(() => {
-    set(state);
-    return () => set("clear");
-  }, [state]);
-}
-
-/** Draws nothing. Says that the window may still come. */
-export function ArrivalWindowPending(): null {
-  useReportArrivalWindow("asking");
-  return null;
-}
+/** For the celebration: report while mounted. */
+export const { useIsOn: useCelebrationOnScreen, useReport: useReportCelebration } = onScreen();

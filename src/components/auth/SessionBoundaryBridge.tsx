@@ -37,6 +37,7 @@ import {
   markProvenAnonymous,
   markProvenViewer,
   noteEstablishedViewer,
+  onOtherMember,
 } from "@/lib/auth/session-identity";
 import {
   clearCrossViewerStorage,
@@ -45,6 +46,7 @@ import {
 import { revokeTokenForSessionEnd } from "@/lib/auth/revoke-token";
 import { acquireSessionLock, noteSignOutStarted } from "@/lib/auth/session-lock";
 import { mayLoadAgain, onSignInRenewed } from "@/lib/auth/sign-in-renewal";
+import { forgetTyping, mayHoldUnsentText, watchTyping } from "@/lib/auth/unsent-text";
 import { revokePushForSessionEnd } from "@/lib/push/revoke";
 import {
   resetAnalyticsIdentity,
@@ -54,7 +56,7 @@ import {
 /**
  * next-auth's cross-tab notice: `localStorage["nextauth.message"]` plus the
  * window `storage` event (client/_utils.js `BroadcastChannel`). Every
- * `getSession()`, `signIn` and `signOut` posts one, and other tabs receive
+ * `getSession()`, `update()` and `signOut` posts one, and other tabs receive
  * it.
  *
  * ⚠ Why this tab has to read the event itself. On receiving it, next-auth
@@ -117,6 +119,24 @@ function claimReload(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Hide private content, drop this tab's cached copy, and reload.
+ *
+ * Clearing a cache does not touch what the SERVER already rendered.
+ * `/u/[handle]` computes `isOwner` from `getServerSession`, so viewer A's
+ * owner controls are still in this tab's RSC output. Only a
+ * document load re-runs that tree for whoever is here now.
+ *
+ * Deliberately NOT calling signOut: the other tab already did, and a
+ * second call would race it. A reload is both sufficient and honest:
+ * it re-derives everything from whatever cookie now exists.
+ */
+function depart(): void {
+  resetAnalyticsIdentity();
+  purgeViewerState();
+  window.location.reload();
 }
 
 export function SessionBoundaryBridge() {
@@ -242,8 +262,8 @@ export function SessionBoundaryBridge() {
         return revokeTokenForSessionEnd();
       },
       // `redirect: true` is load-bearing: the document load re-runs the
-      // RSC tree, so server-computed owner gating (`isOwner` and the
-      // owner's email on /u/[handle]) is recomputed rather than lingering
+      // RSC tree, so server-computed owner gating (`isOwner` and the owner's
+      // controls on /u/[handle]) is recomputed rather than lingering
       // from the authed render.
       signOut: async (callbackUrl: string) => {
         resetAnalyticsIdentity();
@@ -347,7 +367,7 @@ export function SessionBoundaryBridge() {
       // ⚠ If that prop is ever dropped so SessionProvider fetches its own
       // session, a failed first fetch would record `null` here and the
       // next arrival would take the no-gate-close branch below while the
-      // previous owner's email and controls are still server-rendered on
+      // previous owner's controls are still server-rendered on
       // the page. Confirm before committing if that changes.
       shownViewer.current = viewer;
       if (viewer !== null) purgeScope.current = viewer;
@@ -365,7 +385,7 @@ export function SessionBoundaryBridge() {
     // here, which meant any session change arriving during the confirm
     // window was compared against `null` and so looked like an ARRIVAL:
     // A -> null -> B took the arrival path, leaving A's server-rendered
-    // email and owner controls on screen for B with no gate close and no
+    // owner controls on screen for B with no gate close and no
     // reload, and A -> null -> A ran the arrival sweep on a viewer who
     // never left, destroying their local-only onboarding progress. The
     // cross-tab broadcast makes both a few-hundred-ms event.
@@ -402,26 +422,10 @@ export function SessionBoundaryBridge() {
       // to nobody we can name — and leave the gate open.
       shownViewer.current = viewer;
       if (viewer !== null) purgeScope.current = viewer;
+      forgetTyping();
       purgeArrivingViewerState();
       return;
     }
-
-    // Hide private content, drop this tab's cached copy, and reload.
-    //
-    // Clearing a cache does not touch what the SERVER already rendered.
-    // `/u/[handle]` computes `isOwner` from `getServerSession` and passes
-    // the owner's email into the change-email form, so viewer A's email
-    // and owner controls are still in this tab's RSC output. Only a
-    // document load re-runs that tree for whoever is here now.
-    //
-    // Deliberately NOT calling signOut: the other tab already did, and a
-    // second call would race it. A reload is both sufficient and honest —
-    // it re-derives everything from whatever cookie now exists.
-    const depart = () => {
-      resetAnalyticsIdentity();
-      purgeViewerState();
-      window.location.reload();
-    };
 
     // A viewer id that READ as a different person is a verdict, so act on
     // it. `null` is not: next-auth's `fetchData` returns null on ANY
@@ -743,6 +747,28 @@ export function SessionBoundaryBridge() {
       }),
     [],
   );
+
+  // A request found another member signed in: a verdict, like the one above.
+  // At most one reload a minute, because requests nobody presses a button for
+  // ask by themselves, and a page that came back unchanged would never rest.
+  // Not on a page that takes something only once, nor over text the member
+  // has written: there the refusal stands, and the page follows at the next
+  // read of the session, as it always has.
+  useEffect(() => {
+    const stopWatching = watchTyping();
+    const stopListening = onOtherMember((id) => {
+      const shown = shownViewer.current;
+      if (typeof shown !== "string" || shown === id) return;
+      if (mayHoldUnsentText(shown)) return;
+      if (!mayLoadAgain(window.location.pathname) || !claimReload()) return;
+      shownViewer.current = id;
+      depart();
+    });
+    return () => {
+      stopWatching();
+      stopListening();
+    };
+  }, []);
 
   // Never leave listeners behind on unmount.
   useEffect(

@@ -422,6 +422,9 @@ describe("Link an owner — the full flow", () => {
     const directoryKey = ["admin", "validators", "directory", { chain: null, state: null, q: "" }];
     qc.setQueryData(globalHistoryKey, { pages: [], pageParams: [] });
     qc.setQueryData(directoryKey, { pages: [], pageParams: [] });
+    // The new owner can be the staff member: their own list of pages.
+    const ownPagesKey = ["me", "validator-pages", "claims"];
+    qc.setQueryData(ownPagesKey, { items: [], total: 0 });
 
     await fillLinkForm();
     expect(api.search).toHaveBeenCalledWith("lin", expect.anything());
@@ -467,6 +470,7 @@ describe("Link an owner — the full flow", () => {
     expect(await screen.findByRole("button", { name: "Revoke owner" })).toBeInTheDocument();
     expect(qc.getQueryState(globalHistoryKey)?.isInvalidated).toBe(true);
     expect(qc.getQueryState(directoryKey)?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(ownPagesKey)?.isInvalidated).toBe(true);
   });
 
   it("the picker shows avatar, name and @handle; picking moves focus to Change, Change back to search", async () => {

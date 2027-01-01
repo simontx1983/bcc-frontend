@@ -64,6 +64,7 @@ import { AnnouncementListItem } from "@/components/announcements/AnnouncementLis
 import { AnnouncementManagement } from "@/components/announcements/AnnouncementManagement";
 import { AnnouncementOwnerActions } from "@/components/announcements/AnnouncementOwnerActions";
 import { AnnouncementReportControl } from "@/components/announcements/AnnouncementReportControl";
+import { FirstAnnouncementHint } from "@/components/announcements/PagesYouRunOff";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { PANEL_LOAD_MORE, PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
@@ -74,6 +75,7 @@ import {
   useDenialGate,
   useReportDenial,
 } from "@/lib/api/resource-denial";
+import { DRAFT_SAVED, announcementWriteFailure, scheduledFor } from "@/lib/announcements/write-copy";
 import { isAllowed } from "@/lib/permissions";
 import { useViewerScope } from "@/hooks/useViewerScope";
 import {
@@ -149,6 +151,10 @@ export function AnnouncementsPanel({
   const composeRef = useRef<HTMLButtonElement>(null);
   useFocusOpenerOnClose(composerOpen, composeRef);
   const create = useCreateAnnouncement(pageId);
+  // What became of the last one, when the page itself doesn't show it: a
+  // draft or a scheduled one lands in "Drafts & scheduled", which is closed
+  // or further down.
+  const [stored, setStored] = useState<string | null>(null);
 
   const canCreate = isAllowed(capabilities, "can_create");
   // Page scope: opens the management surface. Says nothing about whether
@@ -181,6 +187,14 @@ export function AnnouncementsPanel({
               Announcements
             </h2>
             {byline}
+            {/* Mounted empty, so a screen reader reads what is put into it. */}
+            <p
+              role="status"
+              className="mt-1 font-serif text-[14px] text-bcc-text empty:absolute"
+              data-testid="announcement-stored"
+            >
+              {stored}
+            </p>
           </div>
           {/* On a phone, two buttons share the width, as the header's row does. */}
           <div className="flex flex-wrap items-center gap-2 empty:hidden max-sm:[&_.bcc-btn]:grow">
@@ -189,7 +203,10 @@ export function AnnouncementsPanel({
               <button
                 ref={composeRef}
                 type="button"
-                onClick={() => setComposerOpen(true)}
+                onClick={() => {
+                  setStored(null);
+                  setComposerOpen(true);
+                }}
                 // Out of the way while the box it opens is on screen (the box
                 // has its own CANCEL), and still there to take focus back.
                 className={`${BUTTON_ROLE.secondary} ${composerOpen ? "hidden" : ""}`}
@@ -217,8 +234,13 @@ export function AnnouncementsPanel({
                   // This composer is mounted in `create` variant, so the
                   // payload is always a create request; the prop is widened
                   // only so the same form can serve the edit variants.
-                  await create.mutateAsync(request as CreateAnnouncementRequest);
+                  const sent = request as CreateAnnouncementRequest;
+                  await create.mutateAsync(sent);
                   closeComposer();
+                  if (sent.mode === "draft") setStored(DRAFT_SAVED);
+                  if (sent.mode === "schedule" && sent.publish_at !== undefined) {
+                    setStored(scheduledFor(sent.publish_at));
+                  }
                 } catch {
                   // `create.error` carries it into the open box. What was
                   // typed stays.
@@ -356,6 +378,13 @@ export function AnnouncementRows({
             />
           ) : null;
 
+        const pinFailed =
+          pin.isError && pin.variables.announcementId === item.id ? (
+            <p role="alert" className="w-full text-bcc-text-error" style={{ fontSize: "13px" }}>
+              {announcementWriteFailure("pin", pin.error)}
+            </p>
+          ) : null;
+
         return (
           <li key={item.id} className="min-w-0">
             <AnnouncementListItem
@@ -366,6 +395,7 @@ export function AnnouncementRows({
                   <>
                     {ownerActions}
                     {reportAction}
+                    {pinFailed}
                   </>
                 )
               }
@@ -482,7 +512,7 @@ function ActiveSectionData({
         heading={`No announcements from ${validatorName} yet.`}
         hint={
           canCreate
-            ? "Post your first announcement — it appears here and once in the feed."
+            ? <FirstAnnouncementHint />
             : noOperator
               ? null
               : "When the operator posts an update, it will show up here."

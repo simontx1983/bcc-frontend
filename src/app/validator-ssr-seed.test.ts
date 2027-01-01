@@ -8,10 +8,11 @@
  * for the whole round-trip, and that is what crawlers indexed.
  *
  * The fix seeds React Query from the server — but the read is token-less and
- * lands in a SHARED 60s Data-Cache entry, so the dangerous failure mode is
- * handing that shared payload to a signed-in viewer. These assertions pin
- * the boundary. Sibling of profile-ssr-seo.test.ts, which does the same for
- * /u/[handle].
+ * lands in a SHARED 60s Data-Cache entry, so the dangerous failure modes are
+ * a member's data in that entry, and a member shown a copy that lacks
+ * something they would see. These assertions pin how the page wires both;
+ * member-roster-seed.test.ts has the rule for the second. Sibling of
+ * profile-ssr-seo.test.ts, which does the same for /u/[handle].
  */
 
 import { readFileSync } from "node:fs";
@@ -48,8 +49,18 @@ const SEED_BLOCK = PAGE.slice(
 );
 
 describe("authenticated data cannot enter the shared anonymous cache", () => {
-  it("seeds ONLY anonymous viewers", () => {
-    expect(SEED_BLOCK).toContain("if (session === null) {");
+  it("gives a member the copy only through the rule that compares it with their own", () => {
+    const [visitor, member] = code(SEED_BLOCK).split("} else {");
+    expect(visitor).toContain("if (session === null) {");
+    expect(visitor).toContain("getAttestationRosterAnonSeed(");
+    expect(member).toContain("rosterSeed = memberRosterSeed(");
+    expect(member).toContain("own: card.viewer_attestation");
+    expect(member).toContain("id: Number(session.user.id)");
+    expect(member).not.toContain("getAttestationRosterAnonSeed(");
+  });
+
+  it("does not make a member wait for a copy nobody has made yet", () => {
+    expect(code(SEED_BLOCK)).not.toContain("await memberRosterSeed(");
   });
 
   it("reads through the token-less anonymous endpoint", () => {
@@ -129,7 +140,7 @@ describe("a roster failure cannot take down the validator page", () => {
 
 describe("the seed is additive — unseeded callers are unchanged", () => {
   it("keeps rosterSeed optional on the shared entity surface", () => {
-    expect(PROFILE).toContain("rosterSeed?: RosterSeed | undefined;");
+    expect(PROFILE).toContain("rosterSeed?: StreamedRosterSeed | undefined;");
   });
 
   it("leaves the project and creator routes seeding nothing", () => {

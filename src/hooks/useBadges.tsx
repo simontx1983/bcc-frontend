@@ -54,6 +54,7 @@ import type {
   BadgesResponse,
   BccApiError,
 } from "@/lib/api/types";
+import { noteReadCard } from "@/lib/viewer-card";
 
 // ── Cadence constants ───────────────────────────────────────────────────
 
@@ -221,12 +222,20 @@ export function BadgesProvider({ children }: { children: ReactNode }) {
     return ids.slice(0, 5);
   }, [refCounts]);
 
+  const queryClient = useQueryClient();
+
   // Adaptive interval tracker.
   const currentIntervalRef = useRef<number>(POLL_THREAD_MS);
 
   const query = useQuery<BadgesResponse, BccApiError>({
     queryKey: [...BADGES_QUERY_KEY_ROOT, openThreadIds],
-    queryFn: ({ signal }) => getBadges({ openThreadIds }, signal),
+    queryFn: async ({ signal }) => {
+      const readAt = Date.now();
+      const answer = await getBadges({ openThreadIds }, signal);
+      // The header's own picture and name travel with this answer.
+      noteReadCard(queryClient, answer.me, readAt);
+      return answer;
+    },
     enabled,
     // openThreadIds is part of the key, so opening/closing a thread is a
     // NEW query: without this the bell + inbox counts drop to undefined
@@ -289,7 +298,6 @@ export function BadgesProvider({ children }: { children: ReactNode }) {
   // a rise that happens while it is closed. A fall (the viewer's own
   // mark-read, already optimistic) and the first poll are not news. Same
   // shape as useOpenThreadHint's conversation invalidation above.
-  const queryClient = useQueryClient();
   const unreadNotifications = query.data?.notifications_unread;
   const lastUnreadNotifications = useRef<number | undefined>(undefined);
   useEffect(() => {

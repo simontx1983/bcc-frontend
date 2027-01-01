@@ -16,6 +16,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { BccApiError } from "@/lib/api/types";
 import type { MemberProfile } from "@/lib/api/types";
+import { isAllowed } from "@/lib/permissions";
 
 type MutateOpts = { onSuccess?: () => void; onError?: (err: unknown) => void };
 const h = vi.hoisted(() => ({
@@ -38,7 +39,7 @@ vi.mock("next/navigation", () => ({
 const { useBlockMember, BLOCK_COPY } = await import("@/components/profile/useBlockMember");
 
 function BlockMember({ profile: p }: { profile: MemberProfile }) {
-  const { item, after } = useBlockMember(p);
+  const { item, after } = useBlockMember(p, isAllowed(p.permissions, "can_block"));
   return (
     <>
       {item !== null && (

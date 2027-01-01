@@ -57,10 +57,9 @@ import {
   resendVerification,
   verifyEmail,
 } from "@/lib/api/auth-endpoints";
+import { StaleViewerError } from "@/lib/api/client";
 import { isCode, retryAfterSeconds } from "@/lib/api/errors";
 import { BccApiError, type VerifyEmailResponse } from "@/lib/api/types";
-import { suspendedCredential } from "@/lib/auth/auth-flags";
-import { canModerateCredential } from "@/lib/auth/can-moderate";
 import { newAccountScope } from "@/lib/auth/new-account-scope";
 import {
   codeMailLimitCopy,
@@ -241,16 +240,7 @@ function VerifyEmailContent() {
     const returnTo = await takeSignupReturnTo(tokenResp.handle);
     setSignInPage(signInHref(returnTo));
     try {
-      const result = await signIn("bcc-verified", {
-        user_id:          String(tokenResp.user_id),
-        handle:           tokenResp.handle,
-        token:            tokenResp.token,
-        expires_in:       String(tokenResp.expires_in),
-        in_good_standing: String(tokenResp.in_good_standing),
-        ...canModerateCredential(tokenResp),
-        ...suspendedCredential(tokenResp),
-        redirect:         false,
-      });
+      const result = await signIn("bcc-verified", { token: tokenResp.token, redirect: false });
       if (result?.ok) {
         // Verification is what completes a password signup. Owed to the
         // next allowed pageview: this route's events are dropped. The
@@ -343,6 +333,11 @@ function VerifyEmailContent() {
       } else if (err instanceof BccApiError && err.code === ALREADY_VERIFIED_CODE) {
         clearPendingVerificationEmail();
         setPageState("already-verified");
+      } else if (err instanceof StaleViewerError) {
+        // The sign-in changed while the code was out: no fault of the
+        // connection, and the code may have been used.
+        unansweredCode.current = code;
+        setError("Verification failed. Try again.");
       } else if (gotNoAnswer(err)) {
         unansweredCode.current = code;
         setError(NETWORK_ERROR_COPY);

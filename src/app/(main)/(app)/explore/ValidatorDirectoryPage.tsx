@@ -20,14 +20,15 @@
  *
  * URL searchParams are the single source of truth (sharable +
  * back-button navigable), mirroring the Projects and Creators tabs;
- * lib/directory/validator-list-url.ts reads and writes them.
+ * lib/directory/validator-list-url.ts reads and writes them. One exception:
+ * a searched text that holds a whole address (hooks/useHeldSearch).
  * `kind` is NOT in the URL — it's implied by the route and always sent
  * as "validator".
  */
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { useEffect, useMemo, useState, Suspense } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
@@ -39,6 +40,7 @@ import { ChipScrollRow } from "@/components/ui/ChipScrollRow";
 import { FILTER_LABEL_CLASS, filterChipClass } from "@/components/ui/filter-kit";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import type { DirectoryFilters as Filters, DirectorySeed } from "@/hooks/useDirectory";
+import { useHeldSearch } from "@/hooks/useHeldSearch";
 import {
   DEFAULT_VALIDATOR_FILTERS,
   parseValidatorFilters,
@@ -55,55 +57,51 @@ import { EXPLORE_SECTION, EXPLORE_TABS } from "./explore-tabs";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
+const firstPageHref = (filters: Filters) => validatorListHref(filters);
+
 function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
   const searchParams = useSearchParams();
 
   const filtersFromUrl = useMemo<Filters>(() => parseValidatorFilters(searchParams), [searchParams]);
 
-  // Local filter state mirrors the URL but lets the search box stay
-  // responsive while the URL update is debounced. Non-search axes write
+  const { applied, write: apply, lastQ } = useHeldSearch(filtersFromUrl, firstPageHref);
+
+  // Local filter state mirrors the applied filters but lets the search box
+  // stay responsive while the URL update is debounced. Non-search axes write
   // the URL synchronously inside handleChange.
-  const [filters, setFilters] = useState<Filters>(filtersFromUrl);
+  const [filters, setFilters] = useState<Filters>(applied);
 
   useEffect(() => {
-    setFilters(filtersFromUrl);
-  }, [filtersFromUrl]);
+    setFilters(applied);
+  }, [applied]);
 
-  const lastUrlQRef = useRef<string>(filtersFromUrl.q);
   useEffect(() => {
-    if (filters.q === lastUrlQRef.current) {
+    if (filters.q === lastQ.current) {
       return;
     }
-    const t = window.setTimeout(() => {
-      lastUrlQRef.current = filters.q;
-      pushFiltersToUrl(filters);
-    }, SEARCH_DEBOUNCE_MS);
+    const t = window.setTimeout(() => apply(filters), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [filters]);
+  }, [filters, apply, lastQ]);
 
   const handleChange = (next: Filters) => {
     setFilters(next);
-    if (next.q === filters.q) {
-      lastUrlQRef.current = next.q;
-      pushFiltersToUrl(next);
-    }
+    if (next.q === filters.q) apply(next);
   };
 
   const handleClearAll = () => {
     setFilters(DEFAULT_VALIDATOR_FILTERS);
-    lastUrlQRef.current = DEFAULT_VALIDATOR_FILTERS.q;
-    pushFiltersToUrl(DEFAULT_VALIDATOR_FILTERS);
+    apply(DEFAULT_VALIDATOR_FILTERS);
   };
 
   // The server titled the tab for the address it was opened on. A filter
-  // change rewrites the URL without asking the server (pushFiltersToUrl), so
+  // change rewrites the URL without asking the server (useHeldSearch), so
   // the tab follows here, from the same function generateMetadata uses.
   const listTitle = validatorListTitle(filtersFromUrl);
   useEffect(() => {
     document.title = SITE_TITLE_TEMPLATE.replace("%s", listTitle);
   }, [listTitle]);
 
-  // Drive the query off URL-derived filters so a typing user doesn't burn
+  // Drive the query off the applied filters so a typing user doesn't burn
   // API calls per keystroke. `kind` is always "validator" here.
 
   return (
@@ -139,8 +137,10 @@ function ValidatorsPageContent({ seed }: { seed?: DirectorySeed }) {
         <section aria-labelledby="explore-results-heading">
           <h2 id="explore-results-heading" className="sr-only">Validator results</h2>
           <DirectoryResults
-            filters={filtersFromUrl}
+            filters={applied}
+            // What the URL leaves out, the links below the list leave out too.
             pageHref={(page) => validatorListHref(filtersFromUrl, page)}
+            linkQuery={filtersFromUrl.q}
             {...(seed !== undefined ? { seed } : {})}
           />
         </section>
@@ -252,15 +252,6 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
       <span aria-hidden className="text-bcc-text-muted">✕</span>
     </button>
   );
-}
-
-/**
- * Next keeps `useSearchParams` in step with `history.replaceState`. Going
- * through the router instead would ask the server for this page on every
- * filter change and hold the new results back until it answered.
- */
-function pushFiltersToUrl(filters: Filters): void {
-  window.history.replaceState(null, "", validatorListHref(filters));
 }
 
 /**

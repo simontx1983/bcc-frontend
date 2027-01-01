@@ -62,7 +62,7 @@ vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: () => n
 vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: () => null }));
 vi.mock("@/components/claim/ClaimCallout", () => ({ ClaimCallout: () => null }));
 vi.mock("@/components/profile/AttestationRoster", () => ({
-  AttestationRoster: () => null,
+  StreamedAttestationRoster: () => null,
 }));
 
 const bccFetchAsClient = vi.fn();
@@ -284,6 +284,7 @@ describe("the page composer", () => {
         kind: "status",
         content: "Maintenance window at 14:00 UTC",
         target_page_id: PAGE_ID,
+        send_id: expect.any(String),
       });
     });
     // Arrived through the invalidation, with no reload.

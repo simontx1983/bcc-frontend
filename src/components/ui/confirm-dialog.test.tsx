@@ -33,6 +33,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 interface Overrides {
+  body?: readonly string[];
   pending?: boolean;
   errorMessage?: string | null;
   onConfirm?: () => void;
@@ -45,7 +46,7 @@ function renderDialog(o: Overrides = {}) {
   render(
     <ConfirmDialog
       title="Remove your avatar?"
-      body="Your profile will show your initial instead."
+      body={o.body ?? "Your profile will show your initial instead."}
       confirmLabel="Remove photo"
       cancelLabel="Keep photo"
       retryLabel="Try again"
@@ -68,6 +69,22 @@ describe("layout at phone width", () => {
     const close = screen.getByRole("button", { name: "Close" });
     expect(close).toHaveClass("absolute", "right-3", "top-3", "h-11", "w-11");
     expect(screen.getByText("Your profile will show your initial instead.")).toHaveClass("pr-10");
+  });
+
+  it("a list of sentences is one paragraph each; only the first shares a line with the ×", () => {
+    renderDialog({ body: ["What happens.", "The way back."] });
+    const paragraphs = [...screen.getByRole("dialog").querySelectorAll("p")];
+    expect(paragraphs.map((p) => p.textContent)).toEqual(["What happens.", "The way back."]);
+    expect(paragraphs.map((p) => p.classList.contains("pr-10"))).toEqual([true, false]);
+  });
+
+  it("one text stays one paragraph, and a long name without a space wraps", () => {
+    renderDialog();
+    const paragraphs = [...screen.getByRole("dialog").querySelectorAll("p")];
+    expect(paragraphs.map((p) => p.textContent)).toEqual([
+      "Your profile will show your initial instead.",
+    ]);
+    expect(paragraphs[0]).toHaveClass("break-words");
   });
 });
 
@@ -170,6 +187,45 @@ describe("after a failure", () => {
     renderDialog({ errorMessage: "" });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("button", { name: "Remove photo" })).toBeDefined();
+  });
+});
+
+describe("a warning", () => {
+  const WARNING = "The dispute ends.";
+  const onConfirm = vi.fn();
+  const at = (warning?: string, pending = false) => (
+    <ConfirmDialog title="T" body="B" warning={warning} confirmLabel="Remove photo" cancelLabel="Keep photo"
+      pending={pending} onConfirm={onConfirm} onCancel={() => {}} />
+  );
+  const press = (detail = 1) => fireEvent.click(screen.getByRole("button", { name: "Remove photo" }), { detail });
+  beforeEach(() => onConfirm.mockReset());
+
+  it("stands above the body from the start, clear of the close ×, and isn't an alert", () => {
+    render(at(WARNING));
+    expect(screen.getByText(WARNING)).toHaveClass("pr-10");
+    expect(screen.getByText(WARNING).nextElementSibling).toBe(screen.getByText("B"));
+    expect(screen.getByText("B")).not.toHaveClass("pr-10");
+    expect(screen.queryByRole("alert")).toBeNull();
+    press();
+    press();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("that arrives as the answer to a press is read out, and only a new press counts", () => {
+    const { rerender } = render(at());
+    press();
+    rerender(at(undefined, true));
+    rerender(at(WARNING, true));
+    fireEvent.click(screen.getByRole("button", { name: "Working…" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    rerender(at(WARNING));
+    expect(screen.getByRole("alert")).toHaveTextContent(WARNING);
+    // The second half of a double click that began before it.
+    press(2);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    press();
+    press();
+    expect(onConfirm).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -25,13 +25,10 @@
  *               same 20 bytes under a different bech32 HRP.
  *   polkadot ✅ `operator_address` is the validator's STASH account, an
  *               account the operator holds and can sign with.
- *   solana   ⛔ `operator_address` is the vote account's `nodePubkey` —
- *               the validator IDENTITY key, which lives on the validator
- *               host. The authority that actually controls a vote account
- *               (`authorizedWithdrawer`) is not stored at all, so there is
- *               nothing to prove against. Adding Phantom would either match
- *               nothing or invite operators to load a hot signing key into
- *               a browser wallet. Deliberately unavailable.
+ *   solana   ✅ the withdraw authority of the validator's vote account,
+ *               read from the chain at the claim. The IDENTITY key never
+ *               counts. Many operators keep the withdraw authority offline,
+ *               so every text that names it also names the way by hand.
  *   evm      ⛔ no EVM validator pages exist — EvmFetcher returns no
  *               validators by design, so there is nothing to claim.
  *
@@ -56,22 +53,27 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
-import { ACCOUNT_SUSPENDED_COPY, humanizeCode, isAccountSuspended } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode, isAccountSuspended, isCode, tryAgain } from "@/lib/api/errors";
 import { claimPage } from "@/lib/api/pages-endpoints";
-import { type CardClaimTarget } from "@/lib/api/types";
+import { type BccApiError, type CardClaimTarget } from "@/lib/api/types";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
+import { ByHandLink } from "@/components/claim/ByHandLink";
 import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaiming";
 import { claimabilityOf, NO_WALLET_FOR_CHAIN_COPY, UNCLAIMABLE_FALLBACK_COPY } from "@/components/claim/claimability";
 import {
+  accountChoice,
   connectWallet,
   humanizeWalletProviderError,
   walletInstallUrl,
   type WalletConnection,
 } from "@/lib/wallet/dispatch";
 import { linkOrConfirmOwnWallet, signLinkChallenge } from "@/lib/wallet/linkFlow";
+import { withWalletTimeout } from "@/lib/wallet/request-limit";
+import { AccountPicker } from "@/components/wallet/AccountPicker";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { Dialog } from "@/components/ui/Dialog";
 import { MY_PAGES_QUERY_KEY } from "@/hooks/my-pages-query-key";
+import { refreshAfterWalletChange } from "@/hooks/refresh-after-wallet-change";
 import { MY_WALLETS_QUERY_KEY } from "@/hooks/useWallets";
 
 /**
@@ -95,33 +97,8 @@ function walletNameFor(chainType: WalletChainType | null): string {
   }
 }
 
-/** A wallet that has not answered by now is treated as a failed request. */
-const WALLET_TIMEOUT_MS = 90_000;
 /** In flight this long (any request), the step offers CLOSE ANYWAY. */
 const CLOSE_ANYWAY_AFTER_MS = 30_000;
-
-class WalletTimeoutError extends Error {
-  constructor() {
-    super("wallet request timed out");
-    this.name = "WalletTimeoutError";
-  }
-}
-
-/**
- * Race a wallet call against WALLET_TIMEOUT_MS. Some extensions leave a
- * request queued when their popup is dismissed instead of rejecting it, so
- * the promise never settles. The losing promise is abandoned: whatever it
- * resolves to later is never awaited, so nothing follows from it.
- */
-function withWalletTimeout<T>(promise: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new WalletTimeoutError()), WALLET_TIMEOUT_MS);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
-const WALLET_TIMEOUT_COPY = "Your wallet didn't respond. Check its window, then try again.";
 
 interface ClaimFlowProps {
   pageId: number;
@@ -130,8 +107,21 @@ interface ClaimFlowProps {
   viewerHandle?: string | null;
   /** Server-resolved entity_type + entity_id + chain_slug. */
   target: CardClaimTarget;
+  /**
+   * `claim`: an unclaimed page. `prove`: the page's owner, linked by staff or
+   * proven by the node key, adds the wallet proof. From then on the page
+   * depends on that wallet.
+   */
+  purpose?: ClaimPurpose;
   onClose: () => void;
 }
+
+/** Why the window is open: see `ClaimFlowProps.purpose`. */
+type ClaimPurpose = "claim" | "prove";
+
+type ByHandLead = "Or" | "If it keeps happening,";
+
+type Sending = null | "link" | "claim";
 
 type Step =
   | { kind: "explanation" }
@@ -150,10 +140,12 @@ type Step =
        * `final`: nothing in this flow can succeed (page already claimed).
        */
       next: "retry" | "other-wallet" | "final";
+      /** Opens the sentence that offers the way by hand after the error; null: no offer. */
+      byHandLead?: ByHandLead | null;
     }
   | { kind: "confirmation" };
 
-export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClose }: ClaimFlowProps) {
+export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, purpose = "claim", onClose }: ClaimFlowProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>({ kind: "explanation" });
@@ -182,13 +174,16 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
   );
   const pending = (step.kind === "connect" || step.kind === "signature") && step.pending;
 
-  // The close-hold must not be a trap. Wallet calls are raced against
-  // WALLET_TIMEOUT_MS (below), and if anything is still in flight after
+  // The close-hold must not be a trap. Wallet calls end after 90 seconds
+  // (lib/wallet/request-limit), and if anything is still in flight after
   // CLOSE_ANYWAY_AFTER_MS the step offers CLOSE ANYWAY — an extension
   // that leaves a request queued instead of rejecting (a dismissed
   // polkadot-js signRaw) or a stalled request would otherwise hold the
   // modal open until a reload.
   const [stuck, setStuck] = useState(false);
+  // What the signed step has on its way to the server. null: still the
+  // wallet's turn, when closing really sends nothing.
+  const [sending, setSending] = useState<Sending>(null);
   useEffect(() => {
     if (!pending) {
       setStuck(false);
@@ -228,7 +223,8 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
     // The attempt starts when the operator commits to it. The chain slug
     // is the only property: no page, entity or wallet identifiers.
     const run = ++runRef.current;
-    captureAnalyticsEvent("claim_started", { chain: target.chain_slug });
+    // An owner's extra proof isn't a claim, so it isn't counted as one.
+    if (purpose === "claim") captureAnalyticsEvent("claim_started", { chain: target.chain_slug });
     if (!claimable) {
       setStep({
         kind: "connect",
@@ -246,7 +242,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       // The shared wallet layer (lib/wallet/dispatch), not a parallel
       // provider path: §11, and the signed bundle it produces is what the
       // backend verifier reads.
-      const connection = await withWalletTimeout(connectWallet(target.chain_slug, chainType));
+      const connection = await connectWallet(target.chain_slug, chainType);
       if (run !== runRef.current) return;
       setStep({ kind: "signature", connection, chainType, pending: false, error: null, next: "retry" });
     } catch (err) {
@@ -267,6 +263,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
     signChainType: WalletChainType,
   ) => {
     const run = ++runRef.current;
+    setSending(null);
     setStep({ kind: "signature", connection, chainType: signChainType, pending: true, error: null, next: "retry" });
     // Which call failed decides the copy: a link error and a claim error
     // are different problems with different fixes.
@@ -275,32 +272,34 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       // 3a–3c. Nonce → signature → link, via the shared flow. The bundle
       // carries the chain's `extra` (e.g. Cosmos {pub_key, chain_id}),
       // which is the only place the verifier reads the key from.
-      // Raced: a wallet that never answers lands on the error state with a
-      // retry. signLinkChallenge is the nonce and the wallet signature only
+      // Limited as a whole, the nonce included: a wallet that never answers
+      // lands on the error state with a retry. signLinkChallenge is the
+      // nonce and the wallet signature only
       // (the link POST is linkOrConfirmOwnWallet, below), so a timed-out or
       // closed run has sent nothing that changes the account.
-      const linked = await withWalletTimeout(
+      const linked = await withWalletTimeout(() =>
         signLinkChallenge(target.chain_slug, signChainType, connection),
       );
       if (run !== runRef.current) return;
+      setSending("link");
       // A wallet already linked to THIS account (a re-run, or a retry after
       // the link succeeded and the claim failed) is not an error. A wallet
       // linked to ANOTHER account surfaces as bcc_conflict here.
       await linkOrConfirmOwnWallet(target.chain_slug, linked);
       // The wallet is on the account now, whatever the claim does next:
-      // refresh the wallet list and the profile's wallet badges (the same
-      // keys useLinkWalletMutation invalidates). Done even for a run that
+      // refresh the wallet list and what is built from the wallets (as
+      // useLinkWalletMutation does). Done even for a run that
       // was closed meanwhile — the link landed, so the cache should say so.
       landedRef.current = true;
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: ["user"] });
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      refreshAfterWalletChange(queryClient);
       // Closed or superseded while linking: never go on to claim.
       if (run !== runRef.current) return;
 
       // 3d. Claim the page now that the wallet is verified.
       phase = "claim";
-      await claimPage({
+      setSending("claim");
+      const { status } = await claimPage({
         id:          pageId,
         entity_type: target.entity_type,
         entity_id:   target.entity_id,
@@ -310,8 +309,22 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       void queryClient.invalidateQueries({ queryKey: MY_PAGES_QUERY_KEY });
       if (run !== runRef.current) return;
 
+      // An owner whose wallet doesn't match keeps the page as it is: the
+      // server answers `already_verified`, not an error.
+      if (purpose === "prove" && status === "already_verified") {
+        setStep({
+          kind: "signature",
+          connection,
+          chainType: signChainType,
+          pending: false,
+          error: notTheOwnerWallet(signChainType),
+          next: "other-wallet",
+        });
+        return;
+      }
+
       buttonGoesRef.current = true;
-      captureAnalyticsEvent("claim_completed", { chain: target.chain_slug });
+      if (purpose === "claim") captureAnalyticsEvent("claim_completed", { chain: target.chain_slug });
       setStep({ kind: "confirmation" });
     } catch (err) {
       if (run !== runRef.current) return;
@@ -324,8 +337,13 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
         connection,
         chainType: signChainType,
         pending: false,
-        error: phase === "link" ? humanizeLinkStepError(err) : humanizeClaimStepError(err, claimability.hint),
+        error:
+          phase === "link"
+            ? humanizeLinkStepError(err, purpose)
+            : humanizeClaimStepError(err, claimability.hint, signChainType, purpose),
         next,
+        // An owner has the page already, so there is nothing to link by hand.
+        byHandLead: phase === "claim" && purpose === "claim" ? claimByHandLead(err, next) : null,
       });
     }
   };
@@ -351,7 +369,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
 
   return (
     <Dialog
-      title="Claim this validator"
+      title={purpose === "prove" ? "Prove this page with your wallet" : "Claim this validator"}
       onClose={handleClose}
       closeDisabled={pending && !stuck}
       panelClassName="max-w-lg"
@@ -359,9 +377,11 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       <div ref={bodyRef}>
       {step.kind === "explanation" && (
         <ExplanationStep
+          purpose={purpose}
           pageName={pageName}
           viewerHandle={viewerHandle}
           chainSlug={target.chain_slug}
+          chainType={chainType}
           onContinue={() => { void handleConnect(); }}
           onCancel={handleClose}
         />
@@ -369,6 +389,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
 
       {step.kind === "connect" && (
         <ConnectStep
+          purpose={purpose}
           chainSlug={target.chain_slug}
           walletName={claimable ? walletNameFor(chainType) : "your wallet"}
           chainType={chainType}
@@ -384,13 +405,17 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
 
       {step.kind === "signature" && (
         <SignatureStep
+          purpose={purpose}
           pageName={pageName}
           walletName={walletNameFor(step.chainType)}
           connection={step.connection}
           pending={step.pending}
           stuck={stuck}
+          sending={sending}
           error={step.error}
           next={step.next}
+          chainType={step.chainType}
+          byHandLead={step.byHandLead ?? null}
           onPickAccount={(address) => {
             setStep({ ...step, connection: { ...step.connection, address }, error: null });
           }}
@@ -401,7 +426,7 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
       )}
 
       {step.kind === "confirmation" && (
-        <ConfirmationStep pageName={pageName} viewerHandle={viewerHandle} onClose={handleClose} />
+        <ConfirmationStep purpose={purpose} pageName={pageName} viewerHandle={viewerHandle} onClose={handleClose} />
       )}
       </div>
     </Dialog>
@@ -413,35 +438,65 @@ export function ClaimFlow({ pageId, pageName, viewerHandle = null, target, onClo
 // ─────────────────────────────────────────────────────────────────────
 
 function ExplanationStep({
+  purpose,
   pageName,
   viewerHandle,
   chainSlug,
+  chainType,
   onContinue,
   onCancel,
 }: {
+  purpose: ClaimPurpose;
   pageName: string;
   viewerHandle: string | null;
   chainSlug: string;
+  chainType: WalletChainType | null;
   onContinue: () => void;
   onCancel: () => void;
 }) {
   return (
     <>
       <h3 tabIndex={-1} className="bcc-stencil pr-12 text-2xl text-bcc-text outline-none">
-        Are you the operator of {pageName}?
+        {purpose === "prove"
+          ? `Do you hold the wallet of ${pageName}?`
+          : `Are you the operator of ${pageName}?`}
       </h3>
       <p className="mt-3 font-serif text-bcc-text-secondary">
-        You prove that you hold this validator&apos;s key by signing one free
-        message. After that, <YourAccount handle={viewerHandle} /> runs the page.
-        The page and your account stay two separate things.
+        {purpose === "prove" ? (
+          <>
+            Sign one free message with the validator&apos;s own wallet. After that,
+            the badge on the page changes to &quot;Wallet Verified&quot;.{" "}
+            <YourAccount handle={viewerHandle} capital /> runs the page as before.
+          </>
+        ) : (
+          <>
+            You prove that you hold this validator&apos;s key by signing one free
+            message. After that, <YourAccount handle={viewerHandle} /> runs the page.
+            The page and your account stay two separate things.
+          </>
+        )}
       </p>
-      <LearnMoreAboutClaiming newTab />
+      {purpose === "claim" && chainType === "solana" && (
+        <p className="mt-3 font-serif text-bcc-text-secondary">
+          On Solana, that key is the withdraw authority of your vote account.
+          The identity key doesn&apos;t count. If you keep the withdraw authority
+          offline, leave it there: <ByHandLink>our team can link the page by hand</ByHandLink>.
+        </p>
+      )}
+      {purpose === "prove" && chainType === "solana" && (
+        <p className="mt-3 font-serif text-bcc-text-secondary">
+          On Solana, that wallet is the withdraw authority of your vote account.
+          The identity key doesn&apos;t count. If you keep the withdraw authority
+          offline, leave it there: you don&apos;t need this proof to run your page.
+        </p>
+      )}
+      {purpose === "claim" && <LearnMoreAboutClaiming newTab />}
       <p className="bcc-mono mt-2 text-[11px] text-bcc-text-secondary">
         Chain: {chainSlug.toUpperCase()} · Signature only — no transaction, no fees.
       </p>
       <ButtonRow>
         <SecondaryButton onClick={onCancel}>CANCEL</SecondaryButton>
-        <PrimaryButton onClick={onContinue}>I AM THE OPERATOR →</PrimaryButton>
+        <PrimaryButton onClick={onContinue}>{purpose === "prove" ? "CONTINUE →" : "I AM THE OPERATOR →"}</PrimaryButton>
       </ButtonRow>
     </>
   );
@@ -452,6 +507,7 @@ function ExplanationStep({
 // ─────────────────────────────────────────────────────────────────────
 
 function ConnectStep({
+  purpose,
   chainSlug,
   walletName,
   chainType,
@@ -463,6 +519,7 @@ function ConnectStep({
   onRetry,
   onCancel,
 }: {
+  purpose: ClaimPurpose;
   chainSlug: string;
   walletName: string;
   /** For the phone's "Open in wallet app" step; null = no wallet for the chain. */
@@ -516,7 +573,7 @@ function ConnectStep({
       {/* On a phone there is no extension to install: open this page in
           the wallet app's own browser instead. */}
       {installUrl !== null && chainType !== null && <OpenInWalletApp chainType={chainType} />}
-      {pending && stuck && <StuckNote walletName={walletName} />}
+      {pending && stuck && <StuckNote purpose={purpose} walletName={walletName} />}
       <ButtonRow>
         <SecondaryButton onClick={onCancel} disabled={pending && !stuck}>
           {pending && stuck ? "CLOSE ANYWAY" : "CANCEL"}
@@ -534,43 +591,63 @@ function ConnectStep({
 // ─────────────────────────────────────────────────────────────────────
 
 function SignatureStep({
+  purpose,
   pageName,
   walletName,
   connection,
   pending,
   stuck,
+  sending,
   error,
   next,
+  chainType,
+  byHandLead,
   onPickAccount,
   onSign,
   onUseOtherWallet,
   onCancel,
 }: {
+  purpose: ClaimPurpose;
   pageName: string;
   walletName: string;
   connection: WalletConnection;
   pending: boolean;
   stuck: boolean;
+  sending: Sending;
   error: string | null;
   next: "retry" | "other-wallet" | "final";
+  chainType: WalletChainType;
+  byHandLead: ByHandLead | null;
   onPickAccount: (address: string) => void;
   onSign: () => void;
   onUseOtherWallet: () => void;
   onCancel: () => void;
 }) {
+  const outcome = purpose === "prove" ? "the badge changes to \"Wallet Verified\"" : "your account runs the page";
+  const accounts = accountChoice(connection);
   return (
     <>
       <h3 tabIndex={-1} className="bcc-stencil pr-12 text-2xl text-bcc-text outline-none">Sign the challenge</h3>
       <p className="mt-3 font-serif text-bcc-text-secondary">
         {walletName} will pop up with a plain-English message. Signing it
         proves you control{" "}
-        <span className="bcc-mono break-all text-bcc-text">{connection.address}</span>.
-        We match this address against {pageName}&apos;s on-chain operator key —
-        if they match, your account runs the page.
+        <span className="bcc-mono break-all text-bcc-text">{connection.address}</span>.{" "}
+        {chainType === "solana" ? (
+          <>
+            We check on the chain whether this address is the withdraw authority
+            of {pageName}&apos;s vote account. If it is, {outcome}.
+          </>
+        ) : (
+          <>
+            We match this address against {pageName}&apos;s on-chain operator key —
+            if they match, {outcome}.
+          </>
+        )}
       </p>
-      {connection.accounts !== undefined && connection.accounts.length > 1 && (
+      {accounts !== null && (
         <AccountPicker
-          accounts={connection.accounts}
+          accounts={accounts}
+          prompt="Pick the validator's stash account:"
           selected={connection.address}
           disabled={pending}
           onPick={onPickAccount}
@@ -579,8 +656,17 @@ function SignatureStep({
       <p className="bcc-mono mt-4 text-[11px] text-bcc-text-secondary">
         Signing is free. No transaction is broadcast.
       </p>
-      {error !== null && <ErrorLine message={error} />}
-      {pending && stuck && <StuckNote walletName={walletName} />}
+      {error !== null && (
+        <ErrorLine message={error}>
+          {byHandLead !== null && (
+            <>
+              {" "}
+              {byHandLead} <ByHandLink>ask our team to link the page by hand</ByHandLink>.
+            </>
+          )}
+        </ErrorLine>
+      )}
+      {pending && stuck && <StuckNote purpose={purpose} walletName={walletName} sending={sending} />}
       <ButtonRow>
         {error !== null && next === "final" ? (
           // Nothing in this flow can succeed now; a retry would only fail
@@ -613,14 +699,35 @@ function SignatureStep({
 // ─────────────────────────────────────────────────────────────────────
 
 function ConfirmationStep({
+  purpose,
   pageName,
   viewerHandle,
   onClose,
 }: {
+  purpose: ClaimPurpose;
   pageName: string;
   viewerHandle: string | null;
   onClose: () => void;
 }) {
+  if (purpose === "prove") {
+    return (
+      <div role="status">
+        <p className="bcc-mono text-[10px] tracking-[0.24em]" style={{ color: "var(--verified)" }}>
+          ✓ VERIFIED
+        </p>
+        <h3 tabIndex={-1} className="bcc-stencil mt-2 break-words pr-12 text-2xl text-bcc-text outline-none sm:text-3xl">
+          {pageName} is proven with your wallet.
+        </h3>
+        <p className="mt-3 font-serif text-bcc-text-secondary">
+          The badge on the page now says &quot;Wallet Verified&quot;. Keep this
+          wallet on your account: the page depends on it now.
+        </p>
+        <ButtonRow>
+          <PrimaryButton onClick={onClose}>BACK TO THE PAGE</PrimaryButton>
+        </ButtonRow>
+      </div>
+    );
+  }
   return (
     // role=status: the success is announced, not only the errors.
     <div role="status">
@@ -630,7 +737,7 @@ function ConfirmationStep({
       >
         ✓ VERIFIED
       </p>
-      <h3 tabIndex={-1} className="bcc-stencil mt-2 text-3xl text-bcc-text outline-none">
+      <h3 tabIndex={-1} className="bcc-stencil mt-2 break-words pr-12 text-2xl text-bcc-text outline-none sm:text-3xl">
         {pageName} is claimed.
       </h3>
       <p className="mt-3 font-serif text-bcc-text-secondary">
@@ -736,69 +843,48 @@ function SecondaryButton({
   );
 }
 
-/**
- * Polkadot wallets expose every account at once, and a validator claim
- * must be signed by the STASH account — which is often not the first
- * (that used to be the only one ever used, so an operator whose stash
- * wasn't first could never claim). Shown only when there is a choice.
- */
-function AccountPicker({
-  accounts,
-  selected,
-  disabled,
-  onPick,
-}: {
-  accounts: ReadonlyArray<{ address: string; name: string | null }>;
-  selected: string;
-  disabled: boolean;
-  onPick: (address: string) => void;
-}) {
-  return (
-    <fieldset className="mt-4" disabled={disabled}>
-      <legend className="bcc-mono text-[11px] text-bcc-text-secondary">
-        Your wallet has {accounts.length} accounts. Pick the validator&apos;s stash account:
-      </legend>
-      <div className="mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto">
-        {accounts.map((a) => (
-          <label
-            key={a.address}
-            className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-bcc-md border border-bcc-border px-3 py-2 has-[:checked]:border-bcc-accent"
-          >
-            <input
-              type="radio"
-              name="claim-signer-account"
-              value={a.address}
-              checked={a.address === selected}
-              onChange={() => onPick(a.address)}
-            />
-            <span className="min-w-0">
-              {a.name !== null && a.name !== "" && (
-                <span className="block font-serif text-[14px] text-bcc-text">{a.name}</span>
-              )}
-              <span className="bcc-mono block break-all text-[11px] text-bcc-text-secondary">
-                {a.address}
-              </span>
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
+/** What the note says: while the wallet is asked, and after it answered. */
+function stuckLine(purpose: ClaimPurpose, walletName: string, sending: Sending): string {
+  const proving = purpose === "prove";
+  if (sending === null) {
+    return `Still waiting on ${walletName}. Check its window. If you close this, approving in your wallet afterwards ${
+      proving ? "links and changes nothing — start again." : "links and claims nothing — start the claim again."
+    }`;
+  }
+  if (sending === "link") {
+    return `Still working. If you close this now, the wallet may still be added to your account, but the ${
+      proving ? "badge doesn't change." : "page isn't claimed."
+    }`;
+  }
+  return `Still working. If you close this now, the ${proving ? "badge may still change." : "claim may still go through."}`;
 }
 
-function StuckNote({ walletName }: { walletName: string }) {
+/**
+ * Stands next to CLOSE ANYWAY and says what closing does. While the wallet
+ * is asked: nothing is sent. Once something is on its way to the server,
+ * closing doesn't call it back.
+ */
+function StuckNote({
+  purpose,
+  walletName,
+  sending = null,
+}: {
+  purpose: ClaimPurpose;
+  walletName: string;
+  sending?: Sending;
+}) {
   return (
     <p role="status" className="bcc-mono mt-3 text-[11px] text-bcc-text-secondary">
-      Still waiting on {walletName}. Check its window. If you close this, approving
-      in your wallet afterwards links and claims nothing — start the claim again.
+      {stuckLine(purpose, walletName, sending)}
     </p>
   );
 }
 
-function ErrorLine({ message }: { message: string }) {
+function ErrorLine({ message, children }: { message: string; children?: React.ReactNode }) {
   return (
     <p role="alert" className="bcc-mono mt-3 text-[11px] text-bcc-text-error">
       {message}
+      {children}
     </p>
   );
 }
@@ -809,15 +895,13 @@ function ErrorLine({ message }: { message: string }) {
 
 /** Connect step: provider problems (wallet missing, chain unknown, user cancel). */
 function humanizeWalletError(err: unknown): string {
-  if (err instanceof WalletTimeoutError) return WALLET_TIMEOUT_COPY;
   // dispatch.ts owns the per-provider copy (Keplr / MetaMask / Phantom /
   // Polkadot unavailable, user cancel, unsupported chain).
   return humanizeWalletProviderError(err) ?? "Couldn't reach your wallet. Try again.";
 }
 
 /** Nonce, signature and wallet link: proving you hold this wallet. */
-function humanizeLinkStepError(err: unknown): string {
-  if (err instanceof WalletTimeoutError) return WALLET_TIMEOUT_COPY;
+function humanizeLinkStepError(err: unknown, purpose: ClaimPurpose): string {
   const provider = humanizeWalletProviderError(err);
   if (provider !== null) return provider;
   return humanizeCode(
@@ -832,7 +916,9 @@ function humanizeLinkStepError(err: unknown): string {
       // Only reached when the wallet is NOT on this account's own list
       // (linkOrConfirmOwnWallet checked), so the wording can be definite.
       bcc_conflict:
-        "This wallet is linked to a different BCC account. Sign in with that account to claim.",
+        purpose === "prove"
+          ? "This wallet is linked to a different BCC account, so it can't prove this page for you."
+          : "This wallet is linked to a different BCC account. Sign in with that account to claim.",
       bcc_wallet_unverified:
         "This wallet is already on your account but isn't verified yet. Check it in Settings → Wallets.",
       bcc_invalid_request: "The signing request expired. Try signing again.",
@@ -862,6 +948,17 @@ function claimStepNext(err: unknown): "retry" | "other-wallet" | "final" {
   }
   if (code === "bcc_conflict") return "final";
   return "retry";
+}
+
+/** Solana only: the vote account couldn't be read. Nothing is wrong with the wallet. */
+function isChainCheckUnavailable(err: unknown): boolean {
+  return isCode(err, "bcc_unavailable") && (err as BccApiError).data?.["reason"] === "verification_unavailable";
+}
+
+/** Our team can link the page when the wallet isn't the operator's, or when the check keeps failing. */
+function claimByHandLead(err: unknown, next: "retry" | "other-wallet" | "final"): ByHandLead | null {
+  if (next === "other-wallet") return "Or";
+  return isChainCheckUnavailable(err) ? "If it keeps happening," : null;
 }
 
 /** The refusals after which the refreshed page has no claim button. */
@@ -911,8 +1008,15 @@ const FORBIDDEN_REASON_COPY: Record<Exclude<ForbiddenReason, "not_operator" | "n
     "Holding an NFT from this collection doesn't make you its creator. Only the creator's wallet can claim this page.",
 };
 
+/** The owner's wallet proof, when no wallet on the account matches. */
+function notTheOwnerWallet(chainType: WalletChainType): string {
+  return chainType === "solana"
+    ? "This wallet isn't the withdraw authority of this validator's vote account, so the badge stays as it is. Connect the wallet that is."
+    : "This wallet doesn't match the validator's operator address, so the badge stays as it is. Switch to the validator's own wallet, then connect again.";
+}
+
 /** Claim: the wallet is verified; this is about the page itself. */
-function humanizeClaimStepError(err: unknown, unclaimableHint: string | null): string {
+function humanizeClaimStepError(err: unknown, unclaimableHint: string | null, chainType: WalletChainType, purpose: ClaimPurpose): string {
   const reason = forbiddenReason(err);
   if (reason === "not_claimable") {
     // The card's own hint, never the error's message text (§γ).
@@ -921,18 +1025,24 @@ function humanizeClaimStepError(err: unknown, unclaimableHint: string | null): s
   if (reason !== null && reason !== "not_operator") {
     return FORBIDDEN_REASON_COPY[reason];
   }
+  if (isChainCheckUnavailable(err)) {
+    return "We couldn't check this on the chain right now. Try again in a few minutes.";
+  }
+  const failed = purpose === "prove" ? "Couldn't finish the proof. Try again." : "Couldn't complete the claim. Try again.";
   return humanizeCode(
     err,
     {
       bcc_unauthorized: "Sign in first.",
       bcc_precondition_failed: "Connect a wallet before claiming this page.",
       bcc_forbidden:
-        "This wallet doesn't match the validator's operator address. Switch to the operator account in your wallet, then connect again.",
+        chainType === "solana"
+          ? "This wallet isn't the withdraw authority of this validator's vote account. Connect the wallet that is."
+          : "This wallet doesn't match the validator's operator address. Switch to the operator account in your wallet, then connect again.",
       bcc_conflict: "This page has already been claimed by another account.",
-      bcc_rate_limited: "Too many attempts — wait a minute and retry.",
+      bcc_rate_limited: `Too many attempts. ${tryAgain(err, "Try again")}.`,
       bcc_not_found: "Page not found. Refresh and try again.",
-      bcc_invalid_request: "Couldn't complete the claim. Try again.",
+      bcc_invalid_request: failed,
     },
-    "Couldn't complete the claim. Try again.",
+    failed,
   );
 }

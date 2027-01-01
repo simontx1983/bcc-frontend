@@ -13,12 +13,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Smart Stake",
     shortName: "Smart Stake",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "Smart Stake: Cosmos Hub validator commission and rank",
-    description: "Smart Stake is leaving several networks and asks people there to move their stake. See what that means for ATOM staked with it on Cosmos Hub.",
+    description: "Smart Stake makes dashboards that let anyone compare validators. See why its leaving other networks matters if your ATOM is staked with it here.",
     paragraphs: [
-      { text: "Smart Stake is pulling out of some networks. On Akash, its validator is now called \"Shutting down\", and its site asks people on Osmosis, Neutron, Persistence and Oraichain to move their stake elsewhere. When we checked on 28 December 2026, Cosmos Hub wasn't on that list." },
-      { text: "What it's known for is its dashboards. They let anyone compare validators, look up missed blocks and follow how they vote, whoever you stake with. The commission can't go above 10%. We didn't find this address, ending in 90fj3y, on the home page itself." },
+      { text: "Smart Stake is known for its dashboards. They let anyone compare validators, look up missed blocks and follow how they vote, whoever you stake with. The commission can't go above 10%. We didn't find this address, ending in 90fj3y, on the home page itself." },
+      { text: "It's pulling out of some networks. On Akash, its validator is now called \"Shutting down\", and its site asks people on Osmosis, Neutron, Persistence and Oraichain to move their stake elsewhere. When we checked on 28 December 2026, Cosmos Hub wasn't on that list." },
     ],
     questions: [
       {
@@ -126,12 +126,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Coinbase03",
     shortName: "Coinbase03",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "Coinbase03: Cosmos Hub validator commission and rank",
-    description: "Coinbase03 took more than twice as much commission as Coinbase02 when we compared them in December 2026. See how the three differ on Cosmos Hub.",
+    description: "Three Cosmos Hub validators carry Coinbase's name. See how much more Coinbase03 took than Coinbase02 in December 2026, and how the three differ.",
     paragraphs: [
-      { text: "If you're choosing between Coinbase's validators, compare what they charge. On 28 December 2026, Coinbase03 took 20% of the rewards and Coinbase02 took 8%. Coinbase01 took 20% as well. All three carry the same identity code and the same website." },
-      { text: "Coinbase03's commission was last changed on 10 August 2026. Its limits are the widest the chain allows: up to 100%, in a single step. We didn't find this address, ending in 5dw7sg, on Coinbase's site." },
+      { text: "Coinbase03 is one of three validators here with Coinbase in the name. They carry the same identity code and the same website, but they don't all charge the same. On 28 December 2026, Coinbase03 took 20% of the rewards and Coinbase02 took 8%. Coinbase01 took 20% as well." },
+      { text: "Coinbase03's commission was last changed on 10 August 2026. Its limits are the widest the chain allows: up to 100%, in a single step. Coinbase's own guide to staking ATOM gives the address of Coinbase02 and not this one, which ends in 5dw7sg." },
     ],
     questions: [
       {
@@ -202,12 +202,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Gate Earn",
     shortName: "Gate Earn",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "Gate Earn: Cosmos Hub validator commission and rank",
     description: "Gate Earn was called BitStack_0 before. See why the old name still shows, and how this differs from staking ATOM in a Gate account.",
     paragraphs: [
       { text: "This validator hasn't always been called Gate Earn. The web address of this page still says \"bitstack-0\", after the name it had when we first listed it. A validator can change its name whenever it likes. What never changes is the address, which ends in hgzez7." },
-      { text: "The record now gives the staking page of Gate, a crypto exchange. We didn't find the address on that page. The commission can go up to 100%, by up to ten points a day." },
+      { text: "The record now gives the staking page of Gate, a crypto exchange. That page doesn't let our tools in, so we couldn't check whether it shows this address. The commission can go up to 100%, by up to ten points a day." },
     ],
     questions: [
       {
@@ -302,12 +302,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "StakeLab.zone",
     shortName: "StakeLab.zone",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "StakeLab.zone: Cosmos Hub validator commission and rank",
     description: "StakeLab.zone is behind a podcast about Cosmos in French. See when the last episode came out, and what its eleven stake cuts add up to.",
     paragraphs: [
       { text: "StakeLab.zone is behind Cosmos France, a podcast and community for people who'd rather follow Cosmos in French. The team says it started in 2020 and that its members are native French speakers. The newest episode and video we found on 28 December 2026 were from January 2026." },
-      { text: "The commission can go up to 20%, by one point a day at most. Trust Wallet's public list has this address, ending in gx6cnv, as StakeLab. We didn't find it on StakeLab's own site." },
+      { text: "The commission can go up to 20%, by one point a day at most. Trust Wallet's public list has this address, ending in gx6cnv, as StakeLab. We didn't find it on StakeLab's own site. StakeLab.zone is also on the list of REStake, a service that adds your rewards to your stake. But from the end of September to 31 December 2026, we found no sign of it running on Cosmos Hub." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 25 December 2026. It also shows eleven stake cuts, each of 0.01%.",
     questions: [
@@ -332,12 +332,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "BlockHunters 🎯",
     shortName: "BlockHunters",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "BlockHunters: Cosmos Hub validator commission and rank",
     description: "BlockHunters interviews the people who build blockchains and puts the talks online. See what else it does, and its limits on Cosmos Hub.",
     paragraphs: [
       { text: "BlockHunters talks to the people behind the networks. Its interview series, BlockHunters Voices, had reached number 51 on its site when we looked on 28 December 2026, with guests from Movement, Aleo, Initia and Linera, among others. That newest one is from August 2025." },
-      { text: "The company says it was founded in Bucharest in 2020, by people who had been mining since 2013. Its Cosmos Hub commission can go up to 20%, by one point a day at most. We didn't find this address, ending in fjqdus, on its home page." },
+      { text: "The company says it was founded in Bucharest in 2020, by people who had been mining since 2013. Its Cosmos Hub commission can go up to 20%, by one point a day at most. We didn't find this address, ending in fjqdus, on its home page. A service called REStake lists BlockHunters as adding people's rewards to their stake. On the chain, we saw nothing of that between the end of September and 31 December 2026." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 12 September 2025.",
     questions: [
@@ -465,12 +465,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Expedition",
     shortName: "Expedition",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "Expedition: Cosmos Hub validator commission and rank",
     description: "Expedition is an NFT community that runs its own validator. See what the group does, where its 1,111 NFTs live, and its commission on Cosmos Hub.",
     paragraphs: [
       { text: "Expedition is a group of people first and a validator second. It came together in spring 2024 around collecting digital art, and it says it has hosted more than 100 live talks since. Its own collection of 1,111 NFTs was made on Stargaze. Today it lives on Cosmos Hub, the network this validator helps to run." },
-      { text: "The commission can't go above 10%, and it can rise by one point a day at most. We didn't find the validator's address, ending in 9lx0ug, on the site, but ECO Stake's public list has it under this name." },
+      { text: "The commission can't go above 10%, and it can rise by one point a day at most. The Restake button on its website leads to this address, ending in 9lx0ug." },
     ],
     questions: [
       {
@@ -543,12 +543,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Stakeflow",
     shortName: "Stakeflow",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "Stakeflow: Cosmos Hub validator commission and rank",
-    description: "Stakeflow links to a tool that should add your rewards to your stake. We found no sign of it running on Cosmos Hub. See what does work.",
+    description: "Stakeflow has an explorer where you can follow your stake. See why you shouldn't count on it to add your ATOM rewards, and what you can do yourself.",
     paragraphs: [
+      { text: "Stakeflow makes an explorer, stakeflow.io, where you can follow your stake on Cosmos Hub and other networks. The commission here can go up to 20%, by one point a day at most, and was last set in June 2026. Its site names this validator, ending in 2qmyna." },
       { text: "Don't count on Stakeflow to add your ATOM rewards to your stake for you. Its site has a REStake link for that on Cosmos Hub, but we found no sign of the service running between the end of September and 28 December 2026. You can still claim your rewards and stake them yourself." },
-      { text: "What does work is its explorer, stakeflow.io, where you can follow your stake on Cosmos Hub and other networks. The commission here can go up to 20%, by one point a day at most, and was last set in June 2026. Its site names this validator, ending in 2qmyna." },
     ],
     questions: [
       {
@@ -593,17 +593,17 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "FreshSTAKING",
     shortName: "FreshSTAKING",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "FreshSTAKING: Cosmos Hub validator commission and rank",
     description: "FreshSTAKING used to be called FreshATOMS, and its website is now a single picture. See what we could still find out about this validator.",
     paragraphs: [
       { text: "FreshSTAKING went by the name FreshATOMS before, and Trust Wallet's public list still has it that way, with the same address, ending in kfg0gh. The website has become a single picture of the logo. It even asks search engines to stay away." },
-      { text: "So the profile on the chain is all it tells you. That says it has been running since 2019, on its own machines in a data centre, with the signing key kept in a separate device. We can't check any of that from outside. The commission can go up to 20%, by one point a day at most." },
+      { text: "So the profile on the chain is all it tells you. That says it has been running since 2019, on its own machines in a data centre, with the signing key kept in a separate device. We can't check any of that from outside. The commission can go up to 20%, by one point a day at most. The list of REStake says that it adds your rewards to your stake once a day, but we didn't find it doing that even once between the end of September and 31 December 2026." },
     ],
     questions: [
       {
         question: "Can FreshSTAKING add my rewards to my stake?",
-        answer: "Its REStake service has hardly run. Between the end of September and 28 December 2026, we found it on the chain three times, the last on 15 December.",
+        answer: "Not as far as we can see. The account it uses for that only sent four votes between the end of September and 31 December 2026. You can claim your rewards and stake them yourself.",
       },
     ],
     links: [
@@ -617,12 +617,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "IRISNET",
     shortName: "IRISNET",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "IRISNET: Cosmos Hub validator commission and rank",
     description: "IRISNET's validator carries the name of another blockchain, the IRIS network. See why the link on its record doesn't work, and what it charges.",
     paragraphs: [
       { text: "IRISNET is also the name of a blockchain of its own. The IRIS network was built to connect business systems with networks like Cosmos Hub, and it still runs: it made new blocks on 28 December 2026. The validator here describes itself in much the same way." },
-      { text: "The link on its record doesn't help you check that, though. It leads to a page that no longer exists. The IRIS network has its own site, irisnet.org, but we didn't find this address there. It ends in s4y3em. The commission can go up to 100%, by two points a day at most, and was last set in February 2023." },
+      { text: "The link on its record doesn't help you check that, though. It leads to a page that no longer exists. The IRIS network has its own site, irisnet.org, and the Delegate button for Cosmos Hub there leads to this address. It ends in s4y3em. The commission can go up to 100%, by two points a day at most, and was last set in February 2023." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 9 September 2026. It also shows two stake cuts, each of 0.01%.",
     questions: [
@@ -642,12 +642,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "blockscape",
     shortName: "blockscape",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "blockscape: Cosmos Hub validator commission and rank",
     description: "blockscape's Cosmos Hub profile is a warning about losses, not an advert. See what it means for you and which company runs the validator.",
     paragraphs: [
       { text: "blockscape's profile doesn't advertise anything. It's a warning: by staking here, you confirm that you know about the risk of stake cuts, and that Blockscape Finance AG isn't liable if you lose something. Few profiles say it this plainly, but the risk is the same with the others." },
-      { text: "Behind it is a company in Switzerland and Germany that says it has run validators since 2018. Its home page is mainly about Ethereum, but its terms of service describe its Cosmos validator and the same risk. We didn't find this address, ending in kyhe4p, on either page. The commission can go up to 20%, by one point a day at most, and was last set in February 2022." },
+      { text: "Behind it is a company in Switzerland and Germany that says it has run validators since 2018. Its home page is mainly about Ethereum, but its terms of service describe its Cosmos validator and the same risk. The code of its staking app names this address, ending in kyhe4p, for Cosmos Hub. The commission can go up to 20%, by one point a day at most, and was last set in February 2022." },
     ],
     questions: [
       {
@@ -691,12 +691,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Snow Fall",
     shortName: "Snow Fall",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "Snow Fall: Cosmos Hub validator commission and rank",
     description: "Snow Fall writes about Cosmos Hub, Akash and other networks in English and French. See what else its two founders do, and what they charge.",
     paragraphs: [
       { text: "Snow Fall keeps a busy blog in English and French. Its Chronicles tell you what's new on networks such as Cosmos Hub, Akash, Flux and Avalanche. Other posts follow how coins do on the market, which says nothing about how well a validator works." },
-      { text: "Two founders run it. Besides staking, they look after computers for people who want to take part in a network without doing the technical work themselves. The commission can't go above 10%, but it can rise by up to five points a day. We didn't find this address, ending in xuw25q, on the pages we read. ECO Stake's public list has it." },
+      { text: "Two founders run it. Besides staking, they look after computers for people who want to take part in a network without doing the technical work themselves. The commission can't go above 10%, but it can rise by up to five points a day. The code of its staking app names this address, ending in xuw25q, for Cosmos Hub. Claim your ATOM rewards yourself: REStake lists Snow Fall as adding them to your stake, but from the end of September to 31 December 2026 we saw no sign of that." },
     ],
     questions: [
       {
@@ -822,12 +822,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "bitszn | valopers.com",
     shortName: "bitszn",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2027-01-01",
     title: "bitszn: Cosmos Hub validator commission and rank",
     description: "bitszn builds Valopers, a site for looking up validators on dozens of networks. See why its Cosmos Hub commission can't rise any further.",
     paragraphs: [
       { text: "bitszn's commission can't rise. When we checked on 28 December 2026 it took 10%, and 10% is the ceiling it set for itself in 2022. The chain doesn't let anyone raise that later." },
-      { text: "The second name on its record, valopers.com, is its own explorer: a site where you can look up validators and networks. bitszn also made a dashboard for people who stake on Starknet. Its site mentions a \"slash fund\" for losses, but gives no rules and no amount. We didn't find this validator's address, ending in 00x4dq, there." },
+      { text: "The second name on its record, valopers.com, is its own explorer: a site where you can look up validators and networks. bitszn also made a dashboard for people who stake on Starknet. Its site mentions a \"slash fund\" for losses, but gives no rules and no amount. The code of Valopers names this address, ending in 00x4dq, as bitszn's own validator." },
     ],
     questions: [
       {
@@ -894,12 +894,12 @@ export const VALIDATOR_INTRODUCTIONS_10: readonly ValidatorIntroductionEntry[] =
     name: "Nodiums",
     shortName: "Nodiums",
     written: "28 December 2026",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
     title: "Nodiums: Cosmos Hub validator commission and rank",
-    description: "Nodiums' website lists Solana, Axelar and Ethereum, but not Cosmos Hub. See what that leaves open about this validator and its commission.",
+    description: "Nodiums names Solana, Axelar and Ethereum on its site. See why we couldn't confirm its Cosmos Hub validator, and how far its commission can go.",
     paragraphs: [
-      { text: "Nodiums' website doesn't mention this validator. It names three networks, Solana, Axelar and Ethereum, and says more may follow. So the only link between the site and this address, ending in 3xa8a3, is the record on the chain, and an operator fills that in itself." },
-      { text: "The commission was last set on 28 July 2026. It can go up to 50%, and it can rise by ten points a day, which is faster than most. The profile promises \"slash protection\", and the site explains what it means by that." },
+      { text: "Nodiums names three networks on its website, Solana, Axelar and Ethereum, and says more may follow. The commission here was last set on 28 July 2026. It can go up to 50%, and it can rise by ten points a day, which is faster than most." },
+      { text: "The site doesn't mention this validator. So the only link between the site and this address, ending in 3xa8a3, is the record on the chain, and an operator fills that in itself. The profile promises \"slash protection\". On the site that means careful work, and nothing is said about paying people back." },
     ],
     questions: [
       {

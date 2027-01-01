@@ -35,7 +35,7 @@ const box = (name: string) => screen.findByRole("textbox", { name });
 const save = () => screen.getByRole("button", { name: /^Sav/ });
 const cancel = () => screen.getByRole("button", { name: "Cancel" });
 const type = async (name: string, value: string) => fireEvent.change(await box(name), { target: { value } });
-const patch = (body: Partial<OperatorLinkValues>) => ["me/operator-profile", { method: "PATCH", body, onlyAsShownMember: true }];
+const patch = (body: Partial<OperatorLinkValues>) => ["me/operator-profile", { method: "PATCH", body }];
 const kept = (): unknown => JSON.parse(window.sessionStorage.getItem("bcc.validator.links::7") ?? "null");
 const keep = (draft: unknown) => window.sessionStorage.setItem("bcc.validator.links::7", JSON.stringify(draft));
 const closingAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
@@ -317,7 +317,7 @@ it("saving links leaves a half-written description alone, and the two saves go o
   first.reply(answer({ x_url: "https://x.com/mara" }));
   await waitFor(() => expect(screen.getAllByText(/^Saved\./)).toHaveLength(2));
   expect(api).toHaveBeenNthCalledWith(2, ...patch({ x_url: "https://x.com/mara" }));
-  expect(api).toHaveBeenNthCalledWith(3, "me/operator-profile", { method: "PATCH", body: { bio: "New words" }, onlyAsShownMember: true });
+  expect(api).toHaveBeenNthCalledWith(3, "me/operator-profile", { method: "PATCH", body: { bio: "New words" } });
   expect(text).toHaveValue("New words");
   expect(await box("X")).toHaveValue("https://x.com/mara");
 });

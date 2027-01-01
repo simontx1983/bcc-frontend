@@ -85,12 +85,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function show(params: string, query = "cosmos") {
+function show(params: string) {
   state.searchParams = new URLSearchParams(params);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = () => (
     <QueryClientProvider client={client}>
-      <SearchResultsPage query={query} />
+      <SearchResultsPage />
     </QueryClientProvider>
   );
   const view = render(ui());
@@ -109,7 +109,7 @@ describe("the kind buttons on Explore", () => {
     go("q=cosmos&tab=projects&type=validator");
     await waitFor(() => expect(screen.queryByText("Cosmos Tool")).not.toBeInTheDocument());
     expect(await screen.findByText("Cosmos Node")).toBeInTheDocument();
-    expect(pageCalls()).toEqual(["search?q=cosmos", "search?q=cosmos&kind=validator"]);
+    expect(pageCalls()).toEqual(["search?q=cosmos&group=name", "search?q=cosmos&kind=validator&group=name"]);
     expect(chip("VALIDATORS")).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -130,7 +130,7 @@ describe("the kind buttons on Explore", () => {
   });
 
   it("a kind that can't be read says so, and Retry asks for that kind again", async () => {
-    const one = "search?q=cosmos&kind=validator";
+    const one = "search?q=cosmos&kind=validator&group=name";
     wire.get.mockImplementation((path: string) =>
       path === one ? Promise.reject(new Error("down")) : Promise.resolve(answer(path)),
     );
@@ -149,7 +149,7 @@ describe("the kind buttons on Explore", () => {
     members = 1;
     show("q=cosmos&tab=users&type=validator");
     expect(await screen.findByText("Member 0")).toBeInTheDocument();
-    expect(pageCalls()).toEqual(["search?q=cosmos"]);
+    expect(pageCalls()).toEqual(["search?q=cosmos&group=name"]);
   });
 
   it.each([
@@ -161,7 +161,7 @@ describe("the kind buttons on Explore", () => {
   ])("an old link with ?type=%s opens the kind %s", async (old, kind, label) => {
     pages.push({ name: "Cosmos Art", kind: "creator" });
     show(`q=cosmos&tab=projects&type=${old}`);
-    await waitFor(() => expect(pageCalls()).toContain(`search?q=cosmos&kind=${kind}`));
+    await waitFor(() => expect(pageCalls()).toContain(`search?q=cosmos&kind=${kind}&group=name`));
     await waitFor(() => expect(chip(label)).toHaveAttribute("aria-pressed", "true"));
     expect(await screen.findAllByRole("link")).toHaveLength(1);
   });
@@ -171,7 +171,7 @@ describe("the kind buttons on Explore", () => {
     expect(await screen.findByText("Cosmos Node")).toBeInTheDocument();
     expect(screen.getByText("Cosmos Tool")).toBeInTheDocument();
     expect(chip("ALL")).toHaveAttribute("aria-pressed", "true");
-    expect(pageCalls()).toEqual(["search?q=cosmos"]);
+    expect(pageCalls()).toEqual(["search?q=cosmos&group=name"]);
   });
 
   it("a kind without results says so and points back to All", async () => {
@@ -262,7 +262,7 @@ describe("nothing found", () => {
 describe("without a search", () => {
   it("the list is called what it is, on the page and under the search box", async () => {
     pages = Array.from({ length: 12 }, (_, i) => ({ name: `Node ${i}`, kind: "validator" as const }));
-    show("", "");
+    show("");
     expect(await screen.findByText("Node 0")).toBeInTheDocument();
     expect(screen.getByText("PAGES BY TRUST SCORE")).toBeInTheDocument();
     expect(screen.queryByText(/trending/i)).not.toBeInTheDocument();
@@ -282,6 +282,7 @@ describe("without a search", () => {
 
   it("the sentence under the title makes way for results", async () => {
     const at = async (q?: string) => {
+      state.searchParams = new URLSearchParams(q === undefined ? {} : { q });
       const ui = await SearchPage({ searchParams: Promise.resolve(q === undefined ? {} : { q }) });
       render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
     };

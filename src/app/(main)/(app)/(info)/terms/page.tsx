@@ -120,9 +120,9 @@ export default function TermsPage() {
           <strong>not</strong> financial, investment, legal, or professional
           advice, are not guarantees of any person&apos;s trustworthiness or
           conduct, and should not be solely relied upon. We do not warrant their
-          accuracy and may adjust the methodology at any time. Dispute
-          adjudication is community-driven; outcomes are not legal determinations
-          and we are not liable for them.
+          accuracy and may adjust the methodology at any time. Members vote on
+          disputes and BCC staff make the final decision; outcomes are not legal
+          determinations and we are not liable for them.
         </LegalP>
       </LegalSection>
 

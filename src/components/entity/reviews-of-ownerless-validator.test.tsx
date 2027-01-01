@@ -7,7 +7,7 @@
  * and the parts of the page outside the tab are replaced.
  */
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ReactQueryModule from "@tanstack/react-query";
@@ -36,6 +36,7 @@ vi.mock("@/hooks/useCardTabs", () => ({
     hasNextPage: false,
   }),
 }));
+vi.mock("@/hooks/usePrefersReducedMotion", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("@/components/composer/Composer", () => ({ Composer: () => null }));
 vi.mock("@/components/review/ReviewReplySection", () => ({ ReviewReplySection: () => null }));
 vi.mock("@/components/entity/EntityTabs", () => ({
@@ -186,6 +187,20 @@ describe("the Reviews tab of a validator nobody owns", () => {
     show(never);
     expect(write()).toBeNull();
     expect(tab()).toContain("Couldn't load reviews.");
+  });
+});
+
+describe("what the card says about a dispute reaches the button", () => {
+  it("removing a disputed review: what that does", () => {
+    show({ viewer_has_reviewed: true, viewer_review_disputed: true });
+    fireEvent.click(remove()!);
+    expect(screen.getByRole("dialog")).toHaveTextContent("If you delete it, the dispute ends");
+  });
+
+  it("a review that can't be changed: why", () => {
+    show({ permissions: { can_review: { allowed: false, unlock_hint: "Not now.", reason_code: "review_disputed" }, can_vouch: ALLOWED } });
+    expect(write()).toBeDisabled();
+    expect(tab()).toContain("This review is disputed, so it can't be changed until the dispute ends.");
   });
 });
 

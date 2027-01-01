@@ -131,12 +131,12 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Figment",
     shortName: "Figment",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2026-12-31",
     title: "Figment: Cosmos Hub validator commission and rank",
     description: "Figment runs validators and also owns Rated, which measures how validators perform. See its commission limits on Cosmos Hub and a past mistake.",
     paragraphs: [
       { text: "Figment runs validators and also measures them. In October 2025 it bought Rated Labs, a firm known for its data on how validators on Ethereum and Solana perform." },
-      { text: "On Cosmos Hub, Figment can charge up to 30% commission and add one point a day at most. That isn't the same everywhere: on Cronos POS, one change could take it to 100%. Figment's documentation lists this address, which ends in dn6m9d." },
+      { text: "On Cosmos Hub, Figment can charge up to 30% commission and add one point a day at most. That isn't the same everywhere: on Cronos POS, one change could take it to 100%. Figment's documentation lists this address, which ends in dn6m9d. For about nine hours in November 2024, faulty code at Figment sent some rewards on Ethereum to the wrong place. Figment has since passed them on." },
     ],
     questions: [
       {
@@ -160,12 +160,12 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Binance Node",
     shortName: "Binance Node",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2026-12-31",
     title: "Binance Node: Cosmos Hub validator commission and rank",
-    description: "Only the name links this validator to Binance: its record has no website or description. See what we checked and how Binance Staking differs.",
+    description: "Binance Node can't charge more than 20% on Cosmos Hub. See why only its name links it to Binance, and how it differs from Binance Staking.",
     paragraphs: [
-      { text: "Only its name connects this validator to Binance. Its record on Cosmos Hub has no website, no description and no identity code, and we didn't find its address on the Binance pages we read. Anyone can type any name into that record." },
-      { text: "A second validator, Binance Staking, does give Binance's website. Their limits differ too. This one, ending in rh7w5s, can charge up to 20% and add ten points in a day. Binance Staking, ending in rsrrzf, can go up to 100%, by one point a day." },
+      { text: "Binance Node, ending in rh7w5s, can't charge more than 20%, though it can add ten points in a day." },
+      { text: "Only its name connects this validator to Binance. Its record on Cosmos Hub has no website, no description and no identity code, and we didn't find its address on the Binance pages we read. Anyone can type any name into that record. Another validator with Binance in its name, Binance Staking, does give Binance's website. It ends in rsrrzf and can go up to 100%, by one point a day." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 20 October 2023. It also shows one stake cut, of 0.01%.",
     questions: [
@@ -219,12 +219,12 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "SG-1",
     shortName: "SG-1",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2027-01-01",
     title: "SG-1: Cosmos Hub validator commission and rank",
     description: "SG-1's homepage and its terms both talk about stake cuts. See what each one says, its commission limits and the chain's own record.",
     paragraphs: [
-      { text: "SG-1 says two different things about paying you back. Its homepage promises \"100% soft slash protection\" on the networks it supports, and says stakers are fully repaid if their stake is cut. A soft slash usually means the small cut for being offline. Its terms of service say cuts won't be refunded. We read both on 25 December 2026. Ask SG-1 which one counts before you rely on it." },
-      { text: "The terms name the company behind it, Hubto GmbH. SG-1 also runs public connection points that other people's apps can use. Its commission on Cosmos Hub can go up to 20%, by up to two points a day. We didn't find this validator's address, which ends in vrj90c, on the SG-1 pages we read." },
+      { text: "SG-1 runs public connection points that other people's apps can use. Its terms name the company behind it, Hubto GmbH. Its commission on Cosmos Hub can go up to 20%, by up to two points a day. The stake button for Cosmos Hub on its website leads to this validator's address, which ends in vrj90c." },
+      { text: "It says two different things about paying you back. Its homepage promises \"100% soft slash protection\" on the networks it supports, and says stakers are fully repaid if their stake is cut. A soft slash usually means the small cut for being offline. Its terms of service say cuts won't be refunded. We read both on 25 December 2026. Ask SG-1 which one counts before you rely on it." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 7 November 2024. It also shows two stake cuts, each of 0.01%.",
     questions: [
@@ -301,14 +301,14 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Informal Systems",
     shortName: "Informal Systems",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2027-01-01",
     title: "Informal Systems: Cosmos Hub validator commission and rank",
     description: "This validator still says Informal Systems, but OZ21 runs it now. See what changed for people who stake here, and its commission limits.",
     paragraphs: [
       { text: "The name says Informal Systems, but a company called OZ21 runs this validator now. It bought Informal Systems' staking business, and its website lists this address, which ends in lu9qdv." },
       { text: "OZ21 says it keeps to four networks on purpose: Cosmos Hub, Injective, Monad and Babylon. The commission on Cosmos Hub can go up to 42%, by about 1.2 points a day." },
     ],
-    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 10 November 2019.",
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 10 November 2019. It also shows one stake cut, of 0.01%.",
     questions: [
       {
         question: "Do I have to do anything now that OZ21 runs it?",
@@ -331,12 +331,12 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Coinbase02",
     shortName: "Coinbase02",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2027-01-01",
     title: "Coinbase02: Cosmos Hub validator commission and rank",
     description: "Coinbase02 is the validator Coinbase's own guide names for staking ATOM from your wallet. See its commission limits and how it differs from the app.",
     paragraphs: [
       { text: "Coinbase02 is the validator Coinbase uses in its own guide to staking ATOM from the Keplr wallet. The guide gives this address, which ends in 007nrl." },
-      { text: "Two other validators here, Coinbase01 and Coinbase03, carry the same identity code, but we didn't find their addresses on Coinbase's site. Coinbase02 could raise its commission to 100%, by up to 20 points a day. At 100%, the people staking would get no rewards." },
+      { text: "Two other validators here, Coinbase01 and Coinbase03, carry the same identity code, but the guide doesn't give their addresses. Coinbase02 could raise its commission to 100%, by up to 20 points a day. At 100%, the people staking would get no rewards." },
     ],
     questions: [
       {
@@ -391,11 +391,11 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Binance Staking",
     shortName: "Binance Staking",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2026-12-31",
     title: "Binance Staking: Injective validator commission and rank",
-    description: "Binance Staking can raise its commission on Injective to 100%, one point a day. See what we could check about it and what the chain's record shows.",
+    description: "Binance Staking's commission on Injective rises by one point a day at most, but it could reach 100%. See what we could check and what the record shows.",
     paragraphs: [
-      { text: "Binance Staking has set no real limit on its Injective commission. The ceiling is 100%, which would leave the people staking with nothing. The brake is the speed: it can add one point a day at most, so you'd have time to notice." },
+      { text: "Binance Staking can raise its commission on Injective by one point a day at most, so you'd have time to notice. But there's no real limit to how far it can go: the ceiling is 100%, which would leave the people staking with nothing." },
       { text: "Its record gives the address of Binance's website, but no description. We didn't find this validator, which ends in ncrkrk, on the Binance pages we read." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 13 January 2025. It also shows seven stake cuts, the largest of 0.1%.",
@@ -422,12 +422,12 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Kiln",
     shortName: "Kiln",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2026-12-31",
     title: "Kiln: Injective validator commission and rank",
     description: "Kiln has had two validators on Injective. This is the current one. See how to tell them apart, its commission limits and the 2025 break-in.",
     paragraphs: [
       { text: "If you staked INJ with Kiln some time ago, check which Kiln it was. This is the current validator, ending in we9fx2. An older one, ending in mpe7pe, has stopped, and its name now asks people to move their stake. Kiln's documentation lists both." },
-      { text: "The new one has a much higher ceiling than Kiln's validators elsewhere. It can go up to 100% on Injective, against 20% on Cosmos Hub and 15% on Cronos POS. A rise is limited to one point a day." },
+      { text: "The new one has a much higher ceiling than Kiln's validators elsewhere. It can go up to 100% on Injective, against 20% on Cosmos Hub and 15% on Cronos POS. A rise is limited to one point a day. In 2025, someone broke into Kiln's systems, and one customer, the company SwissBorg, lost Solana. Kiln's posts about it don't mention Injective." },
     ],
     questions: [
       {
@@ -451,12 +451,12 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Imperator.co",
     shortName: "Imperator.co",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
     title: "Imperator.co: Injective validator commission and rank",
     description: "Imperator.co was bought by Hyperdash in 2026. See what we could check about this Injective validator, its commission limits and its record.",
     paragraphs: [
-      { text: "Imperator.co has a new owner, and we couldn't open any of its staking pages. Hyperdash, which makes software for traders, bought it in 2026. The old web address now opens Hyperdash's own site, and the staking pages we tried are gone." },
-      { text: "The validator itself was still active on 25 December 2026. Its record promises a \"100% refund on downtime slashing\", but we found nothing that says whether Hyperdash stands by that. The commission can go up to 20%, by up to ten points a day. ECO Stake's open list of validators gives this address, ending in cgmd3w, as Imperator.co's." },
+      { text: "Imperator.co's validator was still active on 25 December 2026, under a new owner. Hyperdash, which makes software for traders, bought Imperator.co that year. The commission can go up to 20%, by up to ten points a day. ECO Stake's open list of validators gives this address, ending in cgmd3w, as Imperator.co's." },
+      { text: "We couldn't open any of its staking pages. The old web address now opens Hyperdash's own site, and the staking pages we tried are gone. The validator's record promises a \"100% refund on downtime slashing\", but we found nothing that says whether Hyperdash stands by that." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 16 December 2026. It also shows two stake cuts, of 0.1% and 0.001%.",
     questions: [
@@ -566,13 +566,13 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "01node",
     shortName: "01node",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2026-12-31",
     title: "01node: Osmosis validator commission and rank",
-    description: "01node has had two validators on Osmosis. The first was shut out for good in March 2025. See what happened and how to recognise the new one.",
+    description: "01node, from Bucharest, is on its second validator on Osmosis. See what happened to the first one in March 2025 and how to recognise the new one.",
     paragraphs: [
-      { text: "This is 01node's second validator on Osmosis. The first signed two versions of the same block on 6 March 2025. The chain took 5% of everything staked with it and shut it out for good. 01node blames a fault in its signing software and says it repaid all 4,650 people affected in full." },
-      { text: "The new validator ends in e7y8xd, and the closed one in td054x. Be careful with 01node's own Osmosis page: on 25 December 2026 it still showed the closed one's address. The new one's commission can go up to 20%, by one point a day at most." },
-      { text: "01node is based in Bucharest, Romania. It has run validators since 2019, on machines it owns." },
+      { text: "01node is based in Bucharest, Romania. It has run validators since 2019, on machines it owns. This is its second one on Osmosis, ending in e7y8xd. The commission can go up to 20%, by one point a day at most." },
+      { text: "The first signed two versions of the same block on 6 March 2025. The chain took 5% of everything staked with it and shut it out for good. 01node blames a fault in its signing software and says it repaid all 4,650 people affected in full." },
+      { text: "The closed one ends in td054x. Be careful with 01node's own Osmosis page: on 25 December 2026 it still showed that address." },
     ],
     questions: [
       {

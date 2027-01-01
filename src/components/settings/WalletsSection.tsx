@@ -14,7 +14,8 @@
  * Empty state: explains where wallets come from + reminds the user
  * the link form above is the easiest way to add one.
  *
- * Unlink confirmation: a single-click "Unlink" with a confirm dialog.
+ * Unlink confirmation: "Unlink" first checks which pages rest on the wallet
+ * (unlink-question.ts), then opens a confirm dialog that says so.
  * The mutation is idempotent on the server, so a stale row in the UI
  * after an unlink-from-another-tab is self-healing on the next refetch.
  */
@@ -24,12 +25,14 @@ import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
+import { LINK_WALLET_ID, RECOVERY_EMAIL_ID } from "@/components/settings/profile/account-card-parts";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { useCopyConfirm } from "@/hooks/useCopyConfirm";
 import { useWalletChainGroups } from "@/hooks/useWalletChainGroups";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
+import { refreshAfterWalletChange } from "@/hooks/refresh-after-wallet-change";
 import { MY_WALLETS_QUERY_KEY, useMyWallets, useUnlinkWallet } from "@/hooks/useWallets";
 import { linkWallet } from "@/lib/api/auth-endpoints";
 import { humanizeCode } from "@/lib/api/errors";
@@ -38,10 +41,16 @@ import { sessionSuspended } from "@/lib/auth/auth-flags";
 import { formatShortDate } from "@/lib/format";
 import { recoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, groupedWalletChains, resolveWalletChainSlug } from "@/lib/wallet/chain-catalog";
-import { walletHintFor } from "@/lib/wallet/dispatch";
-import { humanizeLinkError, runLinkFlow } from "@/lib/wallet/linkFlow";
-import { walletInstallUrl } from "@/lib/wallet/dispatch";
+import {
+  accountChoice,
+  connectWallet,
+  walletHintFor,
+  walletInstallUrl,
+  type WalletConnection,
+} from "@/lib/wallet/dispatch";
+import { humanizeLinkError, signLinkChallenge } from "@/lib/wallet/linkFlow";
 import type { WalletChainType } from "@/lib/wallet/chain-catalog";
+import { AccountPicker } from "@/components/wallet/AccountPicker";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { CollectionStancePanel } from "@/components/onchain/CollectionStancePanel";
 import {
@@ -52,12 +61,20 @@ import {
 // onboarding can reuse the form.
 import { RecoveryEmailPanel } from "@/components/settings/RecoveryEmail";
 import { RefreshHoldingsControl } from "@/components/settings/RefreshHoldingsControl";
+import { checkEndingPages, unlinkQuestion, type EndingPages } from "@/components/settings/unlink-question";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function WalletsSection() {
   const { data: session } = useSession();
   const wallets = useMyWallets();
-  const [confirmingId, setConfirmingId] = useState<number | null>(null);
+  // The question keeps the answer it opened with: a later read of the list
+  // must not change its words while somebody is reading them.
+  const [confirming, setConfirming] = useState<{ id: number; pages: EndingPages } | null>(null);
+  // The row whose Unlink was pressed, while its pages are being checked.
+  const [checkingId, setCheckingId] = useState<number | null>(null);
+  // Only the last press opens the question, and none after the section left.
+  const askRef = useRef(0);
+  useEffect(() => () => void askRef.current++, []);
   const [errorText, setErrorText] = useState<string | null>(null);
   // The unlink worked but its replacement bearer didn't reach the session.
   const [unlinkSessionDoubt, setUnlinkSessionDoubt] = useState(false);
@@ -119,7 +136,7 @@ export function WalletsSection() {
     onSuccess: (outcome) => {
       captureAnalyticsEvent("wallet_unlinked");
       setUnlinkSessionDoubt(outcome.sessionRestored === false);
-      setConfirmingId(null);
+      setConfirming(null);
       setErrorText(null);
       // Drop any copy status: it names a wallet that is about to vanish.
       setCopyOutcome(null);
@@ -134,37 +151,58 @@ export function WalletsSection() {
     },
   });
 
+  async function askToUnlink(wallet: LinkedWallet) {
+    if (checkingId === wallet.id) return;
+    const ask = ++askRef.current;
+    setErrorText(null);
+    setCheckingId(wallet.id);
+    const pages = await checkEndingPages(wallet, () => wallets.refetch());
+    if (askRef.current !== ask) return;
+    setCheckingId(null);
+    if (pages === "gone") {
+      // Its row went with the fresh list, and the pressed button with it.
+      setFocusAfterUnlink(true);
+      return;
+    }
+    setConfirming({ id: wallet.id, pages });
+  }
+
   function closeConfirm() {
-    const id = confirmingId;
-    setConfirmingId(null);
+    const id = confirming?.id ?? null;
+    setConfirming(null);
     setErrorText(null);
     if (id !== null) unlinkTriggerRefs.current.get(id)?.focus();
   }
 
   const confirmingWallet =
-    confirmingId === null
+    confirming === null
       ? undefined
-      : wallets.data?.items.find((w) => w.id === confirmingId);
+      : wallets.data?.items.find((w) => w.id === confirming.id);
 
   const verifiedWallets =
     wallets.data?.items.filter((w) => w.verified) ?? [];
-  // A suspended member may add neither an email nor a wallet.
-  const showRecoveryBanner =
-    wallets.data?.recovery?.has_recovery_email === false && !sessionSuspended(session);
   const verifiedWalletCount =
     wallets.data?.recovery?.verified_wallet_count ?? 0;
+  // A verified wallet signs for the new email: without one the banner could
+  // only refuse. A suspended member may add neither an email nor a wallet.
+  const showRecoveryBanner =
+    wallets.data?.recovery?.has_recovery_email === false &&
+    verifiedWalletCount > 0 &&
+    !sessionSuspended(session);
 
   return (
     <div className="bcc-panel flex flex-col gap-4 p-6">
       {unlinkSessionDoubt && <SessionWriteFailedNotice message={UNLINK_SESSION_UNCERTAIN} />}
       {showRecoveryBanner && (
-        <RecoveryEmailPanel
-          verifiedWalletCount={verifiedWalletCount}
-          verifiedWallets={verifiedWallets}
-          onLinkAnotherWallet={focusLinkForm}
-          // Render-time clock, never one captured at mount (#288 H2).
-          availability={recoveryAvailability(wallets.data?.recovery, Date.now())}
-        />
+        <div id={RECOVERY_EMAIL_ID} tabIndex={-1} className="scroll-mt-32">
+          <RecoveryEmailPanel
+            verifiedWalletCount={verifiedWalletCount}
+            verifiedWallets={verifiedWallets}
+            onLinkAnotherWallet={focusLinkForm}
+            // Render-time clock, never one captured at mount (#288 H2).
+            availability={recoveryAvailability(wallets.data?.recovery, Date.now())}
+          />
+        </div>
       )}
 
       <LinkWalletForm chainSelectRef={linkChainSelectRef} />
@@ -218,10 +256,8 @@ export function WalletsSection() {
                   unlinkTriggerRefs.current.set(wallet.id, el);
                 }}
                 onCopy={() => void copyAddress(wallet.id, wallet.wallet_address)}
-                onAskConfirm={() => {
-                  setErrorText(null);
-                  setConfirmingId(wallet.id);
-                }}
+                checking={checkingId === wallet.id}
+                onAskConfirm={() => void askToUnlink(wallet)}
               />
             ))}
           </ul>
@@ -251,10 +287,10 @@ export function WalletsSection() {
           Escape and no double-submit guard. ConfirmDialog supplies all
           four. Naming the chain rather than the address keeps the
           announcement from reading out a full wallet address. */}
-      {confirmingWallet !== undefined && (
+      {confirming !== null && confirmingWallet !== undefined && (
         <ConfirmDialog
           title="Unlink this wallet?"
-          body={`${confirmingWallet.chain_name || confirmingWallet.chain_slug} will no longer be linked to your account. On-chain credentials it unlocked stop showing on your profile, and you won't be able to sign disputes with it. You can link it again later.`}
+          body={unlinkQuestion(confirmingWallet.chain_name || confirmingWallet.chain_slug, confirming.pages)}
           confirmLabel="Unlink wallet"
           cancelLabel="Keep wallet"
           retryLabel="Try again"
@@ -318,6 +354,11 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
   /** The chain type whose wallet wasn't installed, for the phone step. */
   const [notInstalled, setNotInstalled] = useState<WalletChainType | null>(null);
 
+  /** A connected wallet with several accounts; `address` is the picked one. */
+  const [connected, setConnected] = useState<{ chainSlug: string; connection: WalletConnection } | null>(null);
+  const choosing = connected !== null && connected.chainSlug === chainSlug ? connected.connection : null;
+  const accounts = choosing !== null ? accountChoice(choosing) : null;
+
   const selectedChain = findWalletChain(chainSlug);
 
   async function run() {
@@ -331,7 +372,14 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
     setPending(true);
 
     try {
-      const linked = await runLinkFlow(selectedChain.slug, selectedChain.chainType);
+      const { slug, chainType } = selectedChain;
+      const connection = choosing ?? (await connectWallet(slug, chainType));
+      if (choosing === null && accountChoice(connection) !== null) {
+        // Several accounts: the member picks one, then presses again.
+        setConnected({ chainSlug: slug, connection });
+        return;
+      }
+      const linked = await signLinkChallenge(slug, chainType, connection);
 
       const response = await linkWallet({
         wallet_address: linked.address,
@@ -341,12 +389,9 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
       });
 
       void queryClient.invalidateQueries({ queryKey: MY_WALLETS_QUERY_KEY });
-      // The user view-model holds wallet badges; refresh them too.
-      // useUser keys on ["user", handle]; ["users", …] is the per-profile
-      // panel namespace (activity, groups, …), kept so those refresh too.
-      void queryClient.invalidateQueries({ queryKey: ["user"] });
-      void queryClient.invalidateQueries({ queryKey: ["users"] });
+      refreshAfterWalletChange(queryClient);
 
+      setConnected(null);
       captureAnalyticsEvent("wallet_linked", { chain_slug: response.chain_slug });
       setSuccess(`Linked ${response.chain_name || response.chain_slug} wallet.`);
     } catch (err) {
@@ -356,6 +401,20 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
       setPending(false);
     }
   }
+
+  // Next to the chain; under the list once there are accounts to pick from.
+  const linkButton = (
+    <button
+      type="button"
+      onClick={() => {
+        void run();
+      }}
+      disabled={pending}
+      className={BUTTON_ROLE.primary}
+    >
+      {pending ? "Waiting for wallet…" : accounts !== null ? "Link this account" : "Link wallet"}
+    </button>
+  );
 
   return (
     <div className="flex flex-col gap-2 border border-bcc-border bg-bcc-surface-hover p-4">
@@ -368,10 +427,14 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           <span className="bcc-mono text-[11px] text-bcc-text-secondary">Chain</span>
           <select
             ref={chainSelectRef}
+            id={LINK_WALLET_ID}
             value={chainSlug}
-            onChange={(e) => setPickedSlug(e.target.value)}
+            onChange={(e) => {
+              setPickedSlug(e.target.value);
+              setConnected(null);
+            }}
             disabled={pending}
-            className="rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
+            className="scroll-mt-32 rounded-bcc-md border border-bcc-input-border bg-bcc-input-bg px-3 py-2 font-serif text-bcc-text outline-none focus:border-bcc-accent focus:ring-1 focus:ring-bcc-accent disabled:opacity-50"
           >
             {chainGroups.map((group) => (
               <optgroup key={group.chainType} label={group.label}>
@@ -385,17 +448,22 @@ function LinkWalletForm({ chainSelectRef }: LinkWalletFormProps) {
           </select>
         </label>
 
-        <button
-          type="button"
-          onClick={() => {
-            void run();
-          }}
-          disabled={pending}
-          className={BUTTON_ROLE.primary}
-        >
-          {pending ? "Waiting for wallet…" : "Link wallet"}
-        </button>
+        {accounts === null && linkButton}
       </div>
+
+      {choosing !== null && accounts !== null && (
+        <>
+          <AccountPicker
+            accounts={accounts}
+            prompt="Pick the one to link:"
+            selected={choosing.address}
+            disabled={pending}
+            onPick={(address) => setConnected({ chainSlug, connection: { ...choosing, address } })}
+            takeFocus
+          />
+          <div>{linkButton}</div>
+        </>
+      )}
 
       {selectedChain !== undefined && (
         <p
@@ -448,10 +516,12 @@ interface WalletRowProps {
   registerTrigger: (el: HTMLButtonElement | null) => void;
   /** Copy outcome is announced once, by the section. */
   onCopy: () => void;
+  /** Its Unlink was pressed and the pages resting on it are being checked. */
+  checking: boolean;
   onAskConfirm: () => void;
 }
 
-function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowProps) {
+function WalletRow({ wallet, registerTrigger, onCopy, checking, onAskConfirm }: WalletRowProps) {
   const chainLabel = wallet.chain_name || wallet.chain_slug;
   const explorerHref =
     wallet.explorer_url !== ""
@@ -459,7 +529,9 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
       : null;
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-3 border border-bcc-border bg-bcc-surface-hover p-4">
+    // One line from sm up, whatever the button says: a wrapping row moved both
+    // buttons below the address while Unlink said "Checking…".
+    <li className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap border border-bcc-border bg-bcc-surface-hover p-4">
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="bcc-stencil text-sm uppercase text-bcc-text">
@@ -517,13 +589,16 @@ function WalletRow({ wallet, registerTrigger, onCopy, onAskConfirm }: WalletRowP
         <button
           type="button"
           ref={registerTrigger}
+          // Never `disabled` while it checks: that would drop the focus the
+          // question gives back when it closes.
+          aria-busy={checking}
           onClick={onAskConfirm}
           // Quiet, with a safety-orange hover that warns before the click
           // (the owner's call, 2026-12-03): the text-safe safety token, AA
           // on the quiet hover fill in both themes.
           className={`${BUTTON_ROLE.quiet} hover:border-safety hover:text-bcc-text-safety hover:shadow-[inset_0_0_0_1px_var(--safety)]`}
         >
-          Unlink
+          {checking ? "Checking…" : "Unlink"}
         </button>
       </div>
 

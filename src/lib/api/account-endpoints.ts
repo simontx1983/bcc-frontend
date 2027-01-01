@@ -2,10 +2,11 @@
  * §V2 Phase 2.5 — typed wrappers for /me/account.
  *
  * Backend: MyAccountEndpoint @ /wp-json/bcc/v1. Standard BCC envelope.
- * Auth required. Every operation re-verifies the user's current password
+ * Auth required. Every change re-verifies the user's current password
  * — there is no session-elevation flag.
  *
  * Operations:
+ *   - getMyAccountEmail        → GET    /me/account/email (the caller's own)
  *   - patchAccountEmail        → PATCH  /me/account/email (stages; sends a code)
  *   - verifyAccountEmailChange → POST   /me/account/email/verify (applies)
  *   - patchAccountPassword     → PATCH  /me/account/password
@@ -18,6 +19,10 @@
  *
  * After a successful deleteAccount() every token of the account is dead, but
  * this browser still holds its own sign-in: end it with `endSession()`.
+ *
+ * `deleteAccount` calls `bccFetch` itself, so it also asks itself for what
+ * the client does for every other change: go out only while the browser is
+ * signed in as the member this tab shows (`onlyAsShownMember`).
  */
 
 import { bccFetch, bccFetchAsClient, bearerForRequest } from "@/lib/api/client";
@@ -26,6 +31,7 @@ import type {
   AccountEmailChangePending,
   AccountEmailChangeUnchanged,
   LogoutEverywhereResponse,
+  MyAccountEmail,
   RecoveryEmailRequestBody,
   RecoveryEmailRequestResponse,
   VerifyAccountEmailChangeBody,
@@ -103,6 +109,19 @@ export interface DeleteAccountResponse {
   logout_url: string;
 }
 
+/**
+ * GET /me/account/email — the signed-in member's own address (never cached).
+ * Asked only as the member this tab shows, so a page that is about to be
+ * replaced never gets the next member's address.
+ */
+export function getMyAccountEmail(signal?: AbortSignal): Promise<MyAccountEmail> {
+  return bccFetchAsClient<MyAccountEmail>("me/account/email", {
+    method: "GET",
+    onlyAsShownMember: true,
+    ...(signal !== undefined ? { signal } : {}),
+  });
+}
+
 export function patchAccountEmail(
   body: PatchAccountEmailBody,
 ): Promise<PatchAccountEmailResponse> {
@@ -150,7 +169,7 @@ export function patchAccountPassword(
 export async function deleteAccount(
   body: DeleteAccountBody,
 ): Promise<DeleteAccountResponse> {
-  const { token } = await bearerForRequest();
+  const { token } = await bearerForRequest({ onlyAsShownMember: true });
   return bccFetch<DeleteAccountResponse>("me/account", {
     method: "DELETE",
     body,

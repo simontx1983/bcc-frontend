@@ -64,6 +64,8 @@
  * Heuristic #9 elevated to risk-mitigation status.
  */
 
+import { Suspense, use } from "react";
+
 import { Avatar } from "@/components/identity/Avatar";
 import {
   ENDORSEMENTS_LOAD_FAILED_COPY,
@@ -76,6 +78,7 @@ import {
 } from "@/components/profile/ProfilePrivateNotice";
 import { RELIABILITY_LABEL } from "@/components/reliability/ReliabilityStandingBadge";
 import { PanelTitle } from "@/components/ui/PanelParts";
+import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
 import { PROFILE_ROSTER_PARAMS } from "@/lib/api/attestations-endpoints";
 import { humanizeCode, isProfilePrivate } from "@/lib/api/errors";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
@@ -121,11 +124,39 @@ interface AttestationRosterProps {
    */
   emptyState: { body: string };
   /**
-   * Anonymous server-rendered first page, seeded into React Query so a
-   * crawler sees real rows instead of the empty state. Anonymous viewers
-   * only — see the profile page for why.
+   * The visitors' copy of the first page, seeded into React Query so a
+   * crawler sees real rows instead of the empty state. A signed-in member
+   * gets one only through `member-roster-seed`.
    */
   seed?: RosterSeed | undefined;
+}
+
+/** A seed the page waited for, or a promise it did not wait for. */
+export type StreamedRosterSeed = RosterSeed | Promise<RosterSeed | undefined>;
+
+/**
+ * The roster from a seed that may still be on its way: the usual loading box
+ * until it arrives. A seed that resolves to nothing or rejects leaves the
+ * roster reading in the browser, as with no seed.
+ */
+export function StreamedAttestationRoster({
+  seed,
+  ...roster
+}: Omit<AttestationRosterProps, "items" | "seed"> & { seed?: StreamedRosterSeed | undefined }) {
+  return (
+    <SeedFailOpen fallback={<AttestationRoster {...roster} />}>
+      <Suspense fallback={<EmptyState />}>
+        <ArrivedRoster {...roster} seed={seed} />
+      </Suspense>
+    </SeedFailOpen>
+  );
+}
+
+function ArrivedRoster({
+  seed,
+  ...roster
+}: Omit<AttestationRosterProps, "items" | "seed"> & { seed: StreamedRosterSeed | undefined }) {
+  return <AttestationRoster {...roster} seed={seed !== undefined && "then" in seed ? use(seed) : seed} />;
 }
 
 export function AttestationRoster({
@@ -220,11 +251,6 @@ export function AttestationRoster({
 // invitation. NEVER renders "0 attestations" or a numeric zero.
 // ─────────────────────────────────────────────────────────────────────
 
-/** The roster's loading box, for a parent that waits before mounting it. */
-export function AttestationRosterLoading() {
-  return <EmptyState />;
-}
-
 function EmptyState({ body }: { body?: string }) {
   return (
     // The panel every other tab's empty state has (PanelParts). It was a
@@ -248,8 +274,9 @@ function RosterRow({ item }: { item: AttestationRosterItem }) {
   const isRevoked = item.revoked_at !== null;
   // Revoked dims more than dormant — revocation is a stronger "no
   // longer active" signal. Both stay visible (no hiding the past
-  // per §J.7 edge-case heuristic); both stay readable.
-  const rowToneClass = isRevoked
+  // per §J.7 edge-case heuristic). Only the picture fades: a faded name,
+  // date or note is too pale to read, and INACTIVE / REVOKED say it in words.
+  const pictureToneClass = isRevoked
     ? "opacity-40"
     : isDormant
       ? "opacity-50"
@@ -270,7 +297,7 @@ function RosterRow({ item }: { item: AttestationRosterItem }) {
 
   return (
     <li
-      className={`flex items-start gap-3 border-b border-bcc-border py-3 last:border-b-0 ${rowToneClass}`}
+      className={`flex items-start gap-3 border-b border-bcc-border py-3 last:border-b-0`}
     >
       <Avatar
         avatarUrl={item.attestor.avatar_url}
@@ -278,6 +305,7 @@ function RosterRow({ item }: { item: AttestationRosterItem }) {
         displayName={item.attestor.display_name}
         size="md"
         variant="rounded"
+        className={pictureToneClass}
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -336,7 +364,7 @@ function RosterRow({ item }: { item: AttestationRosterItem }) {
 // ─────────────────────────────────────────────────────────────────────
 // Revoked section — hidden behind a toggle by default per §J.7
 // edge-case heuristic. Preserves "no hiding the past" while keeping
-// the active roster clean. Revoked rows render dimmed when revealed
+// the active roster clean. Revoked rows show a dimmed picture when revealed
 // — the attestation is part of the historical record, not erased.
 // ─────────────────────────────────────────────────────────────────────
 

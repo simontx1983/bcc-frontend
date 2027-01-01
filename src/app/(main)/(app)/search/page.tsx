@@ -1,9 +1,9 @@
 /**
  * /search — multi-vertical search results page (§G1 page-level).
  *
- * Server component shell. Reads `?q=` from searchParams and hands it
- * to <SearchResultsPage>, which owns the interactive tab state +
- * per-vertical React Query hooks.
+ * Server component shell. <SearchResultsPage> reads `?q=` itself, on the
+ * server too, and owns the interactive tab state + per-vertical React
+ * Query hooks.
  *
  * Why a server shell with a client body:
  *   - Title rendering (`Results for "{q}"`) happens before JS hydrates,
@@ -20,7 +20,8 @@
 
 import type { Metadata } from "next";
 
-import { SearchResultsPage } from "@/components/search/SearchResultsPage";
+import { SearchIntro, SearchResultsPage } from "@/components/search/SearchResultsPage";
+import { holdsWholeAddress } from "@/lib/directory/whole-address";
 
 interface PageProps {
   // Next 15 App Router: searchParams is async per the routes contract.
@@ -30,20 +31,21 @@ interface PageProps {
 /**
  * A results page is a query, not content: every `?q=` variant answers 200
  * with the same shell, so none of them belongs in an index (F-673). Page
- * metadata, not a robots.txt prefix, for the reasons /u/me gives.
+ * metadata, not a robots.txt prefix, for the reasons /u/me gives. The title
+ * leaves out a whole address, as the URL does (lib/search/held-text).
  */
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const { q } = await searchParams;
   const trimmed = typeof q === "string" ? q.trim() : "";
   return {
-    title: trimmed === "" ? "Search" : `Search: ${trimmed}`,
+    title: trimmed === "" || holdsWholeAddress(trimmed) ? "Search" : `Search: ${trimmed}`,
     robots: { index: false, follow: false },
   };
 }
 
 export default async function SearchPage({ searchParams }: PageProps) {
-  const { q } = await searchParams;
-  const query = typeof q === "string" ? q : "";
+  // Rendered per request, so useSearchParams has the URL on the server too.
+  await searchParams;
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 pb-24 pt-6 sm:px-7">
@@ -62,15 +64,11 @@ export default async function SearchPage({ searchParams }: PageProps) {
         >
           Search
         </h1>
-        {query.trim() === "" && (
-          <p className="mt-3 max-w-2xl font-serif leading-relaxed text-bcc-text-secondary">
-            Find pages, members and communities.
-          </p>
-        )}
+        <SearchIntro />
       </header>
 
       <div className="mt-4 sm:mt-6">
-        <SearchResultsPage query={query} />
+        <SearchResultsPage />
       </div>
     </div>
   );

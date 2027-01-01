@@ -202,7 +202,8 @@ export function buildSecurityHeaders(env: SecurityHeaderEnv): SecurityHeader[] {
 
 /**
  * Overrides for a page whose emailed link carries a credential in its
- * query. The browser sends CSP reports itself, page address included, so
+ * query, and for a page with a search in its URL, which somebody may have
+ * filled with an address. The browser sends CSP reports itself, page address included, so
  * lib/sentry/scrub never sees them: such a page gets no report address.
  * Its Referer is the origin alone, for our own pages too; other origins
  * already get no more than that.
@@ -214,5 +215,27 @@ export function buildCredentialLinkHeaders(env: SecurityHeaderEnv): SecurityHead
       value: buildReportOnlyCsp({ ...env, reports: false }),
     },
     { key: "Referrer-Policy", value: "strict-origin" },
+  ];
+}
+
+/**
+ * Overrides for /no-more-messages. Its address carries a code, so: no CSP
+ * reports (see above) and no Referer at all. It is plain HTML with its own
+ * style, so everything else, scripts included, is refused outright.
+ */
+export function buildNoMoreMessagesHeaders(env: SecurityHeaderEnv): SecurityHeader[] {
+  return [
+    {
+      key: "Content-Security-Policy",
+      value:
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; " +
+        "form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    },
+    {
+      key: "Content-Security-Policy-Report-Only",
+      value: buildReportOnlyCsp({ ...env, reports: false }),
+    },
+    { key: "Referrer-Policy", value: "no-referrer" },
+    { key: "X-Robots-Tag", value: "noindex, nofollow" },
   ];
 }

@@ -25,6 +25,9 @@ vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
 
+// The note about "Pages you run" has its own suite: pages-you-run-off.test.tsx.
+vi.mock("@/components/announcements/PagesYouRunOff", () => ({ PagesYouRunOffNote: () => null }));
+
 const { AnnouncementComposer } = await import(
   "@/components/announcements/AnnouncementComposer"
 );
@@ -402,5 +405,28 @@ describe("Enter never sends the announcement", () => {
     for (const box of container.querySelectorAll("textarea")) expect(fireEvent.keyDown(box, { key: "Enter" })).toBe(true);
     // A space still ticks a box.
     expect(fireEvent.keyDown(screen.getByLabelText("Allow comments"), { key: " " })).toBe(true);
+  });
+});
+
+describe("a refused text names what to check", () => {
+  it.each([
+    ["create", true],
+    ["edit-scheduled", true],
+    ["edit-draft", false],
+    ["edit-published", false],
+  ] as const)("%s: the publication time only where the box has it", async (variant, hasTime) => {
+    const { BccApiError } = await import("@/lib/api/types");
+    render(
+      <AnnouncementComposer
+        onClose={onClose}
+        onSubmit={onSubmit}
+        pending={false}
+        error={new BccApiError("bcc_invalid_request", "RAW", 400, null)}
+        variant={variant}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      hasTime ? "Check the title, summary, body and publication time." : "Check the title, summary and body.",
+    );
   });
 });

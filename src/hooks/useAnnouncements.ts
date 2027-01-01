@@ -51,6 +51,7 @@ import type {
   AnnouncementListResponse,
   AnnouncementListState,
   AnnouncementStatus,
+  AnnouncementWriteResult,
   OwnerAnnouncementListResponse,
   CreateAnnouncementRequest,
   UpdateAnnouncementRequest,
@@ -295,11 +296,17 @@ export function useOwnerAnnouncements(
   });
 }
 
-/** One announcement's detail view-model, including the viewer's capability block. */
+/**
+ * One announcement's detail view-model, including the viewer's capability block.
+ *
+ * `readAgain` asks the server on every mount, however new the cached copy is.
+ * For a form: its fields keep what they open with, so they must not open with
+ * an older text than the server holds.
+ */
 export function useAnnouncement(
   announcementId: string,
   pageId: number,
-  options: { enabled?: boolean } = {},
+  options: { enabled?: boolean; readAgain?: boolean } = {},
 ) {
   const enabled = options.enabled ?? true;
   // Viewer-dependent: `status` exposes owner-only states (draft,
@@ -311,6 +318,7 @@ export function useAnnouncement(
       enabled && announcementId !== "" && pageId > 0 && scope !== null,
     queryFn: ({ signal }) => getAnnouncementAsClient(pageId, announcementId, signal),
     staleTime: 30_000,
+    ...(options.readAgain === true ? { refetchOnMount: "always" as const } : {}),
   });
 }
 
@@ -364,7 +372,7 @@ export function useAnnouncementComments(
  */
 export function useCreateAnnouncement(pageId: number) {
   const queryClient = useQueryClient();
-  return useMutation<AnnouncementDetail, BccApiError, CreateAnnouncementRequest>({
+  return useMutation<AnnouncementWriteResult, BccApiError, CreateAnnouncementRequest>({
     mutationFn: (request) => createAnnouncement(pageId, request),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: announcementsQueryKey(pageId) });
@@ -372,21 +380,18 @@ export function useCreateAnnouncement(pageId: number) {
   });
 }
 
+/**
+ * Save an edit.
+ *
+ * The answer is `{ id, state, capabilities }`, not the announcement: it is
+ * never put into the detail cache. Stored there, it left a draft without its
+ * text until the next read, and the box opened empty.
+ */
 export function useUpdateAnnouncement(pageId: number, announcementId: string) {
   const queryClient = useQueryClient();
-  const scope = useViewerScope();
-  return useMutation<AnnouncementDetail, BccApiError, UpdateAnnouncementRequest>({
+  return useMutation<AnnouncementWriteResult, BccApiError, UpdateAnnouncementRequest>({
     mutationFn: (request) => updateAnnouncement(pageId, announcementId, request),
-    onSuccess: (detail) => {
-      // Write only into a KNOWN scope. With identity unavailable we
-      // cannot say whose view this payload is, so we invalidate rather
-      // than file it under a guess.
-      if (scope !== null) {
-        queryClient.setQueryData(
-          announcementDetailQueryKey(announcementId, scope),
-          detail,
-        );
-      }
+    onSuccess: () => {
       // Scope-BLIND roots: every viewer's cached view of this row and
       // this page is now stale, not only the acting viewer's.
       void queryClient.invalidateQueries({
@@ -401,20 +406,14 @@ export function useUpdateAnnouncement(pageId: number, announcementId: string) {
  * Archive — one-way in v1.
  *
  * Invalidates both list states, because the row moves from Active to
- * Archived in the same action.
+ * Archived in the same action. The answer is not the announcement either
+ * (see {@link useUpdateAnnouncement}).
  */
 export function useArchiveAnnouncement(pageId: number, announcementId: string) {
   const queryClient = useQueryClient();
-  const scope = useViewerScope();
-  return useMutation<AnnouncementDetail, BccApiError, void>({
+  return useMutation<AnnouncementWriteResult, BccApiError, void>({
     mutationFn: () => archiveAnnouncement(pageId, announcementId),
-    onSuccess: (detail) => {
-      if (scope !== null) {
-        queryClient.setQueryData(
-          announcementDetailQueryKey(announcementId, scope),
-          detail,
-        );
-      }
+    onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: announcementDetailKeyRoot(announcementId),
       });
@@ -439,7 +438,7 @@ export function useArchiveAnnouncement(pageId: number, announcementId: string) {
  */
 export function useSetAnnouncementPin(pageId: number) {
   const queryClient = useQueryClient();
-  return useMutation<unknown, BccApiError, { announcementId: string; pinned: boolean }>({
+  return useMutation<AnnouncementWriteResult, BccApiError, { announcementId: string; pinned: boolean }>({
     mutationFn: ({ announcementId, pinned }) =>
       setAnnouncementPin(pageId, announcementId, pinned),
     onSuccess: (_data, variables) => {
@@ -465,7 +464,7 @@ export function useSetAnnouncementPin(pageId: number) {
  */
 export function usePublishAnnouncement(pageId: number) {
   const queryClient = useQueryClient();
-  return useMutation<unknown, BccApiError, { announcementId: string }>({
+  return useMutation<AnnouncementWriteResult, BccApiError, { announcementId: string }>({
     mutationFn: ({ announcementId }) => publishAnnouncement(pageId, announcementId),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: announcementsQueryKey(pageId) });

@@ -8,6 +8,9 @@
  * and chain → sign `message` exactly as returned → the four wallet fields
  * the endpoint takes instead of `current_password`.
  *
+ * Adding a first recovery email takes the same step with the ordinary
+ * challenge (no purpose): {@link signWithLinkedWallet}.
+ *
  * Reuses the wallet-link primitives (lib/wallet/dispatch, linkFlow) — the
  * only differences are the nonce's `purpose` and that the signer must be
  * the wallet the member picked, not whichever is active.
@@ -43,9 +46,53 @@ export class UnsupportedConfirmWalletError extends Error {
   }
 }
 
-export async function signAccountConfirmation(
+/**
+ * The account in the connected wallet that is the linked one, in the form
+ * the wallet shows it; undefined when it isn't there.
+ *
+ * One Polkadot key has several written forms (SS58 prefixes) and a link is
+ * stored in the prefix-0 form, so there the KEY decides, compared by the
+ * library the verify route uses. That library is large, so it loads only
+ * when no address matches as text, and only on Polkadot. The server checks
+ * the signature against the link either way.
+ */
+async function findLinkedAccount(
+  chainType: WalletChainType,
+  candidates: ReadonlyArray<string>,
+  linked: string,
+): Promise<string | undefined> {
+  const kind = walletTypeFor(chainType);
+  const sameText = candidates.find((a) => sameAddress(kind, a, linked));
+  if (sameText !== undefined || chainType !== "polkadot") return sameText;
+
+  const { addressEq } = await import("@polkadot/util-crypto/address/eq");
+  return candidates.find((a) => {
+    try {
+      return addressEq(a, linked);
+    } catch {
+      return false; // not a readable address, so not this account
+    }
+  });
+}
+
+/** What signing needs to know about the linked wallet the member picked. */
+export type PickedWallet = Pick<LinkedWallet, "wallet_address" | "chain_slug" | "chain_type">;
+
+export function signAccountConfirmation(
   purpose: ConfirmPurpose,
-  wallet: Pick<LinkedWallet, "wallet_address" | "chain_slug" | "chain_type">,
+  wallet: PickedWallet,
+): Promise<WalletCredential> {
+  return signWithLinkedWallet(wallet, purpose);
+}
+
+/**
+ * Sign a challenge with the linked wallet the member picked. If the wallet
+ * app doesn't offer that account, it throws {@link WrongWalletError} before
+ * a challenge is asked for or anything is signed.
+ */
+export async function signWithLinkedWallet(
+  wallet: PickedWallet,
+  purpose?: ConfirmPurpose,
 ): Promise<WalletCredential> {
   if (!CHAIN_TYPES.has(wallet.chain_type)) throw new UnsupportedConfirmWalletError();
   const chainType = wallet.chain_type as WalletChainType;
@@ -53,14 +100,13 @@ export async function signAccountConfirmation(
   const connection = await connectWallet(wallet.chain_slug, chainType);
   // Polkadot exposes several accounts: use the picked one if present.
   const candidates = [connection.address, ...(connection.accounts?.map((a) => a.address) ?? [])];
-  const kind = walletTypeFor(chainType);
-  const address = candidates.find((a) => sameAddress(kind, a, wallet.wallet_address));
+  const address = await findLinkedAccount(chainType, candidates, wallet.wallet_address);
   if (address === undefined) throw new WrongWalletError(wallet.wallet_address);
 
   const nonce = await getWalletNonce({
     chain_slug: wallet.chain_slug,
     wallet_address: address,
-    purpose,
+    ...(purpose !== undefined ? { purpose } : {}),
   });
   const signed = await signWalletChallenge(
     wallet.chain_slug,

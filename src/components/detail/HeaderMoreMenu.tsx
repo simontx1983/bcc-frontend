@@ -53,8 +53,11 @@ export interface HeaderMenuItem {
 interface HeaderMoreMenuProps {
   /** The items, in groups; a line is drawn between two groups. */
   groups: ReadonlyArray<ReadonlyArray<HeaderMenuItem>>;
-  /** The page SHARE hands out. SHARE is the last item of the first group. */
-  share: { path: string; title: string; ariaLabel: string };
+  /**
+   * The page SHARE hands out. SHARE is the last item of the first group; left
+   * out where there is nothing to hand out (a conversation).
+   */
+  share?: { path: string; title: string; ariaLabel: string } | undefined;
 }
 
 const MENU_LABEL = "More actions";
@@ -79,7 +82,7 @@ export function HeaderMoreMenu({ groups, share }: HeaderMoreMenuProps) {
   const [sharing, setSharing] = useState(false);
   const { copied, copy } = useCopyConfirm();
 
-  const shareItem: HeaderMenuItem = {
+  const shareItem: HeaderMenuItem | null = share === undefined ? null : {
     id: "share",
     label: "SHARE",
     ariaLabel: share.ariaLabel,
@@ -89,7 +92,7 @@ export function HeaderMoreMenu({ groups, share }: HeaderMoreMenuProps) {
       else setSharing(true);
     },
   };
-  const shown: ReadonlyArray<ReadonlyArray<HeaderMenuItem>> = sharing
+  const shown: ReadonlyArray<ReadonlyArray<HeaderMenuItem>> = sharing && share !== undefined
     ? [
         [
           {
@@ -106,7 +109,7 @@ export function HeaderMoreMenu({ groups, share }: HeaderMoreMenuProps) {
           })),
         ],
       ]
-    : [[...(groups[0] ?? []), shareItem], ...groups.slice(1)].filter((group) => group.length > 0);
+    : [[...(groups[0] ?? []), ...(shareItem !== null ? [shareItem] : [])], ...groups.slice(1)].filter((group) => group.length > 0);
 
   const menu = useMenuButton({ itemCount: shown.reduce((n, group) => n + group.length, 0) });
   const { open, menuRef, triggerRef, hover } = menu;
@@ -171,7 +174,7 @@ export function HeaderMoreMenu({ groups, share }: HeaderMoreMenuProps) {
           id={menu.menuId}
           ref={menuRef}
           role="menu"
-          aria-label={sharing ? share.ariaLabel : MENU_LABEL}
+          aria-label={sharing && share !== undefined ? share.ariaLabel : MENU_LABEL}
           onKeyDown={menu.onMenuKeyDown}
           className="bcc-panel absolute top-full z-30 mt-1 w-[292px] max-w-[calc(100vw-2rem)] scroll-mb-28 p-1 shadow-lg"
           style={left === null ? { right: 0 } : { left }}

@@ -181,10 +181,7 @@ export function FindingsSection({ findings }: { findings: RankFinding[] }) {
           return (
             <li
               key={finding.id}
-              className={
-                "bcc-panel flex flex-col gap-2 p-4" +
-                (reversed ? " opacity-60" : "")
-              }
+              className="bcc-panel flex flex-col gap-2 p-4"
             >
               <div className="flex flex-wrap items-baseline gap-3">
                 <span

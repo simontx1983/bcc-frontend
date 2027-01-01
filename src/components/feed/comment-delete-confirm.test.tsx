@@ -183,6 +183,8 @@ describe("the focus after the question", () => {
     return screen.getByRole("dialog", { name: "Delete this comment?" });
   }
   const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  /** The drawer moves the focus in an effect, which can run after the dialog is gone. */
+  const focusOn = (el: () => Element | null) => waitFor(() => expect(el()).toHaveFocus());
 
   it("refused, then cancelled: the comment's new button has it", async () => {
     let refuse: (err: unknown) => void = () => {};
@@ -209,7 +211,7 @@ describe("the focus after the question", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
     await closed();
     expect(screen.queryByText(`words ${n}`)).toBeNull();
-    expect(more(left)).toHaveFocus();
+    await focusOn(() => more(left));
   });
 
   // Its reply is drawn anew without it, so that button is gone as well.
@@ -224,7 +226,7 @@ describe("the focus after the question", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
     await closed();
     expect(reply.isConnected).toBe(false);
-    expect(more(3)).toHaveFocus();
+    await focusOn(() => more(3));
   });
 
   it("deleted, and it was the only one: it goes to the comments' box", async () => {
@@ -232,7 +234,7 @@ describe("the focus after the question", () => {
     const dialog = await ask(1, 1);
     fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
     await closed();
-    expect(screen.getByRole("region", { name: "Comments" })).toHaveFocus();
+    await focusOn(() => screen.getByRole("region", { name: "Comments" }));
   });
 
   // The photo viewer is a window itself and stays open.
@@ -245,6 +247,6 @@ describe("the focus after the question", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "DELETE" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete this comment?" })).toBeNull());
     const viewer = screen.getByRole("dialog", { name: "Photo" });
-    expect(count === 2 ? more(2) : viewer.firstElementChild).toHaveFocus();
+    await focusOn(() => (count === 2 ? more(2) : viewer.firstElementChild));
   });
 });

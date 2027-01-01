@@ -22,6 +22,9 @@
  *                            (write_review gate intentionally NOT re-checked
  *                            here — removing your own work is always allowed
  *                            even if your tier later dropped below neutral)
+ *                            A disputed review says first that deleting it
+ *                            ends the dispute; `end_dispute` goes out only
+ *                            once that stood there.
  *   can review             → "WRITE A REVIEW" enabled, opens composer
  *   gated (level/tier)     → "WRITE A REVIEW" disabled, unlock-hint tooltip
  *
@@ -46,7 +49,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useId, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -57,6 +60,9 @@ import { BUTTON_GATED, BUTTON_ROLE, BUTTON_SIZE, buttonRoleClass } from "@/compo
 import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { humanizeCode } from "@/lib/api/errors";
 import { removeReview } from "@/lib/api/posts-endpoints";
+import type { Card, PointsPermissionEntry } from "@/lib/api/types";
+import { deletingEndsDispute, disputedReviewLock, DISPUTED_REVIEW_COPY } from "@/lib/copy/disputed-review";
+import { REMOVE_REVIEW_COPY } from "@/lib/copy/remove-review";
 import { CARD_REVIEWS_QUERY_KEY_ROOT } from "@/hooks/useCardTabs";
 import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { HIGHLIGHTS_QUERY_KEY } from "@/hooks/useHighlights";
@@ -73,21 +79,6 @@ export type ReviewCalloutTarget =
       removePageId?: number | undefined;
     };
 
-/**
- * What removing a review asks, in the app's own dialog (it was a
- * `window.confirm`). The body keeps the old sentence's two facts: the trust
- * signal goes and the body is deleted. The dialog stays open on a failed
- * removal, with the mapped error and a retry label (ConfirmDialog).
- */
-export const REMOVE_REVIEW_COPY = {
-  title: "Remove your review?",
-  body: (name: string, whose: "its" | "their") =>
-    `Your review of ${name} will be deleted, including what you wrote, and will stop counting toward ${whose} trust.`,
-  confirm: "Remove review",
-  cancel: "Keep review",
-  retry: "Try again",
-} as const;
-
 interface ReviewCalloutProps {
   target: ReviewCalloutTarget;
   /** Display name of the review subject (page name or member name). */
@@ -102,9 +93,15 @@ interface ReviewCalloutProps {
    * at view-model assembly time. Null when allowed.
    */
   unlockHint: string | null;
+  /** `permissions.can_review_caution`, passed on to the form. Absent = not asked. */
+  cautionPermission?: PointsPermissionEntry | null | undefined;
   hasReviewed: boolean;
+  /** The card: whether a dispute stands in the way of deleting or writing. */
+  card?: Pick<Card, "permissions" | "viewer_review_disputed"> | undefined;
   viewerAuthed: boolean;
 }
+
+const noChange = () => () => {};
 
 /** What a control for one's own review needs, whatever it looks like. */
 export interface ReviewAction {
@@ -129,7 +126,9 @@ export function useReviewAction({
   pageName,
   canReview,
   unlockHint,
+  cautionPermission,
   hasReviewed,
+  card,
   viewerAuthed,
 }: ReviewCalloutProps): ReviewAction {
   const router = useRouter();
@@ -146,6 +145,14 @@ export function useReviewAction({
   const [error, setError] = useState<string | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [justPosted, setJustPosted] = useState(false);
+  // The card says it, or the server's refusal did (a page opened before).
+  const [refusedAsDisputed, setRefusedAsDisputed] = useState(false);
+  const disputed = card?.viewer_review_disputed === true || refusedAsDisputed;
+  // The server knows neither the reader's time zone nor their way to write a
+  // date, so its own sentence stands in the HTML and the local one follows.
+  const inBrowser = useSyncExternalStore(noChange, () => true, () => false);
+  const gate = card?.permissions?.can_review;
+  const lockedByDispute = inBrowser ? disputedReviewLock(gate?.reason_code, gate?.next_action_at) : null;
 
   // The page id DELETE /me/reviews/:id takes. Entities: the card id.
   // Members: the card's review_target_id (self-page id) — undefined on
@@ -199,7 +206,8 @@ export function useReviewAction({
     setSending(true);
     setError(null);
     try {
-      await removeReview(removeId);
+      await (disputed ? removeReview(removeId, { endDispute: true }) : removeReview(removeId));
+      setRefusedAsDisputed(false);
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: HIGHLIGHTS_QUERY_KEY });
       // Both review lists go stale on remove: the subject's received
@@ -211,7 +219,8 @@ export function useReviewAction({
       setConfirmingRemove(false);
       startRefresh(() => router.refresh());
     } catch (err) {
-      setError(humanizeError(err));
+      if (!disputed && deletingEndsDispute(err)) setRefusedAsDisputed(true);
+      else setError(humanizeError(err));
     } finally {
       setSending(false);
     }
@@ -254,6 +263,7 @@ export function useReviewAction({
             <ConfirmDialog
               title={REMOVE_REVIEW_COPY.title}
               body={REMOVE_REVIEW_COPY.body(pageName, target.kind === "member" ? "their" : "its")}
+              warning={disputed ? DISPUTED_REVIEW_COPY.beforeDeleting : undefined}
               confirmLabel={REMOVE_REVIEW_COPY.confirm}
               cancelLabel={REMOVE_REVIEW_COPY.cancel}
               retryLabel={REMOVE_REVIEW_COPY.retry}
@@ -274,7 +284,7 @@ export function useReviewAction({
   const tooltip = !viewerAuthed
     ? "Sign in to write a review."
     : !canReview
-      ? unlockHint ?? `You can't review ${pageName} yet — keep watching cards and posting on the Floor.`
+      ? lockedByDispute ?? unlockHint ?? `You can't review ${pageName} yet — keep watching cards and posting on the Floor.`
       : `Write a review of ${pageName}.`;
 
   return {
@@ -298,6 +308,7 @@ export function useReviewAction({
               ? { reviewTargetId: target.pageId }
               : { reviewTargetUserId: target.userId })}
             reviewTargetName={pageName}
+            cautionPermission={cautionPermission}
             onReviewPosted={() => setJustPosted(true)}
             onClose={() => {
               setOpen(false);

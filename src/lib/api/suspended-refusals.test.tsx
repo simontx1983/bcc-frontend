@@ -323,6 +323,7 @@ const WITHOUT_THE_HELPER: Readonly<Record<string, string>> = {
   "src/components/operator/OperatorFormParts.tsx": SHARED,
   "src/components/validator-team/MyTeamInvites.tsx": SHARED,
   "src/components/validator-team/TeamSelfSection.tsx": SHARED,
+  "src/components/announcements/AnnouncementPageOwnerControls.tsx": "its sentences come from lib/announcements/write-copy.ts, which asks the shared helper",
   "src/components/oauth/ConnectReturn.tsx": "asks isAccountSuspended, tested in connect-return.test.tsx",
 };
 
@@ -340,6 +341,7 @@ const OWN_FORBIDDEN: Readonly<Record<string, string>> = {
   "src/components/admin/halls/owner-copy.ts": "asks whether the member who was picked can't receive the community; the rest is the staff answer",
   "src/app/(main)/(app)/communities/new/page.tsx": "start-a-community.test.tsx",
   "src/components/claim/ClaimFlow.tsx": "claim-flow-hold-timeout.test.tsx",
+  "src/components/composer/review-error-copy.ts": "review-error-copy.test.ts",
   "src/components/composer/useComposerSubmit.ts": "tested above",
   "src/components/entity/panels/DelegatorGroupPanel.tsx": "only closes the form for good; the text is the helper's",
   "src/components/feed/CommentDrawer.tsx": "a read, which a suspended member may do",

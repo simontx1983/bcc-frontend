@@ -42,7 +42,7 @@ import type { MemberLiving, MemberProgression, MemberReadiness } from "@/lib/api
 import { pluralize } from "@/lib/format";
 
 interface LivingHeaderProps {
-  living: MemberLiving;
+  living: Pick<MemberLiving, "today" | "comparison">;
   /**
    * Own-profile only. Renders the progression slot when supplied; the
    * slot collapses when omitted (others' profiles) or when the payload

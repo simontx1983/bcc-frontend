@@ -39,9 +39,8 @@
  * lives in V1.5.
  */
 
-import type { Route } from "next";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState, Suspense } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { SectionHeader } from "@/components/layout/SectionHeader";
@@ -54,6 +53,7 @@ import {
 import { DirectoryResults } from "@/components/directory/DirectoryResults";
 import { SectionTabs } from "@/components/ui/SectionTabs";
 import type { DirectoryFilters as Filters } from "@/hooks/useDirectory";
+import { useHeldSearch } from "@/hooks/useHeldSearch";
 import type {
   DirectoryKind,
   DirectorySort,
@@ -105,7 +105,6 @@ function isNarrowed({ tier, q, goodStandingOnly }: Filters): boolean {
 }
 
 function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const page = KIND_PAGE[kind];
 
@@ -113,53 +112,48 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
   // memoized on the searchParams identity so it's stable across renders
   // unless the URL actually changes.
   const filtersFromUrl = useMemo<Filters>(() => parseFilters(searchParams, kind), [searchParams, kind]);
+  // Every filter in the URL, except a search that holds a whole address.
+  const hrefOf = useCallback((next: Filters) => listHref(next, kind), [kind]);
+  const { applied, write, lastQ } = useHeldSearch(filtersFromUrl, hrefOf);
 
   // Local filter state mirrors the URL but allows the search box to
   // stay responsive while debouncing the URL update. Chip / sort
   // changes write to BOTH local + URL synchronously so the grid
   // reflects them on the next render.
-  const [filters, setFilters] = useState<Filters>(filtersFromUrl);
+  const [filters, setFilters] = useState<Filters>(applied);
 
   // When the URL changes externally (back button, link), pull the
   // values back into local state.
   useEffect(() => {
-    setFilters(filtersFromUrl);
-  }, [filtersFromUrl]);
+    setFilters(applied);
+  }, [applied]);
 
   // Debounce the search-string portion of the local filters into
   // the URL. Other filter axes (kind/tier/sort) write the URL
   // synchronously inside handleChange.
-  const lastUrlQRef = useRef<string>(filtersFromUrl.q);
   useEffect(() => {
-    if (filters.q === lastUrlQRef.current) {
+    if (filters.q === lastQ.current) {
       return;
     }
-    const t = window.setTimeout(() => {
-      lastUrlQRef.current = filters.q;
-      pushFiltersToUrl(router, filters, kind);
-    }, SEARCH_DEBOUNCE_MS);
+    const t = window.setTimeout(() => write(filters), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(t);
-  }, [filters, router, kind]);
+  }, [filters, write, lastQ]);
 
   const handleChange = (next: Filters) => {
     setFilters(next);
     // Synchronous write for non-search axes — the search box is the
     // only typing-driven control, so anything else means "the user
     // clicked a chip" and should land in the URL immediately.
-    if (next.q === filters.q) {
-      lastUrlQRef.current = next.q;
-      pushFiltersToUrl(router, next, kind);
-    }
+    if (next.q === filters.q) write(next);
   };
 
   const handleClearAll = () => {
     const cleared = defaultFilters(kind);
     setFilters(cleared);
-    lastUrlQRef.current = cleared.q;
-    pushFiltersToUrl(router, cleared, kind);
+    write(cleared);
   };
 
-  // Drive the query off the URL-derived filters (not the local state)
+  // Drive the query off the applied filters (not the local state)
   // so a typing user doesn't burn API calls per keystroke. The local
   // state is just for input responsiveness.
 
@@ -186,7 +180,11 @@ function DirectoryPageContent({ kind }: { kind: ExploreKind }) {
 
         <section aria-labelledby="explore-results-heading">
           <h2 id="explore-results-heading" className="sr-only">{page.resultsHeading}</h2>
-          <DirectoryResults filters={filtersFromUrl} empty={isNarrowed(filtersFromUrl) ? PROJECTS_NO_MATCH : PROJECTS_EMPTY} />
+          <DirectoryResults
+            filters={applied}
+            linkQuery={filtersFromUrl.q}
+            empty={isNarrowed(applied) ? PROJECTS_NO_MATCH : PROJECTS_EMPTY}
+          />
         </section>
       </div>
     </div>
@@ -314,11 +312,7 @@ function parseFilters(searchParams: URLSearchParams | null, kind: ExploreKind): 
   return { kind, tier, sort, q, goodStandingOnly, chain: null };
 }
 
-function pushFiltersToUrl(
-  router: ReturnType<typeof useRouter>,
-  filters: Filters,
-  kind: ExploreKind,
-): void {
+function listHref(filters: Filters, kind: ExploreKind): string {
   const params = new URLSearchParams();
   if (filters.tier !== null) params.set("tier", filters.tier);
   if (filters.sort !== "trust") params.set("sort", filters.sort);
@@ -327,8 +321,7 @@ function pushFiltersToUrl(
 
   const qs = params.toString();
   const path = KIND_PAGE[kind].path;
-  const url = (qs === "" ? path : `${path}?${qs}`) as Route;
-  router.replace(url, { scroll: false });
+  return qs === "" ? path : `${path}?${qs}`;
 }
 
 export function KindDirectoryPage({ kind }: { kind: ExploreKind }) {

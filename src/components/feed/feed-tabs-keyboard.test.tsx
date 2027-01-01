@@ -33,7 +33,7 @@ describe("feed scope keyboard navigation", () => {
     render(<Feed />);
     const forYou = screen.getByRole("tab", { name: "For You" });
     const watching = screen.getByRole("tab", { name: "Watching" });
-    const signals = screen.getByRole("tab", { name: "Signals" });
+    const myGroups = screen.getByRole("tab", { name: "My Groups" });
 
     forYou.focus();
     fireEvent.keyDown(forYou, { key: "ArrowRight" });
@@ -42,17 +42,17 @@ describe("feed scope keyboard navigation", () => {
     expect(watching).toHaveAttribute("aria-selected", "false");
 
     fireEvent.keyDown(watching, { key: "End" });
-    expect(signals).toHaveFocus();
-    fireEvent.keyDown(signals, { key: "Enter" });
-    expect(signals).toHaveAttribute("aria-selected", "true");
-    expect(signals).toHaveAttribute("tabindex", "0");
+    expect(myGroups).toHaveFocus();
+    fireEvent.keyDown(myGroups, { key: "Enter" });
+    expect(myGroups).toHaveAttribute("aria-selected", "true");
+    expect(myGroups).toHaveAttribute("tabindex", "0");
     expect(forYou).toHaveAttribute("tabindex", "-1");
 
-    fireEvent.keyDown(signals, { key: "ArrowRight" });
+    fireEvent.keyDown(myGroups, { key: "ArrowRight" });
     expect(forYou).toHaveFocus();
     fireEvent.keyDown(forYou, { key: "ArrowLeft" });
-    expect(signals).toHaveFocus();
-    fireEvent.keyDown(signals, { key: "Home" });
+    expect(myGroups).toHaveFocus();
+    fireEvent.keyDown(myGroups, { key: "Home" });
     expect(forYou).toHaveFocus();
     fireEvent.keyDown(forYou, { key: " " });
     expect(forYou).toHaveAttribute("aria-selected", "true");

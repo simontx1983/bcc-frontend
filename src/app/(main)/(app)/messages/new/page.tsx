@@ -727,7 +727,7 @@ function RecipientPicker({
                 aria-describedby={unavailable ? reasonId : undefined}
                 className={
                   "flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left transition focus-visible:outline-offset-[-2px] " +
-                  (unavailable ? "cursor-not-allowed opacity-60" : "hover:bg-bcc-surface-hover")
+                  (unavailable ? "cursor-not-allowed" : "hover:bg-bcc-surface-hover")
                 }
               >
                 <Avatar
@@ -737,6 +737,8 @@ function RecipientPicker({
                   displayName={m.name}
                   size="sm"
                   variant="rounded"
+                  // Only the picture fades: the name and the reason stay readable.
+                  className={unavailable ? "opacity-60" : undefined}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-bcc-text">

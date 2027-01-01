@@ -4,14 +4,14 @@
  * It handled only Escape, through a window listener: no arrow keys and no
  * roving focus. It now uses the shared menu-button contract
  * (useMenuButton, as the post menu and ActionMenu do), markup unchanged.
- * Report and Copy link stay "coming soon" (aria-disabled, inert) but are
- * reachable, so the menu still opens for a viewer who can't delete. Escape
+ * Copy link stays "coming soon" (aria-disabled, inert) but is reachable, so
+ * the menu still opens for a viewer who can do nothing else. Escape
  * in the open menu closes the menu only, never a dialog around it (the
  * Lightbox hosts this drawer).
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,7 +24,8 @@ vi.mock("next-auth/react", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/u/anvil" }));
 
-const api = vi.hoisted(() => ({ listComments: vi.fn(), deleteComment: vi.fn() }));
+const api = vi.hoisted(() => ({ listComments: vi.fn(), deleteComment: vi.fn(), report: vi.fn() }));
+vi.mock("@/lib/api/reports-endpoints", () => ({ createContentReport: (...a: unknown[]) => api.report(...a) }));
 vi.mock("@/lib/api/comment-endpoints", () => ({
   listComments: (...a: unknown[]) => api.listComments(...a),
   deleteComment: (...a: unknown[]) => api.deleteComment(...a),
@@ -43,7 +44,9 @@ vi.mock("@/hooks/useGiphyIntegration", () => ({ useGiphyIntegration: () => ({ en
 const { CommentDrawer } = await import("@/components/feed/CommentDrawer");
 const { Dialog } = await import("@/components/ui/Dialog");
 
-const comment = (canDelete: boolean): Comment =>
+const MAY = { allowed: true, unlock_hint: null };
+
+const comment = (canDelete: boolean, can_report: unknown = MAY): Comment =>
   ({
     id: "comment_1",
     comment_id: "comment_1",
@@ -55,8 +58,8 @@ const comment = (canDelete: boolean): Comment =>
     body: "measured words",
     mentions: [],
     posted_at: "2026-11-10T00:00:00Z",
-    permissions: canDelete ? { can_delete: { allowed: true, unlock_hint: null } } : {},
-  }) as Comment;
+    permissions: { ...(canDelete ? { can_delete: MAY } : {}), ...(can_report === null ? {} : { can_report }) },
+  }) as unknown as Comment;
 
 let client: QueryClient;
 
@@ -76,8 +79,8 @@ afterEach(() => {
   client.clear();
 });
 
-async function drawer(canDelete: boolean, wrap?: (ui: ReactNode) => ReactNode) {
-  api.listComments.mockResolvedValue({ items: [comment(canDelete)], next_cursor: null });
+async function drawer(canDelete: boolean, wrap?: (ui: ReactNode) => ReactNode, only?: Comment) {
+  api.listComments.mockResolvedValue({ items: [only ?? comment(canDelete)], next_cursor: null });
   const ui = <CommentDrawer feedId="feed_1" isOpen />;
   render(<QueryClientProvider client={client}>{wrap ? wrap(ui) : ui}</QueryClientProvider>);
   await screen.findByText("measured words");
@@ -95,9 +98,9 @@ describe("the comment ⋯ menu from the keyboard", () => {
     expect(trigger()).toHaveAttribute("aria-expanded", "true");
     expect(trigger()).toHaveAttribute("aria-controls", menu().id);
     expect(item("Report")).toHaveFocus();
-    expect(item("Report")).toHaveAttribute("aria-disabled", "true");
-    expect(item("Report")).toHaveAccessibleDescription("Comment reports and copied links are not available yet.");
-    expect(item("Copy link")).toHaveAccessibleDescription("Comment reports and copied links are not available yet.");
+    expect(item("Report")).not.toHaveAttribute("aria-disabled");
+    expect(item("Copy link")).toHaveAttribute("aria-disabled", "true");
+    expect(item("Copy link")).toHaveAccessibleDescription("Copied links are not available yet.");
   });
 
   it("arrows reach every item, the inert ones too, and wrap; one tab stop", async () => {
@@ -124,7 +127,7 @@ describe("the comment ⋯ menu from the keyboard", () => {
     expect(item("Delete")).toHaveFocus();
   });
 
-  it("a viewer who can't delete still gets the menu (two inert items), as before", async () => {
+  it("a viewer who can't delete gets the other two", async () => {
     await drawer(false);
     key(trigger(), "Enter");
     expect(screen.getAllByRole("menuitem")).toHaveLength(2);
@@ -178,5 +181,59 @@ describe("the comment ⋯ menu from the keyboard", () => {
     expect(screen.queryByRole("dialog", { name: "Delete this comment?" })).toBeNull();
     expect(trigger()).toHaveFocus();
     expect(api.deleteComment).not.toHaveBeenCalled();
+  });
+});
+
+describe("reporting a comment", () => {
+  const only = (can_report: unknown, over: Partial<Comment> = {}) => ({ ...comment(false, can_report), ...over });
+  const openMenu = async (one: Comment) => {
+    await drawer(false, undefined, one);
+    fireEvent.click(trigger());
+  };
+  const names = () => screen.getAllByRole("menuitem").map((i) => i.textContent);
+
+  it("opens the window for a comment, and sends the comment's own number", async () => {
+    api.report.mockResolvedValue({ status: "created" });
+    await openMenu(only(MAY, { id: "comment_123", comment_id: "comment_123" }));
+    fireEvent.click(item("Report"));
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    const dialog = screen.getByRole("dialog", { name: "Report this comment" });
+    fireEvent.click(screen.getByRole("radio", { name: /^Other/ }));
+    const text = screen.getByPlaceholderText("What's wrong with this comment?");
+    fireEvent.change(text, { target: { value: "It names my home address." } });
+    fireEvent.click(screen.getByRole("button", { name: "SUBMIT REPORT" }));
+    await waitFor(() => expect(api.report).toHaveBeenCalled());
+    expect(api.report.mock.calls[0]?.[0]).toEqual({
+      target_kind: "feed_item", target_id: 123, reason_code: "other", comment: "It names my home address.",
+    });
+    await waitFor(() => expect(dialog).not.toHaveTextContent("SUBMIT REPORT"));
+  });
+
+  it("closing it puts the focus back on ⋯", async () => {
+    await openMenu(only(MAY));
+    fireEvent.click(item("Report"));
+    fireEvent.click(screen.getByRole("button", { name: "CLOSE" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(trigger()).toHaveFocus();
+  });
+
+  it("signed out: there, but it says why not", async () => {
+    await openMenu(only({ allowed: false, unlock_hint: "Sign in to report." }));
+    expect(item("Report")).toHaveAttribute("aria-disabled", "true");
+    expect(item("Report")).toHaveAccessibleDescription("Sign in to report.");
+    fireEvent.click(item("Report"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    key(menu(), "End");
+    expect(item("Copy link")).toHaveFocus();
+  });
+
+  it.each([
+    ["your own comment", { allowed: false, unlock_hint: null }, {}],
+    ["a server that takes no reports on comments", null, {}],
+    ["a comment without a number", MAY, { comment_id: "comment_x" }],
+  ])("%s: no Report", async (_why, can_report, over) => {
+    await openMenu(only(can_report, over));
+    expect(names()).toEqual(["Copy link"]);
   });
 });

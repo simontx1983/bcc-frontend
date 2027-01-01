@@ -21,7 +21,7 @@ export function ArticleEndnotes({ body }: { body: Record<string, unknown> }) {
           <ol className="flex flex-col gap-1 text-[12px] text-bcc-text-secondary">
             {sources.map((src, idx) => (
               <li key={idx} className="flex gap-2">
-                <span className="bcc-mono shrink-0 tabular-nums text-bcc-text-secondary/70">
+                <span className="bcc-mono shrink-0 tabular-nums text-bcc-text-secondary">
                   {idx + 1}.
                 </span>
                 <SourceEntry value={src} />

@@ -25,8 +25,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
+import { PagesYouRunOffNote } from "@/components/announcements/PagesYouRunOff";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { Spinner } from "@/components/ui/Spinner";
+import { CHECK_TEXT_AND_TIME, announcementWriteFailure } from "@/lib/announcements/write-copy";
 import { humanizeCode } from "@/lib/api/errors";
 import type {
   AnnouncementPublishMode,
@@ -66,13 +68,14 @@ interface AnnouncementComposerProps {
    *   create          a new announcement; the WHEN choice applies
    *   edit-draft      an existing draft; PATCH refuses `status`, so there
    *                   is no WHEN choice — publishing is a separate action
-   *   edit-scheduled  an existing scheduled row; only the publication
-   *                   time is editable, which is the re-schedule
+   *   edit-scheduled  an existing scheduled row; the publication time is
+   *                   editable too, which is the re-schedule
+   *   edit-published  the announcement on its own page, in place of its text
    *
-   * The two edit variants exist so this form's validation, character
+   * The edit variants exist so this form's validation, character
    * budgets and a11y wiring are not duplicated into a second form.
    */
-  variant?: "create" | "edit-draft" | "edit-scheduled";
+  variant?: "create" | "edit-draft" | "edit-scheduled" | "edit-published";
   /** Existing values, for the edit variants. */
   initial?: {
     title: string;
@@ -127,7 +130,11 @@ export function AnnouncementComposer({
       ? "Edit draft"
       : variant === "edit-scheduled"
         ? "Edit scheduled announcement"
-        : "New announcement";
+        : variant === "edit-published"
+          ? "Edit announcement"
+          : "New announcement";
+  // On the announcement's own page it stands where the title stood.
+  const Heading = variant === "edit-published" ? "h1" : "h4";
   const headingId = useId();
   const titleId = useId();
   const summaryId = useId();
@@ -195,16 +202,18 @@ export function AnnouncementComposer({
   // form rendered, or because it went past while the operator was typing.
   const showFutureDateError = touched && (scheduleNeedsFutureDate || staleSchedule);
 
-  const failureCopy = humanizeCode(
-    error,
-    {
-      bcc_forbidden: "You're not the verified operator of this validator any more.",
-      bcc_invalid_request: "Check the title, summary, body and publication time.",
-      bcc_rate_limited: "Posting too fast — give it a moment and try again.",
-      bcc_unauthorized: "Sign in again to post this announcement.",
-    },
-    "Couldn't post this announcement. Try again in a moment.",
-  );
+  const failureCopy = isEdit
+    ? announcementWriteFailure("save", error, variant === "edit-scheduled" ? CHECK_TEXT_AND_TIME : undefined)
+    : humanizeCode(
+        error,
+        {
+          bcc_forbidden: "You're not the verified operator of this validator any more.",
+          bcc_invalid_request: CHECK_TEXT_AND_TIME,
+          bcc_rate_limited: "Posting too fast — give it a moment and try again.",
+          bcc_unauthorized: "Sign in again to post this announcement.",
+        },
+        "Couldn't post this announcement. Try again in a moment.",
+      );
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -275,9 +284,9 @@ export function AnnouncementComposer({
       className="flex flex-col gap-5"
       data-testid="announcement-composer"
     >
-      <h4 id={headingId} className="bcc-stencil text-bcc-text" style={{ fontSize: "22px", lineHeight: 1.1 }}>
+      <Heading id={headingId} className="bcc-stencil text-bcc-text" style={{ fontSize: "22px", lineHeight: 1.1 }}>
         {heading}
-      </h4>
+      </Heading>
 
       <div className="flex flex-col gap-1">
         <label htmlFor={titleId} className={LABEL}>
@@ -335,6 +344,8 @@ export function AnnouncementComposer({
           className={`${FIELD} resize-y font-serif`}
         />
       </div>
+
+      <PagesYouRunOffNote />
 
       {variant === "create" && (
         <fieldset className="flex flex-col gap-1">
@@ -446,7 +457,7 @@ export function AnnouncementComposer({
             {pending ? <Spinner size={16} /> : null}
             {/* An edit SAVES; it never transitions the row. Labelling it
                 PUBLISH would promise something PATCH refuses to do. */}
-            {isEdit && (variant === "edit-scheduled" ? "SAVE CHANGES" : "SAVE DRAFT")}
+            {isEdit && (variant === "edit-draft" ? "SAVE DRAFT" : "SAVE CHANGES")}
             {!isEdit && mode === "draft" && "SAVE DRAFT"}
             {!isEdit && mode === "publish" && "PUBLISH"}
             {!isEdit && mode === "schedule" && "SCHEDULE"}

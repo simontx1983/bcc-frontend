@@ -49,9 +49,10 @@ import { useUnreadCount } from "@/hooks/useNotifications";
 import { useOpenCaseCount } from "@/hooks/useOpenCaseCount";
 import { useValidatorTeamsEntry } from "@/hooks/useValidatorTeamsEntry";
 import { useUnreadMessageCount } from "@/hooks/useUnreadMessageCount";
-import { useUser } from "@/hooks/useUser";
+import { useViewerCard } from "@/hooks/useViewerCard";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { sessionCanModerate } from "@/lib/auth/can-moderate";
+import { heldText, startSearch } from "@/lib/search/held-text";
 import { applyTheme, getStoredAccent, getStoredTheme, type Accent, type Theme } from "@/lib/theme";
 
 // Code-split — the sign-out confirm only mounts behind the SIGN OUT
@@ -298,7 +299,7 @@ function NotifModal({ onClose, anchorRef }: NotifModalProps) {
 
 /*
  * Order (Site Structure A): the shared "You" items (nav-items YOU_ITEMS:
- * My profile · Standing · My Reliability · Validator teams when the member has a claim or a team · My cases · Settings), Show me
+ * My profile · Standing · My Reliability · Validator teams when the member has a claim or a team · Disputes · Settings), Show me
  * around, the Admin group when allowed, a rule, then Theme and Sign out.
  *
  * Admin: the only inbound links to the admin screens — without them the
@@ -532,7 +533,7 @@ interface SearchOverlayProps {
  * from anywhere and a click outside (the backdrop) close it, and focus
  * goes back to the search button.
  *
- * Minimal wiring by design: Enter → /search?q= (the full combobox stays
+ * Minimal wiring by design: Enter → /search (the full combobox stays
  * desktop-only for now; the /search results page carries the mobile
  * experience).
  */
@@ -616,9 +617,8 @@ export function SiteHeader() {
   // no skeleton branch needed here.
   const { data: session } = useSession();
   const viewerHandle = session?.user?.handle ?? null;
-  // The session/JWT never carries an avatar_url — fetch the viewer's own
-  // profile for it, same seam MainOffcanvas's identity card uses.
-  const { data: viewerProfile } = useUser(viewerHandle ?? "", { enabled: viewerHandle !== null });
+  // The session never carries a picture; it comes with the /me/badges poll.
+  const viewerCard = useViewerCard();
   const pathname   = usePathname() ?? "/";
   const router     = useRouter();
 
@@ -676,7 +676,7 @@ export function SiteHeader() {
     if (!searchOverlayOpen) {
       setSearchOverlayPrefill(
         pathname === "/search"
-          ? (new URLSearchParams(window.location.search).get("q") ?? "").trim()
+          ? (new URLSearchParams(window.location.search).get("q") ?? heldText()).trim()
           : "",
       );
     }
@@ -880,7 +880,7 @@ export function SiteHeader() {
             onClose={() => setSearchOverlayOpen(false)}
             onSubmit={(q) => {
               setSearchOverlayOpen(false);
-              router.push(`/search?q=${encodeURIComponent(q)}`);
+              router.push(startSearch(q));
             }}
           />
         )}
@@ -924,14 +924,14 @@ export function SiteHeader() {
                 how it already reads in dark mode. */}
             <span style={{ pointerEvents: "none", position: "relative", display: "inline-flex" }}>
               <Avatar
-                avatarUrl={viewerProfile?.avatar_url}
+                avatarUrl={viewerCard?.avatar_url}
                 handle={viewerHandle}
-                displayName={viewerProfile?.display_name?.trim() || session?.user?.name}
+                displayName={viewerCard?.display_name?.trim() || session?.user?.name}
                 size="sm"
                 ringColor="var(--bcc-accent)"
               />
               {/* Open-case dot: status, not a call to act. The count is
-                  in the button's name and on My cases in the menu. */}
+                  in the button's name and on Disputes in the menu. */}
               {openCases !== null && (
                 <span
                   aria-hidden

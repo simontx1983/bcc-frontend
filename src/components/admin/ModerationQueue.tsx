@@ -45,6 +45,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 
+import { CommentMediaView } from "@/components/feed/CommentMediaView";
 import { Dialog } from "@/components/ui/Dialog";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FILTER_LABEL_CLASS, FILTER_SELECT_CLASS } from "@/components/ui/filter-kit";
@@ -98,6 +99,7 @@ const POST_KIND_OPTIONS: Array<{ value: ModerationTargetPostKind | null; label: 
   { value: "review", label: "Review" },
   { value: "photo",  label: "Photo" },
   { value: "gif",    label: "GIF" },
+  { value: "comment", label: "Comment" },
 ];
 
 /**
@@ -989,13 +991,14 @@ function ReportRow({
         </p>
         {item.target.preview !== "" ? (
           <p className="font-serif text-bcc-text">{item.target.preview}</p>
-        ) : (
+        ) : item.target.media == null && (
           <p className="font-serif italic text-bcc-text-secondary">
             {item.target.post_url !== ""
               ? "(No preview available — use VIEW POST to see it in full.)"
               : "(No preview available and no permalink resolved for this activity.)"}
           </p>
         )}
+        {item.target.media != null && <CommentMediaView media={item.target.media} />}
       </div>
 
       {mutation.isError && (

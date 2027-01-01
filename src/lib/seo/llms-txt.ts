@@ -31,7 +31,7 @@ export const LLMS_LISTS: readonly LinkList[] = [
   {
     heading: EDUCATION_CRUMB,
     links: [
-      { name: "Crypto staking guides: start here, then pick your chain", href: EDUCATION_PATH },
+      { name: "Crypto guides: wallets and staking in plain English", href: EDUCATION_PATH },
       ...GUIDE_GROUPS.flatMap((group) => group.guides.map(({ name, href }) => ({ name, href }))),
     ],
   },

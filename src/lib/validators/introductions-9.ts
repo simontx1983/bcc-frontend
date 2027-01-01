@@ -40,7 +40,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "Oldcat",
     shortName: "Oldcat",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2027-01-01",
     title: "Oldcat: Cosmos Hub validator commission and rank",
     description: "Oldcat moved to a new validator in December 2026, and the old one has stopped. See how to tell them apart and what to do if your ATOM is still there.",
     paragraphs: [
@@ -51,7 +51,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     questions: [
       {
         question: "How do I get my ATOM away from the old Oldcat?",
-        answer: "Open the old validator in your wallet and choose \"redelegate\" to switch, or unstake. The usual 21-day wait doesn't apply while that validator is fully out, as it was when we checked on 28 December 2026. You don't have to go to the new Oldcat; you can pick any validator.",
+        answer: "Open the old validator in your wallet and choose \"redelegate\" to switch. There's no wait for that. You can also unstake, but that takes the usual 21 days, even though the old one has stopped. You don't have to go to the new Oldcat; you can pick any validator.",
       },
     ],
     links: [
@@ -66,12 +66,12 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "NexuSecurus",
     shortName: "NexuSecurus",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2026-12-31",
     title: "NexuSecurus: Cosmos Hub validator commission and rank",
-    description: "NexuSecurus' own Cosmos Hub page shows made-up figures, and says so in a small note. See what its five stake cuts were about.",
+    description: "NexuSecurus keeps an open dictionary of blockchain words. See why the figures on its Cosmos Hub page aren't real, and what its five stake cuts were for.",
     paragraphs: [
-      { text: "Don't go by the figures on NexuSecurus' own Cosmos Hub page. They look like live numbers, but a note underneath calls them \"representative dummy data\": placeholders until the real ones arrive. That goes for its comparison of validators too." },
-      { text: "The rest of the site has more to offer. There's a dictionary of blockchain words that anyone can add to, and the story of how the team began in a small garage after one of them read about Bitcoin on a forum. The commission can go up to 100%, by up to five points a day. The site lists this validator, ending in 2842gc." },
+      { text: "NexuSecurus has a dictionary of blockchain words that anyone can add to. Its site also tells how the team began in a small garage, after one of them read about Bitcoin on a forum. It lists this validator, ending in 2842gc. The commission can go up to 100%, by up to five points a day." },
+      { text: "Don't go by the figures on its Cosmos Hub page, though. They look like live numbers, but a note underneath calls them \"representative dummy data\": placeholders until the real ones arrive. That goes for its comparison of validators too." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 19 November 2026. It also shows five stake cuts, each of 0.01%.",
     questions: [
@@ -175,12 +175,12 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "LuckyStar",
     shortName: "LuckyStar",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2027-01-01",
     title: "LuckyStar: Cosmos Hub validator commission and rank",
     description: "LuckyStar, in Ho Chi Minh City, draws maps of where a network's computers stand. See what such a map shows and what it leaves out.",
     paragraphs: [
       { text: "LuckyStar draws maps of where the computers behind a network stand. Every hour its program goes from one computer to the next and marks the city each seems to be in. That shows something a list of names can't: whether a network is spread over the world or sits in a few places." },
-      { text: "The operator works from Ho Chi Minh City in Vietnam, and its site comes in English and Vietnamese. It also publishes short pieces; one says most validator failures start with how people work, not with the code. The commission can go up to 20%, by up to five points a day. We didn't find this validator's address, ending in nz2r3g, on the site." },
+      { text: "The operator works from Ho Chi Minh City in Vietnam, and its site comes in English and Vietnamese. It also publishes short pieces; one says most validator failures start with how people work, not with the code. The commission can go up to 20%, by up to five points a day. The figures for Cosmos Hub on its site belong to this address, ending in nz2r3g." },
     ],
     questions: [
       {
@@ -326,12 +326,12 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "Unity Nodes",
     shortName: "Unity Nodes",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2027-01-01",
     title: "Unity Nodes: Cosmos Hub validator commission and rank",
     description: "Unity Nodes has a free page that shows how Cosmos Hub is running right now. See what else it makes, and its commission limits.",
     paragraphs: [
       { text: "Unity Nodes has a free page where you can see how Cosmos Hub is running right now: how many validators take part, how much of all ATOM is staked and how fast new blocks come in. It's called Pulse, and it covers a few other networks too." },
-      { text: "It also built CCpedia, a search site for everything written about the Canton Network, from rule changes to explained words. Its commission on Cosmos Hub can go up to 25%, by up to five points a day. We didn't find this validator's address, ending in krkx87, on its site." },
+      { text: "It also built CCpedia, a search site for everything written about the Canton Network, from rule changes to explained words. Its commission on Cosmos Hub can go up to 25%, by up to five points a day. Pulse has a page about Cosmos Hub, and it shows this validator's address, ending in krkx87, under the name Unity Nodes." },
     ],
     questions: [
       {
@@ -520,12 +520,12 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "Atlas Staking (Auto-compound rewards with REStake)",
     shortName: "Atlas Staking",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2026-12-31",
     title: "Atlas Staking: Cosmos Hub validator commission and rank",
-    description: "Atlas Staking's profile still offers its commission back \"until Q2 2026\". See what's left of that offer and how its commission can move.",
+    description: "Atlas Staking has its own app for staking from your wallet. See what's left of the commission refund in its profile, and how its commission can move.",
     paragraphs: [
-      { text: "One offer in Atlas Staking's profile has run out. It promises people their whole commission back \"until Q2 2026\", and that time has passed. The profile also promises it until 2030 for some, but Atlas's own page says that offer has ended too. A few places until 2028 may be left, it says, for people who stake at least 1,000 ATOM." },
-      { text: "What the site does have is an app where you can stake with Atlas on Cosmos Hub and other networks, from your own wallet. The machines stand in Amsterdam, and Atlas says it owns them. The commission can go up to 20%, by one point a day at most. The app contains this validator's address, ending in vn46j3." },
+      { text: "Atlas Staking has an app where you can stake with it on Cosmos Hub and other networks, from your own wallet. The machines stand in Amsterdam, and Atlas says it owns them. The commission can go up to 20%, by one point a day at most. The app contains this validator's address, ending in vn46j3." },
+      { text: "One offer in its profile has run out. It promises people their whole commission back \"until Q2 2026\", and that time has passed. The profile also promises it until 2030 for some, but Atlas's own page says that offer has ended too. A few places until 2028 may be left, it says, for people who stake at least 1,000 ATOM." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 6 September 2025. It also shows two stake cuts, each of 0.01%.",
     questions: [
@@ -546,12 +546,12 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "KalpaTech",
     shortName: "KalpaTech",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2027-01-01",
     title: "KalpaTech: Cosmos Hub validator commission and rank",
     description: "KalpaTech wants over 90% of the power behind its validators to be green. See what it says about that, and what it charges on Cosmos Hub.",
     paragraphs: [
       { text: "KalpaTech wants more than 90% of the power its validators use to be green. It says it runs over 30 servers with firms that hold green energy certificates, and it names Germany, Finland and the United States as places. It doesn't say how close to 90% it is today." },
-      { text: "The team says it has been on Cosmos Hub since the very first block, and that it works only on networks from the Cosmos family. Its commission can go up to 20%, by one point a day at most. We didn't find this validator's address, ending in udztfe, on its site." },
+      { text: "The team says it has been on Cosmos Hub since the very first block, and that it works only on networks from the Cosmos family. Its commission can go up to 20%, by one point a day at most. The link for Cosmos on its site leads to this validator's address, ending in udztfe." },
     ],
     questions: [
       {
@@ -594,12 +594,12 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "Cosmic Validator | 100% Uptime & Auto-compound",
     shortName: "Cosmic Validator",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2027-01-01",
     title: "Cosmic Validator: Cosmos Hub validator commission and rank",
     description: "Cosmic Validator has a YouTube channel about Cosmos. See how old the videos are, what the \"100%\" in its name leaves out, and what it charges.",
     paragraphs: [
       { text: "Cosmic Validator has made many videos about Cosmos. Its YouTube channel covers news, upgrades and votes, on Cosmos Hub and on networks such as Injective and Celestia. The newest one we found is from October 2024, so it won't tell you what people are voting on now." },
-      { text: "Take the \"100%\" in its name with a grain of salt: it has been offline too long before. Its commission can go up to 100%, by up to ten points a day. We didn't find this validator's address, ending in g8fgh9, on its website." },
+      { text: "Take the \"100%\" in its name with a grain of salt: it has been offline too long before. The name also says \"Auto-compound\", which means adding your rewards to your stake for you. We found no sign of that between the end of September and 31 December 2026. Its commission can go up to 100%, by up to ten points a day. The Delegate button for Cosmos on its website leads to this validator's address, ending in g8fgh9." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 9 December 2022. It also shows three stake cuts, each of 0.01%.",
     questions: [
@@ -645,12 +645,12 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "CroutonDigital",
     shortName: "CroutonDigital",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2027-01-01",
     title: "CroutonDigital: Cosmos Hub validator commission and rank",
     description: "Crouton Digital works for banks and payment firms and keeps their data inside the EU. See its commission limits as a validator on Cosmos Hub.",
     paragraphs: [
       { text: "Crouton Digital works mainly for banks, payment firms and company treasuries. It connects their bookkeeping to blockchains, and it keeps their data in Germany, Finland, Latvia and Austria. The company itself is registered in Singapore." },
-      { text: "It also states plainly what it isn't: under the EU's crypto law, MiCA, it says it only supplies technology and isn't a crypto service company. Its commission on Cosmos Hub can go up to 15%, by one point a day at most. We didn't find this validator's address, ending in tzfe8s, on its site." },
+      { text: "It also states plainly what it isn't: under the EU's crypto law, MiCA, it says it only supplies technology and isn't a crypto service company. Its commission on Cosmos Hub can go up to 15%, by one point a day at most. The code of its staking app names this validator's address, ending in tzfe8s." },
     ],
     questions: [
       {
@@ -669,12 +669,12 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "EZ Staking",
     shortName: "EZ Staking",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2026-12-31",
     title: "EZ Staking: Cosmos Hub validator commission and rank",
-    description: "EZ Staking's commission has no real ceiling on Cosmos Hub, unlike on Akash. See how fast it could rise and what its record shows.",
+    description: "EZ Staking promises to pay back cuts for being offline. See why its commission could go up to 100% on Cosmos Hub, unlike on Akash, and how fast.",
     paragraphs: [
-      { text: "EZ Staking left itself much more room here than on Akash. On Cosmos Hub its commission can go all the way to 100%, by up to three points a day; on Akash it stops at 20%. Limits like these are set per network, so look at them again each time, even with a name you know." },
       { text: "EZ Staking works on many networks from the Cosmos family and promises to pay back cuts for being offline. Its app asks for at least one coin, though it says that can differ by network. The site links to this validator, ending in 7sxzwx." },
+      { text: "It left itself much more room here than on Akash. On Cosmos Hub its commission can go all the way to 100%, by up to three points a day; on Akash it stops at 20%. Limits like these are set per network, so look at them again each time, even with a name you know." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 11 June 2026. It also shows one stake cut, of 0.01%.",
     questions: [
@@ -924,18 +924,18 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "CEX.IO Validator",
     shortName: "CEX.IO Validator",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2027-01-01",
     title: "CEX.IO Validator: Cosmos Hub validator commission and rank",
     description: "CEX.IO is a crypto exchange with a validator on Cosmos Hub. See how staking from your own wallet differs from leaving coins on an exchange.",
     paragraphs: [
       { text: "CEX.IO is a crypto exchange that has been around since 2013, and this validator carries its name. You don't need an account there to stake here: anyone can do it from their own wallet." },
-      { text: "That's a real difference. In your own wallet, the ATOM stays under your key. On an exchange, the company holds it for you. We couldn't open a page about this validator on CEX.IO's site and didn't find its address there, which ends in p7578p. The commission can go up to 20%, by up to five points a day." },
+      { text: "That's a real difference. In your own wallet, the ATOM stays under your key. On an exchange, the company holds it for you. The code of CEX.IO's website names this address, ending in p7578p, for staking ATOM. The commission can go up to 20%, by up to five points a day." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 26 May 2024.",
     questions: [
       {
         question: "Is staking on CEX.IO's website the same as staking here?",
-        answer: "Not necessarily. We couldn't find out whether the exchange uses this validator for its own customers. Ask CEX.IO if that matters to you.",
+        answer: "Not necessarily. The code of its website names this validator for staking ATOM, so the exchange may use it for its own customers too, but we found no page that says so. Ask CEX.IO if that matters to you.",
       },
     ],
     links: [
@@ -949,12 +949,12 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "Imperator.co",
     shortName: "Imperator.co",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2026-12-31",
     title: "Imperator.co: Cosmos Hub validator commission and rank",
-    description: "The website on Imperator.co's record now opens another company's trading site. See what that means if you stake ATOM with this validator.",
+    description: "Imperator.co's Cosmos Hub validator got a new owner in 2026. See why the website on its record opens a trading site, and what that means for your ATOM.",
     paragraphs: [
-      { text: "The website on this validator's record no longer tells you anything about it. It opens Hyperdash, a trading site whose maker bought Imperator.co in 2026. The questions and answers there don't mention staking on Cosmos Hub." },
-      { text: "On the chain, little has changed: the validator is active, and its commission was last set in March 2024. It can go up to 20%, by up to ten points a day. The record still offers a \"100% refund on downtime slashing\", but we don't know whether the new owner stands by that. The address ends in 9xtkhc." },
+      { text: "This validator got a new owner in 2026, and on the chain little has changed: it's active, and its commission was last set in March 2024. It can go up to 20%, by up to ten points a day. The address ends in 9xtkhc." },
+      { text: "The website on its record no longer tells you anything about it. It opens Hyperdash, a trading site whose maker bought Imperator.co. The questions and answers there don't mention staking on Cosmos Hub. The record still offers a \"100% refund on downtime slashing\", but we don't know whether the new owner stands by that." },
     ],
     questions: [
       {

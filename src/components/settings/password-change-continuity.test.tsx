@@ -30,6 +30,7 @@ vi.mock("@/lib/env", () => ({
 const patchAccountPassword = vi.fn();
 vi.mock("@/lib/api/account-endpoints", async (importOriginal) => ({
   ...(await importOriginal<typeof AccountEndpointsModule>()),
+  getMyAccountEmail: () => Promise.resolve({ email: "a@example.test", email_confirmed: true }),
   patchAccountPassword: (body: unknown) => patchAccountPassword(body),
 }));
 
@@ -66,7 +67,7 @@ function mount() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <AccountSection currentEmail="a@example.test" />
+      <AccountSection />
     </QueryClientProvider>,
   );
   return qc;
@@ -467,6 +468,16 @@ describe("definite-ness, not a list of codes", () => {
     const card = screen.getByRole("heading", { name: /change password/i }).closest("section");
     const typed = [...(card?.querySelectorAll<HTMLInputElement>('input[type="password"]') ?? [])];
     expect(typed.map((box) => box.value)).toEqual(["old-password", "a-new-password-10", "a-new-password-10"]);
+  });
+
+  it("nothing was sent because the browser is signed in as somebody else: not changed", async () => {
+    const { StaleViewerError } = await import("@/lib/api/client");
+    patchAccountPassword.mockRejectedValue(new StaleViewerError("reading the session"));
+    mount();
+    submitPasswordChange();
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Couldn't save — Your password wasn't changed. Try again in a moment.",
+    );
   });
 
   it("a 503 without our code stays indeterminate", async () => {

@@ -39,6 +39,7 @@ import { retryAfterSeconds } from "@/lib/api/errors";
 import { getGroupsDiscoveryAnonSeed } from "@/lib/api/groups-discovery-endpoints";
 import { getSitemapPage, SITEMAP_SECTIONS, type SitemapSection } from "@/lib/api/sitemap-endpoints";
 import { BccApiError, type GroupDiscoveryItem } from "@/lib/api/types";
+import { communityPath } from "@/lib/communities/community-path";
 import { nftIntroduction } from "@/lib/communities/nft-introductions";
 import { LEGAL_ROUTES } from "@/lib/legal/config";
 import { isEmptyListPage } from "@/lib/seo/empty-pages";
@@ -65,6 +66,10 @@ export const STATIC_PATHS: readonly Route[] = [
   "/unstaking-times",
   "/how-to-choose-a-validator",
   "/staking-risks",
+  "/what-is-a-crypto-wallet",
+  "/keep-your-wallet-safe",
+  "/what-your-wallet-asks",
+  "/which-wallet-for-which-chain",
   "/who-we-are",
   "/contact",
   "/explore",
@@ -216,7 +221,7 @@ async function introducedCollectionPaths(): Promise<string[]> {
   try {
     return (await publicNftCollections())
       .filter((item) => item.privacy !== "secret" && nftIntroduction({ ...item, id: item.group_id }) !== null)
-      .map((item) => `/communities/${encodeURIComponent(item.slug)}`);
+      .map((item) => communityPath(item.slug));
   } catch (err) {
     report("left out the NFT collections", { reason: err instanceof Unavailable ? err.message : "the read failed" });
     return [];

@@ -33,7 +33,6 @@ export function patchProfile(body: PatchProfileBody): Promise<MemberProfile> {
   return bccFetchAsClient<MemberProfile>("me/profile", {
     method: "PATCH",
     body,
-    onlyAsShownMember: true,
   });
 }
 

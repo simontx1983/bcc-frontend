@@ -11,6 +11,7 @@ import { authOptions } from "@/lib/auth";
 import { appOrigin } from "@/lib/app-origin";
 import { SITE_NAME, SITE_TITLE_TEMPLATE } from "@/lib/seo/page-metadata";
 import { isIndexableEnvironment } from "@/lib/seo/indexing";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 // Self-hosted brand fonts. The Google font loader fetched these from Google
@@ -132,11 +133,16 @@ export default async function RootLayout({
       className={fontVars}
       data-theme="dark"
       data-accent="primary"
-      // Inline bg prevents the black flash that appears before the stylesheet
-      // loads on a hard refresh. Matches --bcc-bg in dark mode (var(--bcc-night)).
-      // Once CSS loads this value is superseded by var(--bcc-bg).
-      style={{ backgroundColor: "var(--bcc-night)" }}
+      // No background here: the browser then takes <body>'s for everything
+      // around the page, such as the strip behind the window's scroll bar.
+      // THEME_SCRIPT may have set another design before React looks.
+      suppressHydrationWarning
     >
+      {/* In the head, not the body: a script waits for the style sheets above
+          it, and with a <body> there the browser may paint meanwhile. */}
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         {/* Decides before the first paint whether the logo animation plays
             (first load of a session only; not for reduced motion; not on

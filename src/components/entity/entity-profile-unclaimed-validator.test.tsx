@@ -32,6 +32,13 @@ vi.mock("@/components/claim/ClaimCallout", () => ({
     return <div data-testid="claim" />;
   },
 }));
+const proveProps = vi.hoisted(() => [] as Record<string, unknown>[]);
+vi.mock("@/components/claim/ProveWalletCallout", () => ({
+  ProveWalletCallout: (p: Record<string, unknown>) => {
+    proveProps.push(p);
+    return <div data-testid="prove" />;
+  },
+}));
 vi.mock("@/hooks/useOperatesPage", () => ({ useOperatesPage: () => false }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
 vi.mock("@/components/entity/panels/DelegatorGroupPanel", () => ({
@@ -73,7 +80,7 @@ vi.mock("@/components/profile/AttestationActionCluster", () => ({
   AttestationActionCluster: stub("attestation-cluster"),
 }));
 vi.mock("@/components/profile/AttestationRoster", () => ({
-  AttestationRoster: ({ emptyState }: { emptyState?: { body?: string } }) => (
+  StreamedAttestationRoster: ({ emptyState }: { emptyState?: { body?: string } }) => (
     <div data-testid="roster">{emptyState?.body}</div>
   ),
 }));
@@ -144,6 +151,45 @@ describe("EntityProfile claim callout (F-552)", () => {
     }));
     expect(screen.getByTestId("claim")).toBeInTheDocument();
     expect(claimProps[claimProps.length - 1]?.["canClaim"]).toEqual(canClaim);
+  });
+});
+
+describe("EntityProfile: an owner can add the wallet proof", () => {
+  const target = { entity_type: "validator", entity_id: 9, chain_slug: "cosmos" };
+  const yes = { allowed: true, unlock_hint: null };
+  const owned = (kind: string | null, overrides: Record<string, unknown> = {}) =>
+    card({
+      claim_target: target,
+      owner_verification: kind === null ? null : { kind, label: "L", description: "D" },
+      permissions: { can_vouch: yes, can_stand_behind: yes, can_report: yes, can_claim: yes },
+      ...overrides,
+    });
+
+  it.each(["staff", "node_key"])("%s: the box, and no claim box", (kind) => {
+    proveProps.length = 0;
+    renderProfile(owned(kind));
+    expect(screen.getByTestId("prove")).toBeInTheDocument();
+    expect(screen.queryByTestId("claim")).toBeNull();
+    expect(proveProps[0]).toMatchObject({ pageId: 77, pageName: "Anvil Validator", target, kind });
+  });
+
+  it.each<[string, never]>([
+    ["everybody else, who gets no target", owned("staff", { claim_target: null })],
+    ["a page already proven with a wallet", owned("wallet")],
+    ["a page without an answer about its proof", owned(null)],
+    ["an unclaimed page", owned("staff", { is_claimed: false })],
+    [
+      "a suspended owner",
+      owned("staff", {
+        permissions: {
+          can_vouch: yes, can_stand_behind: yes, can_report: yes,
+          can_claim: { allowed: false, unlock_hint: "Your account is suspended.", reason_code: "suspended" },
+        },
+      }),
+    ],
+  ])("not for %s", (_name, c) => {
+    renderProfile(c);
+    expect(screen.queryByTestId("prove")).toBeNull();
   });
 });
 
@@ -237,6 +283,21 @@ describe("EntityProfile \"Act on this page\" block", () => {
     expect(actBlock()).toBeNull();
     // Vouch is where it always was, in the header.
     expect(screen.getByTestId("attestation-cluster")).not.toBeNull();
+  });
+
+  it("the owner reads why there is no button; a page without a downvote, and a visitor, get neither", () => {
+    const refused = (reason_code: string, unlock_hint: string | null) => ({
+      ...CAN_DISPUTE, can_open_dispute: { allowed: false, unlock_hint, reason_code, next_action_at: null },
+    });
+    for (const [permissions, shown] of [
+      [refused("already_disputed", "The reason."), true],
+      [refused("no_contestable_downvote", null), false],
+      [refused("signin_required", "Sign in first."), false],
+    ] as const) {
+      const { unmount } = renderProfile(card({ is_claimed: true, messaging: OPERATOR, permissions }));
+      expect(actBlock()?.querySelector("[data-testid='dispute']") != null).toBe(shown);
+      unmount();
+    }
   });
 
   it.each(["validator", "project", "creator"])("a claimed %s: the dispute entry for whoever can", (kind) => {

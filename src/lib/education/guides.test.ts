@@ -29,6 +29,16 @@ describe("the guide list", () => {
     ]);
   });
 
+  it("puts the wallet guides second, as approved", () => {
+    expect(GUIDE_GROUPS[1]?.heading).toBe("Wallets");
+    expect(GUIDE_GROUPS[1]?.guides.map((g) => g.href)).toEqual([
+      "/what-is-a-crypto-wallet",
+      "/keep-your-wallet-safe",
+      "/what-your-wallet-asks",
+      "/which-wallet-for-which-chain",
+    ]);
+  });
+
   it("puts Solana first among the chains, as approved, and NEAR after Injective", () => {
     const chains = GUIDE_GROUPS.find((group) => group.heading === "Staking on each chain")?.guides.map((g) => g.href) ?? [];
     expect(chains[0]).toBe("/staking/solana");
@@ -36,7 +46,7 @@ describe("the guide list", () => {
   });
 
   it("marks Education on the page and its guides, and nowhere else", () => {
-    for (const path of ["/education", "/what-is-staking", "/what-is-a-validator", "/staking/cosmos", "/staking/akash", "/for-validators"]) {
+    for (const path of ["/education", "/what-is-staking", "/what-is-a-validator", "/keep-your-wallet-safe", "/staking/cosmos", "/staking/akash", "/for-validators"]) {
       expect(isEducationPath(path), path).toBe(true);
       expect(isNavActive("/education", path), path).toBe(true);
     }

@@ -1,8 +1,8 @@
 /**
- * A group list's results: what /communities and Explore's group tabs show
- * below their filters. The list without a name search is read on the server
- * (loadGroupList); a name search is read in the browser
- * (CommunitySearchResults), with the viewer's own session. A search is
+ * A group list without a name search: what /communities and Explore's group
+ * tabs show below their filters, read on the server (loadGroupList). A name
+ * search is read in the browser (GroupListSearch shows
+ * CommunitySearchResults instead), with the viewer's own session. A search is
  * rate-limited per viewer, and the server's requests all come from the
  * frontend's host, so a signed-out search made there would share one limit
  * with every other visitor.
@@ -28,7 +28,6 @@ import type { ReactNode } from "react";
 
 import { COMMUNITIES_COUNTED, CommunitiesResultSummary, communitiesFailureCopy, type CountedNoun } from "@/components/communities/CommunitiesResults";
 import { CommunityCardGrid } from "@/components/communities/CommunityCardGrid";
-import { CommunitySearchResults } from "@/components/communities/CommunitySearchResults";
 import { groupListHref, type GroupListPath } from "@/components/communities/group-list-url";
 import { HallsTabPanel, loadHalls, type HallsLoad } from "@/components/communities/HallsTabPanel";
 import { PagerNavLinks } from "@/components/ui/PagerNavLinks";
@@ -96,29 +95,22 @@ export function listedNothing(load: GroupListLoad): boolean {
 }
 
 /** Halls without My communities: GET /halls and HallsTabPanel's list. */
-function isHallListing(kind: GroupKind | null, mine: boolean): boolean {
+export function isHallListing(kind: GroupKind | null, mine: boolean): boolean {
   return kind === "hall" && !mine;
 }
 
 export function GroupListResults({
   path,
-  kind,
   mineOnly,
   chain,
-  q,
-  page,
   load,
   lede,
   empty,
   counted,
 }: {
   path: GroupListPath;
-  /** The kind of group listed; null for every kind (My communities). */
-  kind: GroupKind | null;
   mineOnly: boolean;
   chain: string | null;
-  q: string;
-  page: number;
   load: GroupListLoad;
   /** What the list is, above the count; or null. */
   lede: ReactNode;
@@ -127,31 +119,14 @@ export function GroupListResults({
   /** What the count counts; communities when absent. */
   counted?: CountedNoun | undefined;
 }) {
-  if (q !== "") {
-    return (
-      <CommunitySearchResults
-        q={q}
-        path={path}
-        chain={chain}
-        mineOnly={mineOnly}
-        page={page}
-        kind={kind}
-        hallsListing={isHallListing(kind, mineOnly)}
-        lede={lede}
-        empty={empty}
-        counted={counted}
-      />
-    );
-  }
-
   const items = load.result?.items ?? [];
   const pagination = load.result?.pagination ?? null;
 
   return (
     <>
-      <CommunitiesResultSummary lede={lede} total={groupListTotal(load)} q={q} counted={counted} />
+      <CommunitiesResultSummary lede={lede} total={groupListTotal(load)} q="" counted={counted} />
 
-      {load.halls !== null ? <HallsTabPanel chain={chain} load={load.halls} q={q} /> : (
+      {load.halls !== null ? <HallsTabPanel chain={chain} load={load.halls} /> : (
         <section aria-labelledby="community-results-heading" className="mx-auto mt-6 max-w-[1440px] px-6 sm:px-8">
           <h2 id="community-results-heading" className="sr-only">{(counted ?? COMMUNITIES_COUNTED).results}</h2>
           {load.fetchError !== null ? (
@@ -171,7 +146,7 @@ export function GroupListResults({
           <PagerNavLinks
             page={pagination.page}
             totalPages={pagination.total_pages}
-            hrefFor={(target) => groupListHref(path, { chain, page: target, mine: mineOnly, q })}
+            hrefFor={(target) => groupListHref(path, { chain, page: target, mine: mineOnly })}
           />
         </section>
       )}

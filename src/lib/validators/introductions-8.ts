@@ -220,12 +220,12 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "ATOM Renaissance",
     shortName: "ATOM Renaissance",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2026-12-31",
     title: "ATOM Renaissance: Cosmos Hub validator commission and rank",
     description: "ATOM Renaissance says it won't spend its commission on itself. See what it wants to do with it, what vATOM is and what to know before you try it.",
     paragraphs: [
       { text: "ATOM Renaissance says it won't spend its commission on itself. It keeps it in ATOM and wants to share it later with the people who staked here early. Its website doesn't say how much, when, or who counts as early." },
-      { text: "The team wants to build things that make ATOM more useful. The first is vATOM, a token you get when you stake ATOM through its program, so you can still move it around. That's separate from staking with this validator. The commission can go up to 20%, by one point a day at most. The address on its website ends in 4a9m7d." },
+      { text: "The team wants to build things that make ATOM more useful. The first is vATOM, a token you get when you stake ATOM through its program, so you can still move it around. On 31 December 2026, its website said that no independent expert had checked the program yet, and told people to start small. That's separate from staking with this validator. The commission can go up to 20%, by one point a day at most. The address on its website ends in 4a9m7d." },
     ],
     questions: [
       {
@@ -296,12 +296,12 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "Stakin by The Tie",
     shortName: "Stakin by The Tie",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2027-01-01",
     title: "Stakin by The Tie: Cosmos Hub validator commission and rank",
     description: "Stakin has the same owner as Staking Rewards, a website about validators. See what that means for you, and who Stakin's insurance is for.",
     paragraphs: [
       { text: "Stakin has the same owner as Staking Rewards, a website where people look up and compare validators. That owner is The Tie, a company that sells crypto data to professional investors. It bought Stakin in January 2026 and Staking Rewards in July." },
-      { text: "Stakin works mostly for companies, but it also has a free dashboard for following your stake. The most it can charge is 20%, and it takes steps of one point a day to get there. We didn't find this validator's address on Stakin's website. It ends in ulclj2." },
+      { text: "Stakin works mostly for companies, but it also has a free dashboard for following your stake. The most it can charge is 20%, and it takes steps of one point a day to get there. Stakin's page about Cosmos Hub shows this validator's address, which ends in ulclj2." },
     ],
     questions: [
       {
@@ -349,12 +349,12 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "HashKey Cloud",
     shortName: "HashKey Cloud",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2026-12-31",
     title: "HashKey Cloud: Cosmos Hub validator commission and rank",
-    description: "HashKey Cloud says it only serves institutions and professional investors. See what that means if you stake from your own wallet, and who owns it.",
+    description: "HashKey Cloud belongs to a company listed in Hong Kong. See who it says its services are for, and what that means if you stake from your own wallet.",
     paragraphs: [
-      { text: "HashKey Cloud isn't really talking to ordinary stakers. Its page for Cosmos Hub says its services are only for institutions and professional investors. The network doesn't check that, so anyone can still stake here." },
-      { text: "It belongs to HashKey Group, a company listed on the Hong Kong stock exchange. Until 2023 it was called HashQuark. Its commission can go up to 20%, with one point as the most it can add in a day. The same page gives the address, ending in zp06e6." },
+      { text: "HashKey Cloud belongs to HashKey Group, a company listed on the Hong Kong stock exchange. Until 2023 it was called HashQuark. Its commission can go up to 20%, with one point as the most it can add in a day." },
+      { text: "It isn't really talking to ordinary stakers. Its page for Cosmos Hub, which also gives this validator's address, ending in zp06e6, says its services are only for institutions and professional investors. The network doesn't check that, so anyone can still stake here." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 28 June 2025.",
     questions: [
@@ -597,14 +597,14 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "Onbloc Node",
     shortName: "Onbloc Node",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2027-01-01",
     title: "Onbloc Node: Cosmos Hub validator commission and rank",
     description: "Onbloc makes a wallet and other tools for Gno.land, a project of one of the founders of Cosmos. See who pays for that and what this validator does.",
     paragraphs: [
       { text: "Onbloc spends most of its time on another network: Gno.land, a project led by one of the founders of Cosmos. For Gno.land it makes a wallet called Adena, an explorer called GnoScan and a place to swap coins called GnoSwap." },
       { text: "The company is from South Korea. That same founder invested in it in 2022, and later NewTendermint, a company in the US, did too. On Cosmos Hub, Onbloc can charge 30% at most, and it can only add one point a day. Its homepage links to this validator, ending in 9jkk7m." },
     ],
-    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 21 February 2026. It also shows two stake cuts, each of 0.01%.",
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 31 December 2026. It also shows three stake cuts, each of 0.01%.",
     questions: [
       {
         question: "Can I use the Adena wallet to stake ATOM?",
@@ -779,12 +779,13 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "NO! Fee to 2025 💸 | melea.xyz",
     shortName: "melea.xyz",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2026-12-31",
     title: "melea.xyz: Cosmos Hub validator commission and rank",
-    description: "The name of this validator still promises no fee, but Cosmos Hub no longer allows that. See since when, and how far its commission can go now.",
+    description: "melea says it has run validators since 2017. See why it charges a commission on Cosmos Hub although its name promises no fee, and how far it can go.",
     paragraphs: [
-      { text: "Don't go by the name of this validator. It says \"NO! Fee to 2025\", but on 28 December 2026 it took 5% of your rewards. That isn't a trick: Cosmos Hub itself set a minimum of 5% in March 2024, so no validator here can work for free anymore." },
-      { text: "melea says it has been running validators since 2017. The website in its name, melea.xyz, gives the address, ending in 6la9wc. The validator's record on the chain still names an older one, meleatrust.com. That web address was registered again in August 2026, and we can't tell who has it now. The commission can go up to 50%, by one point a day at most." },
+      { text: "melea says it has been running validators since 2017. The website in its name, melea.xyz, gives the address, ending in 6la9wc. The commission can go up to 50%, by one point a day at most." },
+      { text: "The name says \"NO! Fee to 2025\", but on 28 December 2026 it took 5% of your rewards. That isn't a trick: Cosmos Hub itself set a minimum of 5% in March 2024, so no validator here can work for free anymore." },
+      { text: "The validator's record on the chain still names an older website, meleatrust.com. That web address was registered again in August 2026, and we can't tell who has it now. So don't use it." },
     ],
     questions: [
       {
@@ -803,12 +804,12 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "EthicalNode (new)",
     shortName: "EthicalNode (new)",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2027-01-01",
     title: "EthicalNode (new): Cosmos Hub validator commission and rank",
     description: "EthicalNode is made for Muslims who want to stake. See who checks the networks it offers and why there are two validators with this name.",
     paragraphs: [
       { text: "EthicalNode is made for Muslims who want to stake in line with their faith. It says Islamic scholars look at every network before it offers staking there. Its website also lets you look up coins, and it comes in several languages, among them English, Turkish and Indonesian." },
-      { text: "This is the newer of its two validators on Cosmos Hub, and the one it wants you to use. We didn't find the address on its website, but the old validator points here in its own name. This one ends in jd69tl and can charge 20% at most, with one point as the biggest step in a day." },
+      { text: "This is the newer of its two validators on Cosmos Hub, and the one it wants you to use. Its website offers this one for Cosmos Hub, and the old validator points here in its own name. This one ends in jd69tl and can charge 20% at most, with one point as the biggest step in a day." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 2 April 2026. It also shows one stake cut of 0.01%.",
     questions: [],

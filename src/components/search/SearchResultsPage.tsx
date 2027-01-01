@@ -3,12 +3,14 @@
 /**
  * SearchResultsPage — /search top-level surface.
  *
- * Three states:
+ * Its states:
  *   - With `?q=…`: 4-tab multi-vertical results (All / Explore /
  *     Members / Communities). Tab state lives in URL (`?tab=…`) so
  *     refresh and deep links work — same pattern as
  *     [DisputesRoom](../disputes/DisputesRoom.tsx).
  *   - With a `?q=` under the search floor: a sheet saying so.
+ *   - A search that holds a whole address isn't in the URL (held-text.ts);
+ *     it shows the same results.
  *   - Without a query: the pages with the highest trust score as a
  *     single panel (no tabs) so the page never feels empty.
  *
@@ -25,13 +27,14 @@
 
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import {
   GroupRow,
   MayHaveMoreLine,
   mayHaveMore,
-  ProjectRow,
+  PageEntry,
+  pageEntryKey,
   SearchLoadFailure,
   SearchResultsTab,
   TooShortTile,
@@ -49,9 +52,13 @@ import { TabRail } from "@/components/ui/TabRail";
 import type {
   DirectoryKind,
   GroupSearchResult,
+  ProjectNameGroup,
   ProjectSearchResult,
   UserSearchResult,
 } from "@/lib/api/types";
+import { holdsWholeAddress } from "@/lib/directory/whole-address";
+import { forgetHeldText, startSearch, useHeldText } from "@/lib/search/held-text";
+import { PAGE_KIND_WORDS } from "@/lib/search/name-groups";
 
 type TabKey = "all" | "projects" | "users" | "groups";
 const VALID_TABS: readonly TabKey[] = [
@@ -63,10 +70,10 @@ const VALID_TABS: readonly TabKey[] = [
 const DEFAULT_TAB: TabKey = "all";
 
 /** The kinds of page on the Explore tab, in the header search's order and words. */
-const PAGE_KINDS: ReadonlyArray<{ value: DirectoryKind; label: string; noun: string }> = [
-  { value: "validator", label: "Validators", noun: "validators" },
-  { value: "project", label: "Projects", noun: "projects" },
-  { value: "creator", label: "NFT Collections", noun: "NFT collections" },
+const PAGE_KINDS: ReadonlyArray<{ value: DirectoryKind; label: string }> = [
+  { value: "validator", label: "Validators" },
+  { value: "project", label: "Projects" },
+  { value: "creator", label: "NFT Collections" },
 ];
 
 /**
@@ -88,12 +95,52 @@ function pageKindFrom(raw: string | null): DirectoryKind | null {
   return PAGE_KINDS.find((k) => k.value === raw)?.value ?? KIND_BY_OLD_CATEGORY.get(raw) ?? null;
 }
 
-interface SearchResultsPageProps {
-  query: string;
+/**
+ * What /search searches for: the URL's text, or the one the URL leaves out.
+ * Read here and not passed down by the server, whose page for a new URL can
+ * come late or not at all. The header's box reads the same two.
+ */
+function useSearchedText(): string {
+  const inUrl = useSearchParams().get("q") ?? "";
+  const held = useHeldText();
+  return (inUrl.trim() || held).trim();
 }
 
-export function SearchResultsPage({ query }: SearchResultsPageProps) {
-  const trimmed = query.trim();
+/** The line under the page's heading, while nothing is searched. */
+export function SearchIntro() {
+  if (useSearchedText() !== "") return null;
+  return (
+    <p className="mt-3 max-w-2xl font-serif leading-relaxed text-bcc-text-secondary">
+      Find pages, members and communities.
+    </p>
+  );
+}
+
+export function SearchResultsPage() {
+  const searchParams = useSearchParams();
+  const trimmed = useSearchedText();
+
+  useEffect(() => {
+    const inUrl = (searchParams.get("q") ?? "").trim();
+    if (inUrl === "") return;
+    if (!holdsWholeAddress(inUrl)) {
+      forgetHeldText();
+      return;
+    }
+    // An old link: out of the URL, with no new step for Back.
+    startSearch(inUrl);
+    const rest = new URLSearchParams(searchParams.toString());
+    rest.delete("q");
+    window.history.replaceState(null, "", rest.size > 0 ? `/search?${rest}` : "/search");
+  }, [searchParams]);
+
+  useEffect(
+    () => () => {
+      if (window.location.pathname !== "/search") forgetHeldText();
+    },
+    [],
+  );
+
   const hasQuery = trimmed.length > 0;
 
   if (!hasQuery) return <TopScoredLanding />;
@@ -192,7 +239,8 @@ function ResultsView({ query }: { query: string }) {
   return (
     <section>
       <header className="border-b border-dashed border-bcc-border pb-3">
-        <p className="bcc-mono text-bcc-text-secondary">
+        {/* break-words: a pasted address has no spaces to wrap at. */}
+        <p className="bcc-mono break-words text-bcc-text-secondary">
           RESULTS FOR &ldquo;
           <span className="text-bcc-text">{query}</span>
           &rdquo;
@@ -237,11 +285,12 @@ function ResultsView({ query }: { query: string }) {
             kind="projects"
             query={query}
             results={explore.data?.results ?? []}
+            pageKind={kind}
             // Another kind's rows, kept while this one loads, are not this one's.
             isLoading={explore.isLoading || explore.isPlaceholderData}
             isError={explore.isError}
             onRetry={() => void explore.refetch()}
-            emptyNoun={PAGE_KINDS.find((k) => k.value === kind)?.noun ?? VERTICAL_NOUN.projects}
+            emptyNoun={kind !== null ? PAGE_KIND_WORDS[kind].many : VERTICAL_NOUN.projects}
             emptyHint={
               kind !== null && found.projects > 0 ? "Try another word, or press All above." : otherTabs
             }
@@ -387,7 +436,7 @@ function TabCountText({ count }: { count: TabCount }) {
 
 interface AllTabProps {
   query: string;
-  projects: ProjectSearchResult[];
+  projects: Array<ProjectSearchResult | ProjectNameGroup>;
   users: UserSearchResult[];
   groups: GroupSearchResult[];
   isLoading: boolean;
@@ -444,7 +493,7 @@ function AllTab({
   // Interleave by index: row 0 from each vertical, then row 1, etc.
   // Reads top-to-bottom as a mixed slice of the floor.
   const interleaved: Array<
-    | { kind: "project"; row: ProjectSearchResult }
+    | { kind: "project"; row: ProjectSearchResult | ProjectNameGroup }
     | { kind: "user"; row: UserSearchResult }
     | { kind: "group"; row: GroupSearchResult }
   > = [];
@@ -473,8 +522,8 @@ function AllTab({
         {interleaved.map((item) => {
           if (item.kind === "project") {
             return (
-              <li key={`p-${item.row.page_id}`}>
-                <ProjectRow row={item.row} />
+              <li key={pageEntryKey(item.row)}>
+                <PageEntry entry={item.row} query={query} kind={null} />
               </li>
             );
           }

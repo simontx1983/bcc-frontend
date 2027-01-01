@@ -31,6 +31,7 @@ import { codeTriesLimitCopy } from "@/lib/auth/code-copy";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import type { RecoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
+import { WrongWalletError } from "@/lib/wallet/confirmFlow";
 import { humanizeWalletProviderError, walletInstallUrl } from "@/lib/wallet/dispatch";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
@@ -42,10 +43,11 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 // @noreply.bcc.local placeholder) can attach a real recovery email,
 // proven by a fresh signature from one of the user's already-verified
 // wallets followed by a 6-digit OTP. Renders only when the server says
-// has_recovery_email === false. Copy hardens when the account has a
-// single verified wallet (that wallet is the only way back in).
+// has_recovery_email === false and there is a verified wallet to sign
+// with. That wallet may not be the only way in: a member who signed up
+// with X, GitHub or Google can have linked it later.
 //
-// No business logic here: urgency + which-wallets-are-eligible derive
+// No business logic here: how many wallets and which are eligible come
 // from server fields (recovery.verified_wallet_count + item.verified).
 //
 // Whether the wallet-signed add path is open is the server's call too
@@ -81,8 +83,6 @@ export function RecoveryEmailPanel({
 }: RecoveryEmailPanelProps) {
   const [formOpen, setFormOpen] = useState(false);
 
-  const urgent = verifiedWalletCount <= 1;
-
   return (
     <div className="flex flex-col gap-3 border border-safety/50 bg-safety/5 p-4">
       <div className="flex flex-col gap-1">
@@ -90,9 +90,7 @@ export function RecoveryEmailPanel({
           ACCOUNT RECOVERY
         </span>
         <p className="font-serif text-sm text-bcc-text">
-          {urgent
-            ? "Your wallet is the only way into this account — add a recovery email so you can't get locked out."
-            : "Add a recovery email so you can get back in if you lose your wallets."}
+          {`Add a recovery email so you can get back in if you lose your ${verifiedWalletCount === 1 ? "wallet" : "wallets"}.`}
         </p>
       </div>
 
@@ -244,6 +242,7 @@ export function RecoveryEmailForm({
     request.mutate({
       chainSlug: selected.slug,
       chainType: selected.chainType,
+      address: selected.address,
       email: email.trim(),
     });
   }
@@ -454,8 +453,9 @@ function hasUsableAt(err: unknown): boolean {
 
 /**
  * Recovery-email copy (E-208). The request step signs with a wallet, so the
- * wallet app's own messages come first. The server's refusals of the wallet
- * itself read as they do on the account forms (humanizeConfirmError). The
+ * wallet app's own messages come first. A wallet app on another account and
+ * the server's refusals of the wallet itself read as they do on the account
+ * forms (humanizeConfirmError). The
  * exception is a 403 with no date: here it has one meaning, because this
  * route takes no password. Branches on `.code` and `data`, never `.message`.
  */
@@ -465,7 +465,7 @@ export function humanizeRecoveryError(err: unknown): string {
 
   if (isAccountSuspended(err)) return ACCOUNT_SUSPENDED_COPY;
   if (isCode(err, "bcc_forbidden") && !hasUsableAt(err)) return SIGN_IN_AGAIN;
-  if (isCode(err, "bcc_forbidden") || isCode(err, "bcc_unavailable")) {
+  if (err instanceof WrongWalletError || isCode(err, "bcc_forbidden") || isCode(err, "bcc_unavailable")) {
     const refused = humanizeConfirmError(err, "wallet");
     if (refused !== null) return refused;
   }

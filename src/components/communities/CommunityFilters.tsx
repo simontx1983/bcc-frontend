@@ -13,11 +13,13 @@
  * so it moves focus to the search field first (FocusOnClickLink); otherwise
  * focus fell to <body>.
  *
- * Server component: every list page renders it with its own path.
+ * GroupListSearch renders it, and takes over sending the form and CLEAR
+ * FILTERS for a search that stays out of the URL.
  */
 
 import Form from "next/form";
 import { Search } from "lucide-react";
+import type { FormEvent } from "react";
 
 import { GROUP_SEARCH_MAX_LENGTH, groupListHref, groupListKeys, type GroupListPath } from "@/components/communities/group-list-url";
 import { DirectoryFilterPanel } from "@/components/directory/DirectoryFilterPanel";
@@ -38,6 +40,8 @@ export function CommunityFilters({
   q,
   mineOnly = false,
   chains = COMMUNITY_CHAIN_CATALOG,
+  onSubmit,
+  onClear,
 }: {
   /** The list's own path: the form's action and CLEAR FILTERS' target. */
   path: GroupListPath;
@@ -47,6 +51,9 @@ export function CommunityFilters({
   mineOnly?: boolean;
   /** The chains to choose from, when they aren't the catalog's (Chain Halls). */
   chains?: readonly CommunityChainOption[];
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+  /** CLEAR FILTERS was followed. */
+  onClear?: () => void;
 }) {
   const filtered = q !== "" || chain !== null;
   // The list's own field names: Chain Halls' differ (group-list-url.ts).
@@ -54,7 +61,7 @@ export function CommunityFilters({
 
   return (
     <DirectoryFilterPanel label="Community filters">
-      <Form action={path} className="flex items-end gap-2 sm:gap-4">
+      <Form action={path} {...(onSubmit !== undefined ? { onSubmit } : {})} className="flex items-end gap-2 sm:gap-4">
         {mineOnly && <input type="hidden" name="mine" value="1" />}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <label htmlFor={SEARCH_INPUT_ID} className={FILTER_LABEL_CLASS}>SEARCH</label>
@@ -100,6 +107,7 @@ export function CommunityFilters({
           <FocusOnClickLink
             href={groupListHref(path, { mine: mineOnly })}
             focusId={SEARCH_INPUT_ID}
+            {...(onClear !== undefined ? { onFollow: onClear } : {})}
             // A quiet text link, not a chip: it isn't one of the choices.
             // 36px tall like the chips, with a 44px tap area.
             className={`${HIT_AREA_44} bcc-mono inline-flex min-h-[36px] shrink-0 items-center text-[10px] tracking-[0.18em] text-bcc-text-secondary underline underline-offset-4 hover:text-bcc-text`}
