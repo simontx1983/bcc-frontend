@@ -609,12 +609,12 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     name: "breskulpeak.com",
     shortName: "BreskulPeak",
     written: "29 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "BreskulPeak: Jackal validator commission and rank",
     description: "BreskulPeak looks after chat groups for blockchain projects, next to running validators. See what it does and how its commission can change.",
     paragraphs: [
       { text: "BreskulPeak also looks after people, not only servers. It moderates chat groups for blockchain projects, and says it passes on what a community wants to the team behind the project. It names Sui and Stride as examples." },
-      { text: "Jackal is on its list of networks. The commission here can go up to 20%, by up to ten points a day, so it could reach that in one step from the 10% it charged on 29 December 2026. We didn't find this address, ending in ztxv8w, on its website." },
+      { text: "Jackal is on its list of networks. The commission here can go up to 20%, by up to ten points a day, so it could reach that in one step from the 10% it charged on 29 December 2026. Its page about Jackal shows this address, ending in ztxv8w." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 8 March 2025. It also shows two stake cuts, each of 0.01%.",
     questions: [
@@ -634,12 +634,12 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     name: "StakeUp",
     shortName: "StakeUp",
     written: "29 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "StakeUp: Jackal validator commission and rank",
     description: "StakeUp explains step by step how to run a server for Jackal. See who that's for, what it charges here and what the chain's record shows.",
     paragraphs: [
       { text: "Want to run your own server for Jackal? StakeUp has free help for that: instructions, recent copies of the chain and public access points. You don't have to stake with StakeUp to use any of it." },
-      { text: "StakeUp says it has worked as a validator since 2021, on machines it owns itself and not in a shared cloud. On Jackal its commission can go up to 20%, by up to five points a day. The record shows no stake cut and no lockout. We didn't find this address, ending in l5zmrq, on its website." },
+      { text: "StakeUp says it has worked as a validator since 2021, on machines it owns itself and not in a shared cloud. On Jackal its commission can go up to 20%, by up to five points a day. The record shows no stake cut and no lockout. The stake button for Jackal on its website leads to this address, ending in l5zmrq." },
     ],
     questions: [
       {
@@ -946,12 +946,12 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     name: "CroutonDigital",
     shortName: "CroutonDigital",
     written: "29 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "CroutonDigital: Dungeon Chain validator commission and rank",
-    description: "CroutonDigital works for banks and also helps run a blockchain made for games. See who it is, what it charges on Dungeon Chain and what we couldn't find.",
+    description: "CroutonDigital works for banks and also helps run a blockchain made for games. See who it is, what it charges on Dungeon Chain and how high that can go.",
     paragraphs: [
       { text: "Banks and dungeons don't often go together, but they do here. Crouton Digital earns its living by connecting banks, financial technology firms and company accounts to blockchains. It also helps to run Dungeon Chain, which was made for games." },
-      { text: "The company is in Singapore and works with data centres in the EU. Its commission on Dungeon Chain can go up to 20%, by one point a day at most. That's more room than on Jackal, where it's stuck at 10%. Dungeon Chain is on its list of networks, but we didn't find this address, ending in a8frx7, there." },
+      { text: "The company is in Singapore and works with data centres in the EU. Its commission on Dungeon Chain can go up to 20%, by one point a day at most. That's more room than on Jackal, where it's stuck at 10%. Dungeon Chain is on its list of networks, and the code of its staking app names this address, ending in a8frx7." },
     ],
     recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 27 October 2026.",
     questions: [

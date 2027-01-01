@@ -427,12 +427,12 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     name: "Keplr",
     shortName: "Keplr",
     written: "28 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Keplr: Injective validator commission and rank",
     description: "Keplr replaced its Injective validator with a new one so that it could promise a lower commission ceiling. See what that ceiling is and how to tell them apart.",
     paragraphs: [
       { text: "Keplr started over on Injective to give itself a lower limit. A validator picks its commission ceiling once and can't change it, so the team opened a new validator and asked people to move. The old one still says so in its profile. This new one can go up to 20%, by one point a day at most." },
-      { text: "You probably know Keplr as a wallet. Using that wallet doesn't mean you stake here. The validator ends in dlyscc, and we didn't find that address on Keplr's own validator site." },
+      { text: "You probably know Keplr as a wallet. Using that wallet doesn't mean you stake here. The validator ends in dlyscc, and Keplr's web wallet counts that address among Keplr's own validators." },
     ],
     questions: [
       {
@@ -652,12 +652,12 @@ export const VALIDATOR_INTRODUCTIONS_11: readonly ValidatorIntroductionEntry[] =
     name: "Gate Earn",
     shortName: "Gate Earn",
     written: "28 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Gate Earn: Injective validator commission and rank",
     description: "Gate Earn is linked to the crypto exchange Gate. See how staking INJ here differs from an exchange account, and what its commission limits are.",
     paragraphs: [
       { text: "On the chain, Gate Earn describes itself as the place for staking on \"Gate Web3\", the part of the exchange Gate where people use their own wallet. That's the difference to look out for: with this validator, your INJ isn't in an account at the exchange." },
-      { text: "The commission can go up to 20%, by one point a day at most. That's much tighter than on Cosmos Hub, where the same name can go up to 100%, by ten points a day. The record links to Gate's staking page, but we didn't find this address, ending in hnzq2m, there." },
+      { text: "The commission can go up to 20%, by one point a day at most. That's much tighter than on Cosmos Hub, where the same name can go up to 100%, by ten points a day. The record links to Gate's staking page. That page doesn't let our tools in, so we couldn't check whether it shows this address, ending in hnzq2m." },
     ],
     questions: [
       {
