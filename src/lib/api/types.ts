@@ -1521,7 +1521,8 @@ export interface HelpfulMarkResponse {
  * Per-action permission entry on a FeedItem. Mirrors the backend
  * shape: `{allowed, unlock_hint}` per key. Known keys: `can_report`
  * (read by ReportButton), `can_delete`, `can_repost` and `can_quote`
- * (RepostButton), and `can_interact` (contract
+ * (RepostButton), `can_view_analytics`, for the post's author only
+ * (PostDetail), and `can_interact` (contract
  * v1.393): only on a community's post and only for a signed-in reader, may
  * they react and comment; its hint is there when joining would help. A
  * missing `can_interact` means unknown, not no. The earlier can_react/can_reply/can_share keys
@@ -1533,6 +1534,80 @@ export interface HelpfulMarkResponse {
 export interface FeedItemPermission {
   allowed: boolean;
   unlock_hint: string | null;
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Post view counts (contract §4): the places views are sent with, and the figures an
+// author reads about their own post. Both routes take the activity number.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * The places in `POST /posts/views`. There is deliberately no cold-start
+ * value: cold-start views are recorded as `feed`.
+ */
+export type PostViewSource = "feed" | "hot" | "tag" | "profile" | "group" | "direct";
+
+/**
+ * One source's row (contract §4): the author's per-source floor.
+ *
+ * Under 5, `views` is `null` and named in `below_floor`: show "<5". A `null`
+ * that is not named could not be read: never "<5", never 0.
+ */
+export interface PostReachSourceRow {
+  views: number | null;
+  /** Always present; `[]` when the row is not floored. */
+  below_floor: "views"[];
+}
+
+/** `reach` — a failed read is `available: false`, never zeros. */
+export type PostAnalyticsReach =
+  | {
+      available: true;
+      /** The exact total. */
+      views: number;
+      /**
+       * Only the sources the server sends; a missing source had nothing
+       * recorded. ⚠ The server sends them in display order (shown views
+       * first, then the floored rows by name), so keep that order and never
+       * re-sort: sorting would rank two "<5" rows against each other.
+       */
+      by_source: Partial<Record<PostViewSource, PostReachSourceRow>>;
+    }
+  | { available: false };
+
+/** The four engagement counts; any of them may be listed in `unreadable`. */
+export type PostEngagementCount = "reactions" | "comments" | "reposts" | "saves";
+
+/**
+ * `engagement`. A count listed in `unreadable` is `null`.
+ */
+export type PostAnalyticsEngagement =
+  | {
+      available: true;
+      unreadable: PostEngagementCount[];
+      reactions: number | null;
+      comments: number | null;
+      reposts: number | null;
+      saves: number | null;
+    }
+  | { available: false };
+
+/** `trust` is permanently unavailable per post: trust is earned on the profile. */
+export interface PostAnalyticsTrust {
+  available: false;
+  reason: "trust_is_profile_scoped" | (string & {});
+}
+
+/**
+ * `GET /me/posts/:id/analytics` — owner only (a foreign, missing or
+ * malformed id is the same 404). Three INDEPENDENT sections: never summed,
+ * blended or ranked against each other.
+ */
+export interface PostAnalytics {
+  act_id: number;
+  reach: PostAnalyticsReach;
+  engagement: PostAnalyticsEngagement;
+  trust: PostAnalyticsTrust;
 }
 
 /**
@@ -1633,13 +1708,13 @@ export interface FeedItem {
    * about fifteen minutes. Absent on the profile Blog tab, which does not
    * run the server's feed hydration pipeline.
    *
-   * ℹ Nothing records views until a client sends the §4 view beacon. Until
+   * ℹ Nothing records views until a client sends them (§4). Until
    * one does, every post is under the floor and this key is absent
    * everywhere - the expected state, not a bug. ⚠ And that is a reason to
    * handle "absent", NOT a rollout window after which the field could be
    * tightened: see the permanence note above.
    *
-   * ℹ TYPES ONLY in this change; nothing renders it yet.
+   * ℹ Shown by `PostActionBar`, on every surface with a post's action row.
    */
   view_count?: number;
   /**

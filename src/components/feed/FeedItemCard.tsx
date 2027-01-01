@@ -47,7 +47,8 @@ import { announceNavigation } from "@/components/preloader/navigation-start";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
 import { isAllowed } from "@/lib/permissions";
-import type { FeedItem } from "@/lib/api/types";
+import { usePostViewBeacon } from "@/hooks/usePostViewBeacon";
+import type { FeedItem, PostViewSource } from "@/lib/api/types";
 
 /**
  * How long the pointer rests on a card before its post is prefetched: a
@@ -58,6 +59,7 @@ export const HOVER_PREFETCH_DWELL_MS = 150;
 function FeedItemCardImpl({
   item,
   canInteract = true,
+  viewSource,
   repost,
   marker,
 }: {
@@ -68,6 +70,8 @@ function FeedItemCardImpl({
    * card is the original's.
    */
   repost?: FeedItem;
+  /** Where this card is read, for the post's view count. Without it nothing is counted. */
+  viewSource?: PostViewSource | undefined;
   /**
    * For a post on a profile that a bell led to: the line above it. It marks
    * the card, and its comments start open.
@@ -84,6 +88,8 @@ function FeedItemCardImpl({
   canInteract?: boolean;
 }) {
   const router = useRouter();
+  const articleRef = useRef<HTMLElement>(null);
+  usePostViewBeacon(articleRef, item.id, viewSource);
   // A post on a profile has no page of its own: its comments open under it.
   const staysHere = isProfilePost(item.post_kind);
   const [commentsOpen, setCommentsOpen] = useState(marker !== undefined);
@@ -220,6 +226,7 @@ function FeedItemCardImpl({
 
   return (
     <article
+      ref={articleRef}
       {...(staysHere
         ? {}
         : { onClick: handleBodyClick, onMouseEnter: schedulePrefetch, onMouseLeave: cancelPrefetch })}
@@ -351,19 +358,22 @@ function FeedItemCardImpl({
 //
 // A plain repost's card is the original under a "reposted" line, so a Stoke
 // or a comment goes to the original and isn't split over copies.
+// So is what it counts as read.
 function FeedItemCardSwitch({
   item,
   canInteract = true,
   marker,
+  viewSource,
 }: {
   item: FeedItem;
   canInteract?: boolean;
   marker?: string | undefined;
+  viewSource?: PostViewSource | undefined;
 }) {
   return isPlainRepost(item) ? (
-    <FeedItemCardImpl item={item.repost_of} repost={item} canInteract={canInteract} />
+    <FeedItemCardImpl item={item.repost_of} repost={item} canInteract={canInteract} viewSource={viewSource} />
   ) : (
-    <FeedItemCardImpl item={item} canInteract={canInteract} marker={marker} />
+    <FeedItemCardImpl item={item} canInteract={canInteract} marker={marker} viewSource={viewSource} />
   );
 }
 

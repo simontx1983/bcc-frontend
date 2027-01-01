@@ -145,7 +145,7 @@ function PageStreamBody({
   return (
     <div className={`${POSTS_COLUMN} flex flex-col gap-4`}>
       {items.map((item) => (
-        <FeedItemCard key={item.id} item={item} />
+        <FeedItemCard key={item.id} item={item} viewSource="profile" />
       ))}
 
       {query.isRefetchError && <LoadFailure message={failureCopy} {...refetchProps} />}

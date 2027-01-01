@@ -62,7 +62,7 @@ import {
   useDenialGate,
   useReportDenial,
 } from "@/lib/api/resource-denial";
-import type { FeedItem, FeedScope } from "@/lib/api/types";
+import type { FeedItem, FeedScope, PostViewSource } from "@/lib/api/types";
 
 export interface FeedViewProps {
   isAuthenticated: boolean;
@@ -195,6 +195,7 @@ function AuthedFeedData({
         {...query}
         fetchNextPage={fetchNextPage}
         listKey={scope}
+        viewSource={scope === "groups" ? "group" : "feed"}
         emptyState={scope === "groups" ? <MyGroupsEmpty /> : undefined}
       />
     </>
@@ -248,7 +249,7 @@ function AnonFeedData({ onDenied }: { onDenied: () => void }) {
         <span>On the floor right now</span>
         <span className="inline-block h-px flex-1 bg-bcc-border" />
       </div>
-      <FeedBody {...query} />
+      <FeedBody {...query} viewSource="hot" />
     </div>
   );
 }
@@ -260,6 +261,8 @@ function AnonFeedData({ onDenied }: { onDenied: () => void }) {
 // ─────────────────────────────────────────────────────────────────────
 
 export interface FeedBodyProps {
+  /** Where these posts are read, for their view counts. */
+  viewSource?: PostViewSource | undefined;
   data: { pages: { items: FeedItem[] }[] } | undefined;
   isLoading: boolean;
   isError: boolean;
@@ -428,7 +431,7 @@ export function FeedBody(props: FeedBodyProps) {
   return (
     <div className="flex flex-col gap-4 pb-4 pt-1">
       {items.map((item) => (
-        <FeedRow key={item.id} item={item} />
+        <FeedRow key={item.id} item={item} viewSource={props.viewSource} />
       ))}
 
       {/* A failed REFRESH keeps the feed and localises the recovery; the
@@ -482,6 +485,6 @@ function FeedSkeleton() {
   );
 }
 
-const FeedRow = memo(function FeedRow({ item }: { item: FeedItem }) {
-  return <FeedItemCard item={item} />;
+const FeedRow = memo(function FeedRow({ item, viewSource }: { item: FeedItem; viewSource: PostViewSource | undefined }) {
+  return <FeedItemCard item={item} viewSource={viewSource} />;
 });
