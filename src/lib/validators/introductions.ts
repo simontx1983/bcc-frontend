@@ -22,7 +22,7 @@
  * more for Solana in `introductions-17.ts` (facts read 2027-01-01),
  * eighteen more for NEAR in `introductions-18.ts` (facts read 2027-01-01),
  * thirty-one more for Solana in `introductions-19.ts` (facts read
- * 2027-01-01), and nine more for Cronos POS in `introductions-20.ts` (facts
+ * 2027-01-01), and nine more for Cronos POS in `introductions-21.ts` (facts
  * read 2027-01-01).
  *
  * A page gets its introduction when ALL of these hold:
@@ -64,7 +64,7 @@ import { VALIDATOR_INTRODUCTIONS_16 } from "@/lib/validators/introductions-16";
 import { VALIDATOR_INTRODUCTIONS_17 } from "@/lib/validators/introductions-17";
 import { VALIDATOR_INTRODUCTIONS_18 } from "@/lib/validators/introductions-18";
 import { VALIDATOR_INTRODUCTIONS_19 } from "@/lib/validators/introductions-19";
-import { VALIDATOR_INTRODUCTIONS_20 } from "@/lib/validators/introductions-20";
+import { VALIDATOR_INTRODUCTIONS_21 } from "@/lib/validators/introductions-21";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -667,7 +667,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_17,
   ...VALIDATOR_INTRODUCTIONS_18,
   ...VALIDATOR_INTRODUCTIONS_19,
-  ...VALIDATOR_INTRODUCTIONS_20,
+  ...VALIDATOR_INTRODUCTIONS_21,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));

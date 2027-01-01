@@ -6,7 +6,7 @@
 
 import type { ValidatorIntroductionEntry } from "@/lib/validators/introductions";
 
-export const VALIDATOR_INTRODUCTIONS_20: readonly ValidatorIntroductionEntry[] = [
+export const VALIDATOR_INTRODUCTIONS_21: readonly ValidatorIntroductionEntry[] = [
   {
     path: "/v/🇪🇺-europa-lowest-commission-cryptoorgchain-ktcupv",
     operatorAddress: "crocncl1f5tczesgrq4p0que3qadekk56z3k5nj4ktcupv",
