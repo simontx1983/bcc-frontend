@@ -54,7 +54,8 @@ describe("moving the cover photo", () => {
     await waitFor(() => expect(screen.queryByText("CROP POSITION")).toBeNull());
     expect(patchCoverPosition.mock.calls[0]![0]).toEqual({ x: 50, y: 80 });
     expect(picture().style.objectPosition).toBe("50% 80%");
-    expect(photos()).toHaveFocus();
+    // The page moves the focus in an effect, which can run after the box is gone.
+    await waitFor(() => expect(photos()).toHaveFocus());
   });
 
   it("Cancel closes without saving and puts the picture back", () => {

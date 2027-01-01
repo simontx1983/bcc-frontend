@@ -435,7 +435,11 @@ describe("unlink", () => {
   /** Press Unlink on a row and wait for the question. */
   async function ask(row: number) {
     fireEvent.click(unlinkButtons()[row] as HTMLElement);
-    return await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
+    // Ready once it has taken the focus: it listens for Escape from then on,
+    // and knows which button to give the focus back to.
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    return dialog;
   }
 
   it("requires confirmation and starts no mutation on its own", async () => {

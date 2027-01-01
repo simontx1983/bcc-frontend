@@ -214,7 +214,8 @@ describe("editing", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("markdown-body")).toHaveTextContent("Moved to Saturday.");
     expect(screen.getByTestId("announcement-updated-at")).toBeInTheDocument();
-    expect(edit()).toHaveFocus();
+    // The page moves the focus in an effect, which can run after the box is gone.
+    await waitFor(() => expect(edit()).toHaveFocus());
   });
 
   it("two presses in one moment send one save", async () => {
@@ -332,7 +333,7 @@ describe("archiving", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(edit()).toBeNull();
     expect(archive()).toBeNull();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
 
   it("a failure stays in the question, and the announcement stays as it was", async () => {
