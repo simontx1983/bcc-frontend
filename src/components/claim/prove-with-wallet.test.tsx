@@ -132,7 +132,9 @@ describe("proving with the wallet", () => {
   it("a matching wallet: says what changed, and the page is read again on closing", async () => {
     await sign();
     expect(await screen.findByRole("heading", { name: "Atlas Validator is proven with your wallet." })).toHaveFocus();
-    expect(screen.getByRole("status")).toHaveTextContent("Nothing else changes.");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      'The badge on the page now says "Wallet Verified". Keep this wallet on your account: the page depends on it now.',
+    );
     expect(claimPage).toHaveBeenCalledWith({ id: 7, entity_type: "validator", entity_id: 42 });
     expect(dialog()).not.toHaveTextContent(/claim/i);
     expect(refresh).not.toHaveBeenCalled();

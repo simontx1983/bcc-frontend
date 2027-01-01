@@ -139,6 +139,13 @@ describe("H1 — closing while a request is in flight", () => {
 });
 
 describe("H2 — what a claim refusal lets you do next", () => {
+  it("a page that is the member's already: the claim window still ends on \"is claimed\"", async () => {
+    claimPage.mockResolvedValue({ status: "already_verified" });
+    fireEvent.click(await toSignStep());
+    expect(await screen.findByRole("heading", { name: /is claimed\./ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("not the operator: offers a different wallet, never a same-address retry", async () => {
     claimPage.mockRejectedValue(new BccApiError("bcc_forbidden", "x", 403, null));
     fireEvent.click(await toSignStep());

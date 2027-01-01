@@ -131,7 +131,8 @@ interface ClaimFlowProps {
   target: CardClaimTarget;
   /**
    * `claim`: an unclaimed page. `prove`: the page's owner, linked by staff or
-   * proven by the node key, adds the wallet proof; nothing else changes.
+   * proven by the node key, adds the wallet proof. From then on the page
+   * depends on that wallet.
    */
   purpose?: ClaimPurpose;
   onClose: () => void;
@@ -726,7 +727,8 @@ function ConfirmationStep({
           {pageName} is proven with your wallet.
         </h3>
         <p className="mt-3 font-serif text-bcc-text-secondary">
-          The badge on the page now says &quot;Wallet Verified&quot;. Nothing else changes.
+          The badge on the page now says &quot;Wallet Verified&quot;. Keep this
+          wallet on your account: the page depends on it now.
         </p>
         <ButtonRow>
           <PrimaryButton onClick={onClose}>BACK TO THE PAGE</PrimaryButton>
