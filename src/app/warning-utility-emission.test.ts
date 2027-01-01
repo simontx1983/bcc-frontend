@@ -213,12 +213,12 @@ const CALLERS = [
   ["src/components/groups/EditCommunityDialog.tsx", false],
 ] as const;
 
-describe("all fourteen call sites across eleven files", () => {
-  it("the caller inventory is exactly fourteen sites in eleven files", () => {
+describe("all fifteen call sites across twelve files", () => {
+  it("the caller inventory is exactly fifteen sites in twelve files", () => {
     const total = FILES.filter((f) => /counterToneClass\(/.test(f.code) && !f.path.startsWith("lib/"))
       .flatMap((f) => [...f.code.matchAll(/counterToneClass\(/g)]).length;
-    expect(total).toBe(14); // Composer holds three, LinkOwnerForm two
-    expect(CALLERS).toHaveLength(11);
+    expect(total).toBe(15); // Composer holds three, LinkOwnerForm two
+    expect(CALLERS).toHaveLength(12);
   });
 
   for (const [file, threeRung] of CALLERS) {
