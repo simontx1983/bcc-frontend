@@ -71,7 +71,6 @@ import {
 
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
-import { stripHtml } from "@/components/messages/strip-html";
 import { BottomSlot } from "@/components/ui/BottomSlot";
 import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { Spinner } from "@/components/ui/Spinner";
@@ -173,7 +172,7 @@ export function ThreadView({
     const latest = fromOthers[fromOthers.length - 1];
     if (latest === undefined) return;
     const who = nameOf(latest.author ?? null);
-    const body = stripHtml(latest.body);
+    const body = latest.body;
     const one = who !== "" ? `New message from ${who}: ${body}` : `New message: ${body}`;
     arrivalSeq.current += 1;
     setArrival({
@@ -356,7 +355,7 @@ export function ThreadView({
                   />
                 ) : seg.msg.is_inline_notice ? (
                   <p className="bcc-mono mx-auto text-center text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-                    {stripHtml(seg.msg.body)}
+                    {seg.msg.body}
                   </p>
                 ) : (
                   <Bubble
@@ -514,7 +513,7 @@ function Bubble({
               : "border border-bcc-border bg-bcc-surface-raised text-bcc-text")
           }
         >
-          {stripHtml(body)}
+          {body}
         </div>
         <MessageTime iso={msg.posted_at} />
       </div>
