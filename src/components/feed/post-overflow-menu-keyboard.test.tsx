@@ -15,6 +15,7 @@ import type * as ReportButtonModule from "@/components/feed/ReportButton";
 import type { FeedItem } from "@/lib/api/types";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }));
 
 const report = vi.hoisted(() => ({ focusedAtOpen: null as Element | null }));
 vi.mock("@/components/feed/ReportButton", async (importOriginal) => ({

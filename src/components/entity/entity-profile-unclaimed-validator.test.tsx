@@ -80,7 +80,7 @@ vi.mock("@/components/profile/AttestationActionCluster", () => ({
   AttestationActionCluster: stub("attestation-cluster"),
 }));
 vi.mock("@/components/profile/AttestationRoster", () => ({
-  AttestationRoster: ({ emptyState }: { emptyState?: { body?: string } }) => (
+  StreamedAttestationRoster: ({ emptyState }: { emptyState?: { body?: string } }) => (
     <div data-testid="roster">{emptyState?.body}</div>
   ),
 }));
