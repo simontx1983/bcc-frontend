@@ -45,7 +45,7 @@ export const TERMS_QUESTION_COPY = {
   line: "Until you've answered it, you can read, but not post.",
   open: "Answer",
   title: "One question",
-  why: "We ask every member this once.",
+  why: "We ask every member this.",
   until:
     "Until you've answered, you can't post, comment, review, vote or link a wallet. Reading, your settings, blocking, reporting and deleting stay open.",
   send: "Confirm",
