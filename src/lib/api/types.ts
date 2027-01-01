@@ -589,6 +589,12 @@ export type ValidatorOnchainStatus = "active" | "inactive" | "jailed" | "unknown
 export interface OnchainSignals {
   status: ValidatorOnchainStatus;
   /**
+   * Contract §3.2 (v1.399), NEAR only: `status` is "inactive" although the
+   * chain still lists the validator, because it did no work in this period.
+   * False for every other reason and chain; absent from a server before it.
+   */
+  listed_without_work?: boolean;
+  /**
    * A 0..1 ratio. On Cosmos it is the share of blocks signed, rounded down;
    * on NEAR, of expected blocks produced; null elsewhere.
    */
