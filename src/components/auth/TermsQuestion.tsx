@@ -91,9 +91,12 @@ export function TermsQuestion() {
 
   return (
     <>
-      <p role="status" className="sr-only">
-        {answered ? TERMS_QUESTION_COPY.done : ""}
-      </p>
+      {/* Mounted empty with the panel, so that the answer is read out. */}
+      {(pending || answered) && (
+        <p role="status" className="sr-only">
+          {answered ? TERMS_QUESTION_COPY.done : ""}
+        </p>
+      )}
       {pending && (
         <BottomSlot>
           <section

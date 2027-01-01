@@ -114,8 +114,9 @@ describe("the answer", () => {
     render(<TermsQuestion />);
     const w = openWindow();
     tick(w);
-    confirm(w);
-    confirm(w);
+    const send = w.getByRole("button", { name: "Confirm" });
+    fireEvent.click(send);
+    fireEvent.click(send);
     await waitFor(() => expect(panel()).toBeNull());
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(confirmTerms).toHaveBeenCalledTimes(1);
