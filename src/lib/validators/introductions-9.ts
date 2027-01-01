@@ -40,7 +40,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     name: "Oldcat",
     shortName: "Oldcat",
     written: "28 December 2026",
-    changed: "2026-12-29",
+    changed: "2027-01-01",
     title: "Oldcat: Cosmos Hub validator commission and rank",
     description: "Oldcat moved to a new validator in December 2026, and the old one has stopped. See how to tell them apart and what to do if your ATOM is still there.",
     paragraphs: [
@@ -51,7 +51,7 @@ export const VALIDATOR_INTRODUCTIONS_9: readonly ValidatorIntroductionEntry[] = 
     questions: [
       {
         question: "How do I get my ATOM away from the old Oldcat?",
-        answer: "Open the old validator in your wallet and choose \"redelegate\" to switch, or unstake. The usual 21-day wait doesn't apply while that validator is fully out, as it was when we checked on 28 December 2026. You don't have to go to the new Oldcat; you can pick any validator.",
+        answer: "Open the old validator in your wallet and choose \"redelegate\" to switch. There's no wait for that. You can also unstake, but that takes the usual 21 days, even though the old one has stopped. You don't have to go to the new Oldcat; you can pick any validator.",
       },
     ],
     links: [

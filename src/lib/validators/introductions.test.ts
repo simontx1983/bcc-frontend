@@ -68,10 +68,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 479 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(479);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(479);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(479);
+  it("has 577 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(577);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(577);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(577);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -99,6 +99,9 @@ describe("the record", () => {
         ...Array<string | undefined>(18).fill(status === "active" ? on("1 January 2027") : undefined),
         ...Array<string | undefined>(20).fill(status === "active" ? on("1 January 2027") : undefined),
         ...Array<string | undefined>(18).fill(status === "active" ? on("1 January 2027") : undefined),
+        ...Array<string | undefined>(40).fill(status === "active" ? on("1 January 2027") : undefined),
+        ...Array<string | undefined>(30).fill(status === "active" ? on("1 January 2027") : undefined),
+        ...Array<string | undefined>(28).fill(status === "active" ? on("1 January 2027") : undefined),
       ]);
     }
   });
