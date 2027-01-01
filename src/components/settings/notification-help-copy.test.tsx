@@ -64,6 +64,15 @@ const DEVELOPER_TERMS = [
 ];
 
 describe("notification settings help text (M21)", () => {
+  it("the switch for comments says that it covers announcements, and how often", () => {
+    render(<NotificationPrefsForm />);
+    expect(
+      screen.getByText(
+        "Someone commented on a post you wrote, or under an announcement on your validator's page. At most one notice per post every 5 minutes, and one per announcement until you read it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("reads as plain help, with no developer terms, across the bell and push rows", () => {
     render(<NotificationPrefsForm />);
     // Both sections are on screen, or this proves nothing.

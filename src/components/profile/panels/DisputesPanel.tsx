@@ -2,7 +2,7 @@
 
 /**
  * DisputesPanel — panel listing disputes the member has opened
- * against downvotes on pages they own. Status pill on the left
+ * against downvotes on pages they own and on reviews of them. Status pill on the left
  * (open/resolved/dismissed via data-status), subject + body in the
  * middle, time on the right.
  *
@@ -10,7 +10,7 @@
  * attestations" — that was loose language. BCC reads chain data but
  * doesn't write to chain; disputes are pure reputation-engine records.
  * Copy here reflects the real mental model: a page owner opens a
- * dispute against a downvote → the community votes → verdict.
+ * dispute against a downvote → members vote → staff confirm the result.
  *
  * Lazy-fetches via useUserDisputes on mount, twenty at a time.
  */
@@ -122,7 +122,7 @@ function DisputesPanelStatic({
         notice === null ? (
           <PanelEmpty
             heading="No disputes opened"
-            hint="When a downvote on a page you own looks invalid, you open a dispute — the community votes on the case and decides. Filed disputes land here, open or resolved."
+            hint="When a downvote on your page or on a review of you looks unfair, you can open a dispute. Members vote on it, and BCC staff confirm the result. Your disputes show up here."
           />
         ) : null
       ) : (

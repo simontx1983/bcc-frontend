@@ -2,7 +2,7 @@
  * F-582: `suspended` (contract v1.136, F-305) reaches the session as an
  * OPTIONAL boolean, display only, for the suspension notice.
  *
- *   - every sign-in path carries it when the auth response has a boolean;
+ *   - every sign-in path carries it when the server's answer has a boolean;
  *   - absent stays ABSENT (unknown, so no notice) all the way to the session;
  *   - the client update() seam cannot SET it, but may ASK for a server
  *     re-read (`refreshStanding`): GET /auth/session with the session's own
@@ -19,8 +19,7 @@ vi.mock("@/lib/env", () => ({
 }));
 
 const { authOptions } = await import("@/lib/auth");
-const { suspendedCredential, parseSuspendedCredential, sessionSuspended } = await import("@/lib/auth/auth-flags");
-const { canModerateCredential } = await import("@/lib/auth/can-moderate");
+const { sessionSuspended } = await import("@/lib/auth/auth-flags");
 
 type Authorize = (credentials: Record<string, string>) => Promise<Record<string, unknown>>;
 function authorize(id: string): Authorize {
@@ -34,7 +33,7 @@ type Cb = (a: Record<string, unknown>) => Promise<Record<string, unknown>>;
 const jwt = () => authOptions.callbacks?.jwt as unknown as Cb;
 const session = () => authOptions.callbacks?.session as unknown as Cb;
 
-const BRIDGE = { user_id: "7", handle: "welder", token: "tok", expires_in: "3600", in_good_standing: "true" };
+const SESSION_ANSWER = { user_id: 7, handle: "welder", in_good_standing: true, expires_at: Math.floor(Date.now() / 1000) + 3600 };
 const TOKEN_RESPONSE = { user_id: 7, handle: "welder", token: "tok", expires_in: 3600, token_type: "Bearer", in_good_standing: true };
 
 const fetchMock = vi.fn();
@@ -48,29 +47,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sign-in carries `suspended`", () => {
-  it.each([
-    ["true", true],
-    ["false", false],
-  ])('bcc-verified: suspended "%s" → %s', async (raw, flag) => {
-    const user = await authorize("bcc-verified")({ ...BRIDGE, suspended: raw });
+  it.each([[true], [false]])("bcc-verified: the server's %s decides, whatever the page posts", async (flag) => {
+    fetchMock.mockResolvedValue(reply({ ...SESSION_ANSWER, suspended: flag }));
+    const user = await authorize("bcc-verified")({ token: "tok", suspended: String(!flag) });
     expect(user["suspended"]).toBe(flag);
   });
 
-  it.each([["absent", undefined], ["garbage", "yes"], ["empty", ""]])("bcc-verified: %s → no key", async (_l, raw) => {
-    const creds: Record<string, string> = { ...BRIDGE };
-    if (raw !== undefined) creds["suspended"] = raw;
-    expect("suspended" in (await authorize("bcc-verified")(creds))).toBe(false);
-  });
-
-  it("the client pages send it only for a boolean (and can_moderate is unchanged)", () => {
-    expect(suspendedCredential({ suspended: true })).toEqual({ suspended: "true" });
-    expect(suspendedCredential({ suspended: false })).toEqual({ suspended: "false" });
-    expect(suspendedCredential({})).toEqual({});
-    expect(suspendedCredential({ suspended: "true" })).toEqual({});
-    expect(parseSuspendedCredential("TRUE")).toBeUndefined();
-    // can_moderate now shares the helper; its behaviour must not move.
-    expect(canModerateCredential({ can_moderate: true })).toEqual({ can_moderate: "true" });
-    expect(canModerateCredential({ can_moderate: "true" })).toEqual({});
+  it.each([["absent", undefined], ["a string", "true"], ["null", null]])("bcc-verified: %s → no key", async (_l, value) => {
+    const data: Record<string, unknown> = { ...SESSION_ANSWER };
+    if (value !== undefined) data["suspended"] = value;
+    fetchMock.mockResolvedValue(reply(data));
+    expect("suspended" in (await authorize("bcc-verified")({ token: "tok", suspended: "true" }))).toBe(false);
   });
 
   it("the wallet provider carries a boolean, and nothing else", async () => {

@@ -39,6 +39,7 @@ import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
 import { ReviewCallout } from "@/components/review/ReviewCallout";
 import type { Card, FeedItem } from "@/lib/api/types";
 import { __resetSessionIdentityForTests, noteEstablishedViewer } from "@/lib/auth/session-identity";
+import { REMOVE_REVIEW_COPY } from "@/lib/copy/remove-review";
 import { formatAbsoluteDateTime } from "@/lib/format";
 
 const WARNING =
@@ -106,6 +107,8 @@ const post = (disputed?: boolean) =>
   ({
     id: "feed_9",
     post_kind: "review",
+    author: { id: 7 },
+    body: { page_id: 7, page_kind: "validator", page_name: "Example Validator" },
     permissions: { can_delete: { allowed: true, unlock_hint: null } },
     links: { self: "/post/9" },
     ...(disputed === undefined ? {} : { viewer_review_disputed: disputed }),
@@ -118,7 +121,7 @@ const PLACES = [
       render(wrap(callout(card(disputed))));
       press("REMOVE YOUR REVIEW");
     },
-    body: "Your review of Example Validator will be deleted, including what you wrote, and will stop counting toward its trust.",
+    body: REMOVE_REVIEW_COPY.body("Example Validator", "its"),
     confirm: "Remove review",
     retry: "Try again",
     failed: "Couldn't remove your review. Try again.",
@@ -131,7 +134,7 @@ const PLACES = [
       press("More actions");
       fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     },
-    body: "It will be removed everywhere it appears.",
+    body: REMOVE_REVIEW_COPY.body("Example Validator", "its"),
     confirm: "DELETE",
     retry: "TRY AGAIN",
     failed: "Couldn't delete this post. Try again.",

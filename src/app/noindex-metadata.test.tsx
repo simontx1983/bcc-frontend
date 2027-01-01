@@ -118,7 +118,7 @@ describe("a community's tab routes canonicalise to the community", () => {
   beforeEach(() => {
     getGroup.mockReset();
     getGroup.mockResolvedValue({
-      name: "Akash Hall", type: "hall", privacy: "open", chain_tag: "akash", collection_stats: null,
+      slug: "akash-hall", name: "Akash Hall", type: "hall", privacy: "open", chain_tag: "akash", collection_stats: null,
       description: "The Akash union hall — an open floor for everyone on Akash. Auto-managed.",
       card: { stats: [{ key: "validators", label: "Validators", value: "101", raw: 101, format: "count" }] },
     });

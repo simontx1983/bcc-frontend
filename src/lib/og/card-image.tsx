@@ -34,17 +34,7 @@ import { join } from "node:path";
 
 import { ImageResponse } from "next/og";
 
-// ── Brand palette (mirrors globals.css design tokens) ──────────────────
-// ImageResponse renders in isolation — it cannot read CSS custom
-// properties — so the brand hexes are inlined here. These match the
-// app's dark surface (#0d1117), accent blue, and safety orange.
-const BG = "#0d1117";
-const BG_PANEL = "#161b22";
-const EDGE = "#30363d";
-const INK_HI = "#e6edf3";
-const INK_MUTED = "#8b949e";
-const ACCENT = "#16b5e6"; // --bcc-primary
-const SAFETY = "#f98a1c"; // --bcc-secondary (safety orange)
+import { ACCENT, BG, BG_PANEL, EDGE, INK_HI, INK_MUTED, SAFETY } from "./palette";
 
 const HEX_CLIP =
   "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)";

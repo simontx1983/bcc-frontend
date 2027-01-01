@@ -4,9 +4,11 @@
  *
  * A direct Backing link (`/u/[handle]?tab=backing`) reads the Received
  * roster's first page on the server and hands it down as a promise:
- * BackingPanel reads it with `use()` inside the roster's own Suspense, then
- * AttestationRoster seeds its query. These tests run that real chain and the
- * real query cache; only the wire, the avatars and the Given view are faked.
+ * StreamedAttestationRoster reads it with `use()` inside the roster's own
+ * Suspense, then AttestationRoster seeds its query. These tests run that real
+ * chain and the real query cache; only the wire, the avatars and the Given
+ * view are faked. A validator page uses the same component, with a seed it
+ * waited for (a visitor) or one it did not (a member).
  *
  *   - A seed on its way: the roster's usual loading box, then the rows, and
  *     the browser does not read them.
@@ -19,6 +21,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toAnonSeed, type AnonSeed } from "@/lib/api/anon-seed";
@@ -37,6 +40,7 @@ vi.mock("@/components/profile/EndorsementsGivenView", () => ({
 }));
 
 const { BackingPanel } = await import("@/components/profile/panels/BackingPanel");
+const { StreamedAttestationRoster } = await import("@/components/profile/AttestationRoster");
 
 type Seed = AnonSeed<AttestationRosterResponse>;
 
@@ -157,6 +161,42 @@ describe("a guest's Received roster from a seed the page did not wait for", () =
 
   it("no seed (a member, or another tab first): the browser reads, as before", async () => {
     await guestBacking();
+    expect(await screen.findByText("From the browser")).toBeInTheDocument();
+    expect(api.getAttestationRoster).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a validator page's roster", () => {
+  const page = (rosterSeed: Seed | Promise<Seed | undefined>) => (
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <StreamedAttestationRoster
+        targetKind="validator_card"
+        targetId={42}
+        emptyState={{ body: "No vouches yet." }}
+        seed={rosterSeed}
+      />
+    </QueryClientProvider>
+  );
+
+  it("a visitor's seed, waited for: the rows are in the page's first HTML", () => {
+    const html = renderToString(page(seed(["Ada Backer"])));
+    expect(html).toContain("Ada Backer");
+    expect(html).not.toContain('aria-busy="true"');
+  });
+
+  it("a member's seed, not waited for: the rows arrive, with no browser read", async () => {
+    await act(async () => {
+      render(page(Promise.resolve(seed(["Ada Backer"]))));
+    });
+    expect(await screen.findByText("Ada Backer")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.getAttestationRoster).not.toHaveBeenCalled();
+  });
+
+  it("a member the copy doesn't fit: one browser read", async () => {
+    await act(async () => {
+      render(page(Promise.resolve(undefined)));
+    });
     expect(await screen.findByText("From the browser")).toBeInTheDocument();
     expect(api.getAttestationRoster).toHaveBeenCalledTimes(1);
   });

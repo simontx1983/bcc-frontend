@@ -10,7 +10,7 @@
  * The token measures 2.54:1 light and 2.28:1 dark — it fails AA as text
  * on every surface in the app. WCAG 1.4.3 exempts inactive controls and
  * pure decoration, and nothing else. So the set of survivors is not a
- * matter of taste: **18 occurrences, each with a stated mechanism.**
+ * matter of taste: **17 occurrences, each with a stated mechanism.**
  * (#203 widened the matcher, adding a decorative dot; #196 removed the
  * ClaimCallout disabled button that used the token.)
  *
@@ -142,7 +142,7 @@ describe("closure scan — the scan itself is honest", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// 1. The invariant: 18 survivors, every one exempt
+// 1. The invariant: 17 survivors, every one exempt
 // ─────────────────────────────────────────────────────────────────────────
 
 type Mechanism =
@@ -212,7 +212,6 @@ const APPROVED_SURVIVORS: readonly string[] = [
     "src/components/cards/CardFrontFace.tsx :: background: \"var(--bcc-text-muted)\",",
     "src/components/blog/BlogComposer.tsx :: : \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\")",
     "src/components/claim/ClaimFlow.tsx :: ? \"cursor-not-allowed bg-bcc-surface-active text-bcc-text-muted\"",
-    "src/components/disputes/DisputeDetail.tsx :: ? \"cursor-not-allowed border-bcc-border text-bcc-text-muted\"",
     "src/components/feed/CommentDrawer.tsx :: className=\"bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left tex",
     "src/components/feed/CommentDrawer.tsx :: className=\"bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left tex",
     "src/components/messages/ConversationsPanel.tsx :: <div style={{ display: \"flex\", justifyContent: \"center\", marginBottom: 10, color: \"var(-",
@@ -245,15 +244,16 @@ describe("closure invariant — every surviving muted use is exempt", () => {
   // 20 since the dispute modal's and the member report's submits moved onto
   // the button roles.
   // 18 since the post box dropped its Poll and Location buttons.
-  it("there are exactly 18 survivors", () => {
-    expect(HITS).toHaveLength(18);
+  // 17 since the dispute room: its vote buttons are on the button roles.
+  it("there are exactly 17 survivors", () => {
+    expect(HITS).toHaveLength(17);
   });
 
   it("the survivors are EXACTLY the approved set, member for member", () => {
     // Not just the count and not just per-slice tallies: an occurrence that
     // moved between files, or a new one appearing while another vanished,
     // would keep those numbers right and this assertion wrong.
-    expect(APPROVED_SURVIVORS).toHaveLength(18);
+    expect(APPROVED_SURVIVORS).toHaveLength(17);
     expect([...HITS].map(identity).sort()).toEqual([...APPROVED_SURVIVORS].sort());
   });
 
@@ -289,7 +289,8 @@ describe("closure invariant — every surviving muted use is exempt", () => {
       // 10: the dispute modal's submit is on the primary role.
       // 9: the member report's submit is on it too.
       // 7: the post box dropped its Poll and Location buttons.
-      "disabled-inline": 7,
+      // 6: the dispute room's vote buttons are on the button roles.
+      "disabled-inline": 6,
       // "disabled-branch": 0 since the #549 follow-ups. Its four members
       // were the /communities and Halls pagers' unavailable PREV / NEXT,
       // now PagerNavLinks' dimmed chips.
@@ -337,14 +338,14 @@ describe("closure — E2's remaining exclusions survive", () => {
   }
 });
 
-describe("closure — the exclusions from E3, E4 and E5 that remain (9 since the post box's Poll and Location) survive", () => {
+describe("closure — the exclusions from E3, E4 and E5 that remain (8 since the dispute room) survive", () => {
   const E3 = ["src/components/profile/AttestationActionCluster.tsx", "src/components/profile/FindingsSection.tsx",
     "src/components/profile/ReportMemberModal.tsx", "src/components/profile/StandingFileBody.tsx"];
   const E4 = ["src/components/composer/Composer.tsx", "src/components/feed/CommentDrawer.tsx",
     "src/components/feed/ReportButton.tsx", "src/components/notifications/NotificationsPanel.tsx",
     "src/components/messages/ConversationsPanel.tsx"];
   const E5 = ["src/components/blog/BlogComposer.tsx",
-    "src/components/disputes/DisputeDetail.tsx", "src/components/disputes/OpenDisputeModal.tsx"];
+    "src/components/disputes/BallotCard.tsx", "src/components/disputes/OpenDisputeModal.tsx"];
   const count = (files: readonly string[]) => HITS.filter((h) => files.includes(h.file)).length;
 
   // 4 since 2026-12-03: AttestationActionCluster's locked button is readable now.
@@ -356,9 +357,10 @@ describe("closure — the exclusions from E3, E4 and E5 that remain (9 since the
   it("E4 kept its 4", () => expect(count(E4)).toBe(4));
   // 3 since the Load more family: CreatorGallery's LOAD MORE is on the quiet role.
   // 2 since the dispute modal's submit moved onto the primary role.
-  it("E5 kept its 2", () => expect(count(E5)).toBe(2));
-  it("9 in total, plus the other 9, is the whole set", () => {
-    expect(count([...E3, ...E4, ...E5])).toBe(9);
+  // 1 since the dispute room: its vote buttons are on the button roles.
+  it("E5 kept its 1", () => expect(count(E5)).toBe(1));
+  it("8 in total, plus the other 9, is the whole set", () => {
+    expect(count([...E3, ...E4, ...E5])).toBe(8);
     // 17 from E6 (18 until #196 removed ClaimCallout's disabled button),
     // plus CardFrontFace's decorative dot, first seen by the matcher once
     // #203 widened it. 16 from E6 since 2026-12-03: EndorseButton's locked

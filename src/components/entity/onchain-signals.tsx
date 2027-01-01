@@ -47,6 +47,17 @@ export const FACT_CELL_KEYS: ReadonlySet<string> = new Set(["status", "commissio
 /** Under "Status: Unknown": what that means. */
 export const STATUS_UNKNOWN_NOTE = "We couldn't read this validator's current state from its chain.";
 
+/** Under "Status: Inactive" on NEAR, when the chain still lists the validator. */
+export const LISTED_WITHOUT_WORK_NOTE =
+  "NEAR still lists this validator, but its record shows no work in this period.";
+
+/** The sentence under the status, or null when the status says enough. */
+function statusNote(signals: OnchainSignals): string | null {
+  if (signals.status === "unknown") return STATUS_UNKNOWN_NOTE;
+  if (signals.status === "inactive" && signals.listed_without_work === true) return LISTED_WITHOUT_WORK_NOTE;
+  return null;
+}
+
 export interface EntityFact {
   label: string;
   value: string;
@@ -58,12 +69,13 @@ export function entityFacts(card: Card): EntityFact[] {
   if (card.onchain_signals == null) return [];
   // On a stopped network "Status: Unknown" says nothing the page's own line does not.
   const dropStatus = card.chain_stopped != null && card.onchain_signals.status === "unknown";
+  const note = statusNote(card.onchain_signals);
   return onchainCells(card.onchain_signals, figuresChainSlug(card))
     .filter((cell) => FACT_CELL_KEYS.has(cell.key) && !(dropStatus && cell.key === "status"))
     .map((cell) => ({
       label: cell.label,
       value: cell.value,
-      ...(cell.key === "status" && card.onchain_signals?.status === "unknown" ? { note: STATUS_UNKNOWN_NOTE } : {}),
+      ...(cell.key === "status" && note !== null ? { note } : {}),
     }));
 }
 

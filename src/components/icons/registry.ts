@@ -36,4 +36,6 @@ export {
   RotateCcw as FlipIcon,
   /** Message — matches the Messages nav row, so the two read as one place. */
   MessageSquare as MessageIcon,
+  /** My Groups — the Communities nav row's glyph, for the same reason. */
+  Globe as GroupsIcon,
 } from "lucide-react";

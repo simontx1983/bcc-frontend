@@ -34,6 +34,7 @@ import { useSession } from "next-auth/react";
 
 import { useCreatePlainGroupMutation } from "@/hooks/useMyGroups";
 import { COMMUNITY_CHAIN_CATALOG } from "@/lib/communities/chain-catalog";
+import { communityPath } from "@/lib/communities/community-path";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_INPUT_CLASS, FIELD_SELECT_CLASS, FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
 import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
@@ -183,9 +184,7 @@ export default function CreateCommunityPage() {
         // tab. The detail page reads its data fresh per-request, so no
         // router.refresh() is needed.
         onSuccess: (response) => {
-          router.push(
-            `/communities/${encodeURIComponent(response.slug)}` as Route,
-          );
+          router.push(communityPath(response.slug));
         },
         onError: () => {
           sendingRef.current = false;

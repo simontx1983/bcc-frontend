@@ -25,7 +25,8 @@ import {
   getAttestationRosterAnonSeed,
   PROFILE_ROSTER_PARAMS,
 } from "@/lib/api/attestations-endpoints";
-import type { RosterSeed } from "@/hooks/useAttestationRoster";
+import { memberRosterSeed } from "@/lib/api/member-roster-seed";
+import type { StreamedRosterSeed } from "@/components/profile/AttestationRoster";
 import { buildEntityMetadata, entityPage } from "@/lib/og/entity-metadata";
 import { BccApiError } from "@/lib/api/types";
 import { appOrigin } from "@/lib/app-origin";
@@ -74,16 +75,17 @@ export default async function ValidatorProfilePage({ params }: PageProps) {
   // the whole round-trip, and that is what crawlers saw. Read the first page
   // here and seed React Query with it.
   //
-  // ANONYMOUS ONLY, two reasons, same as /u/[handle]. The read is token-less
-  // so the shared 60s Data-Cache entry can be served to everyone without
-  // leaking one viewer's response to another; and we hand it only to viewers
-  // who are themselves anonymous, so nobody is shown a cache-shared payload
-  // in place of their own.
+  // The read is token-less, so the shared 60s Data-Cache entry never holds
+  // anything of a member's. A visitor gets it as it is, waited for, so it is
+  // in the page's HTML. A signed-in member gets it only when it is provably
+  // the list they would get themselves (`memberRosterSeed` has the rule);
+  // otherwise their browser reads it. The page doesn't wait for theirs: a
+  // copy nobody has made yet delays the roster only.
   //
   // Failure is non-fatal by design: the roster is one tab on a page whose
   // subject is the validator. A roster outage must not 500 the page, so the
   // seed stays undefined and the panel fetches as it always did.
-  let rosterSeed: RosterSeed | undefined;
+  let rosterSeed: StreamedRosterSeed | undefined;
   if (session === null) {
     try {
       // The seed carries when the shared copy was read and how old it is
@@ -98,6 +100,12 @@ export default async function ValidatorProfilePage({ params }: PageProps) {
     } catch {
       rosterSeed = undefined;
     }
+  } else {
+    rosterSeed = memberRosterSeed(
+      { kind: "validator_card", id: card.id },
+      { id: Number(session.user.id), own: card.viewer_attestation },
+      ANON_SSR_REVALIDATE_SECONDS,
+    );
   }
 
   const breadcrumbs = buildBreadcrumbList(appOrigin(), [

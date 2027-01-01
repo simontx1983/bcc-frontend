@@ -55,6 +55,7 @@ import { CommentDrawer } from "@/components/feed/CommentDrawer";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { PostActionBar } from "@/components/feed/PostActionBar";
 import { readString } from "@/components/feed/postBody";
+import { mayTakePart, postCommunity } from "@/components/feed/takePart";
 import { useFeedItem } from "@/hooks/useFeed";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { formatRelativeTime } from "@/lib/format";
@@ -91,9 +92,12 @@ export function Lightbox({
   // document.
   const commentsRef = useRef<HTMLDivElement>(null);
   const scrollToComments = () => {
+    // Without a field (signed out, or outside the community) it goes to the
+    // comments themselves, as on the post's own page.
     const field = commentsRef.current?.querySelector("textarea");
-    field?.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
-    field?.focus();
+    const target = field ?? commentsRef.current;
+    target?.scrollIntoView({ block: field ? "center" : "start", behavior: reducedMotion ? "auto" : "smooth" });
+    target?.focus({ preventScroll: field === null || field === undefined });
   };
 
   const [hasDraft, setHasDraft] = useState(false);
@@ -212,8 +216,16 @@ export function Lightbox({
             Mobile: natural flow — the outer dialog panel is the one
             scroll container. CommentDrawer owns its own loading skeleton
             so the image never waits on the thread. */}
-        <div ref={commentsRef} className="p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
-          <CommentDrawer feedId={item.id} isOpen topDivider={false} onDraftChange={setHasDraft} discardedRef={discardedRef} />
+        <div ref={commentsRef} tabIndex={-1} role="region" aria-label="Comments" className="p-4 md:min-h-0 md:flex-1 md:overflow-y-auto">
+          <CommentDrawer
+            feedId={item.id}
+            isOpen
+            canInteract={mayTakePart(item)}
+            community={postCommunity(item)}
+            topDivider={false}
+            onDraftChange={setHasDraft}
+            discardedRef={discardedRef}
+          />
         </div>
       </div>
       {question}

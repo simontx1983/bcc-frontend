@@ -31,7 +31,6 @@
  */
 
 import { useQueryClient } from "@tanstack/react-query";
-import type { Route } from "next";
 import Link from "next/link";
 
 import { GroupActionButton } from "@/components/groups/GroupActionButton";
@@ -60,6 +59,7 @@ import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { PanelEmpty, PanelTitle } from "@/components/ui/PanelParts";
 import { humanizeCode, isCode, isPermissionDenial } from "@/lib/api/errors";
 import type { UserGroupItem } from "@/lib/api/types";
+import { communityPath } from "@/lib/communities/community-path";
 import { isAllowed, reasonCode, unlockHint } from "@/lib/permissions";
 
 interface GroupsPanelProps {
@@ -164,7 +164,7 @@ function GroupRow({ item }: { item: UserGroupItem }) {
         >
           {/* Every kind has its page there, Halls included. */}
           <Link
-            href={`/communities/${encodeURIComponent(item.slug)}` as Route}
+            href={communityPath(item.slug)}
             className={`${HIT_AREA_44} hover:underline`}
           >
             {item.name}
@@ -350,7 +350,7 @@ function NftJoinButton({ item }: { item: UserGroupItem }) {
   // sent and the refusal leads to the page's wallet step.
   const { pending, refusal, join } = useNftListJoin({
     groupId: item.group_id,
-    pagePath: `/communities/${encodeURIComponent(item.slug)}`,
+    pagePath: communityPath(item.slug),
     chainSlug: null,
     humanizeError: humanizeGroupActionError,
     onJoined,

@@ -13,6 +13,9 @@
  * left unfilled is glaringly visible (and easy to grep: `[`).
  */
 
+/** The day the new Terms text about disputes goes live. Set it on the day itself. */
+export const LEGAL_RELEASE_DAY = "3 January 2027";
+
 export const LEGAL = {
   /** Trading / product name (public brand). */
   brand: "Blue Collar Crypto",
@@ -39,13 +42,13 @@ export const LEGAL = {
    * Effective + last-updated date shown on each document. Change only the
    * one whose text changed.
    *
-   * Terms: the day the page said what others see of a linked wallet.
+   * Terms: the day it said that BCC staff make the final decision on disputes.
    * Privacy: the day the feedback form went live, with what it saves and what
    * stays in the browser until it is sent.
    * Cookies: the day it said that an operator's unsaved links stay there too.
    */
   effectiveDate: {
-    terms: "25 December 2026",
+    terms: LEGAL_RELEASE_DAY,
     privacy: "30 December 2026",
     cookies: "31 December 2026",
   },

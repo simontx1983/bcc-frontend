@@ -494,7 +494,6 @@ const HAND_ROLLED: Record<string, number> = {
   // Not actions: the line that shows the current choice, and the menu's choices.
   "src/components/composer/PostAudienceMenu.tsx": 2,
   "src/components/creator/NftPieceDetail.tsx": 1,
-  "src/components/disputes/DisputeDetail.tsx": 1,
   "src/components/disputes/OpenDisputeModal.tsx": 1,
   "src/components/entity/panels/DelegatorGroupPanel.tsx": 5,
   // Not an action button: the phone menu's two-line row that leads to /feedback.

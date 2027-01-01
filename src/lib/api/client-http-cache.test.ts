@@ -70,6 +70,7 @@ describe("the lists that show the viewer's own new post", () => {
   it.each([
     ["Home, For You,", () => getFeed("for_you")],
     ["Home, Following,", () => getFeed("following")],
+    ["Home, My Groups,", () => getFeed("groups")],
     ["Home, Signals,", () => getFeed("signals")],
     ["the viewer's own profile", () => getUserActivity("ada", {}, undefined, true)],
   ])("%s asks the server, not the browser's own copy", async (_name, read) => {

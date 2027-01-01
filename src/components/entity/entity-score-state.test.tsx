@@ -44,7 +44,7 @@ vi.mock("@/components/cards/Crest", () => ({ Crest: stub("crest") }));
 vi.mock("@/components/entity/EntityWatchButton", () => ({ EntityWatchButton: stub("watch") }));
 vi.mock("@/components/messages/MessageValidatorButton", () => ({ MessageValidatorButton: stub("message-validator") }));
 vi.mock("@/components/profile/AttestationActionCluster", () => ({ AttestationActionCluster: stub("attestation-cluster") }));
-vi.mock("@/components/profile/AttestationRoster", () => ({ AttestationRoster: stub("roster") }));
+vi.mock("@/components/profile/AttestationRoster", () => ({ StreamedAttestationRoster: stub("roster") }));
 vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: stub("review") }));
 
 const { EntityProfile } = await import("@/components/entity/EntityProfile");

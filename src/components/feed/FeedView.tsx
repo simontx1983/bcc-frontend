@@ -39,6 +39,7 @@
  */
 
 import { useQueryClient, type QueryState } from "@tanstack/react-query";
+import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { DiscoverPanel } from "@/components/feed/DiscoverPanel";
@@ -192,8 +193,31 @@ function AuthedFeedData({
           nothing when empty), so it never reserves space without content.
           Auth is satisfied by this being the authed branch. */}
       {scope === "signals" && <HighlightStrip />}
-      <FeedBody {...query} fetchNextPage={fetchNextPage} listKey={scope} />
+      <FeedBody
+        {...query}
+        fetchNextPage={fetchNextPage}
+        listKey={scope}
+        emptyState={scope === "groups" ? <MyGroupsEmpty /> : undefined}
+      />
     </>
+  );
+}
+
+/**
+ * My Groups with no posts: the viewer is in no group or Hall, or theirs are
+ * quiet. The server doesn't say which, and one line covers both. A read that
+ * failed is a 503, which FeedBody shows with Retry, never this.
+ */
+function MyGroupsEmpty() {
+  return (
+    <div className="bcc-panel my-6 flex flex-col items-center gap-4 px-5 py-8 text-center">
+      <p className="font-serif text-bcc-text-secondary">
+        Posts from the groups and Halls you belong to show up here.
+      </p>
+      <Link href="/communities" className={BUTTON_ROLE.quiet}>
+        Browse communities
+      </Link>
+    </div>
   );
 }
 

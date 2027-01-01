@@ -21,6 +21,7 @@ import dynamic from "next/dynamic";
 import { createContext, useContext, useState, type ReactNode } from "react";
 
 import { HeaderMoreMenu, type HeaderMenuItem } from "@/components/detail/HeaderMoreMenu";
+import { REPORT_LINE } from "@/components/profile/report-line";
 import { useBlockMember } from "@/components/profile/useBlockMember";
 import { useReviewAction } from "@/components/review/ReviewCallout";
 import type { MemberProfile } from "@/lib/api/types";
@@ -55,7 +56,7 @@ export function MemberMoreActions({
   children: ReactNode;
 }) {
   const [reporting, setReporting] = useState(false);
-  const block = useBlockMember(profile);
+  const block = useBlockMember(profile, isAllowed(profile.permissions, "can_block"));
   // v1.49: a direct person-review, fed from the member card's
   // server-resolved gates.
   const review = useReviewAction({
@@ -63,6 +64,7 @@ export function MemberMoreActions({
     pageName: name,
     canReview: isAllowed(profile.card.permissions, "can_review"),
     unlockHint: unlockHint(profile.card.permissions, "can_review"),
+    cautionPermission: profile.card.permissions?.can_review_caution,
     hasReviewed: profile.card.viewer_has_reviewed,
     card: profile.card,
     viewerAuthed: true,
@@ -96,7 +98,7 @@ export function MemberMoreActions({
       id: "report",
       label: "REPORT",
       locked: !report.allowed,
-      line: report.hint ?? "Moderation flag. Not disagreement.",
+      line: report.hint ?? REPORT_LINE,
       onSelect: () => setReporting(true),
     });
   }

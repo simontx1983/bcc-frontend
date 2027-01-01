@@ -57,6 +57,11 @@ describe("listed", () => {
     expect(h.captureMessage).not.toHaveBeenCalled();
   });
 
+  it("by the address the server stores", async () => {
+    h.list.mockResolvedValue(answer([item(BAD_KIDS, { slug: "holders-bad-kids-%f0%9f%90%b5" })]));
+    expect(await listed()).toEqual(["/communities/holders-bad-kids-%f0%9f%90%b5"]);
+  });
+
   it("from a second page too, when the list is longer than one", async () => {
     h.list.mockResolvedValueOnce(answer(others(50), 51)).mockResolvedValueOnce(answer([item(BAD_KIDS)], 51));
     expect(await listed()).toEqual(["/communities/holders-bad-kids"]);
