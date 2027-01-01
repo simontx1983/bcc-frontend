@@ -49,6 +49,7 @@ import {
   type WalletChainType,
 } from "@/lib/wallet/chain-catalog";
 import {
+  accountChoice,
   connectWallet,
   humanizeWalletProviderError,
   signWalletChallenge,
@@ -56,6 +57,7 @@ import {
   walletInstallUrl,
   type WalletConnection,
 } from "@/lib/wallet/dispatch";
+import { AccountPicker } from "@/components/wallet/AccountPicker";
 import { OpenInWalletApp } from "@/components/wallet/OpenInWalletApp";
 
 // ─────────────────────────────────────────────────────────────────────
@@ -121,8 +123,10 @@ export interface WalletAuthButtonProps {
   /**
    * Runs once the attempt actually starts — chain and handle passed local
    * checks, before the wallet is asked to connect (e.g. an analytics event).
+   * Runs again, with `accountPicked` true, when the member goes on with an
+   * account picked from a wallet that has several.
    */
-  onStart?: () => void;
+  onStart?: (accountPicked: boolean) => void;
   /** Called after the NextAuth session is established. Parent typically router.replace()s. */
   onSuccess: () => void;
   /**
@@ -158,6 +162,20 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
   /** Set once a sign-up created the account but signing in did not finish. */
   const [unfinished, setUnfinished] = useState<UnfinishedSignup | null>(null);
+  /** A connected wallet with several accounts; `address` is the picked one. */
+  const [connected, setConnected] = useState<{ chainSlug: string; connection: WalletConnection } | null>(null);
+  const choosing = connected !== null && connected.chainSlug === chainSlug ? connected.connection : null;
+  const accounts = choosing !== null ? accountChoice(choosing) : null;
+  // One number per attempt. Leaving the page moves it on, and an attempt
+  // checks it after every answer of the wallet: approving in a wallet window
+  // that is still open then signs nobody in and creates no account.
+  const attemptRef = useRef(0);
+  useEffect(
+    () => () => {
+      attemptRef.current += 1;
+    },
+    [],
+  );
   const failureSeq = useRef(0);
   const retryRef = useRef<HTMLButtonElement | null>(null);
 
@@ -179,7 +197,10 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
   /** The "SIGNS WITH …" line describes the chain select (B-09). */
   const walletHintId = useId();
   const isSignup = props.mode === "signup";
-  const buttonLabel = isSignup ? "Sign up with wallet" : "Sign in with wallet";
+  const buttonLabel =
+    accounts !== null
+      ? isSignup ? "Sign up with this account" : "Sign in with this account"
+      : isSignup ? "Sign up with wallet" : "Sign in with wallet";
 
   async function run() {
     setError(null);
@@ -200,7 +221,9 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
 
     const chainType = selectedChain.chainType;
 
-    props.onStart?.();
+    const attempt = ++attemptRef.current;
+    const stillHere = () => attempt === attemptRef.current;
+    props.onStart?.(choosing !== null);
     setPending(true);
     // Filled in once the account exists. From then on a failure is not a
     // failed sign-up, and the button must not sign up a second time.
@@ -211,18 +234,27 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
       emailSent: false,
     };
     try {
-      const connection = await connectWallet(chainSlug, chainType);
+      const connection = choosing ?? (await connectWallet(chainSlug, chainType));
+      if (!stillHere()) return;
+      if (choosing === null && accountChoice(connection) !== null) {
+        // Several accounts: the member picks one, then presses again.
+        setConnected({ chainSlug, connection });
+        return;
+      }
 
       if (isSignup) {
         setStep(1);
         const signed = await fetchAndSign(chainSlug, chainType, connection);
+        if (!stillHere()) return;
         progress.emailSent = (props.email ?? "").trim() !== "";
         await runSignup(connection, signed, props);
         progress.created = { chainSlug, chainType, connection };
+        if (!stillHere()) return;
         setStep(2);
-        await signInWithFreshSignature(chainSlug, chainType, connection);
+        if (!(await signInWithFreshSignature(chainSlug, chainType, connection, stillHere))) return;
       } else {
         const signed = await fetchAndSign(chainSlug, chainType, connection);
+        if (!stillHere()) return;
         await runLogin(connection, signed, () => props.onWalletNotLinked?.(chainSlug));
       }
 
@@ -242,10 +274,12 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
 
   /** Re-run step 2 only, with the wallet the account was created with. */
   async function finishSignIn(signup: UnfinishedSignup) {
+    const attempt = ++attemptRef.current;
+    const stillHere = () => attempt === attemptRef.current;
     setPending(true);
     setStep(2);
     try {
-      await signInWithFreshSignature(signup.chainSlug, signup.chainType, signup.connection);
+      if (!(await signInWithFreshSignature(signup.chainSlug, signup.chainType, signup.connection, stillHere))) return;
       props.onSuccess();
     } catch (err) {
       markUnfinished(
@@ -309,7 +343,10 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
               <select
                 id="wallet-chain"
                 value={chainSlug}
-                onChange={(e) => setPickedSlug(e.target.value)}
+                onChange={(e) => {
+                  setPickedSlug(e.target.value);
+                  setConnected(null);
+                }}
                 disabled={pending || props.disabled === true}
                 aria-describedby={selectedChain !== undefined ? walletHintId : undefined}
                 className="bcc-auth-input bcc-auth-select"
@@ -327,6 +364,17 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
               </span>
             </div>
           </div>
+
+          {choosing !== null && accounts !== null && (
+            <AccountPicker
+              accounts={accounts}
+              prompt={isSignup ? "Pick the one to sign up with:" : "Pick the one to sign in with:"}
+              selected={choosing.address}
+              disabled={pending || props.disabled === true}
+              onPick={(address) => setConnected({ chainSlug, connection: { ...choosing, address } })}
+              takeFocus
+            />
+          )}
 
           <button
             type="button"
@@ -469,14 +517,19 @@ async function runSignup(
  * /auth/wallet-login. Two provider prompts is the honest UX cost — the
  * alternative (returning a session-bridging token from
  * /auth/wallet-signup that bypasses NextAuth) is worse.
+ *
+ * False when the page was left before the wallet answered: nothing is sent.
  */
 async function signInWithFreshSignature(
   chainSlug: string,
   chainType: WalletChainType,
   connection: WalletConnection,
-): Promise<void> {
+  stillHere: () => boolean,
+): Promise<boolean> {
   const signed = await fetchAndSign(chainSlug, chainType, connection);
+  if (!stillHere()) return false;
   await runLogin(connection, signed);
+  return true;
 }
 
 /**

@@ -9,21 +9,20 @@
  * status-only, and the closed tally lives on the case detail's vote
  * breakdown.
  *
- * Status legend (from the reporter's POV):
- *   - reviewing          → community vote open
- *   - accepted           → vote upheld the dispute; the downvote was struck
- *   - rejected           → vote rejected the dispute; the downvote stands
- *   - timeout_no_quorum  → vote expired inconclusive; downvote stands
+ * Where a dispute stands: disputeState + StatusBadge, the words of the
+ * dispute's own page. The only place that says who gave the downvote.
  */
 
 import Link from "next/link";
 
 import { formatRelativeUTC } from "@/components/disputes/caseFileFormat";
+import { disputeState, isUndecided } from "@/components/disputes/disputeState";
+import { RoomNote } from "@/components/disputes/OpenDisputesList";
+import { StatusBadge } from "@/components/disputes/StatusBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { safeUrlTransform } from "@/components/blog/markdown/url-allowlist";
 import { useMyDisputes } from "@/hooks/useDisputes";
 import { LoadFailure } from "@/components/ui/LoadFailure";
-import { PanelEmpty } from "@/components/ui/PanelParts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import type { Dispute } from "@/lib/api/types";
 
@@ -58,8 +57,7 @@ export function MyDisputesList() {
   ) : null;
 
   // Only a first-load failure, or a REFRESH the server refused, may
-  // replace the list. Every ballot cast or withdrawn invalidates this
-  // query, so a blanket `isError` meant one failed refetch erased it.
+  // replace the list: a blanket `isError` meant one failed refetch erased it.
   if (query.isLoadingError || (query.isRefetchError && isPermissionDenial(query.error))) {
     return failure;
   }
@@ -87,12 +85,12 @@ export function MyDisputesList() {
 
 // ─────────────────────────────────────────────────────────────────────
 // MyDisputeRow — single filed dispute. Status-driven styling: a live
-// case reads "vote open" (status only — no running totals); a resolved
-// case shows the verdict.
+// case reads "vote open" or "waiting for staff" (status only — no running
+// totals); a resolved case shows the verdict.
 // ─────────────────────────────────────────────────────────────────────
 
 function MyDisputeRow({ dispute }: { dispute: Dispute }) {
-  const reviewing = dispute.status === "reviewing";
+  const state = disputeState(dispute);
   // Scheme allowlist shared with blog markdown; "" means not a safe link.
   const evidenceHref = safeUrlTransform(dispute.evidence_url);
 
@@ -143,18 +141,18 @@ function MyDisputeRow({ dispute }: { dispute: Dispute }) {
 
           <p className="bcc-mono mt-4 text-bcc-text-secondary">
             FILED {formatRelativeUTC(dispute.created_at)}
-            {reviewing && " · COMMUNITY VOTE OPEN"}
-            {!reviewing && dispute.resolved_at !== null && (
+            {state === "reviewing" && " · COMMUNITY VOTE OPEN"}
+            {!isUndecided(state) && dispute.resolved_at !== null && (
               ` · CLOSED ${formatRelativeUTC(dispute.resolved_at)}`
             )}
           </p>
         </div>
 
         <div className="flex flex-col items-stretch gap-2 sm:items-end">
-          <StatusBadge status={dispute.status} />
+          <StatusBadge state={state} />
           <Link
             href={`/disputes/${dispute.id}`}
-            className="bcc-mono text-bcc-text-secondary underline-offset-4 transition hover:text-bcc-text-safety hover:underline motion-reduce:transition-none"
+            className="bcc-mono inline-flex min-h-[44px] items-center text-bcc-text-secondary underline-offset-4 transition hover:text-bcc-text-safety hover:underline motion-reduce:transition-none"
           >
             VIEW CASE &rarr;
           </Link>
@@ -164,83 +162,19 @@ function MyDisputeRow({ dispute }: { dispute: Dispute }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// StatusBadge — tints the verdict from the REPORTER's POV. Accepted
-// is a win (verified-green), rejected is a loss (safety-orange),
-// timeout is a wash (secondary text), reviewing is in-flight.
-// ─────────────────────────────────────────────────────────────────────
-
-function StatusBadge({ status }: { status: Dispute["status"] }) {
-  const config = STATUS_CONFIG[status];
-  return (
-    <span
-      className="bcc-mono rounded-bcc-md border px-3 py-2 text-[10px] tracking-[0.22em]"
-      style={{
-        color: config.color,
-        background: config.background,
-        borderColor: config.borderColor,
-      }}
-    >
-      {config.label}
-    </span>
-  );
-}
-
-const STATUS_CONFIG: Record<
-  Dispute["status"],
-  // `background` is optional: the `accepted` tone deliberately has none, so
-  // its verified label is not composited over a verified tint.
-  { label: string; color: string; background?: string; borderColor: string }
-> = {
-  reviewing: {
-    label: "VOTE OPEN",
-    color: "var(--bcc-accent-text-primary)",
-    background: "rgb(var(--steel-blue-rgb) / 0.08)",
-    borderColor: "rgb(var(--steel-blue-rgb) / 0.32)",
-  },
-  accepted: {
-    label: "WON · DOWNVOTE STRUCK",
-    color: "var(--verified)",
-    borderColor: "rgb(var(--verified-rgb) / 0.32)",
-  },
-  rejected: {
-    label: "LOST · DOWNVOTE STANDS",
-    color: "var(--bcc-text-safety)",
-    background: "rgb(var(--safety-rgb) / 0.08)",
-    borderColor: "rgb(var(--safety-rgb) / 0.32)",
-  },
-  dismissed: {
-    label: "DISMISSED BY ADMIN",
-    color: "var(--bcc-text-safety)",
-    background: "rgb(var(--safety-rgb) / 0.08)",
-    borderColor: "rgb(var(--safety-rgb) / 0.32)",
-  },
-  timeout_no_quorum: {
-    label: "TIMED OUT · NO QUORUM",
-    color: "var(--bcc-text-secondary)",
-    borderColor: "var(--bcc-border-strong)",
-  },
-};
-
-// ─────────────────────────────────────────────────────────────────────
-// MyDisputesEmpty — most members never file a dispute. Frame the empty
-// state as healthy state, not as missing functionality.
-// ─────────────────────────────────────────────────────────────────────
-
+/** Most members never file a dispute: a healthy state, not missing work. */
 function MyDisputesEmpty() {
   return (
-    <div className="bcc-panel mx-auto max-w-2xl">
-      <PanelEmpty
-        headingAs="h2"
-        heading={<>You haven&rsquo;t filed any disputes.</>}
-        hint={
-          <>
-            Disputes start from a page you own &mdash; open one when a downvote
-            looks bogus. You&rsquo;ll find the option on your page&rsquo;s
-            profile, next to the trust score.
-          </>
-        }
-      />
-    </div>
+    <RoomNote
+      hint={
+        <>
+          Think a downvote is unfair? You can open a dispute on your page,
+          under &ldquo;Act on this page&rdquo;, or on your own profile, above
+          the reviews of you.
+        </>
+      }
+    >
+      You haven&rsquo;t filed any disputes.
+    </RoomNote>
   );
 }

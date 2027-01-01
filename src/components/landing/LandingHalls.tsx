@@ -13,13 +13,13 @@
  * screen depends on who is looking.
  */
 
-import type { Route } from "next";
 import Link from "next/link";
 
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
 import { ANON_SSR_REVALIDATE_SECONDS } from "@/lib/api/cache-policy";
 import { getActiveHallsAnon } from "@/lib/api/groups-discovery-endpoints";
 import type { GroupDiscoveryItem } from "@/lib/api/types";
+import { communityPath } from "@/lib/communities/community-path";
 
 export const HALLS_COUNT = 4;
 
@@ -46,7 +46,7 @@ export async function LandingHalls() {
       <ul className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {halls.map((hall) => (
           <li key={hall.group_id}>
-            <Link href={`/communities/${hall.slug}` as Route} className="bcc-ldg-pcard h-full">
+            <Link href={communityPath(hall.slug)} className="bcc-ldg-pcard h-full">
               <span className="bcc-ldg-pc-nm break-words">{hall.name}</span>
             </Link>
           </li>

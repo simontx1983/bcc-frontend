@@ -107,6 +107,8 @@ export interface MetaMaskConnection {
  */
 export async function connectMetaMask(
   desiredChainHex?: string,
+  /** Aborted once nobody waits for the answer any more: open no second question. */
+  ended?: AbortSignal,
 ): Promise<MetaMaskConnection> {
   const provider = window.ethereum;
   if (provider === undefined) {
@@ -128,7 +130,7 @@ export async function connectMetaMask(
 
   // Best-effort chain switch. Errors here are non-fatal — we proceed
   // with whatever chain the wallet is on.
-  if (desiredChainHex !== undefined && desiredChainHex !== "") {
+  if (desiredChainHex !== undefined && desiredChainHex !== "" && ended?.aborted !== true) {
     try {
       await provider.request({
         method: "wallet_switchEthereumChain",

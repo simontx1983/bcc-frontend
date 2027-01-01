@@ -13,11 +13,8 @@
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
+import { actIdFromFeedId } from "@/lib/api/feed-ids";
 import type { FeedReactions } from "@/lib/api/types";
-
-function actIdFromFeedId(feedId: string): string {
-  return feedId.startsWith("feed_") ? feedId.slice("feed_".length) : feedId;
-}
 
 /** POST /feed/{id}/stoke — add one stoke. No-ops server-side past the cap. */
 export function setStoke(feedId: string): Promise<FeedReactions> {

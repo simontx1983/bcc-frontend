@@ -6,14 +6,14 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   session: null as { user: { handle: string; name?: string } } | null,
   profile: undefined as { display_name: string } | undefined,
-  useUser: vi.fn(),
+  useViewerCard: vi.fn(),
 }));
 vi.mock("@/hooks/useValidatorTeamsEntry", () => ({ useValidatorTeamsEntry: () => false }));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: state.session, status: state.session ? "authenticated" : "unauthenticated" }),
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/settings" }));
-vi.mock("@/hooks/useUser", () => ({ useUser: state.useUser }));
+vi.mock("@/hooks/useViewerCard", () => ({ useViewerCard: state.useViewerCard }));
 vi.mock("@/hooks/useOpenCaseCount", () => ({ useOpenCaseCount: () => null }));
 vi.mock("@/lib/auth/session-boundary", () => ({ endSession: vi.fn() }));
 vi.mock("@/components/identity/Avatar", () => ({ Avatar: () => null }));
@@ -30,7 +30,7 @@ beforeAll(() => {
 beforeEach(() => {
   state.session = { user: { handle: "ada" } };
   state.profile = undefined;
-  state.useUser.mockReset().mockImplementation(() => ({ data: state.profile }));
+  state.useViewerCard.mockReset().mockImplementation(() => state.profile ?? null);
 });
 afterEach(cleanup);
 
@@ -40,10 +40,9 @@ const head = () => {
 };
 const lines = () => Array.from(head().children).map((line) => line.textContent);
 
-it("shows the member's name over the @handle, from the one profile read the menu already makes", () => {
+it("shows the member's name over the @handle", () => {
   state.profile = { display_name: "Ada Lovelace" };
   expect(lines()).toEqual(["Ada Lovelace", "@ada"]);
-  expect(new Set(state.useUser.mock.calls.map(([handle]) => handle))).toEqual(new Set(["ada"]));
 });
 
 it("prefers the profile's name to the one from the sign-in", () => {

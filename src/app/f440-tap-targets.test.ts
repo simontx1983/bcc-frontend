@@ -33,7 +33,8 @@ const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 
 const FILES: ReadonlyArray<{ path: string; buttons: number; selects: number }> = [
   { path: "src/components/feed/PostOverflowMenu.tsx", buttons: 4, selects: 0 },
-  { path: "src/components/feed/CommentDrawer.tsx", buttons: 19, selects: 0 },
+  { path: "src/components/feed/CommentDrawer.tsx", buttons: 18, selects: 0 },
+  { path: "src/components/feed/CommentMediaView.tsx", buttons: 2, selects: 0 },
   { path: "src/components/settings/profile/MentorSettingsSection.tsx", buttons: 1, selects: 0 },
   { path: "src/components/settings/profile/ProfileFieldsList.tsx", buttons: 1, selects: 2 },
   { path: "src/components/settings/profile/AccountSection.tsx", buttons: 6, selects: 0 },

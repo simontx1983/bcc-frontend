@@ -7,8 +7,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const asked = vi.hoisted(() => ({ last: null as unknown, page: 0, resolved: [] as unknown[], hidden: false }));
+const asked = vi.hoisted(() => ({ last: null as unknown, page: 0, resolved: [] as unknown[], hidden: false, media: null as unknown }));
 
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/useAdminReports", () => ({
   ADMIN_REPORTS_QUERY_KEY_ROOT: ["admin", "reports"],
   DEFAULT_ADMIN_REPORTS_FILTERS: {
@@ -43,7 +44,8 @@ vi.mock("@/hooks/useAdminReports", () => ({
             target: {
               target_kind: "feed_item",
               target_id: 501,
-              preview: "Buy cheap followers here",
+              preview: asked.media === null ? "Buy cheap followers here" : "",
+              media: asked.media,
               post_kind: "status",
               post_url: "",
               author_id: 9,
@@ -84,6 +86,7 @@ beforeEach(() => {
   asked.last = null;
   asked.resolved = [];
   asked.hidden = false;
+  asked.media = null;
 });
 
 afterEach(cleanup);
@@ -100,7 +103,7 @@ describe("the drop-downs", () => {
     render(<ModerationQueue />);
     expect(labels("STATUS")).toEqual(["Pending", "Resolved", "Dismissed", "All"]);
     expect(labels("REASON")).toEqual(["Any", "Spam", "Harassment", "Hate", "Violence", "Misinformation", "Other"]);
-    expect(labels("POST KIND")).toEqual(["Any", "Status", "Article", "Review", "Photo", "GIF"]);
+    expect(labels("POST KIND")).toEqual(["Any", "Status", "Article", "Review", "Photo", "GIF", "Comment"]);
   });
 
   it("send the choice to the server, and Any sends none", () => {
@@ -321,4 +324,11 @@ describe("the date pop-up", () => {
     expect(datePanel()).toBeNull();
     expect(screen.getByLabelText("REPORTER")).toHaveFocus();
   });
+});
+
+it("a reported comment that is only a picture shows the picture, and no line about a missing preview", () => {
+  asked.media = { kind: "photo", url: "https://pictures.example/a.jpg", width: 400, height: 300 };
+  render(<ModerationQueue />);
+  expect(screen.getByRole("button", { name: "View image" }).querySelector("img")).toHaveAttribute("src", "https://pictures.example/a.jpg");
+  expect(screen.queryByText(/No preview available/)).toBeNull();
 });

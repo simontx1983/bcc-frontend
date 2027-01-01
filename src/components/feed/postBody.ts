@@ -123,9 +123,9 @@ export function deriveBodySummary(item: FeedItem): string {
   // fallback below picks it up; until then claim items render with
   // just the kind label + author.
 
-  // Review + blog_excerpt have dedicated body renderers —
-  // bail out so the generic summary line doesn't double-render.
-  if (item.post_kind === "review" || item.post_kind === "blog_excerpt") {
+  // These have dedicated body renderers — bail out so the generic summary
+  // line doesn't double-render.
+  if (item.post_kind === "review" || item.post_kind === "blog_excerpt" || item.post_kind === "announcement") {
     return "";
   }
 
@@ -138,13 +138,24 @@ export function deriveBodySummary(item: FeedItem): string {
 }
 
 /**
+ * Is this a repost without words of its own? There is no field for it: the
+ * server's rule is that the reposter's text is empty or only white space.
+ * Such a card shows the original, and its actions go to the original. With
+ * any text it is a quote, which keeps its own card.
+ */
+export function isPlainRepost(item: FeedItem): item is FeedItem & { repost_of: FeedItem } {
+  return item.repost_of != null && postPreviewText(item) === "";
+}
+
+/**
  * A post's words as one plain string, for a small preview that can't hold
  * links: each mention is "@" and the member's name, never the stored token.
  * The feed and the post page render the same text with links instead
- * (`renderTextWithMentions`).
+ * (`renderTextWithMentions`). An announcement is its title.
  */
 export function postPreviewText(item: FeedItem): string {
   const { body } = item;
+  if (item.post_kind === "announcement") return readString(body, "title") ?? "";
   const words =
     deriveBodySummary(item) ||
     (readString(body, "text") ?? readString(body, "excerpt") ?? readString(body, "caption") ?? "");

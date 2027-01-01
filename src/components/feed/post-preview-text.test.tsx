@@ -95,6 +95,11 @@ describe("postPreviewText", () => {
     expect(postPreviewText(photo({ caption: null, mentions: [] }))).toBe("");
   });
 
+  it("an announcement shows its title, as it was typed", () => {
+    expect(postPreviewText(post("announcement", { title: "Fees < 5%", summary: "From Monday" }))).toBe("Fees < 5%");
+    expect(postPreviewText(post("announcement", {}))).toBe("");
+  });
+
   it("our own line for an automatic post stays", () => {
     expect(postPreviewText(post("watch_batch", { card_count: 2 }))).toBe("Started watching 2 cards.");
   });

@@ -341,6 +341,7 @@ const OWN_FORBIDDEN: Readonly<Record<string, string>> = {
   "src/components/admin/halls/owner-copy.ts": "asks whether the member who was picked can't receive the community; the rest is the staff answer",
   "src/app/(main)/(app)/communities/new/page.tsx": "start-a-community.test.tsx",
   "src/components/claim/ClaimFlow.tsx": "claim-flow-hold-timeout.test.tsx",
+  "src/components/composer/review-error-copy.ts": "review-error-copy.test.ts",
   "src/components/composer/useComposerSubmit.ts": "tested above",
   "src/components/entity/panels/DelegatorGroupPanel.tsx": "only closes the form for good; the text is the helper's",
   "src/components/feed/CommentDrawer.tsx": "a read, which a suspended member may do",

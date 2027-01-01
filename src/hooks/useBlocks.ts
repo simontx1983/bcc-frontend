@@ -10,6 +10,8 @@
  *      read runs or when it fails. An unblock only marks them for a read.
  *   3. The suggested-members list (a block in either direction excludes
  *      the member from it)
+ *   4. The conversations, open and in the inbox: who is named there, whether
+ *      a reply is possible and which messages are covered all follow a block.
  *
  * Audit M15 (F-261): after a block the person still showed as
  * "Watching". The server severs watches in BOTH directions on a new block
@@ -44,6 +46,8 @@ import type {
   MyBlocksResponse,
   UnblockUserResponse,
 } from "@/lib/api/types";
+import { CONVERSATION_QUERY_KEY_ROOT } from "@/hooks/useConversation";
+import { CONVERSATIONS_QUERY_KEY_ROOT } from "@/hooks/useConversations";
 import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { SUGGESTED_MEMBERS_QUERY_KEY } from "@/hooks/useSuggestedMembers";
 import { tellWatchButtonsBlocked } from "@/hooks/useViewerWatch";
@@ -98,6 +102,8 @@ export function useBlockUser(
       tellWatchButtonsBlocked(userId);
       void queryClient.invalidateQueries({ queryKey: WATCHING_QUERY_KEY_ROOT });
       void queryClient.invalidateQueries({ queryKey: SUGGESTED_MEMBERS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: CONVERSATION_QUERY_KEY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY_ROOT });
       callerOnSuccess?.(data, userId);
     },
     ...rest,
@@ -126,6 +132,8 @@ export function useUnblockUser(
       void queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY_ROOT });
       // An unblock restores no watches; the member may be suggested again.
       void queryClient.invalidateQueries({ queryKey: SUGGESTED_MEMBERS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: CONVERSATION_QUERY_KEY_ROOT });
+      void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY_ROOT });
       callerOnSuccess?.(data, userId);
     },
     ...rest,

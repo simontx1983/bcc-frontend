@@ -39,11 +39,17 @@
  * whatever it contains. The walker under it (`updateFeedItemInLists`)
  * also serves the comment count (useComments) and the helpful mark
  * (useMarkHelpful).
+ *
+ * A post can also sit inside another one: a repost carries its original in
+ * `repost_of`, and a plain repost's card IS that original. So the walkers
+ * reach the nested copy too (`updatePost`), or a Stoke on such a card would
+ * be stored and never show.
  */
 
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 
-import { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
+import { isPlainRepost } from "@/components/feed/postBody";
+import { FEED_ITEM_QUERY_KEY, FEED_ITEM_QUERY_KEY_ROOT, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
 import { writeFeedListKeepingAge } from "@/hooks/writeFeedListKeepingAge";
@@ -52,6 +58,7 @@ import type {
   FeedItem,
   FeedReactions,
   FeedResponse,
+  RepostState,
 } from "@/lib/api/types";
 
 /**
@@ -144,9 +151,28 @@ function withMappedItems(
   return undefined;
 }
 
+/** `items` mapped, or the same array when `mapItem` changed none of them. */
+function mapChanged(items: FeedItem[], mapItem: (item: FeedItem) => FeedItem): FeedItem[] {
+  const next = items.map(mapItem);
+  return next.some((item, i) => item !== items[i]) ? next : items;
+}
+
+/** `update` on the post with `feedId`: the item itself, or the original it carries. */
+function updatePost(item: FeedItem, feedId: string, update: (item: FeedItem) => FeedItem): FeedItem {
+  if (item.id === feedId) return update(item);
+  const original = item.repost_of;
+  return original != null && original.id === feedId ? { ...item, repost_of: update(original) } : item;
+}
+
+/** Is this the post with `feedId`, or a repost carrying it? */
+function holdsPost(item: FeedItem, feedId: string): boolean {
+  return item.id === feedId || item.repost_of?.id === feedId;
+}
+
 /**
- * Replace the item with `feedId` by `update(item)` in every cached feed
- * list under `roots`, and on the cold-start cards. A query key matches by
+ * Replace the post with `feedId` by `update(item)` in every cached feed
+ * list under `roots`, and on the cold-start cards, also where it is the
+ * original inside a repost. A query key matches by
  * prefix, so name each root once: `["feed"]` already covers
  * `["feed","hot"]`, and naming both would apply `update` twice there.
  */
@@ -157,9 +183,7 @@ export function updateFeedItemInLists(
   update: (item: FeedItem) => FeedItem
 ): void {
   mapCachedFeedItems(queryClient, roots, (items) =>
-    items.some((item) => item.id === feedId)
-      ? items.map((item) => (item.id === feedId ? update(item) : item))
-      : items
+    mapChanged(items, (item) => updatePost(item, feedId, update))
   );
 }
 
@@ -206,7 +230,7 @@ export function snapshotFeed(
       queryKey: root,
     });
     for (const [key, data] of queries) {
-      if (cachedItems(data).some((item) => item.id === feedId)) {
+      if (cachedItems(data).some((item) => holdsPost(item, feedId))) {
         snapshots.push({ queryKey: key, data });
       }
     }
@@ -232,10 +256,16 @@ export function restoreFeed(
 ): void {
   const { feedId } = context;
   for (const { queryKey, data } of context.snapshots) {
-    const before = cachedItems(data).find((item) => item.id === feedId);
-    if (before !== undefined) {
-      updateFeedItemInLists(queryClient, [queryKey], feedId, () => before);
-    }
+    // By row: the copy inside a repost is the server's own, and need not
+    // equal the post's row in the same list.
+    const rows = new Map(cachedItems(data).map((item) => [item.id, item]));
+    mapCachedFeedItems(queryClient, [queryKey], (items) =>
+      mapChanged(items, (item) => {
+        const row = rows.get(item.id);
+        const before = row?.id === feedId ? row : row?.repost_of;
+        return before == null ? item : updatePost(item, feedId, () => before);
+      })
+    );
   }
   queryClient.setQueryData(context.single.queryKey, context.single.data);
 }
@@ -262,15 +292,59 @@ export function patchFeedItem(
 }
 
 /**
+ * Write the server's answer to a repost or quote into every cached copy of
+ * its original: the post itself, the reposts of it (their figures are the
+ * original's) and the copy they carry, in the lists and in every detail
+ * entry. Posts that have nothing to do with it keep their reference, so
+ * their memoized cards skip.
+ */
+export function patchRepostState(queryClient: QueryClient, state: RepostState): void {
+  const { root_feed_id: root, repost_count, quote_count, viewer_has_reposted } = state;
+  const figures = { repost_count, quote_count, viewer_has_reposted };
+  const patch = (item: FeedItem): FeedItem =>
+    holdsPost(item, root) ? { ...updatePost(item, root, (post) => ({ ...post, ...figures })), ...figures } : item;
+
+  mapCachedFeedItems(queryClient, FEED_PAGE_ROOTS, (items) => mapChanged(items, patch));
+  queryClient.setQueriesData<FeedItem>({ queryKey: FEED_ITEM_QUERY_KEY_ROOT }, (old) =>
+    old === undefined ? old : patch(old)
+  );
+}
+
+/**
+ * The card after its original is gone, as the server sends it from then on:
+ * the quote keeps its words, and nothing is said about the original.
+ */
+function withoutOriginal(quote: FeedItem): FeedItem {
+  const refused = { allowed: false, unlock_hint: null };
+  return {
+    ...quote,
+    repost_of: null,
+    repost_of_unavailable: true,
+    repost_count: null,
+    quote_count: null,
+    viewer_has_reposted: false,
+    permissions: { ...quote.permissions, can_repost: refused, can_quote: refused },
+  };
+}
+
+/**
  * Drop the item from every cached listing, the cold-start cards included,
- * and clear its `["feedItem", id]` detail cache. Used once the server has
+ * and clear its `["feedItem", id]` detail cache. A plain repost of it goes
+ * with it; a quote stays, without its original. Used once the server has
  * confirmed a delete, so there is nothing to snapshot.
  */
 export function removeFeedItem(queryClient: QueryClient, feedId: string): void {
+  const isGone = (item: FeedItem) =>
+    item.id === feedId || (item.repost_of?.id === feedId && isPlainRepost(item));
+  const detach = (item: FeedItem) => (item.repost_of?.id === feedId ? withoutOriginal(item) : item);
+
   mapCachedFeedItems(queryClient, FEED_PAGE_ROOTS, (items) =>
-    items.some((item) => item.id === feedId) ? items.filter((item) => item.id !== feedId) : items
+    mapChanged(items.some(isGone) ? items.filter((item) => !isGone(item)) : items, detach)
   );
   queryClient.removeQueries({ queryKey: FEED_ITEM_QUERY_KEY(feedId) });
+  queryClient.setQueriesData<FeedItem>({ queryKey: FEED_ITEM_QUERY_KEY_ROOT }, (old) =>
+    old === undefined ? old : detach(old)
+  );
 }
 
 /** The posts in one cached entry; none for a shape the walkers leave alone. */

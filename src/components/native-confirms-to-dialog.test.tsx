@@ -76,7 +76,8 @@ import { ActionBar } from "@/components/cards/CardActionBar";
 import { AuthorVouchButton } from "@/components/identity/AuthorVouchButton";
 import { AttestationActionCluster } from "@/components/profile/AttestationActionCluster";
 import { FindingsSection, REQUEST_REVIEW_COPY } from "@/components/profile/FindingsSection";
-import { REMOVE_REVIEW_COPY, ReviewCallout } from "@/components/review/ReviewCallout";
+import { ReviewCallout } from "@/components/review/ReviewCallout";
+import { REMOVE_REVIEW_COPY } from "@/lib/copy/remove-review";
 import { REVOKE_VOUCH_COPY } from "@/lib/copy/trust-layer";
 
 beforeAll(() => {
@@ -332,7 +333,7 @@ describe("REMOVE YOUR REVIEW confirms in the app's dialog", () => {
     );
     open();
     expect(dialog(REMOVE_REVIEW_COPY.title)).toHaveTextContent(
-      "Your review of Mara Quinn will be deleted, including what you wrote, and will stop counting toward their trust.",
+      "Your review of Mara Quinn will be deleted, including what you wrote, and will stop counting toward their trust. Comments on it and any reply from Mara Quinn go too.",
     );
   });
 
@@ -522,10 +523,10 @@ describe("the dialogs' approved wording", () => {
   it("review", () => {
     expect(REMOVE_REVIEW_COPY.title).toBe("Remove your review?");
     expect(REMOVE_REVIEW_COPY.body("{page}", "its")).toBe(
-      "Your review of {page} will be deleted, including what you wrote, and will stop counting toward its trust.",
+      "Your review of {page} will be deleted, including what you wrote, and will stop counting toward its trust. Comments on it and any reply from the owner go too.",
     );
     expect(REMOVE_REVIEW_COPY.body("{member}", "their")).toBe(
-      "Your review of {member} will be deleted, including what you wrote, and will stop counting toward their trust.",
+      "Your review of {member} will be deleted, including what you wrote, and will stop counting toward their trust. Comments on it and any reply from {member} go too.",
     );
     expect([REMOVE_REVIEW_COPY.cancel, REMOVE_REVIEW_COPY.confirm, REMOVE_REVIEW_COPY.retry]).toEqual([
       "Keep review",

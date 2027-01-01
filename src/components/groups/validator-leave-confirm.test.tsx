@@ -37,6 +37,7 @@ vi.mock("@/hooks/useHallsPrimary", () => ({
 }));
 
 vi.mock("@/hooks/useUserActivity", () => ({
+  USER_ACTIVITY_QUERY_KEY_ROOT: ["users", "activity"],
   USER_GROUPS_QUERY_KEY_ROOT: ["users", "groups"],
   useUserGroups: () => api.getUserGroups(),
 }));

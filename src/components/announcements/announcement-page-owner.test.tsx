@@ -234,6 +234,7 @@ describe("editing", () => {
     ["bcc_unavailable", 503, "Couldn't save your changes. Try again in a moment."],
     ["bcc_announcement_moderation_hidden", 409, "A moderator hid this announcement, so it can't be edited."],
     ["bcc_forbidden", 403, "You're not the verified operator of this validator any more."],
+    ["bcc_invalid_request", 400, "Check the title, summary and body."],
   ])("a refused save (%s) keeps the box and the text", async (code, status, sentence) => {
     updateAnnouncement.mockRejectedValue(new BccApiError(code, "RAW", status, null));
     mount();

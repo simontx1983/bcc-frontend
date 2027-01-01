@@ -253,12 +253,13 @@ describe("verified as a solid background — inverse text on top", () => {
  * So it went to full-strength `var(--verified)`: 5.38/5.11 light and
  * 5.04/4.72 dark against its own fill, comfortably load-bearing. It is now
  * asserted in `vouch-semantic-neutral.test.ts` instead.
+ *
+ * Five since the dispute room: a dispute's page and the lists share one badge.
  */
 const DECORATIVE_BORDER_SITES: ReadonlyArray<readonly [string, string]> = [
   ["src/components/cards/CardFrontFace.tsx", "0.32"],
   ["src/components/communities/HallsTabPanel.tsx", "0.32"],
-  ["src/components/disputes/CaseHeader.tsx", "0.32"],
-  ["src/components/disputes/MyDisputesList.tsx", "0.32"],
+  ["src/components/disputes/StatusBadge.tsx", "0.32"],
   ["src/components/groups/GroupMembershipStrip.tsx", "0.32"],
   ["src/components/identity/AuthorBadge.tsx", "0.40"],
 ];
@@ -272,8 +273,8 @@ const DECORATIVE_BORDER_SITES: ReadonlyArray<readonly [string, string]> = [
 const ICON_ONLY_TINTED = "src/components/celebration/CelebrationToast.tsx";
 
 describe("translucent verified borders — decorative, and enumerated", () => {
-  it("the ruling covers the six text chips plus one icon-only surface", () => {
-    expect(DECORATIVE_BORDER_SITES).toHaveLength(6);
+  it("the ruling covers the five text chips plus one icon-only surface", () => {
+    expect(DECORATIVE_BORDER_SITES).toHaveLength(5);
     expect(DECORATIVE_BORDER_SITES.map(([p]) => p)).not.toContain(ICON_ONLY_TINTED);
   });
 

@@ -13,13 +13,12 @@
  */
 
 import type { Route } from "next";
-import Image from "next/image";
 import Link from "next/link";
 
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
-import { isWpMediaUrl } from "@/lib/media";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { postPreviewText, readString } from "@/components/feed/postBody";
+import { isPlainRepost, postPreviewText } from "@/components/feed/postBody";
+import { PostThumb } from "@/components/feed/PostThumb";
 import { useUserActivity } from "@/hooks/useUserActivity";
 import type { FeedItem } from "@/lib/api/types";
 import { MORE_FROM_AUTHOR_COUNT } from "@/lib/post/guest-rail-seed";
@@ -42,7 +41,8 @@ export function MoreFromAuthor({
   const picked = guestCopy === "pending" ? undefined : guestCopy;
 
   const items = (picked ?? data?.pages[0]?.items ?? [])
-    .filter((i) => i.id !== excludeFeedId)
+    // A plain repost has no words of this author's.
+    .filter((i) => i.id !== excludeFeedId && !isPlainRepost(i))
     .slice(0, MORE_FROM_AUTHOR_COUNT);
 
   if (isLoading) {
@@ -87,8 +87,6 @@ export function MoreFromAuthor({
  */
 function MoreRow({ item }: { item: FeedItem }) {
   const summary = postPreviewText(item);
-  const mediaUrl =
-    readString(item.body, "photo_url") ?? readString(item.body, "gif_url") ?? "";
 
   return (
     <div className="rounded-xl border border-[var(--bcc-border)] p-2.5">
@@ -110,25 +108,7 @@ function MoreRow({ item }: { item: FeedItem }) {
             {summary}
           </p>
         )}
-        {mediaUrl !== "" &&
-          (isWpMediaUrl(mediaUrl) ? (
-            <Image
-              src={mediaUrl}
-              alt=""
-              width={280}
-              height={80}
-              sizes="280px"
-              className="mt-1.5 h-20 w-full rounded-md border border-[var(--bcc-border)] object-cover"
-            />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- non-WP host (Giphy GIFs land here) — outside the next/image allowlist; see lib/media.ts
-            <img
-              src={mediaUrl}
-              alt=""
-              className="mt-1.5 h-20 w-full rounded-md border border-[var(--bcc-border)] object-cover"
-              loading="lazy"
-            />
-          ))}
+        <PostThumb item={item} width={280} className="mt-1.5 h-20 rounded-md" />
       </Link>
     </div>
   );

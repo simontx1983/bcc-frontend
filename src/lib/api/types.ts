@@ -304,8 +304,24 @@ export interface ReviewPermissionEntry extends CardPermissionEntry {
   next_action_at?: string | null;
 }
 
+/**
+ * A permission that also needs points earned on BCC. `points` are the
+ * viewer's own, rounded down, and `minimum` is how many are needed. Both are
+ * set for `points_required` and when allowed, otherwise null.
+ */
+export interface PointsPermissionEntry extends CardPermissionEntry {
+  points: number | null;
+  minimum: number | null;
+}
+
 export interface CardPermissions {
   can_review: ReviewPermissionEntry;
+  /**
+   * May the viewer give a `caution` review here? Only on ONE card (a page or
+   * a profile). Null in every list, and missing on an older backend: not
+   * asked, so behave as before. Read it with `readGate` (lib/points-gate).
+   */
+  can_review_caution?: PointsPermissionEntry | null;
   can_watch: CardPermissionEntry;
   /** §V1.5 — endorse this entity (page-cards only; member cards always denied). */
   can_endorse: CardPermissionEntry;
@@ -349,13 +365,17 @@ export interface CardPermissions {
   can_claim?: CardPermissionEntry;
   /**
    * §7 owner vote-dispute entry (DisputeCallout → OpenDisputeModal →
-   * POST /disputes). Owner-only: mirrors DisputeController's
-   * Permissions::owns_page write gate exactly — no feature ladder.
+   * POST /disputes). For the page's owner, or the reviewed member on their
+   * own card. When refused to them, `reason_code` is
+   * `no_contestable_downvote` (no hint), `already_disputed`,
+   * `dispute_limit_reached` (then `next_action_at`, ISO UTC, says when the
+   * next one is possible), `reporter_limit_reached` or `unavailable`.
+   * In a list of cards `allowed` only means the viewer owns the page.
    * This is the SOLE dispute gate (the dead can_dispute "attestation
    * cast" gate was retired). Optional during rollout; isAllowed()
    * treats absent as denied.
    */
-  can_open_dispute?: CardPermissionEntry;
+  can_open_dispute?: CardPermissionEntry & { next_action_at?: string | null };
   /**
    * Validator-messaging gate — may the viewer open a DM about this
    * page? Additive/optional during the backend rollout, exactly like
@@ -589,6 +609,12 @@ export type ValidatorOnchainStatus = "active" | "inactive" | "jailed" | "unknown
 export interface OnchainSignals {
   status: ValidatorOnchainStatus;
   /**
+   * Contract §3.2 (v1.399), NEAR only: `status` is "inactive" although the
+   * chain still lists the validator, because it did no work in this period.
+   * False for every other reason and chain; absent from a server before it.
+   */
+  listed_without_work?: boolean;
+  /**
    * A 0..1 ratio. On Cosmos it is the share of blocks signed, rounded down;
    * on NEAR, of expected blocks produced; null elsewhere.
    */
@@ -621,12 +647,29 @@ export interface ChainStopped {
   year: number | null;
 }
 
+/** One of an operator's own links. `label` is plain text as typed: draw it as text, don't decode it. */
+export interface OperatorLink {
+  label: string;
+  url: string;
+}
+
+/** The limits the server checks when an operator's links are saved. */
+export interface OperatorLinkLimits {
+  /** How many links of their own. */
+  max: number;
+  label_max: number;
+  url_max: number;
+}
+
 /** Stored text, entities and all: decode before showing, never as markup. */
 export interface CardOperatorProfile {
   brand_name: string;
   bio: string;
   website_url: string;
-  socials: { x: string; discord: string; telegram: string };
+  /** `youtube` is absent on a backend before the field. */
+  socials: { x: string; discord: string; telegram: string; youtube?: string };
+  /** In the operator's order, [] when there are none. Absent on a backend before the field. */
+  links?: OperatorLink[];
   logo_url: string | null;
 }
 
@@ -1119,8 +1162,9 @@ export interface OnboardingSuggestions {
  *  - following strict-time-ordered posts from cards the viewer follows
  *              (excludes signals — those have their own tab)
  *  - signals   on-chain events only, time-ordered
+ *  - groups    posts of every group and Hall the viewer is an active member of
  */
-export type FeedScope = "for_you" | "following" | "signals";
+export type FeedScope = "for_you" | "following" | "signals" | "groups";
 
 /**
  * Author block on every feed item. Loose — backend may expand this
@@ -1312,6 +1356,8 @@ export interface Comment {
   posted_at: string;
   permissions: {
     can_delete: FeedItemPermission;
+    /** Missing on a backend that takes no reports on comments: not offered. */
+    can_report?: FeedItemPermission;
   };
   /**
    * Comment Stoke state (§3.5) — a plain X-"like" toggle, NOT the post
@@ -1463,7 +1509,8 @@ export interface HelpfulMarkResponse {
  *       Floor context  → { title, excerpt, full_text: null, author_handle, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
  *       Blog tab ctx   → { title, excerpt, full_text: string, wp_post_id, category?, tags?, chain_tags?, disclosure?, sources?, cover_image_url? }
  *       Article page   → as the blog tab, plus updated_at?; full_text is empty when the reader may only have the summary
- *     Frontend reads `full_text` to decide whether to render the full
+ *   - announcement → { title, summary, published_at }; `links.self` is its own page (§4.32.8)
+ *     For an article the frontend reads `full_text` to decide whether to render the full
  *     text (blog tab, article page) or the excerpt with a "Read article"
  *     link (Floor) — see §D6 / FeedItemNormalizer. The new
  *     post-PR-A fields (title, category, tags, chain_tags, disclosure,
@@ -1472,8 +1519,12 @@ export interface HelpfulMarkResponse {
  */
 /**
  * Per-action permission entry on a FeedItem. Mirrors the backend
- * shape: `{allowed, unlock_hint}` per key. Known key today: `can_report`
- * (read by ReportButton). The earlier can_react/can_reply/can_share keys
+ * shape: `{allowed, unlock_hint}` per key. Known keys: `can_report`
+ * (read by ReportButton), `can_delete`, `can_repost` and `can_quote`
+ * (RepostButton), and `can_interact` (contract
+ * v1.393): only on a community's post and only for a signed-in reader, may
+ * they react and comment; its hint is there when joining would help. A
+ * missing `can_interact` means unknown, not no. The earlier can_react/can_reply/can_share keys
  * were removed 2026-06-11 — never emitted with real values, never read,
  * and `share` had no feature. Unknown keys default to
  * `{allowed: false, unlock_hint: null}` if a future backend ships one
@@ -1645,6 +1696,53 @@ export interface FeedItem {
    * pages they run (`show_operator_on_profile`). The post itself stays.
    */
   page_context?: FeedPageContext | null;
+
+  // ── Reposts ────────────────────────────────────────────────────────
+  // Every field here, and `permissions.can_repost` / `can_quote`, is about
+  // the item's ROOT (a post that is no repost is its own root), so a repost
+  // carries the original's figures. All absent on a kind that can't be
+  // reposted, on the profile Blog tab, and when the lookup failed: no
+  // repost controls then.
+  /**
+   * On a repost, the original as a full item whose own `repost_of` is null;
+   * otherwise null. `author` and `body` on THIS item are the reposter's.
+   * No field tells plain and quote apart: see `isPlainRepost`.
+   */
+  repost_of?: FeedItem | null;
+  /**
+   * True on a QUOTE whose original this viewer can't read (`repost_of` is
+   * then null). Nothing says whose post it was. A plain repost of such an
+   * original is never sent.
+   */
+  repost_of_unavailable?: boolean;
+  /** Members with a plain repost of the root. Null: unknown, never 0. */
+  repost_count?: number | null;
+  /** Quotes of the root. Null: unknown, never 0. */
+  quote_count?: number | null;
+  /** Whether the viewer has a PLAIN repost of the root; a quote doesn't count. */
+  viewer_has_reposted?: boolean;
+}
+
+/**
+ * `POST|DELETE /feed/{id}/repost`. `root_feed_id` ("feed_<n>") is the post
+ * the figures belong to; it differs from the id sent when that was a repost.
+ * A count can be null after a write that worked.
+ */
+export interface RepostState {
+  root_feed_id: string;
+  repost_count: number | null;
+  quote_count: number | null;
+  viewer_has_reposted: boolean;
+}
+
+/** `POST /feed/{id}/quote`: 1 to 500 characters after trimming. */
+export interface QuoteRepostRequest {
+  body: string;
+}
+
+export interface QuoteRepostResponse extends RepostState {
+  /** The new post. */
+  quote_feed_id: string;
 }
 
 export interface FeedPageContext {
@@ -1934,14 +2032,35 @@ export interface SearchSuggestion {
    *  Constant false on member/community rows (§3.2 — not
    *  on-chain-claimable). */
   is_claim_verified: boolean;
+  /** A validator page's chain, by its display name. Null: not a validator,
+   *  or not known now. Omitted on member and community rows, and by a
+   *  server or a cached answer without the field. */
+  chain_name?: string | null;
   /** Pre-built headless route (`/v/:slug`, `/p/:slug`, `/c/:slug`;
    *  v1.70 adds `/halls/:slug` | `/communities/:slug` | `/u/:handle`),
    *  server-validated as a relative internal path. */
   href: string;
 }
 
+/**
+ * A name that several pages share (`group=name`), in the place of its best
+ * page. It carries no trust, check mark, chain or link: those belong to each
+ * page, and the pages may have different owners. At least two pages, in the
+ * order to show them.
+ */
+export interface SearchNameGroup {
+  card_kind: "name_group";
+  name: string;
+  /** How many pages the search found, which can be more than `pages` holds. */
+  page_count: number;
+  /** There may be more than `page_count`. */
+  page_count_is_minimum: boolean;
+  pages: SearchSuggestion[];
+}
+
 export interface SearchSuggestionsResponse {
-  items: SearchSuggestion[];
+  /** A server without `group` never sends a name group. */
+  items: Array<SearchSuggestion | SearchNameGroup>;
   /**
    * F-421: true when at least one vertical (pages, communities, members)
    * could not be read, so `items` may be missing matches; an empty
@@ -1996,10 +2115,20 @@ export interface ProjectSearchResult {
   followers: number;
   category: string | null;
   category_slug: string | null;
+  /** As `SearchSuggestion.chain_name`. */
+  chain_name?: string | null;
+}
+
+/** As `SearchNameGroup`, on `/search`. Recognised by `pages`. */
+export interface ProjectNameGroup {
+  page_name: string;
+  page_count: number;
+  page_count_is_minimum: boolean;
+  pages: ProjectSearchResult[];
 }
 
 export interface ProjectSearchResponse {
-  results: ProjectSearchResult[];
+  results: Array<ProjectSearchResult | ProjectNameGroup>;
   categories: Array<{ slug: string; name: string }>;
 }
 
@@ -2047,7 +2176,10 @@ export interface GroupSearchResponse {
 // Trending mode of /bcc/v1/search — same response shape as a project
 // search but `query` is ignored. 5-minute server cache with LKG.
 export type TrendingResult = ProjectSearchResult;
-export type TrendingResponse = ProjectSearchResponse;
+export interface TrendingResponse extends Omit<ProjectSearchResponse, "results"> {
+  /** Never grouped. */
+  results: ProjectSearchResult[];
+}
 
 // ─────────────────────────────────────────────────────────────────────
 // Notifications (§I1)
@@ -5118,7 +5250,8 @@ export type ModerationTargetPostKind =
   | "blog"
   | "review"
   | "photo"
-  | "gif";
+  | "gif"
+  | "comment";
 
 export interface ModerationReporterRef {
   user_id: number;
@@ -5133,7 +5266,9 @@ export interface ModerationTargetRef {
   target_id: number;
   /** Trimmed body text (excerpt for blog, content head for status/gif). Empty for kinds without bodies. */
   preview: string;
-  /** Semantic post kind (status, blog, review, photo, gif, ...). Null when the activity row was deleted. */
+  /** The picture of a reported comment. Null for every other kind; missing on an older backend. */
+  media?: CommentMedia | null;
+  /** Semantic post kind (status, blog, review, photo, gif, comment, ...). Null when the activity row was deleted. */
   post_kind: string | null;
   /** Canonical post permalink (/u/{handle}/post/{code}). Empty when the code or author handle could not resolve. */
   post_url: string;
@@ -5951,11 +6086,12 @@ export const DISPUTE_REASON_MAX_LENGTH = 1000;
 //
 // Two flows:
 //   1. OPEN — page owner files a dispute against a downvote on their page
-//      (POST /bcc/v1/disputes). A community vote opens on the case.
+//      (POST /bcc/v1/disputes). A community vote opens on the case, and
+//      BCC staff confirm its result or decide differently.
 //   2. COMMUNITY VOTE — eligible members cast uphold / reject ballots
 //      (POST /disputes/{id}/vote), can change or withdraw them, and read
 //      their own C10-safe viewer state (GET /disputes/{id}/vote). Tallies
-//      stay sealed until the vote closes.
+//      stay sealed until staff have decided.
 //
 // Read flow (already wired): the user's profile "Disputes" tab reads from
 // /users/:handle/disputes, which reflects the dispute rows the user has
@@ -6000,8 +6136,8 @@ export interface OpenDisputeRequest {
 
 /**
  * Response body for POST /bcc/v1/disputes. The server returns the
- * created dispute id and a human-readable confirmation message. We
- * surface the message verbatim in the success toast.
+ * created dispute id and a human-readable confirmation message. The site
+ * uses its own words, with a link to the dispute.
  */
 export interface OpenDisputeResponse {
   dispute_id: number;
@@ -6012,14 +6148,15 @@ export interface OpenDisputeResponse {
  * Status enum for a dispute row, mirrored from the backend's
  * BCC\Trust\Disputes\Domain\DisputeStatus class.
  *
- *   - reviewing          → community vote open
- *   - accepted           → the vote upheld the dispute; the disputed
- *                          downvote was struck
- *   - rejected           → the vote rejected the dispute; the downvote
- *                          stands
- *   - dismissed          → admin force-resolved against the reporter
- *   - timeout_no_quorum  → the vote expired inconclusive (quorum/majority
- *                          never met); downvote stands but no reporter
+ *   - reviewing          → community vote open, or closed and waiting for
+ *                          staff (`awaiting_staff`)
+ *   - accepted           → staff decided the downvote was unfair; it was
+ *                          struck
+ *   - rejected           → staff decided to keep the downvote
+ *   - dismissed          → the dispute ended without a decision about the
+ *                          downvote
+ *   - timeout_no_quorum  → no decision: the vote had no clear result and
+ *                          staff made none; downvote stands but no reporter
  *                          penalty (distinguished from rejected on purpose)
  */
 export type DisputeStatus =
@@ -6033,10 +6170,9 @@ export type DisputeStatus =
  * One row in the /disputes/mine list (reporter view) — the controller's
  * formatDispute() shape.
  *
- * C10: NO tallies here at any status. While the community vote is open
- * nothing may expose running totals, and the closed tally is served
- * exclusively by GET /disputes/{id}/vote (the outcome is carried by
- * `status`).
+ * C10: NO tallies here at any status. Until staff have decided nothing may
+ * expose totals, and the closed tally is served exclusively by
+ * GET /disputes/{id}/vote (the outcome is carried by `status`).
  */
 export interface Dispute {
   /** Dispute id — passed to /disputes/{id}/vote. */
@@ -6051,9 +6187,21 @@ export interface Dispute {
   /** Empty string when no evidence link was attached. */
   evidence_url: string;
   status: DisputeStatus;
+  /**
+   * Voting has ended and staff haven't decided. `status` still reads
+   * `reviewing`. Optional: an older backend doesn't send it.
+   */
+  awaiting_staff?: boolean;
+  /**
+   * The downvote was already gone when the decision was carried out, so
+   * nothing was removed or kept: show the dispute as closed, whatever
+   * `status` says. Also `false` when it couldn't be read. Optional: an older
+   * backend doesn't send it.
+   */
+  downvote_gone?: boolean;
   /** ISO 8601 UTC. */
   created_at: string;
-  /** ISO 8601 UTC. Null while the community vote is open. */
+  /** ISO 8601 UTC. Null until the decision is carried out. */
   resolved_at: string | null;
 }
 
@@ -6070,9 +6218,9 @@ export interface CastDisputeVoteRequest {
 }
 
 /**
- * Closed-vote outcome vocabulary (DisputeVoteService::OUTCOME_TO_VIEW):
- * `upheld` → dispute accepted / downvote struck, `rejected` → downvote
- * stands, `inconclusive` → quorum/majority never met (pairs with the
+ * What staff decided (DisputeVoteService::DECISION_TO_VIEW), which can differ
+ * from the members' vote: `upheld` → dispute accepted / downvote struck,
+ * `rejected` → downvote stands, `inconclusive` → no decision (pairs with the
  * `timeout_no_quorum` dispute status; no reporter penalty).
  */
 export type DisputeVoteOutcome = "upheld" | "rejected" | "inconclusive";
@@ -6088,6 +6236,77 @@ export interface DisputeVoteViewer {
   my_effective_weight: number | null;
   can_change: boolean;
   can_withdraw: boolean;
+  /**
+   * How often the viewer can still change their vote, or vote again after
+   * taking it back. 0 once the vote takes no more votes.
+   */
+  changes_left: number;
+  /** ISO 8601 UTC. When their vote can be changed or taken back; null when that is now, or without a vote. */
+  next_action_at: string | null;
+  /**
+   * May the viewer vote on this dispute, or change their vote? Taking a vote
+   * back is `can_withdraw` alone.
+   */
+  can_vote: PointsPermissionEntry;
+}
+
+/** What a dispute is about: a page, or a member whose review is disputed. */
+export interface DisputePage {
+  /** Null for a page type without a card. */
+  kind: "validator" | "project" | "creator" | "member" | null;
+  /** For a member, a general sentence. */
+  title: string;
+  /** Relative frontend path. */
+  url: string | null;
+}
+
+/** The text of a dispute. It never says who gave the downvote. */
+export interface DisputeCase {
+  page: DisputePage;
+  /** What the page owner wrote. */
+  reason: string;
+  evidence_url: string | null;
+  /** ISO 8601 UTC. */
+  filed_at: string | null;
+  /** Null once the downvote is no longer shown; `text` is null for one without words. */
+  downvote: { text: string | null } | null;
+}
+
+/** A dispute the viewer may vote on. */
+export interface OpenDisputeItem {
+  id: number;
+  page: DisputePage;
+  reason: string;
+  /** ISO 8601 UTC. */
+  expires_at: string | null;
+  my_choice: DisputeVoteChoice | null;
+}
+
+/** An ended vote the viewer took part in. */
+export interface EndedDisputeItem {
+  id: number;
+  page: DisputePage;
+  my_choice: DisputeVoteChoice | null;
+  awaiting_staff: boolean;
+  /** Null until staff have decided, and for a dismissed dispute. */
+  outcome: DisputeVoteOutcome | null;
+  downvote_gone: boolean;
+  /** It ended because the member deleted the review. Missing on an older backend. */
+  review_deleted?: boolean;
+  /** ISO 8601 UTC. */
+  closed_at: string | null;
+}
+
+/**
+ * GET /bcc/v1/disputes/open, the dispute room. `items` is empty when
+ * `viewer.can_vote` refuses. A page can hold fewer rows than asked for, even
+ * none, while `has_more` is true. `ended` comes on the first page only.
+ */
+export interface DisputeRoomResponse {
+  viewer: { can_vote: PointsPermissionEntry };
+  items: OpenDisputeItem[];
+  ended: EndedDisputeItem[];
+  pagination: { next_cursor: string | null; has_more: boolean };
 }
 
 /**
@@ -6106,8 +6325,12 @@ export interface DisputeVoteTally {
  * refreshed state). Served `Cache-Control: private, no-store`.
  *
  * While `status === "open"`: status + windows + the viewer's own ballot
- * facts ONLY. `outcome`, `closed_at`, and `tally` appear exclusively
- * after close.
+ * facts ONLY. After close: `closed_at` and `awaiting_staff`. `outcome`,
+ * `tally` and `downvote_gone` come once staff have decided, and only for
+ * members who voted, the owner who filed the dispute and the member who gave
+ * the downvote. A closed state with none of the three and
+ * `awaiting_staff: false` is for everybody else, or couldn't be read: show no
+ * result.
  */
 export interface DisputeVoteViewerState {
   dispute_id: number;
@@ -6120,12 +6343,23 @@ export interface DisputeVoteViewerState {
   /** ISO 8601 UTC — the vote resolves inconclusive at this deadline. */
   expires_at: string;
   viewer: DisputeVoteViewer;
-  /** Closed-only. Null when the closure recorded no outcome. */
+  /** Null for a viewer who may not read it. */
+  case: DisputeCase | null;
+  /** Closed-only. */
+  awaiting_staff?: boolean;
+  /** Staff's decision. Absent until they have decided; null when dismissed. */
   outcome?: DisputeVoteOutcome | null;
   /** Closed-only. ISO 8601 UTC. */
   closed_at?: string | null;
-  /** Closed-only. */
-  tally?: DisputeVoteTally;
+  /**
+   * The members' votes. Absent until staff have decided, when dismissed, and
+   * when too few votes counted to show them; read null as absent.
+   */
+  tally?: DisputeVoteTally | null;
+  /** See `Dispute.downvote_gone`. Comes with `outcome` and `tally`. */
+  downvote_gone?: boolean;
+  /** It ended because the member deleted the review. Comes with `outcome`. */
+  review_deleted?: boolean;
 }
 
 /** Live-shift feed row — recent on-chain activity attributed to the member. */
@@ -6385,6 +6619,13 @@ export interface AttestationRosterResponse {
     total_pages: number;
     has_more: boolean;
   };
+  /**
+   * True only when `items` holds every attestation the request asks for,
+   * with nobody left out. A visitor's answer that says so is what every
+   * member would get. Absent on a backend from before the field: read it
+   * as false.
+   */
+  complete?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -7663,6 +7904,12 @@ export interface GroupDetailResponse {
    * `pending_request_count !== null` (closed groups only).
    */
   can_manage_membership?: boolean;
+  /**
+   * Whether THIS viewer may edit the community as staff: a site
+   * administrator, on a member-made community that isn't secret. Absent on a
+   * backend without the staff routes: treat as `false`.
+   */
+  can_edit?: boolean;
   feed_visible: boolean;
   members_visible: boolean;
   /**
@@ -7709,6 +7956,56 @@ export interface GroupDetailResponse {
    * hero card (CardFactory with JOIN wiring).
    */
   card: Card;
+}
+
+/** What staff can make a community: privacy only becomes stricter. */
+export type StricterCommunityPrivacy = Exclude<GroupDiscoveryPrivacy, "open">;
+
+/** GET /me/groups/:id/settings, the staff form's values (§4.7.3). */
+export interface CommunitySettings {
+  id: number;
+  slug: string;
+  name: string;
+  /** The whole text as stored, HTML included. Show it as text only. */
+  description: string;
+  privacy: GroupDiscoveryPrivacy;
+  /** The stricter values only, never the current one. */
+  privacy_options: Array<{
+    value: StricterCommunityPrivacy;
+    allowed: boolean;
+    reason_code: "trust_minimum" | "open_requests" | "unavailable" | null;
+  }>;
+  /** Null without a picture, or when it can't be read. */
+  cover_url: string | null;
+  links: { self: string };
+}
+
+/** PATCH /me/groups/:id/settings. Only what changed: the last save wins. */
+export interface CommunitySettingsUpdate {
+  name?: string;
+  description?: string;
+  privacy?: StricterCommunityPrivacy;
+}
+
+export interface CommunitySettingsUpdateResponse {
+  group_id: number;
+  changed: Array<"name" | "description" | "privacy">;
+  /** Null when the community is hidden from staff now, or couldn't be read back. */
+  settings: CommunitySettings | null;
+  /** Secret now, or its privacy can't be read: staff can't open it any more. */
+  now_hidden: boolean;
+  /** Requests to join that came in during a change to secret. Null = not counted. */
+  open_requests_left: number | null;
+  /** The change stands, but the staff log has no entry for it. */
+  audit_degraded: boolean;
+}
+
+/** DELETE /me/groups/:id/cover. */
+export interface CommunityCoverRemovedResponse {
+  group_id: number;
+  /** False = there was none. */
+  removed: boolean;
+  audit_degraded: boolean;
 }
 
 /**
@@ -8125,6 +8422,33 @@ export interface BadgesOpenThreadHint {
   posted_at: string;
 }
 
+/**
+ * The signed-in member's own card: the same object on GET /me/badges and
+ * GET /me/greeting, for the member themselves only (their real name, also
+ * when they hide it from others).
+ */
+export interface ViewerCard {
+  user_id: number;
+  handle: string;
+  display_name: string;
+  /** Absolute URL, or "" without a picture. */
+  avatar_url: string;
+  /** Null when it could not be read: never show a tier then. */
+  reputation_tier: ReputationTier | null;
+  reputation_tier_label: string | null;
+  /** Null when it could not be read. "New Member" before the first rank. */
+  rank_label: string | null;
+}
+
+/** GET /me/greeting: Home's own read. */
+export interface MeGreetingResponse {
+  /** Null when the server could not build it. */
+  me: ViewerCard | null;
+  /** As on the member's own `living`; null when it could not be read. */
+  today: MemberLiving["today"] | null;
+  comparison: MemberLiving["comparison"];
+}
+
 export interface BadgesResponse {
   messages_unread: number;
   notifications_unread: number;
@@ -8142,6 +8466,12 @@ export interface BadgesResponse {
    * Absent on a backend from before the field: treat as null.
    */
   celebration?: Celebration | null;
+  /**
+   * The viewer's own picture, name, tier and rank. Null when the server could
+   * not build it; absent on a backend from before the field. Read it through
+   * useViewerCard.
+   */
+  me?: ViewerCard | null;
   /** Server timestamp (ISO 8601 UTC). Useful for staleness debugging. */
   polled_at: string;
 }
