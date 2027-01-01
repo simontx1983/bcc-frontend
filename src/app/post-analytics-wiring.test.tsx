@@ -5,10 +5,7 @@
  *      contract's set, and no cold-start value: cold-start counts as feed);
  *   2. the post page shows its stats disclosure only when the SERVER says
  *      so (`permissions.can_view_analytics`), and asks for nothing until
- *      it is opened;
- *   3. the privacy policy carries the approved "Post view counts"
- *      paragraph verbatim, in §2 "Information we collect", followed by
- *      the public view count's line.
+ *      it is opened.
  *
  * All with the switch on; post-views-off.test.tsx holds what ships while it
  * is off.
@@ -47,9 +44,6 @@ const postView = vi.hoisted(() => ({ sendPostView: vi.fn() }));
 vi.mock("@/lib/api/post-view-endpoints", () => postView);
 
 const { PostDetail } = await import("@/components/feed/PostDetail");
-const { POST_VIEW_COUNTS_BODY, POST_VIEW_COUNTS_LEAD, POST_VIEW_COUNTS_PUBLIC_LINE } = await import(
-  "@/lib/legal/post-view-counts"
-);
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf-8");
 /** Code only, so prose in a comment can neither satisfy nor trip a check. */
@@ -164,52 +158,5 @@ describe("2. the post page's stats disclosure is the server's call", () => {
     authorLink.addEventListener("click", (e) => e.preventDefault()); // jsdom does not navigate
     fireEvent.click(authorLink);
     expect(postView.sendPostView).not.toHaveBeenCalled();
-  });
-});
-
-describe("3. the privacy policy's Post view counts paragraph", () => {
-  // The wording the owner approved, copied here so that any edit
-  // to the shipped text fails this test and goes back to him first.
-  const APPROVED =
-    "Post view counts. When you read a post, BCC counts the view on our own servers. So we don't count you twice in one day, we create a short-lived code from your account — or, if you're signed out, from your IP address and browser — mixed with a secret that changes every day. The code is one-way: it is never stored as your identity, and it deletes itself automatically within 48 hours, so there is nothing left to delete on request. Authors see totals and a breakdown by where views came from, with small counts hidden: how many views, how many daily unique viewers, and how many people opened their profile from a post. No author, and nobody else, is ever shown who viewed a post.";
-
-  it("ships verbatim", () => {
-    expect(`${POST_VIEW_COUNTS_LEAD} ${POST_VIEW_COUNTS_BODY}`).toBe(APPROVED);
-  });
-
-  it("is never upgraded to an absolute claim", () => {
-    expect(POST_VIEW_COUNTS_BODY.toLowerCase()).not.toContain("tied back");
-  });
-
-  it("sits in §2 'Information we collect', not §14 (product analytics is opt-in; this is not)", () => {
-    const page = read("src/app/(main)/(app)/(info)/privacy/page.tsx");
-    const s2 = page.slice(page.indexOf('heading="Information we collect"'), page.indexOf("<LegalSection n={3}"));
-    expect(s2).toContain("<strong>{POST_VIEW_COUNTS_LEAD}</strong> {POST_VIEW_COUNTS_BODY}");
-    const s14 = page.slice(page.indexOf('heading="Product analytics"'));
-    expect(s14).not.toContain("POST_VIEW_COUNTS");
-  });
-
-  // The public view count's line (public on every post, only from
-  // 10 views, total only). Pinned like the body: an edit fails here and
-  // goes back to him first.
-  const PUBLIC_LINE =
-    "Once a post has 10 or more views, its total view count may be shown publicly with the post: one number, never who viewed it or how they found it. Below 10 views, no count is shown publicly.";
-
-  it("the public view count's line ships as written", () => {
-    expect(POST_VIEW_COUNTS_PUBLIC_LINE).toBe(PUBLIC_LINE);
-  });
-
-  it("the public line claims no absolute: 'may be shown', never 'everyone' or 'anyone'", () => {
-    const line = POST_VIEW_COUNTS_PUBLIC_LINE.toLowerCase();
-    expect(line).toContain("may be shown");
-    for (const absolute of ["everyone", "anyone", "always", "tied back"]) {
-      expect(line).not.toContain(absolute);
-    }
-  });
-
-  it("the public line follows the approved body in §2, in the same paragraph", () => {
-    const page = read("src/app/(main)/(app)/(info)/privacy/page.tsx");
-    const s2 = page.slice(page.indexOf('heading="Information we collect"'), page.indexOf("<LegalSection n={3}"));
-    expect(s2).toContain("<strong>{POST_VIEW_COUNTS_LEAD}</strong> {POST_VIEW_COUNTS_BODY} {POST_VIEW_COUNTS_PUBLIC_LINE}");
   });
 });

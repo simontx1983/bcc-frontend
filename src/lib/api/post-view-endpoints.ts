@@ -24,8 +24,8 @@
  * Nothing here throws, tries again or tells the reader. A view that is lost
  * is only a lower figure.
  *
- * Not product analytics: this is the counting the privacy policy describes
- * under "Post view counts", not the consent-gated layer in `lib/analytics`.
+ * Not product analytics, the consent-gated layer in `lib/analytics`. The
+ * Privacy Policy has to describe it before it goes on (`lib/legal/post-view-counts`).
  *
  * ## Whose views
  *

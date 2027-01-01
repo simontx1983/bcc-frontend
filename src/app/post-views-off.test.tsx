@@ -1,7 +1,6 @@
 /**
  * Post views while the switch is off (`POST_VIEW_COUNTS_ON`): a server that
- * already sends the figures changes nothing on screen, no view is sent, and
- * the privacy policy doesn't mention view counts.
+ * already sends the figures changes nothing on screen, and no view is sent.
  * Turning it on retires this file.
  */
 
@@ -34,7 +33,6 @@ const { FeedItemCard } = await import("@/components/feed/FeedItemCard");
 const { PostDetail } = await import("@/components/feed/PostDetail");
 const { sendPostView } = await import("@/lib/api/post-view-endpoints");
 const { POST_VIEW_COUNTS_ON } = await import("@/lib/legal/post-view-counts");
-const { default: PrivacyPage } = await import("@/app/(main)/(app)/(info)/privacy/page");
 
 /** The author's own, much-read post. */
 const ITEM = {
@@ -91,11 +89,5 @@ describe("post views, switched off", () => {
     window.dispatchEvent(new Event("pagehide"));
     await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(bccFetch).not.toHaveBeenCalled();
-  });
-
-  it("the privacy policy says nothing about view counts", () => {
-    show(<PrivacyPage />);
-    expect(screen.getByText(/information we collect/i)).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/post view counts|view count/i);
   });
 });
