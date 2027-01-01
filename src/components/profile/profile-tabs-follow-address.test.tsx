@@ -43,12 +43,12 @@ vi.mock("next/navigation", async () => {
 });
 vi.mock("next/dynamic", () => ({
   default: () => {
-    const P = ({ post }: { post?: number | null }) => {
+    const P = ({ post, profilePostsOn }: { post?: number | null; profilePostsOn?: boolean }) => {
       reg.use?.({ id: "lazy-form", label: "Lazy form", isDirty: reg.dirty, isSaving: reg.saving });
       // Of the lazy panels only "Posts from others" is given a post. The one
       // it was opened with: another post has to be another panel.
       const [openedWith] = useState(post);
-      return <div data-testid="lazy-panel">{openedWith !== undefined && <p data-testid="panel-posts">{String(openedWith)}</p>}</div>;
+      return <div data-testid="lazy-panel">{openedWith !== undefined && <p data-testid="panel-posts">{String(openedWith)}</p>}{profilePostsOn !== undefined && <p data-testid="panel-posts-on">{String(profilePostsOn)}</p>}</div>;
     };
     P.displayName = "LazyPanel";
     return P;
@@ -296,6 +296,14 @@ describe("posts from others", () => {
     fireEvent.click(leaf("posts-from-others")!);
     expect(shownPost()).toBe("null");
     expect(window.location.search).toBe("?tab=posts-from-others");
+  });
+
+  it.each(["privacy", "notifications"])("the %s settings are told whether they are there", (tab) => {
+    open(`/u/dana?tab=${tab}`, true, WITH_POSTS);
+    expect(screen.getByTestId("panel-posts-on")).toHaveTextContent("true");
+    cleanup();
+    open(`/u/dana?tab=${tab}`);
+    expect(screen.getByTestId("panel-posts-on")).toHaveTextContent("false");
   });
 
   it("open from a bell with its post, and another bell opens another one", () => {

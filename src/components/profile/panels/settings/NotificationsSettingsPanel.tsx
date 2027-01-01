@@ -6,7 +6,7 @@
 import { NotificationPrefsForm } from "@/components/settings/NotificationPrefsForm";
 import { SettingsSectionHeader } from "@/components/settings/SettingsSectionHeader";
 
-export function NotificationsSettingsPanel() {
+export function NotificationsSettingsPanel({ profilePostsOn }: { profilePostsOn: boolean }) {
   return (
     <section>
       <SettingsSectionHeader
@@ -15,7 +15,7 @@ export function NotificationsSettingsPanel() {
         blurb="The bell shows what's happening in real time. The weekly digest catches you up over email if you'd rather glance once a week."
       />
       <div className="mt-4">
-        <NotificationPrefsForm />
+        <NotificationPrefsForm profilePostsOn={profilePostsOn} />
       </div>
     </section>
   );
