@@ -329,7 +329,7 @@ export const VALIDATOR_INTRODUCTIONS_18: readonly ValidatorIntroductionEntry[] =
     description: "Stardust Staking, from Estonia, has its own page where you can stake NEAR with any validator. See why two validators carry its name and what it takes.",
     paragraphs: [
       { text: "Stardust Staking made a page for staking, stardust.pub, and it isn't only for its own customers: on NEAR, you choose the validator yourself. You can also look up what an account has staked without connecting a wallet. The company is from Estonia and runs validators on 14 networks." },
-      { text: "Check the ending before you stake, because two NEAR validators carry this name. This one is stardust.poolv1.near. The other, stardust.pool.near, calls itself the next generation and gives the same website, but we didn't find it there. On 1 January 2027, both took 5% of the rewards. According to NEAR's record, this one brought no rewards for about 14 hours in all on 16 and 17 December 2026." },
+      { text: "Check the ending before you stake, because two NEAR validators carry this name. This one is stardust.poolv1.near. The other, stardust.pool.near, calls itself the next generation. It's Stardust's own, too: the company's staking page, near.stardust.pub, names both addresses in its code. On 1 January 2027, both took 5% of the rewards. According to NEAR's record, this one brought no rewards for about 14 hours in all on 16 and 17 December 2026." },
     ],
     questions: [
       {
