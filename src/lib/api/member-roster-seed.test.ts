@@ -49,7 +49,7 @@ const copy = (items: AttestationRosterItem[], complete = true): AttestationRoste
 describe("visitorRosterFitsMember", () => {
   it.each<[string, AttestationRosterResponse, ViewerAttestation | undefined, boolean]>([
     ["nobody has vouched, me neither", copy([]), NOTHING, true],
-    ["others have vouched, I haven't", copy([row(1, 20), row(2, 21)]), NOTHING, true],
+    ["others have vouched, I did not", copy([row(1, 20), row(2, 21)]), NOTHING, true],
     ["my vouch is in the copy", copy([row(1, 20), row(2, ME)]), { vouch: given(2), stand_behind: null }, true],
     ["my vouch and my back are in it", copy([row(2, ME), row(3, ME, "stand_behind")]), { vouch: given(2), stand_behind: given(3) }, true],
     ["my withdrawn vouch is in it", copy([row(2, ME, "vouch", "2026-11-02T00:00:00Z")]), NOTHING, true],
