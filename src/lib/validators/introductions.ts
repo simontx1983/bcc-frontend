@@ -24,7 +24,9 @@
  * thirty-one more for Solana in `introductions-19.ts` (facts read
  * 2027-01-01), nine more for Cronos POS in `introductions-21.ts` (facts
  * read 2027-01-01), and twenty-three for Solana, Cosmos Hub and Osmosis in
- * `introductions-23.ts` (facts read 2027-01-01).
+ * `introductions-23.ts` (facts read 2027-01-01),
+ * and twenty more for Solana in `introductions-25.ts` (facts read
+ * 2027-01-01).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -214,10 +216,10 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "osmovaloper130r77dtdgz3yjyyskhrr3j2c90aqezugkhr3rs",
     name: "Keplr",
     shortName: "Keplr",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Keplr: Osmosis validator commission and rank",
     paragraphs: [
-      { text: "This page is about a validator on Osmosis named Keplr. It isn't the Keplr wallet. You can use the wallet and stake with a different validator. Its commission on Osmosis can't go above 20%, and any increase is limited to one point a day. Keplr, the company behind the wallet, says on its website that it also runs validators. This validator's profile points to that website, and it uses the same identity code as the Cosmos Hub validator Keplr links to. We didn't find this Osmosis address on Keplr's site." },
+      { text: "This page is about a validator on Osmosis named Keplr. It isn't the Keplr wallet. You can use the wallet and stake with a different validator. Its commission on Osmosis can't go above 20%, and any increase is limited to one point a day. Keplr, the company behind the wallet, says on its website that it also runs validators. This validator's profile points to that website, and it uses the same identity code as the Cosmos Hub validator Keplr links to. Keplr's web wallet counts this Osmosis address, which ends in khr3rs, among Keplr's own validators." },
       { text: "In November 2026, some Keplr wallets made with a Google or Apple login were hit by theft. We found no report that this validator was affected." },
     ],
     questions: [
