@@ -50,6 +50,18 @@ describe("what it shows", () => {
     expect(screen.queryByRole("button", { name: /dismiss|close/i })).toBeNull();
   });
 
+  it("says where to write if it is a mistake, without opening anything", () => {
+    signedIn({ suspended: true });
+    render(<SuspendedNotice />);
+    expect(screen.getByRole("region", { name: "ACCOUNT SUSPENDED" })).toHaveTextContent(
+      "If you think this is a mistake, write to privacy@bluecollarcrypto.io.",
+    );
+    expect(screen.getByRole("link", { name: "privacy@bluecollarcrypto.io" })).toHaveAttribute(
+      "href",
+      "mailto:privacy@bluecollarcrypto.io",
+    );
+  });
+
   it("'What you can still do' opens the full list", () => {
     signedIn({ suspended: true });
     render(<SuspendedNotice />);
