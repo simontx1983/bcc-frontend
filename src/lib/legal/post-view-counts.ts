@@ -1,4 +1,16 @@
 /**
+ * Whether post views are counted and shown at all. Off: no view is sent, no
+ * count and no stats panel appear, and the privacy policy doesn't mention
+ * view counts.
+ *
+ * It sits beside the policy's wording because the two go live together. Turn
+ * it on only when the server no longer makes a code per reader, and the owner
+ * has approved wording for the plain count: the text below still describes
+ * that code, daily unique viewers and profile visits.
+ */
+export const POST_VIEW_COUNTS_ON: boolean = false;
+
+/**
  * The privacy policy's "Post view counts" paragraph.
  *
  * ⛔ VERBATIM. This is the wording the owner approved, and it ships exactly
@@ -7,11 +19,6 @@
  * keyed hash, so while it exists the server secret could confirm a guess.
  * "One-way" and "never stored as your identity" are literally true; an
  * absolute claim is not. Any change goes back to the owner first.
- *
- * ⚠ NOT YET RIGHT FOR THE PLAIN COUNT. The panel no longer shows daily
- * unique viewers or profile visits, and the code per reader goes once the
- * server stops making it. New wording waits for the owner; view counts must
- * not go live before both.
  *
  * The lead is rendered bold, the body as plain text after it.
  */

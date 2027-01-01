@@ -9,6 +9,9 @@
  *   3. the privacy policy carries the approved "Post view counts"
  *      paragraph verbatim, in §2 "Information we collect", followed by
  *      the public view count's line.
+ *
+ * All with the switch on; post-views-off.test.tsx holds what ships while it
+ * is off.
  */
 
 import { readFileSync } from "node:fs";
@@ -20,8 +23,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { stripComments } from "@/app/source-comments.testing";
 import type { FeedItem, FeedItemPermission } from "@/lib/api/types";
+import type * as PostViewCounts from "@/lib/legal/post-view-counts";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+vi.mock("@/lib/legal/post-view-counts", async (importActual) => ({
+  ...(await importActual<typeof PostViewCounts>()),
+  POST_VIEW_COUNTS_ON: true,
+}));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: null, status: "unauthenticated" }),
   getSession: async () => null,

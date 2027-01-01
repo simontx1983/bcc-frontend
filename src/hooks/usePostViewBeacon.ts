@@ -22,6 +22,7 @@ import { useEffect, type RefObject } from "react";
 import { postActId } from "@/lib/api/feed-ids";
 import { sendPostView } from "@/lib/api/post-view-endpoints";
 import type { PostViewSource } from "@/lib/api/types";
+import { POST_VIEW_COUNTS_ON } from "@/lib/legal/post-view-counts";
 
 /** How much of the post, or of the screen, must be showing it. */
 export const VIEW_VISIBLE_RATIO = 0.5;
@@ -94,6 +95,7 @@ export function usePostViewBeacon(
   source: PostViewSource | undefined,
 ): void {
   useEffect(() => {
+    if (!POST_VIEW_COUNTS_ON) return undefined;
     const el = ref.current;
     const actId = postActId(feedId);
     if (el === null || source === undefined || actId === null) return undefined;

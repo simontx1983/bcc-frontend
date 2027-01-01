@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Client from "@/lib/api/client";
 import type { PostViewSource } from "@/lib/api/types";
 import type * as Boundary from "@/lib/auth/session-boundary";
+import type * as PostViewCounts from "@/lib/legal/post-view-counts";
 import {
   __resetSessionIdentityForTests,
   markProvenAnonymous,
@@ -32,6 +33,10 @@ const unknown = vi.hoisted(() => vi.fn(() => false));
 const boundary = vi.hoisted(() => ({ epoch: 0 }));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+vi.mock("@/lib/legal/post-view-counts", async (importActual) => ({
+  ...(await importActual<typeof PostViewCounts>()),
+  POST_VIEW_COUNTS_ON: true,
+}));
 vi.mock("next-auth/react", () => ({ getSession: getSessionMock }));
 vi.mock("@/lib/api/client", async (importActual) => ({
   ...(await importActual<typeof Client>()),

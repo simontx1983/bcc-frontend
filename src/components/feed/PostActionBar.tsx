@@ -20,6 +20,7 @@ import { ShareButton } from "@/components/feed/ShareButton";
 import { mayTakePart } from "@/components/feed/takePart";
 import { ViewsIcon } from "@/components/icons/registry";
 import { formatCount, formatRelativeTime } from "@/lib/format";
+import { POST_VIEW_COUNTS_ON } from "@/lib/legal/post-view-counts";
 import type { FeedItem } from "@/lib/api/types";
 
 /**
@@ -84,7 +85,7 @@ export function PostActionBar({
   // Asked here, so the card, the post page and the photo view agree. The
   // reactions, Repost and Quote go off: Comment opens the post, and Share stays.
   const canReact = canInteract && mayTakePart(item);
-  const viewCount = publicViewCount(item.view_count);
+  const viewCount = POST_VIEW_COUNTS_ON ? publicViewCount(item.view_count) : null;
 
   return (
     <footer className={"flex flex-wrap items-center gap-x-3 gap-y-1" + (topBorder ? " border-t border-[var(--bcc-border)] pt-2" : "")}>

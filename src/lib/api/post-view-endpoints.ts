@@ -57,6 +57,7 @@ import {
   isStaleEpoch,
 } from "@/lib/auth/session-boundary";
 import { getEstablishedViewer, getSessionProof } from "@/lib/auth/session-identity";
+import { POST_VIEW_COUNTS_ON } from "@/lib/legal/post-view-counts";
 
 /** From one beacon's answer to the next beacon. */
 export const POST_VIEW_PAUSE_MS = 2_000;
@@ -109,7 +110,7 @@ function currentVisit(): Visit {
  * Calling it again in the same visit does nothing.
  */
 export function sendPostView(actId: number, source: PostViewSource): void {
-  if (typeof window === "undefined") return;
+  if (!POST_VIEW_COUNTS_ON || typeof window === "undefined") return;
   const { counted, over, epoch } = currentVisit();
   if (over || counted.has(actId) || queue.length >= POST_VIEW_QUEUE_MAX) return;
   counted.add(actId);

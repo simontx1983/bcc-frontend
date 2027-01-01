@@ -41,6 +41,7 @@ import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
 import { PostStatsPanel } from "@/components/post/PostStatsPanel";
 import { usePostViewBeacon } from "@/hooks/usePostViewBeacon";
 import { postActId } from "@/lib/api/feed-ids";
+import { POST_VIEW_COUNTS_ON } from "@/lib/legal/post-view-counts";
 import { isAllowed } from "@/lib/permissions";
 import type { FeedItem } from "@/lib/api/types";
 
@@ -76,7 +77,8 @@ export function PostDetail({
   const articleRef = useRef<HTMLElement>(null);
   usePostViewBeacon(articleRef, item.id, "direct");
   // The server says who may see the figures: the author, nobody else.
-  const statsActId = isAllowed(item.permissions, "can_view_analytics") ? postActId(item.id) : null;
+  const statsActId =
+    POST_VIEW_COUNTS_ON && isAllowed(item.permissions, "can_view_analytics") ? postActId(item.id) : null;
   // H8: deleting removes the post from every cached feed and clears its
   // cache entry, but this view keeps rendering from the server-seeded
   // data, so the post stayed on screen with no word that it was gone.

@@ -19,8 +19,13 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { FeedItem } from "@/lib/api/types";
+import type * as PostViewCounts from "@/lib/legal/post-view-counts";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
+vi.mock("@/lib/legal/post-view-counts", async (importActual) => ({
+  ...(await importActual<typeof PostViewCounts>()),
+  POST_VIEW_COUNTS_ON: true,
+}));
 vi.mock("next-auth/react", () => ({
   useSession: () => ({ data: null, status: "unauthenticated" }),
   getSession: async () => null,
