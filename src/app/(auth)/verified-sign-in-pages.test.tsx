@@ -23,6 +23,7 @@ import {
   PROVIDER_TOKEN_COOKIE_PATH,
   providerHandoffCookieValue,
 } from "@/lib/auth/provider-token-handoff";
+import { tickSignupAgreement } from "@/test-support/tick-signup-agreement";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/lib/analytics/posthog", () => ({
@@ -129,6 +130,7 @@ const PAGES = {
     document.cookie = `${PROVIDER_TOKEN_COOKIE}=${value}; Path=${PROVIDER_TOKEN_COOKIE_PATH}`;
     render(<CompleteProfilePage />);
     fireEvent.change(await screen.findByLabelText("Handle"), { target: { value: "jo-welds" } });
+    tickSignupAgreement();
     press("Join the floor");
   },
 } as const;

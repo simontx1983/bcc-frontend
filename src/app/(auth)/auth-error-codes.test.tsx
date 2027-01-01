@@ -17,6 +17,7 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { tickSignupAgreement } from "@/test-support/tick-signup-agreement";
 
 import {
   clearPendingVerificationEmail,
@@ -129,6 +130,7 @@ describe("sign-up: a leaked password", () => {
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "jo@example.com" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password1" } });
     fireEvent.change(screen.getByLabelText("Handle"), { target: { value: "jo-welds" } });
+    tickSignupAgreement();
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   }
 
@@ -227,6 +229,7 @@ describe("oauth-complete: another submit for this token is in flight", () => {
     render(<CompleteProfilePage />);
 
     fireEvent.change(screen.getByLabelText("Handle"), { target: { value: "jo-welds" } });
+    tickSignupAgreement();
     fireEvent.click(screen.getByRole("button", { name: "Join the floor" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(

@@ -22,6 +22,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { tickSignupAgreement } from "@/test-support/tick-signup-agreement";
 import { rateLimited } from "@/test-support/rate-limited";
 
 // These tests are about sign-in / linking, not GET /chains: give the picker
@@ -197,6 +198,7 @@ describe("sign-up", () => {
     fill("jo--welds");
     const button = screen.getByRole("button", { name: "Create account" });
     expect(button).toBeEnabled();
+    tickSignupAgreement();
     submit("Create account");
 
     await waitFor(() => expect(focusedId()).toBe("handle"));
@@ -230,6 +232,7 @@ describe("sign-up", () => {
     h.signup.mockRejectedValue(api("bcc_handle_reserved", 422));
     render(<SignupPageClient />);
     fill();
+    tickSignupAgreement();
     submit("Create account");
 
     await waitFor(() => expect(focusedId()).toBe("handle"));
@@ -246,6 +249,7 @@ describe("sign-up", () => {
     h.signup.mockRejectedValue(api("bcc_conflict", 409));
     render(<SignupPageClient />);
     fill();
+    tickSignupAgreement();
     submit("Create account");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("That handle or email is already taken.");
@@ -262,6 +266,7 @@ describe("sign-up", () => {
     fill();
     const email = screen.getByLabelText("Email");
     fireEvent.change(email, { target: { value: "jo@example" } });
+    tickSignupAgreement();
     submit("Create account");
 
     await waitFor(() => expect(focusedId()).toBe("email"));
@@ -273,6 +278,7 @@ describe("sign-up", () => {
     fireEvent.change(email, { target: { value: "jo@example.com" } });
     expect(email).not.toHaveAttribute("aria-invalid");
     expect(screen.queryByRole("alert")).toBeNull();
+    tickSignupAgreement();
     submit("Create account");
     await waitFor(() => expect(h.signup).toHaveBeenCalledTimes(1));
   });
@@ -281,6 +287,7 @@ describe("sign-up", () => {
     h.signup.mockRejectedValue(api("bcc_invalid_request", 400));
     render(<SignupPageClient />);
     fill();
+    tickSignupAgreement();
     submit("Create account");
 
     await waitFor(() => expect(focusedId()).toBe("email"));
@@ -298,6 +305,7 @@ describe("sign-up", () => {
     h.signup.mockRejectedValue(refusal);
     render(<SignupPageClient />);
     fill();
+    tickSignupAgreement();
     submit("Create account");
     expect(await screen.findByRole("alert")).toHaveTextContent(words);
   });
@@ -306,6 +314,7 @@ describe("sign-up", () => {
     h.signup.mockRejectedValue(offline());
     render(<SignupPageClient />);
     fill();
+    tickSignupAgreement();
     submit("Create account");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(NETWORK_ERROR_COPY);
@@ -326,6 +335,7 @@ describe("sign-up", () => {
     const pw = screen.getByLabelText("Password");
     fireEvent.change(pw, { target: { value: " 7-chars " } });
     expect(screen.getByText("Too short")).toBeInTheDocument();
+    tickSignupAgreement();
     submit("Create account");
     await waitFor(() => expect(focusedId()).toBe("password"));
     expect(pw).toHaveAttribute("aria-invalid", "true");
@@ -335,6 +345,7 @@ describe("sign-up", () => {
     // Long enough without them: sent as typed.
     fireEvent.change(pw, { target: { value: " 8-chars! " } });
     expect(pw).not.toHaveAttribute("aria-invalid");
+    tickSignupAgreement();
     submit("Create account");
     await waitFor(() => expect(h.signup).toHaveBeenCalledWith(expect.objectContaining({ password: " 8-chars! " })));
   });

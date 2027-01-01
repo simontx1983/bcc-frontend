@@ -42,7 +42,7 @@ async function press(name: string) {
 }
 function show(mode: "login" | "signup") {
   return render(
-    <WalletAuthButton mode={mode} handle="jo-welds" initialChainSlug="polkadot" onStart={onStart} onSuccess={onSuccess} />,
+    <WalletAuthButton mode={mode} confirmAgreement={() => true} handle="jo-welds" initialChainSlug="polkadot" onStart={onStart} onSuccess={onSuccess} />,
   );
 }
 
