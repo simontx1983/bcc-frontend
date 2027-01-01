@@ -8,10 +8,10 @@
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
-import type { CardPermissionEntry } from "@/lib/api/types";
+import type { CardPermissionEntry, OperatorLinkLimits } from "@/lib/api/types";
 import type { OperatorLinkValues } from "@/lib/validators/operator-links";
 
-/** The links are plain addresses, "" when there is none. */
+/** The addresses are plain text, "" when there is none. */
 export interface MeOperatorProfile extends OperatorLinkValues {
   brand_name: string;
   /** Stored text: may carry HTML entities. "" when there is none. */
@@ -26,6 +26,8 @@ export interface MeOperatorProfileResponse {
    * not clear it: only staff do. `profile` still holds the saved values.
    */
   hidden_at?: string | null;
+  /** Absent on a backend that can't store a YouTube address and links of the operator's own. */
+  link_limits?: OperatorLinkLimits;
   /** Absent on a backend without the take-down half. */
   permissions?: { can_edit?: CardPermissionEntry };
 }

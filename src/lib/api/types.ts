@@ -647,12 +647,29 @@ export interface ChainStopped {
   year: number | null;
 }
 
+/** One of an operator's own links. `label` is plain text as typed: draw it as text, don't decode it. */
+export interface OperatorLink {
+  label: string;
+  url: string;
+}
+
+/** The limits the server checks when an operator's links are saved. */
+export interface OperatorLinkLimits {
+  /** How many links of their own. */
+  max: number;
+  label_max: number;
+  url_max: number;
+}
+
 /** Stored text, entities and all: decode before showing, never as markup. */
 export interface CardOperatorProfile {
   brand_name: string;
   bio: string;
   website_url: string;
-  socials: { x: string; discord: string; telegram: string };
+  /** `youtube` is absent on a backend before the field. */
+  socials: { x: string; discord: string; telegram: string; youtube?: string };
+  /** In the operator's order, [] when there are none. Absent on a backend before the field. */
+  links?: OperatorLink[];
   logo_url: string | null;
 }
 
