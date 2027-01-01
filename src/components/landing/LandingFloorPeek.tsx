@@ -21,7 +21,7 @@ import Link from "next/link";
 import type { Route } from "next";
 
 import { FlameIcon, ReplyIcon } from "@/components/feed/actionIcons";
-import { postPreviewText } from "@/components/feed/postBody";
+import { isPlainRepost, postPreviewText } from "@/components/feed/postBody";
 import { RankChip } from "@/components/profile/RankChip";
 import { useHotFeedPeek, type HotFeedPeekSeed } from "@/hooks/useFeed";
 import { formatRelativeTime } from "@/lib/format";
@@ -116,7 +116,8 @@ export function LandingFloorPeek({ count, seed }: { count: number; seed?: HotFee
   return (
     <div className="bcc-ldg-peek">
       {items.slice(0, count).map((item) => (
-        <PeekCard key={item.id} item={item} />
+        // A plain repost has no words of its own, so its card is the original's.
+        <PeekCard key={item.id} item={isPlainRepost(item) ? item.repost_of : item} />
       ))}
     </div>
   );

@@ -87,6 +87,16 @@ describe("a signed-out visitor", () => {
     expect(html).not.toContain(PLACEHOLDER);
   });
 
+  it("a plain repost shows the original, which has the words", async () => {
+    const answer = feed("", "The original");
+    const [repost, original] = answer.items;
+    wire.server.mockResolvedValue({ ...answer, items: [{ ...repost, repost_of: original }] });
+    const html = await serverHtml();
+    expect(html).toContain("The original");
+    expect(html).toContain('href="/post/feed_2"');
+    expect(html).not.toContain('href="/post/feed_1"');
+  });
+
   it("costs one token-less read of the authored peek, cached for 60 s", async () => {
     wire.server.mockResolvedValue(feed("a"));
     await serverHtml();

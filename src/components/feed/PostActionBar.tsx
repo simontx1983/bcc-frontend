@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * PostActionBar — the shared Stoke / Helpful / Comment / Share action row used by
+ * PostActionBar — the shared Stoke / Helpful / Comment / Share / Repost / Quote row used by
  * both FeedItemCard and PostDetail so the two surfaces stay identical.
  *
- * The three pills sit tight at the left (X/Reddit-style quiet action
+ * The pills sit tight at the left (X/Reddit-style quiet action
  * row). The comment action differs per surface — navigate to the
  * permalink on a feed card, focus the always-open composer on the detail
  * page — so it arrives as an `onComment` callback.
@@ -15,6 +15,7 @@ import { ClockIcon, ReplyIcon } from "@/components/feed/actionIcons";
 import { PostHelpfulButton } from "@/components/feed/HelpfulButton";
 import { hasEngagementControls } from "@/components/feed/postBody";
 import { ReactionRail } from "@/components/feed/ReactionRail";
+import { QuoteButton, RepostButton } from "@/components/feed/RepostButton";
 import { ShareButton } from "@/components/feed/ShareButton";
 import { mayTakePart } from "@/components/feed/takePart";
 import { formatRelativeTime } from "@/lib/format";
@@ -68,8 +69,8 @@ export function PostActionBar({
   // populated. See `KINDS_WITHOUT_ENGAGEMENT` for why a reaction grammar
   // cannot express this and why the server half is not sufficient alone.
   const showEngagement = hasEngagementControls(item.post_kind);
-  // Asked here, so the card, the post page and the photo view agree. Only the
-  // reactions go off: Comment opens the post, and Share stays.
+  // Asked here, so the card, the post page and the photo view agree. The
+  // reactions, Repost and Quote go off: Comment opens the post, and Share stays.
   const canReact = canInteract && mayTakePart(item);
 
   return (
@@ -78,7 +79,7 @@ export function PostActionBar({
           body (F-355), and 12px of spacing keeps neighbouring areas from
           overlapping at the narrowest (icon-only) widths.
           Order is the Handoff v1 action row (dev note 34): react, helping
-          hand, comments, Share, then the time pinned right. Helpful used
+          hand, comments, Share, Repost, Quote, then the time pinned right. Helpful used
           to sit behind a divider at the end of the row; it now reads as
           the second action, so the divider is gone with it. */}
       {showEngagement && <ReactionRail item={item} canInteract={canReact} />}
@@ -94,6 +95,8 @@ export function PostActionBar({
         selfHref={item.links.self}
         {...(shareTitle !== undefined ? { shareTitle } : {})}
       />
+      <RepostButton item={item} canInteract={canReact} />
+      <QuoteButton item={item} canInteract={canReact} />
       {timestamp !== undefined && (
         <time
           dateTime={timestamp}

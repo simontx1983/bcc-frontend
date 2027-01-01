@@ -204,6 +204,7 @@ const CALLERS = [
   ["src/components/composer/Composer.tsx", true],
   ["src/components/disputes/OpenDisputeModal.tsx", true],
   ["src/components/feed/CommentDrawer.tsx", false],
+  ["src/components/feed/RepostButton.tsx", false],
   ["src/components/messages/MessageComposer.tsx", false],
   // Validator admin PR B: the link form's evidence note and reference.
   ["src/components/admin/validators/LinkOwnerForm.tsx", true],

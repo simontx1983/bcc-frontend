@@ -21,14 +21,11 @@
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
+import { actIdFromFeedId } from "@/lib/api/feed-ids";
 import type { HelpfulMarkResponse } from "@/lib/api/types";
 
 /** Which surface the mark targets — selects the `/feed` vs `/comments` route. */
 export type HelpfulKind = "feed" | "comment";
-
-function actIdFromFeedId(feedId: string): string {
-  return feedId.startsWith("feed_") ? feedId.slice("feed_".length) : feedId;
-}
 
 function actIdFromCommentId(commentId: string): string {
   return commentId.startsWith("comment_") ? commentId.slice("comment_".length) : commentId;
