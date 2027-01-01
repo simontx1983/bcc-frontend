@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import CASES from "@/lib/validators/operator-link-cases.json";
 import {
   checkOperatorLink,
+  checkOwnLink,
+  isBlankOwnLink,
   OPERATOR_LINKS,
   shownOperatorLink,
   shownOperatorLinks,
@@ -16,6 +18,7 @@ const kind = (field: OperatorLinkField) => {
 };
 const check = (field: OperatorLinkField, typed: string) => checkOperatorLink(kind(field), typed);
 const FULL = { error: "Enter a full address, such as https://example.com." };
+const LIMITS = { max: 5, label_max: 30, url_max: 255 };
 const HTTPS = { error: "Enter an address that starts with https://." };
 
 describe("what is sent for a typed address", () => {
@@ -35,6 +38,8 @@ describe("what is sent for a typed address", () => {
     ["discord_url", "https://discord.com/invite/abc", "https://discord.com/invite/abc"],
     ["telegram_url", "t.me/mara", "https://t.me/mara"],
     ["telegram_url", "https://telegram.me/mara", "https://telegram.me/mara"],
+    ["youtube_url", "youtube.com/@mara", "https://youtube.com/@mara"],
+    ["youtube_url", "youtube.com/@übermara", "https://youtube.com/@%C3%BCbermara"],
   ])("%s: %j", (field, typed, url) => {
     expect(check(field, typed)).toEqual({ url });
   });
@@ -62,6 +67,8 @@ describe("what is sent for a typed address", () => {
     ["x_url", "https://help.x.com/mara", "Enter the address of a profile on X, such as https://x.com/yourname."],
     ["discord_url", "https://discord.evil.example", "Enter an invite to your Discord server, such as https://discord.gg/invite."],
     ["telegram_url", "https://telegram.org", "Enter the address of a Telegram channel, group or profile, such as https://t.me/yourname."],
+    ["youtube_url", "https://youtube.com.evil.example/@mara", "Enter an address on youtube.com or youtu.be."],
+    ["youtube_url", "https://youtube.com", "Enter an address on youtube.com or youtu.be."],
   ])("%s may not lead to %s", (field, typed, error) => {
     expect(check(field, typed)).toEqual({ error });
   });
@@ -87,24 +94,79 @@ describe("what is sent for a typed address", () => {
 });
 
 describe("the addresses the server is tested with too", () => {
-  // YouTube comes with the server's part.
-  const cases = CASES.addresses.flatMap((row) => {
-    const found = OPERATOR_LINKS.find((k) => k.field === (row.field === "links" ? "website_url" : row.field));
+  const fixed = CASES.addresses.flatMap((row) => {
+    const found = OPERATOR_LINKS.find((k) => k.field === row.field);
     return found === undefined ? [] : [{ ...row, kind: found }];
   });
+  const own = CASES.addresses.filter((row) => row.field === "links");
 
   it("are all looked at", () => {
-    expect(cases.length + CASES.addresses.filter((row) => row.field === "youtube_url").length).toBe(CASES.addresses.length);
-    expect(cases.length).toBeGreaterThan(70);
+    expect(fixed.length + own.length).toBe(CASES.addresses.length);
+    expect(fixed.length).toBeGreaterThan(90);
+    expect(own.length).toBeGreaterThan(2);
   });
 
-  it.each(cases)("$field $url: $ok", ({ kind: of, url, ok }) => {
+  it.each(own)("own link $url: $ok", ({ url, ok }) => {
+    const result = checkOwnLink({ label: "Docs", url }, LIMITS);
+    if (ok) expect(result).toEqual({ link: { label: "Docs", url } });
+    else expect(result).toEqual({ errors: { url: expect.any(String) } });
+  });
+
+  it.each(fixed)("$field $url: $ok", ({ kind: of, url, ok }) => {
     const result = checkOperatorLink(of, url);
     // What is taken is sent as it stands.
     if (ok) expect(result).toEqual({ url });
     else expect(result).toHaveProperty("error");
     // One for a service that isn't taken isn't shown either.
     if (ok || of.shape !== null) expect(shownOperatorLink(of, url) !== null).toBe(ok);
+  });
+});
+
+describe("a link of their own", () => {
+  const ADDRESS = "https://docs.example";
+  const named = (label: string) => checkOwnLink({ label, url: ADDRESS }, LIMITS);
+
+  it.each(CASES.names)("the server's name case: $why", ({ name, ok }) => {
+    const result = named(name);
+    if (ok) {
+      expect(result).toEqual({ link: { label: name.trim(), url: ADDRESS } });
+      return;
+    }
+    // Refused here too, or sent without the characters the server refuses.
+    if ("errors" in result) expect(result.errors.url).toBeUndefined();
+    else expect(["Do cs", "Docs"]).toContain(result.link.label);
+  });
+
+  it("says which of its boxes is wrong", () => {
+    expect(named("")).toEqual({ errors: { label: "Enter a name for this link." } });
+    expect(named("\u200b")).toEqual({ errors: { label: "Enter a name for this link." } });
+    expect(named("a".repeat(31))).toEqual({ errors: { label: "This name is too long. Use up to 30 characters." } });
+    expect(checkOwnLink({ label: "Docs", url: " " }, LIMITS)).toEqual({ errors: { url: "Enter the address for this link." } });
+    expect(checkOwnLink({ label: "", url: "http://docs.example" }, LIMITS)).toEqual({
+      errors: { label: "Enter a name for this link.", ...{ url: HTTPS.error } },
+    });
+    expect(checkOwnLink({ label: "Docs", url: "javascript:alert(1)" }, LIMITS)).toEqual({ errors: { url: FULL.error } });
+  });
+
+  it("counts a character that takes two places once", () => {
+    expect(named("🚀".repeat(30))).toHaveProperty("link");
+    expect(named("🚀".repeat(31))).toHaveProperty("errors");
+  });
+
+  it("goes by the limits the server sends", () => {
+    const small = { max: 1, label_max: 4, url_max: 20 };
+    expect(checkOwnLink({ label: "Guide", url: "docs.example/a/long/way" }, small)).toEqual({
+      errors: {
+        label: "This name is too long. Use up to 4 characters.",
+        url: "This address is too long. Use up to 20 characters.",
+      },
+    });
+  });
+
+  it("is blank only when nobody can see anything in both boxes", () => {
+    expect(isBlankOwnLink({ label: " \u200b", url: " " })).toBe(true);
+    expect(isBlankOwnLink({ label: "a", url: "" })).toBe(false);
+    expect(isBlankOwnLink({ label: "", url: "a" })).toBe(false);
   });
 });
 

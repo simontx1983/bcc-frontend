@@ -1,12 +1,12 @@
 /** The operator's links form: what is sent, what is marked, and what is kept. */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
 import { OperatorLinksEditor } from "@/components/operator/OperatorLinksEditor";
-import { BccApiError } from "@/lib/api/types";
+import { BccApiError, type OperatorLink } from "@/lib/api/types";
 import type { OperatorLinkValues } from "@/lib/validators/operator-links";
 
 const api = vi.hoisted(() => vi.fn());
@@ -151,7 +151,9 @@ it("sends nothing when the address only looks different", async () => {
 });
 
 it.each([
-  ["bcc_unavailable", 503, "Your links could not be saved. They are still here. Try again."],
+  ["bcc_profile_save_failed", 503, "Your links could not be saved. They are still here. Try again."],
+  ["bcc_invalid_request", 400, "Your links could not be saved. They are still here. Try again."],
+  ["bcc_unavailable", 503, "Your links may not have been saved. They are still here. Press Save again to make sure."],
   ["bcc_forbidden", 403, "Your account can't change these links. Your links are still here."],
   ["bcc_unauthorized", 401, "Your session expired. Sign in again, then save. Your links are still here."],
   ["bcc_rate_limited", 429, "Saving too fast. Wait a moment and try again."],
@@ -320,4 +322,298 @@ it("saving links leaves a half-written description alone, and the two saves go o
   expect(api).toHaveBeenNthCalledWith(3, "me/operator-profile", { method: "PATCH", body: { bio: "New words" } });
   expect(text).toHaveValue("New words");
   expect(await box("X")).toHaveValue("https://x.com/mara");
+});
+
+/* YouTube and links of their own: only on a server that can store them. */
+
+const LIMITS = { link_limits: { max: 5, label_max: 30, url_max: 255 } };
+const DOCS = { label: "Docs", url: "https://docs.example" };
+const STATUS = { label: "Status page", url: "https://status.example" };
+const full = (own: OperatorLink[] = [], links: Partial<OperatorLinkValues> = {}) => ({
+  ...answer({ youtube_url: "", links: own, ...links }),
+  ...LIMITS,
+});
+const row = (number: number) => screen.findByRole("group", { name: `Link ${number}` });
+const rowBox = async (number: number, name: "Name" | "Address") => within(await row(number)).getByRole("textbox", { name });
+const typeRow = async (number: number, name: "Name" | "Address", value: string) =>
+  fireEvent.change(await rowBox(number, name), { target: { value } });
+const addLink = () => screen.queryByRole("button", { name: "Add a link" });
+const press = (button: HTMLElement | null) => {
+  if (button === null) throw new Error("no button");
+  button.focus();
+  fireEvent.click(button);
+};
+const remove = async (number: number) => press(within(await row(number)).getByRole("button", { name: "Remove" }));
+const rowCount = () => screen.queryAllByRole("group", { name: /^Link \d$/ }).length;
+const refusal = (field?: string) =>
+  new BccApiError("bcc_invalid_request", "private server detail", 400, {
+    error: { code: "bcc_invalid_request", message: "", status: 400, ...(field !== undefined && { data: { field } }) },
+  } as never);
+
+it("a server that can't store them gets neither the boxes nor the fields", async () => {
+  api.mockResolvedValueOnce(answer()).mockResolvedValueOnce(answer({ x_url: "https://x.com/mara" }));
+  show();
+  await type("X", "x.com/mara");
+  expect(screen.queryByRole("textbox", { name: "YouTube" })).toBeNull();
+  expect(screen.queryByText("Links of your own")).toBeNull();
+  expect(addLink()).toBeNull();
+  fireEvent.click(save());
+  await screen.findByText(/^Saved\./);
+  expect(api).toHaveBeenLastCalledWith(...patch({ x_url: "https://x.com/mara" }));
+});
+
+it("works before anything was ever saved, with own links too", async () => {
+  api.mockResolvedValueOnce({ profile: null, permissions: CAN, ...LIMITS }).mockResolvedValueOnce(full([DOCS]));
+  show();
+  await type("YouTube", "");
+  expect(screen.getByText("Up to 5, each with a name and an address. Visitors see the name and the site it leads to.")).toBeInTheDocument();
+  expect(screen.getByText("0 / 5")).toBeInTheDocument();
+  press(addLink());
+  await typeRow(1, "Name", " Docs ");
+  await typeRow(1, "Address", "docs.example");
+  fireEvent.click(save());
+  await screen.findByText(/^Saved\./);
+  expect(api).toHaveBeenLastCalledWith(...patch({ links: [DOCS] }));
+  expect(await rowBox(1, "Address")).toHaveValue("https://docs.example");
+  expect(kept()).toBeNull();
+});
+
+it("YouTube is saved like the other addresses, without the links beside it", async () => {
+  api.mockResolvedValueOnce(full([DOCS])).mockResolvedValueOnce(full([DOCS], { youtube_url: "https://youtube.com/@mara" }));
+  show();
+  await type("YouTube", "https://vimeo.example/mara");
+  fireEvent.click(save());
+  expect(await box("YouTube")).toHaveAccessibleDescription("Enter an address on youtube.com or youtu.be.");
+  await type("YouTube", "youtube.com/@mara");
+  fireEvent.click(save());
+  await screen.findByText(/^Saved\./);
+  expect(api).toHaveBeenLastCalledWith(...patch({ youtube_url: "https://youtube.com/@mara" }));
+});
+
+it("sends the whole list in its order, without the empty ones", async () => {
+  const after = [DOCS, { label: "Our code", url: "https://code.example/us" }];
+  api.mockResolvedValueOnce(full([DOCS, STATUS])).mockResolvedValueOnce(full(after));
+  show();
+  await remove(2);
+  press(addLink());
+  press(addLink());
+  expect(screen.getByText("3 / 5")).toBeInTheDocument();
+  await typeRow(3, "Name", "Our code");
+  await typeRow(3, "Address", "code.example/us");
+  fireEvent.click(save());
+  await screen.findByText(/^Saved\./);
+  expect(api).toHaveBeenLastCalledWith(...patch({ links: after }));
+  expect(rowCount()).toBe(2);
+});
+
+it("the last one removed sends an empty list", async () => {
+  api.mockResolvedValueOnce(full([DOCS])).mockResolvedValueOnce(full());
+  show();
+  await remove(1);
+  fireEvent.click(save());
+  await screen.findByText(/^Saved\./);
+  expect(api).toHaveBeenLastCalledWith(...patch({ links: [] }));
+});
+
+it("the button to add goes at the server's limit, and comes back below it", async () => {
+  api.mockResolvedValue({ ...full([DOCS]), link_limits: { ...LIMITS.link_limits, max: 2 } });
+  show();
+  await row(1);
+  press(addLink());
+  expect(screen.getByText("2 / 2")).toBeInTheDocument();
+  expect(addLink()).toBeNull();
+  await remove(2);
+  expect(addLink()).toBeInTheDocument();
+});
+
+it("an empty link alone is nothing to save, and closing the tab asks nothing", async () => {
+  api.mockResolvedValue(full([DOCS]));
+  show();
+  await row(1);
+  press(addLink());
+  expect(rowCount()).toBe(2);
+  expect(save()).toBeDisabled();
+  expect(closingAsks()).toBe(false);
+});
+
+it("marks what an own link misses, sends nothing, and goes to the first", async () => {
+  api.mockResolvedValue(full([DOCS]));
+  show();
+  await row(1);
+  press(addLink());
+  press(addLink());
+  await typeRow(2, "Address", "status.example");
+  await typeRow(3, "Name", "Our code");
+  expect(await rowBox(2, "Name")).toBeValid();
+  fireEvent.click(save());
+  expect(await rowBox(2, "Name")).toHaveFocus();
+  expect(await rowBox(2, "Name")).toHaveAccessibleDescription("Enter a name for this link.");
+  expect(await rowBox(2, "Address")).toBeValid();
+  expect(await rowBox(3, "Address")).toHaveAccessibleDescription("Enter the address for this link.");
+  expect(await rowBox(1, "Name")).toBeValid();
+  expect(screen.getByRole("alert")).toHaveTextContent(NOTHING_SAVED);
+  expect(api).toHaveBeenCalledTimes(1);
+  // A mark goes with its link.
+  await remove(3);
+  await remove(2);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("a saved link stays as the server keeps it when another one is added", async () => {
+  // A browser would write this address in small letters.
+  const saved = { label: "Docs", url: "https://Docs.example/" };
+  api.mockResolvedValueOnce(full([saved])).mockResolvedValueOnce(full([saved, STATUS]));
+  show();
+  await row(1);
+  press(addLink());
+  await typeRow(2, "Name", "Status page");
+  await typeRow(2, "Address", "https://status.example");
+  fireEvent.click(save());
+  await screen.findByText(/^Saved\./);
+  expect(api).toHaveBeenLastCalledWith(...patch({ links: [saved, STATUS] }));
+});
+
+it("the focus goes to the new link, and after Remove to the button that took its place", async () => {
+  api.mockResolvedValue(full([DOCS, STATUS]));
+  show();
+  await row(1);
+  press(addLink());
+  expect(await rowBox(3, "Name")).toHaveFocus();
+  const button = async (number: number) => within(await row(number)).getByRole("button", { name: "Remove" });
+  await remove(1);
+  expect(await button(1)).toHaveFocus();
+  await remove(2);
+  expect(await button(1)).toHaveFocus();
+  await remove(1);
+  expect(addLink()).toHaveFocus();
+});
+
+it.each([
+  ["youtube_url", () => box("YouTube"), "Enter an address on youtube.com or youtu.be."],
+  ["links[1].url", () => rowBox(2, "Address"), "Enter a full address, such as https://example.com."],
+  ["links[1].label", () => rowBox(2, "Name"), "Enter a name for this link."],
+])("marks and goes to the box the server refuses: %s", async (field, find, words) => {
+  api.mockResolvedValueOnce(full([DOCS])).mockRejectedValueOnce(refusal(field));
+  show();
+  await type("YouTube", "youtube.com/@mara");
+  press(addLink());
+  press(addLink());
+  // The empty one in between isn't sent, so the second is the one the server counts as the second.
+  await typeRow(3, "Name", "Status page");
+  await typeRow(3, "Address", "status.example");
+  fireEvent.click(save());
+  await waitFor(async () => expect(await find()).toHaveFocus());
+  expect(await find()).toHaveAccessibleDescription(words);
+  expect(screen.getByRole("alert")).toHaveTextContent(NOTHING_SAVED);
+  expect(screen.queryByText(/private server detail/)).toBeNull();
+  // Typing takes the mark away.
+  fireEvent.change(await find(), { target: { value: "x" } });
+  expect(await find()).toBeValid();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("a refusal of the whole list says that nothing could be saved", async () => {
+  api.mockResolvedValueOnce(full([DOCS])).mockRejectedValueOnce(refusal("links"));
+  show();
+  await remove(1);
+  fireEvent.click(save());
+  expect(await screen.findByRole("alert")).toHaveTextContent("Your links could not be saved. They are still here. Try again.");
+});
+
+it("Cancel takes the new links away, and the keyboard goes to a box that is there", async () => {
+  api.mockResolvedValue(full([DOCS]));
+  show();
+  await row(1);
+  press(addLink());
+  fireEvent.focus(await rowBox(2, "Name"));
+  await typeRow(2, "Name", "Our code");
+  fireEvent.click(cancel(), { detail: 0 });
+  expect(rowCount()).toBe(1);
+  expect(await box("Website")).toHaveFocus();
+  fireEvent.focus(await rowBox(1, "Name"));
+  await typeRow(1, "Name", "Guide");
+  fireEvent.click(cancel(), { detail: 0 });
+  expect(await rowBox(1, "Name")).toHaveValue("Docs");
+  expect(await rowBox(1, "Name")).toHaveFocus();
+});
+
+it("brings unsaved own links back, and forgets them once the server has the same", async () => {
+  api.mockResolvedValue(full([DOCS]));
+  const first = show();
+  await row(1);
+  press(addLink());
+  await typeRow(2, "Name", "Status page");
+  first.leave();
+  show();
+  expect(await screen.findByText(BACK)).toBeInTheDocument();
+  expect(await rowBox(2, "Name")).toHaveValue("Status page");
+  cleanup();
+  keep({ links: [DOCS], x_url: "x.com/ma" });
+  show();
+  await waitFor(() => expect(kept()).toEqual({ x_url: "x.com/ma" }));
+});
+
+it.each([["no list", '{"links":{"0":{}}}'], ["a list of other things", '{"links":[{"label":"a"}]}']])("ignores kept own links that are %s", async (_name, raw) => {
+  window.sessionStorage.setItem("bcc.validator.links::7", raw);
+  api.mockResolvedValue(full([DOCS]));
+  show();
+  expect(await rowBox(1, "Name")).toHaveValue("Docs");
+  expect(screen.queryByText(BACK)).toBeNull();
+});
+
+it("an operator who may not change them sees the saved links, switched off", async () => {
+  api.mockResolvedValue({ ...full([DOCS]), permissions: { can_edit: { allowed: false, unlock_hint: "Not now.", reason_code: null } } });
+  show();
+  expect(await rowBox(1, "Name")).toBeDisabled();
+  expect(within(await row(1)).getByRole("button", { name: "Remove" })).toBeDisabled();
+  expect(addLink()).toBeDisabled();
+});
+
+/* A link to this form is followed before the forms are there. */
+
+describe("the form keeps its place when the answer comes late", () => {
+  const scrolled = vi.fn();
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+  beforeEach(() => {
+    scrolled.mockReset();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.id);
+    };
+  });
+  afterEach(() => {
+    window.location.hash = "";
+  });
+
+  async function arrive(hash: string, meanwhile?: () => void) {
+    window.location.hash = hash;
+    const { promise, reply } = later();
+    api.mockReturnValue(promise);
+    show(3, true);
+    expect(screen.getByText("Loading your links…")).toBeInTheDocument();
+    meanwhile?.();
+    await frame();
+    expect(scrolled).not.toHaveBeenCalled();
+    reply(full([DOCS]));
+    await row(1);
+    await frame();
+    await frame();
+  }
+
+  it("is put back once", async () => {
+    await arrive("#your-links");
+    expect(scrolled.mock.calls).toEqual([["your-links"]]);
+    await typeRow(1, "Name", "Guide");
+    await frame();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  it("not without a link to it", async () => {
+    await arrive("");
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it.each(["wheel", "touchstart", "pointerdown", "keydown"])("not once the reader has moved on (%s)", async (move) => {
+    await arrive("#your-links", () => window.dispatchEvent(new Event(move)));
+    expect(scrolled).not.toHaveBeenCalled();
+  });
 });
