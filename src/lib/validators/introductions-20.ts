@@ -143,7 +143,7 @@ export const VALIDATOR_INTRODUCTIONS_20: readonly ValidatorIntroductionEntry[] =
   {
     path: "/v/fish-🎣-cryptoorgchain-8fz8nw",
     operatorAddress: "crocncl1cspup9z0xy8cy2qgyrae43lfmyacz67v8fz8nw",
-    name: "crow with knife 🐦⬛🔪",
+    name: "crow with knife 🐦\u200D⬛🔪",
     shortName: "crow with knife",
     written: "1 January 2027",
     changed: "2027-01-01",
