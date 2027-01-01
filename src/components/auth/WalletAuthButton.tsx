@@ -116,6 +116,11 @@ export interface WalletAuthButtonProps {
   displayName?: string;
   /** Optional email at signup. Server falls back to a placeholder when blank. */
   email?: string;
+  /**
+   * mode="signup" only: the parent's last check when the button is pressed.
+   * False stops before the wallet is asked; the parent says why.
+   */
+  mayStart?: () => boolean;
   /** Parent can disable the whole control while its own form state is invalid/submitting. */
   disabled?: boolean;
   /**
@@ -196,6 +201,7 @@ export function WalletAuthButton(props: WalletAuthButtonProps) {
         setError("Pick a handle above first.");
         return;
       }
+      if (props.mayStart?.() === false) return;
     }
 
     const chainType = selectedChain.chainType;

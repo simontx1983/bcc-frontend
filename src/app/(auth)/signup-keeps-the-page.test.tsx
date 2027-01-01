@@ -8,6 +8,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { tickEighteen } from "@/test-support/tick-eighteen";
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
@@ -95,6 +96,7 @@ async function signUpByEmail() {
   type("Email", "jo@example.com");
   type("Password", "a-long-password");
   type("Handle", "jo-welds");
+  tickEighteen();
   press("Create account");
   await movedTo("/verify-email");
 }
@@ -213,6 +215,7 @@ describe("onboarding ends where the visitor came from", () => {
     h.signIn.mockResolvedValueOnce(undefined);
     press("Sign up with X");
     await returnFromProvider();
+    tickEighteen();
     press("Join the floor");
     await movedTo("/onboarding");
     expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
@@ -250,6 +253,7 @@ describe("onboarding ends where the visitor came from", () => {
     // A member who already has an account goes straight there.
     expect(h.signIn).toHaveBeenCalledWith(expect.any(String), { callbackUrl: HALL });
     await returnFromProvider();
+    tickEighteen();
     press("Join the floor");
     await movedTo("/onboarding");
     expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
@@ -264,6 +268,7 @@ describe("onboarding ends where the visitor came from", () => {
       render(<LoginPageClient githubEnabled />);
       press(name);
       await returnFromProvider();
+      tickEighteen();
       press("Join the floor");
       await movedTo("/onboarding");
       expect(takeOnboardingReturnTo(NEW_MEMBER)).toBe(HALL);
@@ -306,7 +311,7 @@ it("a sign-in that is too early leaves the link in the email working", async () 
 describe("an earlier page is not followed", () => {
   it.each([
     ["by email", async () => { await signUpByEmail(); await confirmEmail(); }],
-    ["with Google", async () => { press("Sign up with Google"); await returnFromProvider(); press("Join the floor"); }],
+    ["with Google", async () => { press("Sign up with Google"); await returnFromProvider(); tickEighteen(); press("Join the floor"); }],
   ])("a plain sign-up %s ends on the Floor", async (_name, signUp) => {
     await openSignup(FROM_HALL);
     press("Sign up with Google");
@@ -346,6 +351,7 @@ describe("back to sign-in from the steps in between", () => {
     await returnFromProvider();
     expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", `/login${FROM_HALL}`);
     h.oauthComplete.mockRejectedValue(new BccApiError("bcc_invalid_oauth_token", "x", 400, null));
+    tickEighteen();
     press("Join the floor");
     await screen.findByRole("heading", { name: "Session expired" });
     expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", `/login${FROM_HALL}`);

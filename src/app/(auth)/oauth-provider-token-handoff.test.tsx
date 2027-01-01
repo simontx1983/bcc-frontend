@@ -26,6 +26,7 @@ import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { tickEighteen } from "@/test-support/tick-eighteen";
 
 import type * as AuthCardModule from "@/components/auth/AuthCard";
 import {
@@ -105,6 +106,7 @@ async function submitHandle(email?: string) {
   if (email !== undefined) {
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
   }
+  tickEighteen();
   fireEvent.click(screen.getByRole("button", { name: "Join the floor" }));
   await waitFor(() => expect(h.oauthComplete).toHaveBeenCalledTimes(1));
   return h.oauthComplete.mock.calls[0]?.[0] as Record<string, unknown>;

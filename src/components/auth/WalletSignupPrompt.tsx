@@ -41,6 +41,7 @@
 import { useState } from "react";
 
 import { Dialog } from "@/components/ui/Dialog";
+import { AgeConfirmation, useAgeConfirmation } from "@/components/auth/AgeConfirmation";
 import { WalletAuthButton } from "@/components/auth/WalletAuthButton";
 import { captureAnalyticsEvent, noteSignupCompleted } from "@/lib/analytics/posthog";
 import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation";
@@ -72,6 +73,8 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
   const [handle, setHandle] = useState(props.initialHandle ?? "");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
+
+  const age = useAgeConfirmation();
 
   const handleErrorKind = checkHandleLocal(handle);
   const handleValid = handleErrorKind === null && handle.length >= 3;
@@ -157,12 +160,15 @@ export function WalletSignupPrompt(props: WalletSignupPromptProps) {
           </span>
         </label>
 
+        <AgeConfirmation {...age.box} />
+
         {/* WalletAuthButton owns the chain selector + the sign-and-post
             cycle. Disabled until the handle clears local validation —
             don't burn a Keplr signature on a request the server will
             reject anyway. */}
         <WalletAuthButton
           mode="signup"
+          mayStart={age.confirmOrAsk}
           handle={handle}
           disabled={!handleValid}
           {...(props.initialChainSlug !== undefined ? { initialChainSlug: props.initialChainSlug } : {})}

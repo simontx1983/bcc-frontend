@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
 
+import { AgeConfirmation, useAgeConfirmation } from "@/components/auth/AgeConfirmation";
 import { AuthCard, AuthDivider, SSOButton } from "@/components/auth/AuthCard";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
 import { WalletAuthButton } from "@/components/auth/WalletAuthButton";
@@ -130,6 +131,7 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
   const [handleAnnouncement, setHandleAnnouncement] = useState("");
   const [submitting, setSubmitting]   = useState(false);
   const focusAfterRender = useFocusRequest();
+  const age = useAgeConfirmation();
 
   const handleErrorKind = checkHandleLocal(handle);
   const handleValid     = handleErrorKind === null;
@@ -164,6 +166,7 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
       focusAfterRender("handle");
       return;
     }
+    if (!age.confirmOrAsk()) return;
     setSubmitting(true);
     captureAnalyticsEvent("signup_started", { method: "password" });
 
@@ -397,6 +400,10 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
           />
         </div>
 
+        {/* For this form and the wallet below. Google, X and GitHub ask on
+            /signup/complete-profile, where their account is created. */}
+        <AgeConfirmation {...age.box} />
+
         {error !== null && (
           <p id={ERROR_ID} role="alert" tabIndex={-1} className="bcc-auth-error">{error}</p>
         )}
@@ -427,6 +434,7 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
         </p>
         <WalletAuthButton
           mode="signup"
+          mayStart={age.confirmOrAsk}
           handle={handle}
           {...(displayName.trim() !== "" ? { displayName } : {})}
           {...(email.trim() !== "" ? { email: email.trim() } : {})}
