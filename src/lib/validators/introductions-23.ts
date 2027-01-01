@@ -13,7 +13,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Forward Industries",
     shortName: "Forward Industries",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Forward Industries: Solana validator commission and rank",
     description: "Forward Industries is a listed design company that runs its own Solana validator. See how that came about, what fwdSOL is and what it takes.",
     paragraphs: [
@@ -38,7 +38,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Paws🐾 0% Fee/MEV",
     shortName: "Paws",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Paws: Solana validator commission and rank",
     description: "Paws is a Solana validator that explains Solana in Japanese, with a free book for beginners. See what else it shares and what it takes.",
     paragraphs: [
@@ -63,7 +63,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "huglester",
     shortName: "huglester",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "huglester: Solana validator commission and rank",
     description: "huglester runs a Solana validator and an indexer for The Graph. See what an indexer does, who is behind the name and what the validator takes.",
     paragraphs: [
@@ -88,7 +88,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "P-OPS Team",
     shortName: "P-OPS Team",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "P-OPS Team: Solana validator commission and rank",
     description: "P-OPS Team runs validators on Solana and many other networks. See how it helped Celestia get started, which tool it shares and what it takes.",
     paragraphs: [
@@ -113,7 +113,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Stronghold",
     shortName: "Stronghold",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Stronghold: Solana validator commission and rank",
     description: "Stronghold runs a Solana validator and writes about how the network works. See what its articles cover, what strongSOL is and what it takes.",
     paragraphs: [
@@ -138,7 +138,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Fly to the Moon Validator",
     shortName: "Fly to the Moon",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Fly to the Moon: Solana validator commission and rank",
     description: "Fly to the Moon is a young Solana validator in Stockholm that asks you to check its numbers yourself. See how you do that and what it takes.",
     paragraphs: [
@@ -163,7 +163,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "LEVMA - 0% fee",
     shortName: "LEVMA",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "LEVMA: Solana validator commission and rank",
     description: "LEVMA runs a Solana validator and shares a free tool that helps apps work better with wallets. See what it tests and what the validator takes.",
     paragraphs: [
@@ -188,7 +188,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "LakeStake",
     shortName: "LakeStake",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "LakeStake: Solana validator commission and rank",
     description: "LakeStake is a Solana validator with videos that explain staking to beginners. See what you can learn on its channel and what it takes.",
     paragraphs: [
@@ -213,7 +213,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "StakeITeasy🚀High APY + low fee✅ + MEV🔥",
     shortName: "StakeITeasy",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "StakeITeasy: Solana validator commission and rank",
     description: "StakeITeasy runs a Solana validator and keeps spare servers for updates. See what it says about security, what has changed and what it takes.",
     paragraphs: [
@@ -239,7 +239,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Staking Kiwi",
     shortName: "Staking Kiwi",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Staking Kiwi: Solana validator commission and rank",
     description: "Staking Kiwi made a free tool that lets you stake SOL with any validator, not just its own. See how it works and what its validator takes.",
     paragraphs: [
@@ -268,7 +268,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Legends",
     shortName: "Legends",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Legends: Solana validator commission and rank",
     description: "Legends runs validators on Solana and NEAR, and a public page shows if its servers are up. See how it tests updates and what it takes.",
     paragraphs: [
@@ -294,7 +294,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Mad Lads",
     shortName: "Mad Lads",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Mad Lads: Solana validator commission and rank",
     description: "Mad Lads is an NFT collection on Solana with its own validator, run by Backpack. See who can stake with it, what has changed and what it takes.",
     paragraphs: [
@@ -319,7 +319,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Cryptology",
     shortName: "Cryptology",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Cryptology: Solana validator commission and rank",
     description: "Cryptology is the old name of Tothemoon, a crypto exchange with its own Solana validator. See what has changed and what the validator takes.",
     paragraphs: [
@@ -344,7 +344,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Hylo",
     shortName: "Hylo",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Hylo: Solana validator commission and rank",
     description: "Hylo runs a Solana validator for hyloSOL, its token for staked SOL. See who helps to run it, how the token works and what the validator takes.",
     paragraphs: [
@@ -369,7 +369,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Decentra",
     shortName: "Decentra",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Decentra: Solana validator commission and rank",
     description: "Decentra builds servers, runs a Solana validator and has a free page with figures on every validator. See what you find there and what it takes.",
     paragraphs: [
@@ -394,7 +394,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Solana Compass 🧭 Solana For The People",
     shortName: "Solana Compass",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Solana Compass: Solana validator commission and rank",
     description: "Solana Compass is a free website about Solana, paid for by its own validator. See what you can look up there and what the validator takes.",
     paragraphs: [
@@ -419,7 +419,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "InfiniteSOL",
     shortName: "InfiniteSOL",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "InfiniteSOL: Solana validator commission and rank",
     description: "InfiniteSOL is a Solana validator whose team gives away free tools for Ruby developers. See what has changed and what the validator takes now.",
     paragraphs: [
@@ -444,7 +444,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Solana Japan Validator🇯🇵",
     shortName: "Solana Japan Validator",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Solana Japan Validator: Solana validator commission and rank",
     description: "A community lead of Superteam Japan runs Solana Japan Validator. See what else you find on its link page, what has changed and what it takes.",
     paragraphs: [
@@ -469,7 +469,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Ghost",
     shortName: "Ghost",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Ghost: Solana validator commission and rank",
     description: "Ghost runs a Solana validator and Sandwiched.me, a free website about sandwich attacks. See what those are and what the validator takes.",
     paragraphs: [
@@ -494,7 +494,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "01node",
     shortName: "01node",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "01node: Solana validator commission and rank",
     description: "01node runs its Solana validator on its own machines in Romania. See how it explains staking, when it was offline and what it takes now.",
     paragraphs: [
@@ -520,7 +520,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Stir",
     shortName: "Stir",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Stir: Cosmos Hub validator commission and rank",
     description: "Stir is a Cosmos Hub validator from Japan that explains ATOM and staking in Japanese. See what it publishes, who is behind it and what it takes.",
     paragraphs: [
@@ -546,7 +546,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Stake Shark",
     shortName: "Stake Shark",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Stake Shark: Cosmos Hub validator commission and rank",
     description: "Stake Shark is a Cosmos Hub validator with short guides for many wallets. See who says they're behind it, what its record shows and what it takes.",
     paragraphs: [
@@ -572,7 +572,7 @@ export const VALIDATOR_INTRODUCTIONS_23: readonly ValidatorIntroductionEntry[] =
     name: "Tessellated",
     shortName: "Tessellated",
     written: "1 January 2027",
-    changed: "2027-01-02",
+    changed: "2027-01-01",
     title: "Tessellated: Osmosis validator commission and rank",
     description: "Tessellated wrote an open program that watches over an Osmosis validator. See what it does, when Tessellated came back to Osmosis and what it takes.",
     paragraphs: [

@@ -68,10 +68,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 542 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(542);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(542);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(542);
+  it("has 562 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(562);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(562);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(562);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -103,6 +103,7 @@ describe("the record", () => {
         ...Array<string>(9).fill(on("1 January 2027")),
         ...Array<string | undefined>(20).fill(status === "active" ? on("1 January 2027") : undefined),
         ...Array<string>(3).fill(on("1 January 2027")),
+        ...Array<string | undefined>(20).fill(status === "active" ? on("1 January 2027") : undefined),
       ]);
     }
   });

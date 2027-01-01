@@ -67,6 +67,7 @@ import { VALIDATOR_INTRODUCTIONS_18 } from "@/lib/validators/introductions-18";
 import { VALIDATOR_INTRODUCTIONS_19 } from "@/lib/validators/introductions-19";
 import { VALIDATOR_INTRODUCTIONS_21 } from "@/lib/validators/introductions-21";
 import { VALIDATOR_INTRODUCTIONS_23 } from "@/lib/validators/introductions-23";
+import { VALIDATOR_INTRODUCTIONS_25 } from "@/lib/validators/introductions-25";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -395,7 +396,7 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     ],
     closedParagraphs: [
       "This validator is no longer active on Cosmos Hub, so ATOM staked here earns nothing. Before it stopped, its record said \"Decommissioning. Re-delegate to Kraken03\" and gave that validator's full address.",
-      "Your ATOM is still yours. You can switch to another validator or unstake. The wait to unstake counts from the day this validator left the active group, so after 21 days there's none.",
+      "Your ATOM is still yours. You can switch to another validator with no wait. You can also unstake, but that takes the usual 21 days, even though this validator has stopped.",
     ],
   },
   {
@@ -671,6 +672,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_19,
   ...VALIDATOR_INTRODUCTIONS_21,
   ...VALIDATOR_INTRODUCTIONS_23,
+  ...VALIDATOR_INTRODUCTIONS_25,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
