@@ -404,3 +404,26 @@ describe("Enter never sends the announcement", () => {
     expect(fireEvent.keyDown(screen.getByLabelText("Allow comments"), { key: " " })).toBe(true);
   });
 });
+
+describe("a refused text names what to check", () => {
+  it.each([
+    ["create", true],
+    ["edit-scheduled", true],
+    ["edit-draft", false],
+    ["edit-published", false],
+  ] as const)("%s: the publication time only where the box has it", async (variant, hasTime) => {
+    const { BccApiError } = await import("@/lib/api/types");
+    render(
+      <AnnouncementComposer
+        onClose={onClose}
+        onSubmit={onSubmit}
+        pending={false}
+        error={new BccApiError("bcc_invalid_request", "RAW", 400, null)}
+        variant={variant}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      hasTime ? "Check the title, summary, body and publication time." : "Check the title, summary and body.",
+    );
+  });
+});
