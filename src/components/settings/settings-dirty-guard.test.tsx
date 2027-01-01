@@ -30,6 +30,7 @@ import {
 } from "@/components/settings/SettingsDirtyProvider";
 import { SubTabNav } from "@/components/profile/SubTabNav";
 import { useDirtyRegistration } from "@/hooks/useDirtyRegistration";
+import { __resetSessionBoundaryForTests, purgeViewerState } from "@/lib/auth/session-boundary";
 
 /**
  * jsdom implements no layout engine, so `Element.prototype.scrollIntoView`
@@ -221,6 +222,18 @@ describe("clean navigation is untouched", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("panel two")).toBeInTheDocument();
   });
+});
+
+it("closing the tab asks first, but not when the session has ended", () => {
+  const closingAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  render(<Harness navigate={vi.fn()} />);
+  expect(closingAsks()).toBe(false);
+  dirtyTheForm();
+  expect(closingAsks()).toBe(true);
+  // What a sign-out in another tab does just before it reloads this one.
+  purgeViewerState();
+  expect(closingAsks()).toBe(false);
+  __resetSessionBoundaryForTests();
 });
 
 describe("dirty navigation is intercepted", () => {
@@ -692,16 +705,20 @@ describe("confirmed baselines, asserted at the source", () => {
     expect([...src.matchAll(/setConfirmed\(/g)]).toHaveLength(2);
   });
 
-  it("the email card compares against the confirmed email, not the prop", () => {
+  it("the email card compares against the address the account has", () => {
     const src = readFileSync(
       resolve(process.cwd(), "src/components/settings/profile/AccountSection.tsx"),
       "utf-8",
     );
-    expect(src).toContain("email.trim() !== confirmedEmail.trim()");
+    expect(src).toContain("email.trim() !== currentEmail.trim()");
     // Verify-before-apply: the baseline moves only when the code is
     // confirmed, to the address the server reports — never on the PATCH,
     // which changes nothing.
-    expect(src).toContain("setConfirmedEmail(outcome.email)");
-    expect(src).not.toContain("setConfirmedEmail(email)");
+    // The verify hook writes that address into the read behind
+    // `currentEmail`; the form only lets go of what was typed.
+    const hook = readFileSync(resolve(process.cwd(), "src/hooks/useAccount.ts"), "utf-8");
+    expect([...hook.matchAll(/setQueryData<MyAccountEmail>/g)]).toHaveLength(1);
+    expect(hook).toMatch(/setQueryData<MyAccountEmail>\(ACCOUNT_EMAIL_QUERY_KEY, \{\s*email: res\.email,/);
+    expect([...src.matchAll(/setTyped\(null\)/g)]).toHaveLength(1);
   });
 });

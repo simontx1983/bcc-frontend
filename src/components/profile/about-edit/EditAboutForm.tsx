@@ -3,11 +3,11 @@
 /**
  * EditAboutForm — the Edit About cards (Figma "Handoff v1", dev notes
  * 39–41), in the About page's order: YOUR BIO, VERIFICATIONS, HALLS,
- * OPERATOR / PROJECTS (the groups; GROUPS on an untyped backend), PAGES YOU
- * RUN, ARTICLES, REVIEWS. Each card but HALLS carries a SHOW ON PROFILE pill
- * bound to one `/me/profile-prefs` field (absent on the wire = shown). A
- * card that gates an About card has that card's title, so a switch is
- * always next to the name of what it hides.
+ * COMMUNITIES (every other group), PAGES YOU RUN, ARTICLES, REVIEWS. Each
+ * card but HALLS carries a SHOW ON PROFILE pill bound to one
+ * `/me/profile-prefs` field (absent on the wire = shown). A card that gates
+ * an About card has that card's title, so a switch is always next to the
+ * name of what it hides.
  *
  * HALLS has no pill, because no switch hides them. `show_groups_on_profile`
  * hides the member's OTHER groups and keeps every Hall on the profile, so
@@ -41,13 +41,15 @@
  * yet: per-Hall hide (`hidden_hall_ids`, v1.181). Each has a marked slot
  * below.
  *
- * Unsaved-changes guard: a `beforeunload` prompt only. The settings
- * dirty-guard (useSettingsDirtyGuard) intercepts the profile's tab
- * switches, and a standalone page has no single navigation choke point to
- * hand it.
+ * ## Leaving with staged edits
+ *
+ * The staged buffer is also kept in this tab (`lib/profile/kept-about-edits`),
+ * so a member who follows a link and comes back finds their edits, with a
+ * line above Save that says so, in sight wherever the page opens. Closing or reloading the tab still asks first
+ * (`beforeunload`).
  */
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
@@ -59,18 +61,25 @@ import { SettingsSaveStatus, saveStatusFrom } from "@/components/settings/Settin
 import { humanizeBioError } from "@/components/settings/profile/BioEditor";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { LoadFailure } from "@/components/ui/LoadFailure";
+import { isPrivateRenderBlocked } from "@/lib/auth/session-boundary";
 import { MY_PRIVACY_QUERY_KEY } from "@/hooks/useMyPrivacy";
 import { useProfilePrefs, useUpdateProfilePrefs } from "@/hooks/useProfilePrefs";
 import { useUpdateBio } from "@/hooks/useUpdateProfile";
+import { useViewerScope } from "@/hooks/useViewerScope";
 import { humanizeCode } from "@/lib/api/errors";
 import { pluralize } from "@/lib/format";
-import type { PatchProfilePrefsBody } from "@/lib/api/profile-prefs-endpoints";
+import type { PatchProfilePrefsBody, ProfilePrefs } from "@/lib/api/profile-prefs-endpoints";
 import type { MemberHall, MemberProfile } from "@/lib/api/types";
+import {
+  hasAboutEdits,
+  keepAboutEdits,
+  NO_ABOUT_EDITS,
+  readAboutEdits,
+  type AboutEdits,
+} from "@/lib/profile/kept-about-edits";
 import { isSectionPrefShown, type SectionPrefKey } from "@/lib/profile/profile-sections";
 
 import { EditSectionCard, type EditSectionToggle } from "./EditSectionCard";
-
-type Overrides = Partial<Record<SectionPrefKey, boolean>>;
 
 const KEY_CLASS = "bcc-mono text-[10px] uppercase tracking-[0.18em] text-bcc-text-secondary";
 const VALUE_CLASS = "bcc-mono text-[11px] uppercase tracking-[0.12em] text-bcc-text";
@@ -83,7 +92,7 @@ const ACCOUNT_HREF = "/u/me?tab=account" as Route;
 const BLOG_HREF = "/u/me?tab=blog" as Route;
 
 const PREFS_ERROR_COPY: Record<string, string> = {
-  bcc_unauthorized: "Sign in required.",
+  bcc_unauthorized: "Sign in first.",
 };
 
 export interface EditAboutFormProps {
@@ -94,8 +103,6 @@ export interface EditAboutFormProps {
   halls: MemberHall[];
   /** Every other group (splitMemberHalls `groups`): what the groups switch hides. */
   groups: MemberHall[];
-  /** splitMemberHalls `typed`: picks the groups card's title, as the About card does. */
-  groupsTyped: boolean;
   blogTotal: number;
   /** `counts.reviews_received` — optional during the v1.49 rollout. */
   reviewTotal: number | undefined;
@@ -107,7 +114,6 @@ export function EditAboutForm({
   verifications,
   halls,
   groups,
-  groupsTyped,
   blogTotal,
   reviewTotal,
 }: EditAboutFormProps) {
@@ -122,8 +128,25 @@ export function EditAboutForm({
   const prefsMutation = useUpdateProfilePrefs();
   const bioMutation = useUpdateBio();
 
-  const [overrides, setOverrides] = useState<Overrides>({});
-  const [bioDraft, setBioDraft] = useState<string | null>(null);
+  const scope = useViewerScope();
+  const [staged, setStaged] = useState<AboutEdits>(NO_ABOUT_EDITS);
+  const { overrides, bioDraft } = staged;
+  const [cameBack, setCameBack] = useState(false);
+  const restoredFor = useRef<string | null>(null);
+  /** The settings the edits were last compared with (see below). */
+  const [comparedWith, setComparedWith] = useState<ProfilePrefs | undefined>(undefined);
+  useEffect(() => {
+    const before = restoredFor.current;
+    if (scope === null || before === scope) return;
+    restoredFor.current = scope;
+    const kept = readAboutEdits(scope);
+    if (kept === null && before === null) return;
+    // Another account's edits never stay on the page.
+    setStaged(kept ?? NO_ABOUT_EDITS);
+    setCameBack(kept !== null);
+    // What came back hasn't been compared with any settings yet.
+    setComparedWith(undefined);
+  }, [scope]);
   const [savedBio, setSavedBio] = useState<string | null>(null);
 
   const prefs = prefsQuery.data;
@@ -143,10 +166,45 @@ export function EditAboutForm({
 
   const dirty = prefsDirty || bioDirty;
 
+  /**
+   * Every change goes through here, so what is kept is what is on the page.
+   * Only what differs from the server counts: a change that was undone must
+   * not come back as an edit once the setting is changed somewhere else.
+   */
+  const stage = (next: AboutEdits) => {
+    const changes: AboutEdits = {
+      overrides:
+        prefs === undefined
+          ? next.overrides
+          : Object.fromEntries(
+              Object.entries(next.overrides).filter(
+                ([key, value]) => value !== isSectionPrefShown(prefs, key as SectionPrefKey),
+              ),
+            ),
+      bioDraft: next.bioDraft === baselineBio ? null : next.bioDraft,
+    };
+    setStaged(changes);
+    keepAboutEdits(scope, changes);
+    if (!hasAboutEdits(changes)) setCameBack(false);
+  };
+
+  // The same whenever the settings have been read: an edit that was made
+  // elsewhere in the meantime, or that only differed from an old copy, is no
+  // longer an edit.
+  useEffect(() => {
+    if (!hasAboutEdits(staged) || prefs === undefined || prefsQuery.isFetching || saving) return;
+    if (comparedWith === prefs) return;
+    setComparedWith(prefs);
+    stage(staged);
+  });
+
   // Refresh / tab close with staged edits or a save in flight.
   useEffect(() => {
     if (!dirty && !saving) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      // The session ended, perhaps in another tab: the kept edits are cleared
+      // and this page reloads before the form is taken away. Nothing to ask.
+      if (isPrivateRenderBlocked()) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -159,7 +217,7 @@ export function EditAboutForm({
   const toggleFor = (key: SectionPrefKey): EditSectionToggle => ({
     value: overrides[key] ?? (prefs === undefined ? true : isSectionPrefShown(prefs, key)),
     pending: prefs === undefined || saving,
-    onChange: (next) => setOverrides((prev) => ({ ...prev, [key]: next })),
+    onChange: (next) => stage({ ...staged, overrides: { ...overrides, [key]: next } }),
   });
 
   async function handleSave() {
@@ -176,10 +234,11 @@ export function EditAboutForm({
     const [prefsResult, bioResult] = results;
 
     let anySaved = false;
+    let rest = staged;
     if (prefsDirty && prefsResult.status === "fulfilled") {
       anySaved = true;
       // The mutation already wrote the server's copy into the prefs cache.
-      setOverrides({});
+      rest = { ...rest, overrides: {} };
       if ("show_reviews_on_profile" in prefsBody || "show_disputes_on_profile" in prefsBody) {
         // Same flags as Privacy → Hide my reviews / disputes.
         void queryClient.invalidateQueries({ queryKey: MY_PRIVACY_QUERY_KEY });
@@ -189,15 +248,21 @@ export function EditAboutForm({
       anySaved = true;
       // The server sanitises; keep its copy, not what was typed.
       setSavedBio(bioResult.value.bio);
-      setBioDraft(null);
+      rest = { ...rest, bioDraft: null };
+    }
+    if (rest !== staged) {
+      setStaged(rest);
+      setCameBack(false);
+      // The member may have left, and changed something again since. Only
+      // what this save was about is dropped.
+      if (JSON.stringify(readAboutEdits(scope)) === JSON.stringify(staged)) keepAboutEdits(scope, rest);
     }
     // The About page and header read server props.
     if (anySaved) router.refresh();
   }
 
   function handleCancel() {
-    setOverrides({});
-    setBioDraft(null);
+    stage(NO_ABOUT_EDITS);
     prefsMutation.reset();
     bioMutation.reset();
   }
@@ -214,6 +279,9 @@ export function EditAboutForm({
         ? humanizeCode(prefsMutation.error, PREFS_ERROR_COPY, "Your section settings didn't save. Try again.")
         : undefined;
 
+  // A save has its own line in the same bar.
+  const saysCameBack = cameBack && dirty && status === "idle";
+
   const verifiedRows = verificationRows(verifications);
   const encodedHandle = encodeURIComponent(handle);
 
@@ -228,7 +296,8 @@ export function EditAboutForm({
         </div>
       )}
 
-      <div className="flex flex-col gap-4">
+      {/* On a phone the bar is two lines taller with that sentence in it. */}
+      <div className={`flex flex-col gap-4 ${saysCameBack ? "pb-14 md:pb-0" : ""}`}>
         {/* YOUR BIO. The Figma frame also shows DETAILS (trade, location,
             website) here, sharing this same switch: show_about_on_profile
             is ONE server setting for the whole About section. DETAILS is
@@ -241,7 +310,7 @@ export function EditAboutForm({
           <textarea
             id={bioId}
             value={bioValue}
-            onChange={(e) => setBioDraft(e.target.value)}
+            onChange={(e) => stage({ ...staged, bioDraft: e.target.value })}
             disabled={saving}
             rows={4}
             aria-describedby={bioHelpId}
@@ -315,26 +384,22 @@ export function EditAboutForm({
             that isn't a Hall from everyone but you; Halls stay. Secret
             groups and holder / delegator groups have their own rules on
             top, whatever this switch says. Titled as the About card this
-            switch gates (AboutGroupsCard): "Operator / Projects" with a
-            "Groups · N" line on a typed backend, "Groups" on an untyped
-            one (the review agent on #295). */}
+            switch gates (AboutGroupsCard; the review agent on #295). */}
         <EditSectionCard
-          label={groupsTyped ? "Operator / Projects" : "Communities"}
-          count={groupsTyped ? undefined : groups.length}
+          label="Communities"
+          count={groups.length}
           testId="edit-card-groups"
           toggle={toggleFor("show_groups_on_profile")}
         >
-          {groupsTyped && <h3 className={KEY_CLASS}>Communities · {groups.length}</h3>}
-          <div className={groupsTyped ? "mt-2" : undefined}>
-            {groups.length > 0 ? (
-              <MembershipRows rows={groups} layout="stacked" />
-            ) : (
-              <p className={NOTE_CLASS}>No other communities to show.</p>
-            )}
-          </div>
+          {groups.length > 0 ? (
+            <MembershipRows rows={groups} layout="stacked" />
+          ) : (
+            <p className={NOTE_CLASS}>No other communities to show.</p>
+          )}
           <p className={`${NOTE_CLASS} mt-3`}>
             This switch covers your communities that aren&apos;t Halls. Your Halls stay on your
-            profile either way.
+            profile either way. This includes delegator communities. You still appear in each
+            community&apos;s own member list.
           </p>
           <Link href={"/communities" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
             + Add a community
@@ -343,9 +408,11 @@ export function EditAboutForm({
 
         {/* show_operator_on_profile (v1.151, F-341): off zeroes
             owned_pages_count / owned_pages_by_type, the badges on the
-            member card that count the pages the member runs. It hides no
-            About card, so the card is named for what it hides, never
-            "Operator / Projects" (the About groups card's title). */}
+            member card that count the pages the member runs, and leaves
+            the member out of the member filter by those pages. Since v1.371
+            their posts carry no OPERATOR chip and no "Operator of" line
+            either. It hides no About card, so the card is named for what
+            it hides. */}
         <EditSectionCard
           label="Pages you run"
           testId="edit-card-operator"
@@ -357,7 +424,11 @@ export function EditAboutForm({
               SLOT — "+ ADD A NODE" → the nodes search page, once one exists. */}
           <p className={NOTE_CLASS}>
             This switch covers the badges on your member card that count the pages you run:
-            validators, projects, NFT collections and DAOs.
+            validators, projects, NFT collections and DAOs. When it&apos;s off, you also don&apos;t
+            show up when someone filters members by those pages, and your posts don&apos;t say that
+            you run a page. If you run a validator page, people who message it still see your @name.
+            What you post on the page still shows there under your name. Members of its delegator
+            group still see you as the owner.
           </p>
           <Link href={"/explore/validators" as Route} className={`${ACTION_LINK_CLASS} mt-2`}>
             + Add a validator
@@ -421,6 +492,13 @@ export function EditAboutForm({
           (z under its 200), offset by the bar's TOTAL height incl. the
           iPhone home-indicator inset. md+: sticky to the column's bottom. */}
       <div className="fixed inset-x-0 bottom-[var(--bcc-mobile-nav-total-h)] z-[150] border-t border-bcc-border bg-bcc-surface px-4 py-3 md:sticky md:inset-x-auto md:bottom-0 md:z-10 md:mt-6">
+        <div role="status" className="mx-auto w-full max-w-[640px]">
+          {saysCameBack && (
+            <p className="font-serif mb-3 border-l-2 border-bcc-accent pl-3 text-[15px] leading-snug text-bcc-text">
+              Your unsaved changes are back. Press Save changes to keep them.
+            </p>
+          )}
+        </div>
         <div className="mx-auto flex w-full max-w-[640px] flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <SettingsSaveStatus status={status} errorMessage={errorMessage} minWidthClass="min-w-0" />
           <div className="ml-auto flex items-center gap-2">

@@ -58,7 +58,6 @@ vi.mock("@/components/entity/EntityWatchButton", () => ({ EntityWatchButton: () 
 vi.mock("@/components/profile/AttestationActionCluster", () => ({ AttestationActionCluster: () => null }));
 vi.mock("@/components/messages/MessageValidatorButton", () => ({ MessageValidatorButton: () => null }));
 vi.mock("@/components/profile/ReputationSummaryPanel", () => ({ ReputationSummaryPanel: () => null }));
-vi.mock("@/components/endorse/EndorseButton", () => ({ EndorseButton: () => null }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: () => null }));
 vi.mock("@/components/review/ReviewCallout", () => ({ ReviewCallout: () => null }));
 vi.mock("@/components/claim/ClaimCallout", () => ({ ClaimCallout: () => null }));
@@ -285,6 +284,7 @@ describe("the page composer", () => {
         kind: "status",
         content: "Maintenance window at 14:00 UTC",
         target_page_id: PAGE_ID,
+        send_id: expect.any(String),
       });
     });
     // Arrived through the invalidation, with no reload.

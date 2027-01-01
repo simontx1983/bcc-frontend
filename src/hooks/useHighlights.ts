@@ -13,7 +13,8 @@
  * Optimistic dismiss:
  *   - onMutate snapshots the items list and removes the dismissed id
  *     immediately. The strip collapses smoothly without a refetch.
- *   - onError restores the snapshot.
+ *   - onError restores the snapshot and reads the list again: with two
+ *     cards dismissed at once, one snapshot isn't right for both.
  *   - onSuccess does NOT refetch — the item stays dismissed by id, and
  *     the rest of the strip is fine as-is. A follow-up `getHighlights()`
  *     on stale-time elapse picks up server-side changes naturally.
@@ -28,6 +29,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import {
   dismissHighlight,
   getHighlights,
@@ -49,15 +51,10 @@ export function useHighlights() {
   });
 }
 
-interface DismissContext {
-  /** Snapshot of the previous strip — restored on error. */
-  previous: HighlightsResponse | undefined;
-}
-
 export function useDismissHighlightMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<DismissHighlightResponse, BccApiError, string, DismissContext>({
+  return useMutation<DismissHighlightResponse, BccApiError, string, UndoContext>({
     mutationFn: (id) => dismissHighlight(id),
 
     onMutate: async (id) => {
@@ -71,13 +68,16 @@ export function useDismissHighlightMutation() {
         });
       }
 
-      return { previous };
+      return {
+        undo: undoForThisViewer(() => {
+          if (previous !== undefined) queryClient.setQueryData(HIGHLIGHTS_QUERY_KEY, previous);
+        }),
+      };
     },
 
     onError: (_err, _id, context) => {
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData(HIGHLIGHTS_QUERY_KEY, context.previous);
-      }
+      context?.undo();
+      void queryClient.invalidateQueries({ queryKey: HIGHLIGHTS_QUERY_KEY });
     },
   });
 }

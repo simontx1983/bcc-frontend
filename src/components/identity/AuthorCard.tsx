@@ -11,7 +11,8 @@
  * identity fields the caller already holds (name/handle/avatar/rank —
  * §A2 server-resolved), then enrich bio + counts from a lazy `useUser`
  * fetch gated by `enabled`, showing a skeleton for just those rows so the
- * card never blocks on the network.
+ * card never blocks on the network. For a guest on a post page the server
+ * may have read those rows already (`guestCopy`); then nothing is read here.
  */
 
 import { Avatar } from "@/components/identity/Avatar";
@@ -25,9 +26,11 @@ import { useUser } from "@/hooks/useUser";
 import { isProfilePrivate } from "@/lib/api/errors";
 import type {
   AuthorVouchPermission,
+  BccApiError,
   ReputationTier,
   ViewerAttestation,
 } from "@/lib/api/types";
+import type { AuthorCardProfile } from "@/lib/post/guest-rail-seed";
 
 export interface AuthorCardProps {
   handle: string;
@@ -52,6 +55,12 @@ export interface AuthorCardProps {
    * passes true. Defaults to true.
    */
   enabled?: boolean;
+  /**
+   * The profile fields as a guest sees them, read by the server, or
+   * "pending" while they are on their way. Given, the card reads nothing
+   * itself. Never pass one for a signed-in viewer.
+   */
+  guestCopy?: AuthorCardProfile | "pending" | undefined;
   /** Forwarded to RankChip — see its own doc comment. */
   onOpenRankInfo?: () => void;
 }
@@ -68,9 +77,19 @@ export function AuthorCard({
   viewerAttestation,
   canVouch,
   enabled = true,
+  guestCopy,
   onOpenRankInfo,
 }: AuthorCardProps) {
-  const { data: cachedProfile, isLoading, error } = useUser(handle, { enabled });
+  const own = useUser(handle, { enabled: enabled && guestCopy === undefined });
+  // A guest copy stands in for the whole read, its answer and its state.
+  const { data: cachedProfile, isLoading, error }: {
+    data: AuthorCardProfile | undefined;
+    isLoading: boolean;
+    error: BccApiError | null;
+  } =
+    guestCopy === undefined
+      ? own
+      : { data: guestCopy === "pending" ? undefined : guestCopy, isLoading: guestCopy === "pending", error: null };
   // The owner's profile is private (v1.91): bio and counts are withheld, so
   // say so instead of the "no bio yet" filler, which would be a guess.
   const isPrivate = isProfilePrivate(error);
@@ -109,6 +128,11 @@ export function AuthorCard({
   const showNewMemberChip =
     effectiveRankLabel === "" && profile?.member_state === "new_member";
   const effectiveIsOperator = isOperator === true;
+
+  // A byline isn't read again after a vouch, the profile is. A card without a
+  // byline (a bare @mention) offers no vouch, whatever the profile says.
+  const effectiveAttestation =
+    viewerAttestation === undefined ? undefined : profile?.viewer_attestation ?? viewerAttestation;
 
   const bio = profile?.bio ?? "";
   const isSelf = profile?.is_self ?? false;
@@ -181,7 +205,8 @@ export function AuthorCard({
         </div>
 
         {/* Bio — enriched; skeleton while loading, crypto-flavored
-            placeholder when the author hasn't written one. */}
+            placeholder when the author hasn't written one, nothing when
+            the profile couldn't be read. */}
         {loadingProfile ? (
           // Thin bars inside text-line-height boxes: reads as light body
           // text (not heavy blocks) AND reserves ~2 real bio lines so the
@@ -203,9 +228,11 @@ export function AuthorCard({
             {bio}
           </p>
         ) : (
-          <p className="font-serif text-[13px] italic leading-snug text-[var(--bcc-text-secondary)]">
-            {emptyBioLine(handle)}
-          </p>
+          profile !== undefined && (
+            <p className="font-serif text-[13px] italic leading-snug text-[var(--bcc-text-secondary)]">
+              {emptyBioLine(handle)}
+            </p>
+          )
         )}
 
         {/* Counts — always shown; both default to 0 on the view-model. */}
@@ -245,7 +272,7 @@ export function AuthorCard({
             <AuthorVouchButton
               targetUserId={userId}
               displayName={nameText}
-              viewerAttestation={viewerAttestation}
+              viewerAttestation={effectiveAttestation}
               canVouch={canVouch}
               size="card"
               className="flex-1"

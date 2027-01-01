@@ -52,6 +52,7 @@ import { LoadFailure } from "@/components/ui/LoadFailure";
 import { AdminAccessRequired } from "@/components/admin/AdminAccessRequired";
 import { AdminEmptyState, AdminListSkeleton } from "@/components/admin/validators/AdminListStates";
 import { UndoToast, type UndoToastDescriptor } from "@/components/admin/UndoToast";
+import { useReportMark } from "@/components/admin/useReportMark";
 import {
   useAdminReports,
   useResolveAdminReport,
@@ -130,6 +131,11 @@ export function ModerationQueue() {
   // later. Resist unless the moderation model itself fundamentally
   // changes. See pattern-registry.md "Moderation recovery affordances".
   const [lastUndoable, setLastUndoable] = useState<UndoToastDescriptor | null>(null);
+  // A notice closes only itself: the answer to an earlier undo can arrive
+  // when the next report's notice is already up.
+  const closeUndo = useCallback((instanceKey: string) => {
+    setLastUndoable((prev) => (prev?.instanceKey === instanceKey ? null : prev));
+  }, []);
 
   // Reporter search input is debounced — the user types fast, but we
   // don't want a roundtrip per keystroke. 200ms is the established
@@ -217,20 +223,16 @@ export function ModerationQueue() {
     }
   }, [page, totalPages]);
 
-  // Track which row is keyboard-focused. Index into `items`. Reset to
-  // 0 whenever the visible row count changes (page or filter flip).
-  // Depending on `items.length` (a primitive) rather than `items` (a
-  // fresh `?? []` array reference every render) keeps the effect from
-  // firing on every render. The functional setter is a no-op when
-  // prev still fits, so the previous form was harmless — but cheaper
-  // is cheaper.
-  const [focusedIndex, setFocusedIndex] = useState(0);
+  // Which report the keyboard is on (see useReportMark).
   const items: ModerationReportItem[] = query.data?.items ?? [];
-  useEffect(() => {
-    setFocusedIndex((prev) => (prev >= items.length ? 0 : prev));
-  }, [items.length]);
-
-  const focusedItem = items[focusedIndex] ?? null;
+  const { markedId, markReport, markDecided, step } = useReportMark(
+    query.data === undefined || updating ? null : items.map((item) => item.id),
+    JSON.stringify([filters, page]),
+  );
+  const focusedItem = items.find((item) => item.id === markedId) ?? null;
+  // Under All a decided report stays in the list; under Dismissed too, since
+  // the one action offered there (restore) leaves it dismissed.
+  const decisionTakesOut = filters.status === "pending" || filters.status === "resolved";
 
   // Refs to row elements so J/K can scroll them into view. Keyed by
   // report id — stable across re-orderings.
@@ -242,10 +244,10 @@ export function ModerationQueue() {
       rowRefs.current.set(id, el);
     }
   };
-  const scrollToFocused = (idx: number) => {
-    const item = items[idx];
-    if (!item) return;
-    const el = rowRefs.current.get(item.id);
+  const stepAndScroll = (by: 1 | -1) => {
+    const id = step(by);
+    if (id === null) return;
+    const el = rowRefs.current.get(id);
     // Reduced-motion users get an instant jump (`auto`) instead of the
     // smooth-scroll easing — same pattern as ThreadView's auto-scroll
     // and the rest of the codebase's motion-honouring conventions.
@@ -290,6 +292,11 @@ export function ModerationQueue() {
     shortcutsOpen ||
     (event.target instanceof Element && event.target.closest('[role="dialog"]') !== null);
 
+  // One press is one decision: a key held down repeats, and once the first
+  // decision is through, the next report would be under it.
+  const mayDecide = (event: KeyboardEvent): boolean =>
+    focusedItem !== null && !event.repeat && !meantForOther(event);
+
   useKeyboardShortcuts(
     [
       {
@@ -317,11 +324,7 @@ export function ModerationQueue() {
         description: "Focus next report",
         run: (event) => {
           event.preventDefault();
-          setFocusedIndex((prev) => {
-            const next = Math.min(items.length - 1, prev + 1);
-            scrollToFocused(next);
-            return next;
-          });
+          stepAndScroll(1);
         },
         when: (event) => items.length > 0 && !meantForOther(event),
       },
@@ -330,11 +333,7 @@ export function ModerationQueue() {
         description: "Focus previous report",
         run: (event) => {
           event.preventDefault();
-          setFocusedIndex((prev) => {
-            const next = Math.max(0, prev - 1);
-            scrollToFocused(next);
-            return next;
-          });
+          stepAndScroll(-1);
         },
         when: (event) => items.length > 0 && !meantForOther(event),
       },
@@ -342,19 +341,19 @@ export function ModerationQueue() {
         key: "h",
         description: "Hide the focused report",
         run: () => triggerOnFocused("hide"),
-        when: (event) => focusedItem !== null && !meantForOther(event),
+        when: mayDecide,
       },
       {
         key: "d",
         description: "Dismiss the focused report",
         run: () => triggerOnFocused("dismiss"),
-        when: (event) => focusedItem !== null && !meantForOther(event),
+        when: mayDecide,
       },
       {
         key: "r",
         description: "Restore the focused report",
         run: () => triggerOnFocused("restore"),
-        when: (event) => focusedItem !== null && !meantForOther(event),
+        when: mayDecide,
       },
     ],
     true,
@@ -456,15 +455,18 @@ export function ModerationQueue() {
           aria-busy={updating}
           inert={updating}
         >
-          {items.map((item, idx) => (
+          {items.map((item) => (
             <ReportRow
               key={item.id}
               item={item}
-              focused={idx === focusedIndex}
-              onFocus={() => setFocusedIndex(idx)}
+              focused={item.id === markedId}
+              onFocus={() => markReport(item.id)}
               setActionDispatcher={setRowAction}
               setRef={setRowRef(item.id)}
-              onResolveSuccess={setLastUndoable}
+              onResolveSuccess={(next) => {
+                if (decisionTakesOut) markDecided(item.id);
+                setLastUndoable(next);
+              }}
             />
           ))}
         </ul>
@@ -510,7 +512,7 @@ export function ModerationQueue() {
         <UndoToast
           key={lastUndoable.instanceKey}
           descriptor={lastUndoable}
-          onDismiss={() => setLastUndoable(null)}
+          onDismiss={closeUndo}
         />
       )}
     </div>

@@ -65,6 +65,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import { RouteRail } from "@/components/layout/RouteRail";
 import { Avatar } from "@/components/identity/Avatar";
+import { MessageNotSent } from "@/components/messages/MessageNotSent";
 import { useCardEntity } from "@/hooks/useCardEntity";
 import { useMembers } from "@/hooks/useMembers";
 import { useMessageDraft } from "@/hooks/useMessageDraft";
@@ -74,6 +75,7 @@ import { useSignInLink } from "@/lib/auth/sign-in-link";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { FIELD_INPUT_CLASS, FIELD_TEXTAREA_CLASS } from "@/components/ui/field-classes";
+import { LoadFailure } from "@/components/ui/LoadFailure";
 import {
   MESSAGE_BODY_MAX_LENGTH,
   type Card,
@@ -90,6 +92,9 @@ const TO_LABEL_ID = "new-message-to-label";
 const TO_SEARCH_HINT_ID = "new-message-to-search";
 /** The search box, so a click on the visible TO can focus it. */
 const TO_INPUT_ID = "new-message-to";
+
+/** This person can't be written to. Never says why (§4.19 shield). */
+const CANT_MESSAGE = "You can't message this person.";
 
 /** Shown after a send that parked in the unclaimed-page queue. */
 /** The link after the queued confirmation (F-319 L-me2). */
@@ -276,20 +281,22 @@ function NewMessagePageContent() {
             bcc_unauthorized: "Sign in to start a conversation.",
             bcc_rate_limited: "Too many new conversations — wait a moment and try again.",
             bcc_invalid_request: "Couldn't start the conversation. Check the recipient and message.",
-            bcc_forbidden: "You can't message this person.",
+            // One sentence for both, the same as in the picker, so the
+            // page never says why (§4.19 shield). Don't split them.
+            bcc_forbidden: CANT_MESSAGE,
+            bcc_not_found: CANT_MESSAGE,
             bcc_queue_full:
               "This validator's message queue is full. Try again later.",
             bcc_queue_limit:
               "You already have a message queued for this validator.",
-            // Deliberately generic: the server collapses "recipient has
-            // DMs off" and "mutually blocked" into one code as an
-            // info-leak shield. Do not split this copy.
+            // Validator pages only: the page can't take messages in its
+            // present claim state. Deliberately generic; do not split.
             bcc_messaging_unavailable:
               "Messaging isn't available for this recipient.",
             bcc_fraud_locked:
               "Your account is temporarily restricted from sending messages.",
           },
-          "Couldn't start the conversation.",
+          "Couldn't start the conversation. Try again.",
         ),
       );
     },
@@ -502,12 +509,15 @@ function NewMessagePageContent() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <label
-                htmlFor="new-message-body"
-                className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary"
-              >
-                MESSAGE
-              </label>
+              <div>
+                <MessageNotSent show={draft.notSent && error === null && !mutation.isPending} />
+                <label
+                  htmlFor="new-message-body"
+                  className="bcc-mono block text-[10px] tracking-[0.24em] text-bcc-text-secondary"
+                >
+                  MESSAGE
+                </label>
+              </div>
               <textarea
                 id="new-message-body"
                 aria-describedby="new-message-counter"
@@ -678,6 +688,20 @@ function RecipientPicker({
         </p>
       )}
 
+      {searchInput.length >= 2 && query.isError && (
+        <LoadFailure
+          message={humanizeCode(
+            query.error,
+            {
+              bcc_unauthorized: "Your session expired — sign in again to search members.",
+              bcc_rate_limited: "Loading too fast — give it a moment and try again.",
+            },
+            "Couldn't search members.",
+          )}
+          onRetry={() => void query.refetch()}
+        />
+      )}
+
       {searchInput.length >= 2 && query.isSuccess && query.data.items.length === 0 && (
         <p className="bcc-mono text-[10px] tracking-[0.16em] text-bcc-text-secondary">
           No members match.
@@ -703,7 +727,7 @@ function RecipientPicker({
                 aria-describedby={unavailable ? reasonId : undefined}
                 className={
                   "flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left transition focus-visible:outline-offset-[-2px] " +
-                  (unavailable ? "cursor-not-allowed opacity-60" : "hover:bg-bcc-surface-hover")
+                  (unavailable ? "cursor-not-allowed" : "hover:bg-bcc-surface-hover")
                 }
               >
                 <Avatar
@@ -713,6 +737,8 @@ function RecipientPicker({
                   displayName={m.name}
                   size="sm"
                   variant="rounded"
+                  // Only the picture fades: the name and the reason stay readable.
+                  className={unavailable ? "opacity-60" : undefined}
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-bcc-text">
@@ -749,5 +775,5 @@ function cardMessageGate(card: Card): CardPermissionEntry | undefined {
 
 /** Copy for an unavailable DM gate: the server's hint, or one neutral line. */
 function dmGateCopy(gate: DmGate): string {
-  return gate.kind === "hint" ? gate.hint : "You can't message this person.";
+  return gate.kind === "hint" ? gate.hint : CANT_MESSAGE;
 }

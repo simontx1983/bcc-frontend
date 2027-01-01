@@ -62,6 +62,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { HALLS_TAB_HREF } from "@/components/communities/halls-tab-href";
+import { FILL_COLUMNS } from "@/components/feed/fillColumns";
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
@@ -73,6 +74,7 @@ import type {
   ColdStartOperator,
   ColdStartResponse,
 } from "@/lib/api/types";
+import { hallKicker, shownChain } from "@/lib/communities/chain-catalog";
 
 interface DiscoverPanelProps {
   /** Parent passes `feed.items.length === 0` — gate mounting here. */
@@ -127,7 +129,7 @@ function DiscoverPanelImpl({ enabled }: DiscoverPanelProps) {
   return (
     <section
       aria-label="Three places to start"
-      className="mx-auto mt-2 max-w-3xl px-4 sm:px-6"
+      className="mt-2"
     >
       <div className="bcc-panel flex flex-col gap-0 overflow-hidden">
         <header className="px-5 py-4">
@@ -142,7 +144,7 @@ function DiscoverPanelImpl({ enabled }: DiscoverPanelProps) {
             label="HALLS YOU MIGHT JOIN"
             viewAllHref={HALLS_TAB_HREF}
           >
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <ul className={`${FILL_COLUMNS} gap-2`}>
               {data.halls.map((hall) => (
                 <HallCard key={hall.slug} hall={hall} />
               ))}
@@ -283,8 +285,9 @@ function BlockSection({ label, viewAllHref, children }: BlockSectionProps) {
 function HallCard({ hall }: { hall: ColdStartHall }) {
   // A chainless Hall has no chain_slug: no chain accent, and the same
   // "GENERAL" label Explore ▸ Chain Halls gives it (HallsTabPanel).
-  const chain =
+  const slug =
     typeof hall.chain_slug === "string" && hall.chain_slug.trim() !== "" ? hall.chain_slug : null;
+  const chain = shownChain({ type: "hall", chain_tag: slug });
   return (
     <li>
       <Link
@@ -301,7 +304,7 @@ function HallCard({ hall }: { hall: ColdStartHall }) {
           {hall.name}
         </span>
         <span className="bcc-mono mt-1 block text-[10px] tracking-[0.14em] text-bcc-text-secondary">
-          {chain !== null ? chain.toUpperCase() : "GENERAL"} · {hall.member_count}{" "}
+          {hallKicker(slug)} · {hall.member_count}{" "}
           {hall.member_count === 1 ? "member" : "members"}
         </span>
       </Link>

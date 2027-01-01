@@ -3,9 +3,9 @@
 /**
  * ProfileTabs — the bottom-of-profile navigation with the active panel.
  *
- * Five groups for an owner, four for a visitor:
+ * Six groups for an owner, five for a visitor:
  *
- *   My Profile (owner-only) · Reputation · Network · Activity · Content
+ *   Activity · About · Reputation · Network · Content · My Profile (owner-only)
  *
  * Each group opens a strip of its own leaves; the leaf is what the URL
  * carries. See PROFILE_GROUPS below for the manifest and the URL contract.
@@ -42,7 +42,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { Skeleton } from "@/components/ui/Skeleton";
-import { TabRail } from "@/components/ui/TabRail";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import type { UserActivitySeed } from "@/hooks/useUserActivity";
 import { useRovingTabs } from "@/hooks/useRovingTabs";
@@ -61,12 +60,14 @@ import type { MeReliabilityResponse, MemberLiving, MemberProfile, MemberProgress
 
 import { CardReviewsPanel } from "@/components/entity/panels/CardReviewsPanel";
 
+import { AboutPanel } from "./panels/AboutPanel";
 import { ActivityPanel } from "./panels/ActivityPanel";
 import { BackingPanel } from "./panels/BackingPanel";
 import { DisputesPanel } from "./panels/DisputesPanel";
 import { GroupsPanel } from "./panels/GroupsPanel";
 import { PhotosPanel } from "./panels/PhotosPanel";
 import { ProfileEditPanel } from "./panels/ProfileEditPanel";
+import { ProfilePageRefreshProvider, useKeptPageRefresh } from "@/components/profile/profile-page-refresh";
 import { ProfilePrivateNotice } from "@/components/profile/ProfilePrivateNotice";
 import { ReviewsPanel } from "./panels/ReviewsPanel";
 import { SetupPanel } from "./panels/SetupPanel";
@@ -139,6 +140,7 @@ const AccountSettingsPanel = dynamic(
 type TabKey =
   | MemberTabCount["key"]
   | "photos"
+  | "about"
   | "backing"
   | "setup"
   | "profile"
@@ -162,6 +164,7 @@ type TabKey =
   | "blocks";
 
 const TAB_KEYS: ReadonlyArray<TabKey> = [
+  "about",
   "activity",
   "reviews",
   "written",
@@ -187,6 +190,27 @@ const TAB_KEYS: ReadonlyArray<TabKey> = [
 
 function isTabKey(value: string | null | undefined): value is TabKey {
   return value !== null && value !== undefined && (TAB_KEYS as ReadonlyArray<string>).includes(value);
+}
+
+/**
+ * Every viewer — owner and visitor alike — lands on "activity"
+ * (Figma Handoff v1 dev note 31, user-approved design). The trust
+ * headline lives in the member's header above the tabs
+ * (MemberDetailHeader), so the tab strip no longer has to carry it by
+ * opening on Supporters.
+ */
+const FALLBACK_TAB: TabKey = "activity";
+
+/** The tab a `?tab=` value means; none, or an unknown one, is the fallback. */
+function tabFromUrl(value: string | null | undefined): TabKey {
+  return isTabKey(value) ? value : FALLBACK_TAB;
+}
+
+/** Put a tab in the address, without a navigation. The rest of the query stays. */
+function writeTabToAddress(key: TabKey): void {
+  const params = new URLSearchParams(window.location.search);
+  params.set("tab", key);
+  window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
 }
 
 /**
@@ -316,7 +340,7 @@ function childrenOfGroup(groupKey: TabKey): ReadonlyArray<SubTabDef<TabKey>> {
 }
 
 /**
- * PROFILE_GROUPS — the five top-level destinations on a profile.
+ * PROFILE_GROUPS — the six top-level destinations on a profile.
  *
  * The strip this replaces held ELEVEN tabs for an owner and nine for a
  * visitor, in one row, ordered by the history of when each shipped rather
@@ -328,11 +352,12 @@ function childrenOfGroup(groupKey: TabKey): ReadonlyArray<SubTabDef<TabKey>> {
  * Grouping is by the QUESTION being asked, not by which endpoint answers it:
  *
  *   Activity     what they are doing right now (every viewer's default)
+ *   About        who they are: bio, verified accounts, Halls, communities
  *   Reputation   can this operator be trusted, and on what evidence
  *   Network      who they are connected to, in both directions
  *   Content      what they have published
  *   My Profile   my own settings — owner-only, the one group a visitor
- *                never sees, which is why a visitor's strip is four
+ *                never sees, which is why a visitor's strip is five
  *
  * Two of these hold sections that were previously LOCKED INSIDE a panel's
  * local state — Reliability inside SetupPanel and Watching inside
@@ -361,9 +386,9 @@ function childrenOfGroup(groupKey: TabKey): ReadonlyArray<SubTabDef<TabKey>> {
  * has to be remembered: `?tab=reputation` cannot resolve, because
  * `"reputation"` is not a member of TabKey at all.
  *
- * `activity` is the single overlap, and it is not an exception to the rule —
- * that group holds exactly one leaf whose key IS `activity`, so the URL value
- * is the leaf's, not the group's. `PROFILE_GROUP_KEYS_ARE_NOT_LEAVES` in the
+ * `activity` and `about` overlap, and are no exception to the rule: each of
+ * those groups holds exactly one leaf with the same key, so the URL value is
+ * the leaf's, not the group's. `PROFILE_GROUP_KEYS_ARE_NOT_LEAVES` in the
  * tests states the invariant precisely.
  *
  * The Network group is keyed `network` internally. That is a group key, so it
@@ -372,6 +397,7 @@ function childrenOfGroup(groupKey: TabKey): ReadonlyArray<SubTabDef<TabKey>> {
  */
 type ProfileGroupKey =
   | "my-profile"
+  | "about"
   | "reputation"
   | "network"
   | "activity"
@@ -396,6 +422,8 @@ const PROFILE_GROUPS: ReadonlyArray<ProfileGroup> = [
   // Content, with the owner-only My Profile group after them.
   // One leaf, so no second row: Activity is a destination, not a choice.
   { key: "activity", label: "Activity", children: [{ key: "activity", label: "Activity" }] },
+  // The member's About page until 2026-12-26 (project owner: a tab).
+  { key: "about", label: "About", children: [{ key: "about", label: "About" }] },
   {
     key: "reputation",
     label: "Reputation",
@@ -600,15 +628,6 @@ export interface ProfileTabsProps {
    */
   receivedCount?: number | undefined;
   writtenCount?: number | undefined;
-  /**
-   * Signed-in operator's email, forwarded from the server session by the
-   * profile page. Only the owner-only Account tab uses it: AccountSection
-   * needs the current address for the change-email form, and the retired
-   * /settings/account page read it via getServerSession — which a client
-   * tab panel can't do. Empty for visitors (that tab doesn't render for
-   * them anyway).
-   */
-  viewerEmail?: string;
 }
 
 export function ProfileTabs({
@@ -628,7 +647,6 @@ export function ProfileTabs({
   viewerHandle = null,
   receivedCount,
   writtenCount,
-  viewerEmail = "",
 }: ProfileTabsProps) {
   // `?tab=<key>` drives the panel — external deep links (Floor composer
   // escalation, "Open your articles →", and the retired /settings/* redirects)
@@ -637,49 +655,47 @@ export function ProfileTabs({
   const searchParams = useSearchParams();
   const urlTab = searchParams?.get("tab") ?? null;
 
-  // Every viewer — owner and visitor alike — lands on "activity"
-  // (Figma Handoff v1 dev note 31, user-approved design). The trust
-  // headline lives in the member's header above the tabs
-  // (MemberDetailHeader), so the tab strip no longer has to carry it by
-  // opening on Supporters.
-  const fallbackTab: TabKey = "activity";
-  const initialTab: TabKey = isTabKey(urlTab) ? urlTab : fallbackTab;
-  const [active, setActive] = useState<TabKey>(initialTab);
+  const refreshPage = useKeptPageRefresh(profile, searchParams);
 
-  // Tab we just wrote to the URL. Until the History update propagates
-  // back through useSearchParams we ignore the (still stale) URL, so a
-  // click can never be reverted by its own echo — and if propagation
-  // never lands, we degrade to "URL follows clicks" rather than fighting.
-  const pendingTab = useRef<TabKey | null>(null);
-
-  // Follow the URL when it genuinely changes underneath us (an in-page
-  // link to ?tab=…, or a deep link arriving while already mounted).
-  useEffect(() => {
-    if (!isTabKey(urlTab)) return;
-    if (pendingTab.current !== null) {
-      if (urlTab === pendingTab.current) pendingTab.current = null;
-      return;
-    }
-    if (urlTab !== active) setActive(urlTab);
-  }, [urlTab, active]);
+  const [active, setActive] = useState<TabKey>(tabFromUrl(urlTab));
 
   const handleTabChange = useCallback((key: TabKey) => {
     setActive(key);
     if (typeof window === "undefined") return;
-    pendingTab.current = key;
-    const params = new URLSearchParams(window.location.search);
-    params.set("tab", key);
-    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+    writeTabToAddress(key);
   }, []);
 
   // Everything that can change tabs goes through requestNavigation instead
   // of handleTabChange. handleTabChange stays the RAW move and is called
   // only by the guard — the choke point is what makes this one wrapper
-  // enough to cover clicks, Enter and Space on both strips.
+  // enough to cover clicks, Enter and Space on both strips, and links.
   const dirtyGuard = useSettingsDirtyGuard(handleTabChange);
-  const { requestNavigation } = dirtyGuard;
+  const { requestNavigation, anyDirty, anySaving } = dirtyGuard;
 
-  // The five (or four) top-level groups this viewer sees.
+  // Follow the address when a link or Back changes it while the page stays
+  // open. An address without a tab ("My profile" in the menu) means
+  // Activity, as on a first visit.
+  //
+  // Only a CHANGE counts. After a click `useSearchParams` still gives the
+  // old tab for a moment, and following that would undo the click. And
+  // following never writes the address: a newer click may already have.
+  const seenUrlTab = useRef(urlTab);
+  useEffect(() => {
+    if (urlTab === seenUrlTab.current) return;
+    seenUrlTab.current = urlTab;
+    const wanted = tabFromUrl(urlTab);
+    if (wanted === active) return;
+    if (!anyDirty && !anySaving) {
+      setActive(wanted);
+      return;
+    }
+    // While the question is open the form is still on the screen, so the
+    // address says so too; a reload would otherwise open something else.
+    writeTabToAddress(active);
+    requestNavigation(wanted);
+  }, [urlTab, active, anyDirty, anySaving, requestNavigation]);
+
+  // The six (or five) top-level groups this viewer sees.
   const groups = useMemo(() => visibleGroups(isOwner), [isOwner]);
 
   /**
@@ -740,7 +756,7 @@ export function ProfileTabs({
     [isOwner],
   );
 
-  const effectiveActive: TabKey = validLeafKeys.has(active) ? active : fallbackTab;
+  const effectiveActive: TabKey = validLeafKeys.has(active) ? active : FALLBACK_TAB;
 
   // Which top-level tab lights up. A leaf (`account`, `following`) selects its
   // GROUP up top while the sub-strip selects the leaf itself. Derived from the
@@ -786,9 +802,9 @@ export function ProfileTabs({
   const activateGroup = useCallback(
     (groupKey: ProfileGroupKey) => {
       if (groupKey === activeGroupKey) return;
-      requestNavigation(defaultLeafOfProfileGroup(groupKey, isOwner, fallbackTab));
+      requestNavigation(defaultLeafOfProfileGroup(groupKey, isOwner, FALLBACK_TAB));
     },
-    [activeGroupKey, isOwner, requestNavigation, fallbackTab],
+    [activeGroupKey, isOwner, requestNavigation],
   );
 
   /** Same no-op rule one level down, for the settings group strip. */
@@ -814,22 +830,20 @@ export function ProfileTabs({
       {/* The provider only carries the registry down to the settings forms;
           the guard state itself lives in this component because the strips
           above need requestNavigation. */}
+      <ProfilePageRefreshProvider value={refreshPage}>
       <SettingsDirtyProvider registry={dirtyGuard.registry}>
-      {/* The top strip carries GROUPS — five for an owner, four for a
+      {/* The top strip carries GROUPS — six for an owner, five for a
           visitor. No counts and no chips up here: a count on "Reputation"
           would have to aggregate four different quantities into one number
           that answers no question. Counts belong beside the leaf they count,
           which is where they now render.
-          Below `sm` the row scrolls rather than shrinking below readable
-          width; from `sm` up it wraps so nothing hides past the right edge.
-          TabRail scrolls the selected group into view on mount and on every
-          selection change — useRovingTabs follows FOCUS, not selection, so a
-          deep link would otherwise land with its tab off-screen. */}
-      <TabRail activeKey={activeGroupKey}>
+          The row wraps at every width, so nothing hides past the right edge:
+          on a phone the tabs stand on two lines (project owner, 2026-12-26;
+          it used to scroll sideways there, which cut the last one off). */}
       <div
         role="tablist"
         aria-label="Member sections"
-        className="-mx-4 flex items-center gap-x-1 overflow-x-auto border-b border-bcc-border px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+        className="flex flex-wrap items-center gap-x-1 border-b border-bcc-border max-sm:[&>.bcc-tab]:px-3"
       >
         {groups.map((group, index) => (
           <button
@@ -857,7 +871,6 @@ export function ProfileTabs({
           </button>
         ))}
       </div>
-      </TabRail>
 
       {/* Active-tab → panel relationship — the dashed rule integrates
           with the tab strip's bottom border (the strip itself draws the
@@ -1013,6 +1026,7 @@ export function ProfileTabs({
                 {...(progression !== undefined ? { progression } : {})}
               />
             )}
+            {effectiveActive === "about" && <AboutPanel profile={profile} isOwner={isOwner} />}
             {effectiveActive === "photos"   && <PhotosPanel handle={handle} isOwner={isOwner} />}
             {effectiveActive === "groups"   && <GroupsPanel handle={handle} />}
             {effectiveActive === "blog" && (
@@ -1054,7 +1068,7 @@ export function ProfileTabs({
             {effectiveActive === "showcase"      && <ShowcaseSettingsPanel />}
             {effectiveActive === "blocks"        && <BlocksSettingsPanel />}
             {effectiveActive === "account"       && (
-              <AccountSettingsPanel currentEmail={viewerEmail} />
+              <AccountSettingsPanel />
             )}
           </>
         )}
@@ -1065,6 +1079,7 @@ export function ProfileTabs({
           that triggered it. */}
       {dirtyGuard.dialog}
       </SettingsDirtyProvider>
+      </ProfilePageRefreshProvider>
     </section>
   );
 }

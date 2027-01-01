@@ -67,7 +67,10 @@ export function conflictReason(err: unknown): string | null {
   return dataString(err, "bcc_conflict", "reason");
 }
 
-/** A `bcc_step_up_failed`'s `data.reason` (`password`, `code`, `expired`, `used`, `mismatch`), or null. */
+/**
+ * A `bcc_step_up_failed`'s `data.reason` (`password`, `password_unknown`,
+ * `password_not_set`, `code`, `expired`, `used`, `mismatch`), or null.
+ */
 export function stepUpFailureReason(err: unknown): string | null {
   return dataString(err, "bcc_step_up_failed", "reason");
 }

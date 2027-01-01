@@ -14,7 +14,8 @@
  *                                      community per collection (`kind=nft`).
  *
  * Each list's URL holds its chain, name search, scope (Communities only)
- * and page. Page 1 is left off, so each list has one address.
+ * and page. Page 1 is left off, so each list has one address. A name search
+ * that holds a whole address is left off too (GroupListSearch keeps it).
  *
  * Chain Halls names those keys apart (`hall_chain`, `hall_q`, `hall_page`):
  * /explore was the validator list's address until 2026-12-18, and an old
@@ -26,6 +27,7 @@
 import type { Route } from "next";
 
 import { COMMUNITY_CHAIN_CATALOG } from "@/lib/communities/chain-catalog";
+import { holdsWholeAddress } from "@/lib/directory/whole-address";
 
 export type GroupListPath =
   | "/communities"
@@ -60,7 +62,7 @@ export function groupListHref(
   const parts: string[] = [];
   if (mine) parts.push("mine=1");
   if (chain !== null && chain !== "") parts.push(`${keys.chain}=${encodeURIComponent(chain)}`);
-  if (q !== "") parts.push(`${keys.q}=${encodeURIComponent(q)}`);
+  if (q !== "" && !holdsWholeAddress(q)) parts.push(`${keys.q}=${encodeURIComponent(q)}`);
   if (page !== undefined && page > 1) parts.push(`${keys.page}=${page}`);
   return (parts.length === 0 ? path : `${path}?${parts.join("&")}`) as Route;
 }

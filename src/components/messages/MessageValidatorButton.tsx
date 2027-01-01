@@ -59,7 +59,7 @@ import { reasonCode } from "@/lib/permissions";
 import { resolveValidatorMessageAction } from "@/lib/validators/messaging";
 
 /** Generic, identity-free line for the collapsed `unavailable` state. */
-const UNAVAILABLE_LINE = "Messaging temporarily unavailable";
+export const MESSAGING_UNAVAILABLE_LINE = "Messaging temporarily unavailable";
 
 /**
  * Locked: the shared gated look at the roles' size, as WRITE A REVIEW and
@@ -94,7 +94,7 @@ export function MessageValidatorButton({
     case "unavailable":
       return (
         <p className="bcc-mono text-[11px] leading-snug tracking-[0.06em] text-bcc-text-secondary">
-          {UNAVAILABLE_LINE}
+          {MESSAGING_UNAVAILABLE_LINE}
         </p>
       );
 

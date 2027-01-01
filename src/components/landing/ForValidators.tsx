@@ -71,7 +71,7 @@ const SAFETY_POINTS: ReadonlyArray<string> = [
   "Claiming publicly links your Blue Collar Crypto account to your validator.",
 ];
 
-const CLAIM_STEPS: ReadonlyArray<{ title: string; body: string }> = [
+const CLAIM_STEPS: ReadonlyArray<{ title: string; body: React.ReactNode }> = [
   { title: "Find your page", body: "Search by your validator's name and open its page." },
   {
     title: "Create your own member account",
@@ -79,7 +79,15 @@ const CLAIM_STEPS: ReadonlyArray<{ title: string; body: string }> = [
   },
   {
     title: "Connect your wallet",
-    body: "Use the account behind your validator: the operator key on Cosmos chains, the stash account on Polkadot. Many operators keep this key offline, so take the time you need.",
+    body: (
+      <>
+        Use the account behind your validator: the operator key on Cosmos
+        chains, the stash account on Polkadot, the withdraw authority of your
+        vote account on Solana. Many operators keep this key offline, so take
+        the time you need. If you&rsquo;d rather not use it,{" "}
+        <a href="#by-hand" className={TEXT_LINK_CLASS}>our team can link the page by hand</a>.
+      </>
+    ),
   },
   { title: "Sign the message", body: "We match the signature against your on-chain address. If they match, your account runs the page." },
 ];
@@ -140,7 +148,7 @@ export function ForValidators() {
 
         {/* ── Hero ─────────────────────────────────────────────────── */}
         <h1 className={PAGE_HEADING_CLASS} style={PAGE_HEADING_STYLE}>
-          Your validator already has a page here.
+          Your validator probably already has a page here.
         </h1>
         <p className={`mt-4 ${MEASURE_CLASS} text-lg leading-relaxed text-bcc-text-secondary`}>
           We build these from public chain data. You don&rsquo;t need to do
@@ -241,9 +249,9 @@ export function ForValidators() {
         {/* ── Trust score ──────────────────────────────────────────── */}
         <section className={PANEL_CLASS}>
           <p className={EYEBROW_CLASS}>What the Trust Score means</p>
-          <h2 className={`mt-2 ${HEADING_CLASS}`}>A 50 means no evidence yet.</h2>
+          <h2 className={`mt-2 ${HEADING_CLASS}`}>Every page starts at 50.</h2>
           <ul className={list}>
-            <li>Scores run from 0 to 100 and every page starts at 50. That isn&rsquo;t an average or a bad rating. It means nobody has weighed in yet.</li>
+            <li>Scores run from 0 to 100. A 50 isn&rsquo;t an average or a bad rating. Usually it means nobody has weighed in yet. It can also mean that good and bad reviews cancel out.</li>
             <li>It moves with what people on the platform say about you and with on-chain signals, and it can go down as well as up. The tiers are {TIERS}.</li>
             <li>It isn&rsquo;t an uptime rating. Commission appears separately on your page.</li>
             <li>It can&rsquo;t be bought. There&rsquo;s no way to pay for a score, a tier or a badge.</li>

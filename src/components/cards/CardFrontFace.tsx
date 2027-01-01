@@ -33,8 +33,8 @@ import {
   cardHeaderWord,
   chainPillLabel,
   chainSlug,
+  cardNameLines,
   handleIsMachineMade,
-  machineHandleChainLabel,
   splitStats,
   STATS_ROW_MAX,
 } from "@/components/cards/card-face-stats";
@@ -263,7 +263,9 @@ function CardHeader({ card }: { card: Card }) {
  * the default weight.
  */
 function ChainPill({ slug, label }: { slug: string; label: string }) {
-  const chain = `var(--chain-${slug})`;
+  // A chain with no colour of its own gets one neutral look, not a bare word.
+  const fill = `var(--chain-${slug}, var(--bcc-bg-sunken))`;
+  const edge = `var(--chain-${slug}, var(--bcc-text-secondary))`;
   return (
     <span
       className="bcc-mono"
@@ -272,9 +274,9 @@ function ChainPill({ slug, label }: { slug: string; label: string }) {
         fontWeight: 600,
         letterSpacing: "0.08em",
         textTransform: "uppercase",
-        color: "var(--bcc-text-secondary)",
-        background: `color-mix(in srgb, ${chain} 17%, transparent)`,
-        border: `1px solid color-mix(in srgb, ${chain} 42%, transparent)`,
+        color: "var(--chain-label-text)",
+        background: `color-mix(in srgb, ${fill} 17%, transparent)`,
+        border: `1px solid color-mix(in srgb, ${edge} 42%, transparent)`,
         borderRadius: 9999,
         padding: "2px 8px",
       }}
@@ -450,7 +452,7 @@ function Nameplate({
   // A handle the indexer generated is a URL, not a name (contract §3.2):
   // the page's chain stands in its place, or nothing does.
   const showHandle = card.handle !== "" && !handleIsMachineMade(card) && !card.handle.includes("@");
-  const chainLine = machineHandleChainLabel(card);
+  const { name, below } = cardNameLines(card);
 
   // `watchers` is normalised to the floor's word (the server still says
   // "Followers" on entity cards for the same PeepSo graph). `members` and
@@ -467,7 +469,7 @@ function Nameplate({
         className="bcc-stencil w-full truncate"
         style={{ fontSize: 17, lineHeight: 1.15, color: "var(--bcc-text)" }}
       >
-        {card.name}
+        {name}
       </h3>
 
       {showHandle && (
@@ -479,12 +481,12 @@ function Nameplate({
         </p>
       )}
 
-      {chainLine !== null && (
+      {below !== null && (
         <p
           className="bcc-mono w-full truncate"
           style={{ fontSize: 12, color: "var(--bcc-text-secondary)" }}
         >
-          {chainLine}
+          {below}
         </p>
       )}
 

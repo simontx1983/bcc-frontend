@@ -22,14 +22,15 @@
 import { useEffect } from "react";
 
 import type { Celebration } from "@/lib/api/types";
+import { useReportCelebration } from "@/lib/arrival-window";
 
 interface CelebrationToastProps {
   celebration: Celebration;
   /**
    * Fires after the animation has had time to play (1500ms). The
    * gate uses this signal to call /me/celebrations/consume and to
-   * unmount the toast — render-then-consume keeps the celebration
-   * recoverable if the tab crashes mid-render.
+   * unmount the toast. Pass a stable function: a new one starts the
+   * time again.
    */
   onComplete: () => void;
 }
@@ -37,6 +38,8 @@ interface CelebrationToastProps {
 const ANIMATION_MS = 1500;
 
 export function CelebrationToast({ celebration, onComplete }: CelebrationToastProps) {
+  // An explainer that starts by itself waits until this is gone.
+  useReportCelebration(true);
   useEffect(() => {
     const t = window.setTimeout(onComplete, ANIMATION_MS);
     return () => window.clearTimeout(t);

@@ -48,7 +48,7 @@ export function ChainTabs({ chains }: ChainTabsProps) {
         <span className="bcc-mono text-[10px] tracking-[0.24em] text-bcc-text-secondary">
           CROSS-CHAIN //
         </span>
-        <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary/70">
+        <span className="bcc-mono text-[10px] tracking-[0.18em] text-bcc-text-secondary">
           {chains.length} CHAINS
         </span>
       </header>

@@ -17,7 +17,9 @@
  *     aria-autocomplete=list/aria-activedescendant + role=listbox +
  *     role=option. Mirrors GlobalSearch.tsx's idiom (V1's reference
  *     combobox in this codebase).
- *   - Keyboard navigation: ↓/↑ cycle, Enter selects, Esc closes.
+ *   - Keyboard navigation: ↓/↑ cycle, Enter selects, Esc closes. The list
+ *     is a short pause behind the typing: until it has caught up, Enter
+ *     picks nobody, or it would mention somebody from the text before.
  *     The popover registers a window-level keydown listener while
  *     open so the textarea can keep focus during navigation.
  *   - Outside-click close (hold textarea focus on close — the
@@ -92,6 +94,7 @@ export function MentionPopover({
 
   const search = useMentionSearch({ query, enabled: open });
   const items: MentionSearchCandidate[] = search.data ?? [];
+  const { isCurrent } = search;
 
   // Mirror the active option's id back to the parent so the textarea
   // can stamp `aria-activedescendant`. Empty / loading / error → null.
@@ -111,10 +114,11 @@ export function MentionPopover({
 
   // Reset the active index whenever the result list shifts so an
   // out-of-bounds index never renders an invisible focus state.
-  // Default to 0 (first row) so Enter is meaningful immediately.
+  // Default to 0 (first row) so Enter is meaningful immediately. A list that
+  // has caught up with the typing is a new list, even at the same length.
   useEffect(() => {
     setActiveIndex(0);
-  }, [items.length, query]);
+  }, [items.length, query, isCurrent]);
 
   // Window-level keyboard handler. Capture-phase so we beat the
   // textarea's default behavior on the navigation keys.
@@ -140,6 +144,7 @@ export function MentionPopover({
         const target = items[activeIndex];
         if (target === undefined) return;
         event.preventDefault();
+        if (!isCurrent) return;
         onSelect(target);
         return;
       }
@@ -155,7 +160,7 @@ export function MentionPopover({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, items, activeIndex, onSelect, onClose]);
+  }, [open, items, isCurrent, activeIndex, onSelect, onClose]);
 
   // Outside-click close. The anchor element (composer surface)
   // counts as "inside" so clicking back into the textarea preserves

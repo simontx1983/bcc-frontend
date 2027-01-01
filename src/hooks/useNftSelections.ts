@@ -29,6 +29,7 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import {
   deleteNftSelection,
   getNftPicker,
@@ -120,10 +121,10 @@ export function useRefreshNftHoldings(
 }
 
 /**
- * POST /nft-selections — add an NFT to the showcase. Caller drives
- * invalidation: invalidate both NFT_PICKER_QUERY_KEY_ROOT (so the
- * modal flips the checkmark) and NFT_SELECTIONS_QUERY_KEY_ROOT
- * (so the strip on the profile updates).
+ * POST /nft-selections — add an NFT to the showcase. The caller updates
+ * the caches: the picker modal changes the one tile in the list it holds
+ * (the full list allows ten reads a minute) and invalidates
+ * NFT_SELECTIONS_QUERY_KEY_ROOT (so the strip on the profile updates).
  */
 export function useSaveNftSelection(
   options: Omit<
@@ -139,7 +140,7 @@ export function useSaveNftSelection(
 
 /**
  * DELETE /nft-selections — remove an NFT from the showcase. Same
- * invalidation pattern as save.
+ * cache rule as save.
  */
 export function useDeleteNftSelection(
   options: Omit<
@@ -151,11 +152,6 @@ export function useDeleteNftSelection(
     mutationFn: (identity) => deleteNftSelection(identity),
     ...options,
   });
-}
-
-interface ReorderMutationContext {
-  /** Snapshot of the selections list before the optimistic patch. */
-  previous: NftSelectionsListResponse | undefined;
 }
 
 /**
@@ -177,7 +173,7 @@ interface ReorderMutationContext {
 export function useReorderNftSelections() {
   const queryClient = useQueryClient();
 
-  return useMutation<NftReorderResponse, BccApiError, number[], ReorderMutationContext>({
+  return useMutation<NftReorderResponse, BccApiError, number[], UndoContext>({
     mutationFn: (orderedIds) => reorderNftSelections(orderedIds),
 
     onMutate: async (orderedIds) => {
@@ -205,16 +201,15 @@ export function useReorderNftSelections() {
         );
       }
 
-      return { previous };
+      return {
+        undo: undoForThisViewer(() => {
+          if (previous !== undefined) queryClient.setQueryData([...NFT_SELECTIONS_QUERY_KEY_ROOT], previous);
+        }),
+      };
     },
 
     onError: (_err, _orderedIds, context) => {
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData(
-          [...NFT_SELECTIONS_QUERY_KEY_ROOT],
-          context.previous,
-        );
-      }
+      context?.undo();
     },
 
     onSettled: () => {

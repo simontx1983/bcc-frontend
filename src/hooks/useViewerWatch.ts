@@ -19,14 +19,18 @@
  *   - `null` = unknown (the server could not read it, or an older backend
  *     sent nothing). The button must not offer "Watch" then; `toggle` is a
  *     no-op and `unknown` is true so the caller can say why.
- *   - A changed server answer (a refetch) replaces the local outcome.
+ *   - A changed server answer (a refetch) replaces the local outcome;
+ *   - blocking the member ends the watch on the server, so it is an outcome
+ *     too. Without it, watch then block kept saying "Watching": the server
+ *     said "no" before the watch and "no" after the block, so its answer
+ *     never changed.
  *
  * Page cards with an owner: watching one follows the owner, so the owner's
  * OTHER pages are watched too. Their cards refresh when their own data
  * does; this hook only knows its own card.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useUnwatchMutation, useWatchMutation, watchErrorCopy } from "@/hooks/useWatch";
 import type { CardKind, ViewerWatch } from "@/lib/api/types";
@@ -47,6 +51,14 @@ interface LocalOutcome {
 const answerKey = (t: WatchTarget) =>
   `${t.card_kind}:${t.id}:${String(t.viewer_is_watching)}:${t.viewer_watch?.follow_id ?? ""}:${t.viewer_watch?.source ?? ""}`;
 
+const blockListeners = new Set<(userId: number) => void>();
+
+/** Called once a block is saved (useBlockUser): every watch button on screen
+ *  for that member stops saying "Watching". */
+export function tellWatchButtonsBlocked(userId: number): void {
+  blockListeners.forEach((listener) => listener(userId));
+}
+
 export function useViewerWatch(
   target: WatchTarget,
   opts: { onChanged?: (watching: boolean) => void } = {},
@@ -58,6 +70,20 @@ export function useViewerWatch(
 
   const base = answerKey(target);
   const outcome = local !== null && local.base === base ? local : null;
+
+  const memberId = target.card_kind === "member" ? target.id : null;
+  useEffect(() => {
+    if (memberId === null) return;
+    const onBlocked = (userId: number) => {
+      if (userId !== memberId) return;
+      setLocal({ base, watch: null });
+      setError(null);
+    };
+    blockListeners.add(onBlocked);
+    return () => {
+      blockListeners.delete(onBlocked);
+    };
+  }, [memberId, base]);
 
   const serverKnown = target.viewer_is_watching === true || target.viewer_is_watching === false;
   const watch: ViewerWatch | null =

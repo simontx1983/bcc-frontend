@@ -13,7 +13,7 @@ const href = (name: string) => screen.getByRole("link", { name }).getAttribute("
 describe("/education", () => {
   it("has the approved heading once, as the page heading and the search title", () => {
     render(<EducationPage />);
-    const heading = "Crypto staking guides: start here, then pick your chain";
+    const heading = "Crypto guides: wallets and staking in plain English";
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(heading);
     expect(metadata.title).toEqual({ absolute: heading });
     expect(metadata.alternates?.canonical).toBe("/education");
@@ -23,13 +23,19 @@ describe("/education", () => {
     render(<EducationPage />);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Start here",
+      "Wallets",
       "Before you stake",
       "Staking on each chain",
       "For operators",
     ]);
     expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+    expect(href("What is staking?")).toBe("/what-is-staking");
     expect(href("What is a validator?")).toBe("/what-is-a-validator");
     expect(href("How to choose a validator")).toBe("/how-to-choose-a-validator");
+    expect(href("What is a crypto wallet?")).toBe("/what-is-a-crypto-wallet");
+    expect(href("How to keep your crypto wallet safe")).toBe("/keep-your-wallet-safe");
+    expect(href("What is your wallet asking you to agree to?")).toBe("/what-your-wallet-asks");
+    expect(href("Which wallet works with which chain?")).toBe("/which-wallet-for-which-chain");
     expect(href("Staking ATOM on Cosmos Hub")).toBe("/staking/cosmos");
     expect(href("Staking OSMO on Osmosis")).toBe("/staking/osmosis");
     expect(href("Staking AKT on Akash")).toBe("/staking/akash");

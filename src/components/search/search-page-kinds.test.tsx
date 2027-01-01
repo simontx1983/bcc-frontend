@@ -85,12 +85,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function show(params: string, query = "cosmos") {
+function show(params: string) {
   state.searchParams = new URLSearchParams(params);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = () => (
     <QueryClientProvider client={client}>
-      <SearchResultsPage query={query} />
+      <SearchResultsPage />
     </QueryClientProvider>
   );
   const view = render(ui());
@@ -262,7 +262,7 @@ describe("nothing found", () => {
 describe("without a search", () => {
   it("the list is called what it is, on the page and under the search box", async () => {
     pages = Array.from({ length: 12 }, (_, i) => ({ name: `Node ${i}`, kind: "validator" as const }));
-    show("", "");
+    show("");
     expect(await screen.findByText("Node 0")).toBeInTheDocument();
     expect(screen.getByText("PAGES BY TRUST SCORE")).toBeInTheDocument();
     expect(screen.queryByText(/trending/i)).not.toBeInTheDocument();
@@ -282,6 +282,7 @@ describe("without a search", () => {
 
   it("the sentence under the title makes way for results", async () => {
     const at = async (q?: string) => {
+      state.searchParams = new URLSearchParams(q === undefined ? {} : { q });
       const ui = await SearchPage({ searchParams: Promise.resolve(q === undefined ? {} : { q }) });
       render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
     };

@@ -20,11 +20,8 @@ import {
 } from "@tanstack/react-query";
 
 import { removeCommentStoke, setCommentStoke } from "@/lib/api/comment-endpoints";
-import {
-  commentsQueryKey,
-  restoreCommentsSnapshot,
-  type CommentsSnapshot,
-} from "@/hooks/useComments";
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
+import { commentsQueryKey, restoreCommentsSnapshot } from "@/hooks/useComments";
 import type {
   BccApiError,
   Comment,
@@ -36,11 +33,6 @@ interface CommentStokeVars {
   commentId: string;
   /** The row's current stoke state — decides add vs. remove and the optimistic direction. */
   hasStoked: boolean;
-}
-
-interface CommentStokeContext {
-  /** Snapshot of every cached sort variant for rollback ([queryKey, data] pairs). */
-  prevData: CommentsSnapshot;
 }
 
 /**
@@ -70,7 +62,7 @@ export function useCommentStoke(feedId: string) {
   // (`["comments", feedId, sort]`), so patch/snapshot across all of them.
   const key = commentsQueryKey(feedId);
 
-  return useMutation<CommentStokeResponse, BccApiError, CommentStokeVars, CommentStokeContext>({
+  return useMutation<CommentStokeResponse, BccApiError, CommentStokeVars, UndoContext>({
     mutationFn: ({ commentId, hasStoked }) =>
       hasStoked ? removeCommentStoke(commentId) : setCommentStoke(commentId),
 
@@ -93,7 +85,7 @@ export function useCommentStoke(feedId: string) {
         }),
       );
 
-      return { prevData };
+      return { undo: undoForThisViewer(() => restoreCommentsSnapshot(queryClient, prevData)) };
     },
 
     onSuccess: (server, { commentId }) => {
@@ -106,7 +98,7 @@ export function useCommentStoke(feedId: string) {
     },
 
     onError: (_err, _vars, context) => {
-      restoreCommentsSnapshot(queryClient, context?.prevData);
+      context?.undo();
     },
   });
 }

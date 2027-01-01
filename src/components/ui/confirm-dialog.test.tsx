@@ -15,6 +15,7 @@ import { useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ACCOUNT_SUSPENDED_COPY } from "@/lib/api/errors";
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
@@ -32,6 +33,7 @@ beforeAll(() => {
 afterEach(cleanup);
 
 interface Overrides {
+  body?: readonly string[];
   pending?: boolean;
   errorMessage?: string | null;
   onConfirm?: () => void;
@@ -44,7 +46,7 @@ function renderDialog(o: Overrides = {}) {
   render(
     <ConfirmDialog
       title="Remove your avatar?"
-      body="Your profile will show your initial instead."
+      body={o.body ?? "Your profile will show your initial instead."}
       confirmLabel="Remove photo"
       cancelLabel="Keep photo"
       retryLabel="Try again"
@@ -67,6 +69,22 @@ describe("layout at phone width", () => {
     const close = screen.getByRole("button", { name: "Close" });
     expect(close).toHaveClass("absolute", "right-3", "top-3", "h-11", "w-11");
     expect(screen.getByText("Your profile will show your initial instead.")).toHaveClass("pr-10");
+  });
+
+  it("a list of sentences is one paragraph each; only the first shares a line with the ×", () => {
+    renderDialog({ body: ["What happens.", "The way back."] });
+    const paragraphs = [...screen.getByRole("dialog").querySelectorAll("p")];
+    expect(paragraphs.map((p) => p.textContent)).toEqual(["What happens.", "The way back."]);
+    expect(paragraphs.map((p) => p.classList.contains("pr-10"))).toEqual([true, false]);
+  });
+
+  it("one text stays one paragraph, and a long name without a space wraps", () => {
+    renderDialog();
+    const paragraphs = [...screen.getByRole("dialog").querySelectorAll("p")];
+    expect(paragraphs.map((p) => p.textContent)).toEqual([
+      "Your profile will show your initial instead.",
+    ]);
+    expect(paragraphs[0]).toHaveClass("break-words");
   });
 });
 
@@ -141,6 +159,13 @@ describe("after a failure", () => {
     expect(screen.queryByRole("button", { name: "Remove photo" })).toBeNull();
   });
 
+  it("a suspended account is told so, and the button doesn't say to try again", () => {
+    renderDialog({ errorMessage: ACCOUNT_SUSPENDED_COPY });
+    expect(screen.getByRole("alert")).toHaveTextContent(ACCOUNT_SUSPENDED_COPY);
+    expect(screen.getByRole("button", { name: "Remove photo" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("the retry is live", () => {
     const { onConfirm } = renderDialog({ errorMessage: "nope" });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -162,6 +187,45 @@ describe("after a failure", () => {
     renderDialog({ errorMessage: "" });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("button", { name: "Remove photo" })).toBeDefined();
+  });
+});
+
+describe("a warning", () => {
+  const WARNING = "The dispute ends.";
+  const onConfirm = vi.fn();
+  const at = (warning?: string, pending = false) => (
+    <ConfirmDialog title="T" body="B" warning={warning} confirmLabel="Remove photo" cancelLabel="Keep photo"
+      pending={pending} onConfirm={onConfirm} onCancel={() => {}} />
+  );
+  const press = (detail = 1) => fireEvent.click(screen.getByRole("button", { name: "Remove photo" }), { detail });
+  beforeEach(() => onConfirm.mockReset());
+
+  it("stands above the body from the start, clear of the close ×, and isn't an alert", () => {
+    render(at(WARNING));
+    expect(screen.getByText(WARNING)).toHaveClass("pr-10");
+    expect(screen.getByText(WARNING).nextElementSibling).toBe(screen.getByText("B"));
+    expect(screen.getByText("B")).not.toHaveClass("pr-10");
+    expect(screen.queryByRole("alert")).toBeNull();
+    press();
+    press();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("that arrives as the answer to a press is read out, and only a new press counts", () => {
+    const { rerender } = render(at());
+    press();
+    rerender(at(undefined, true));
+    rerender(at(WARNING, true));
+    fireEvent.click(screen.getByRole("button", { name: "Working…" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    rerender(at(WARNING));
+    expect(screen.getByRole("alert")).toHaveTextContent(WARNING);
+    // The second half of a double click that began before it.
+    press(2);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    press();
+    press();
+    expect(onConfirm).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -221,6 +285,67 @@ describe("retrying after the same failure twice", () => {
 
   it("a caller that leaves the identical message up gets it too", () => {
     expect(attemptThreeTimes(false)).toBe(3);
+  });
+});
+
+/**
+ * The shared `Dialog` gives the focus back; here, that it fits this window:
+ * both buttons are disabled at once, and the label changes. A browser takes
+ * the focus off a disabled button. jsdom doesn't, so `focusLeaves` does it.
+ */
+describe("the keyboard's place after a refusal", () => {
+  const at = (pending: boolean, errorMessage: string | null = null) => (
+    <ConfirmDialog title="T" body="B" confirmLabel="Remove photo" cancelLabel="Keep photo" retryLabel="Try again"
+      errorMessage={errorMessage} pending={pending} onConfirm={() => {}} onCancel={() => {}} />
+  );
+  const button = (name: string) => screen.getByRole("button", { name });
+  const focusLeaves = () => document.body.focus();
+
+  beforeEach(() => { document.body.tabIndex = -1; });
+  afterEach(() => { document.body.removeAttribute("tabindex"); });
+
+  async function send() {
+    const { rerender } = render(at(false));
+    const show = (next: React.ReactElement) => act(async () => { rerender(next); await Promise.resolve(); });
+    button("Remove photo").focus();
+    await show(at(true));
+    focusLeaves();
+    expect(document.body).toHaveFocus();
+    return show;
+  }
+
+  it("goes to the button that tries again, every time it is refused", async () => {
+    const show = await send();
+    await show(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+    await show(at(true, "Refused."));
+    focusLeaves();
+    await show(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+  });
+
+  it("whether the words come before or after the end of the request", async () => {
+    const show = await send();
+    await show(at(true, "Refused."));
+    expect(document.body).toHaveFocus();
+    await show(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+
+    await show(at(true));
+    focusLeaves();
+    await show(at(false));
+    await show(at(false, "Refused."));
+    expect(button("Try again")).toHaveFocus();
+  });
+
+  it("goes back to where it came from after a refusal that is cancelled", async () => {
+    const trigger = document.body.appendChild(document.createElement("button"));
+    trigger.focus();
+    const show = await send();
+    await show(at(false, "Refused."));
+    await show(<></>);
+    expect(trigger).toHaveFocus();
+    trigger.remove();
   });
 });
 

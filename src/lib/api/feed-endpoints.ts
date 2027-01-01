@@ -176,10 +176,16 @@ export function getFeedItemByIdAsClient(
  * any post for a site admin (server-enforced — see PostsService::
  * deletePost; the `can_delete` permission on the item is UX sugar for
  * showing the menu item, never the actual gate).
+ *
+ * `endDispute`: as in `removeReview`, for the card of the viewer's own review.
  */
-export function deleteFeedItem(id: string): Promise<{ ok: true; feed_id: string }> {
+export function deleteFeedItem(
+  id: string,
+  { endDispute = false }: { endDispute?: boolean } = {},
+): Promise<{ ok: true; feed_id: string }> {
   return bccFetchAsClient<{ ok: true; feed_id: string }>(`feed/${encodeURIComponent(id)}`, {
     method: "DELETE",
+    ...(endDispute ? { body: { end_dispute: true } } : {}),
   });
 }
 

@@ -31,6 +31,7 @@ import {
   useNftSelectionsList,
   useReorderNftSelections,
 } from "@/hooks/useNftSelections";
+import { nftListIsGone } from "@/components/onchain/nft-list-is-gone";
 import { FallbackImg } from "@/components/ui/FallbackImg";
 import { humanizeCode } from "@/lib/api/errors";
 import type { NftSelectionRow } from "@/lib/api/types";
@@ -52,7 +53,7 @@ export function NftShowcaseSettings() {
   const list = useNftSelectionsList();
   const reorder = useReorderNftSelections();
 
-  const items = list.isSuccess ? list.data.items : [];
+  const items = nftListIsGone(list) ? [] : (list.data?.items ?? []);
 
   const handleMove = (index: number, direction: "up" | "down"): void => {
     const swapWith = direction === "up" ? index - 1 : index + 1;
@@ -81,8 +82,8 @@ export function NftShowcaseSettings() {
       <div className="bcc-panel p-5 md:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-dashed border-bcc-border pb-3">
           <p className="bcc-mono text-bcc-text-secondary">
-            {list.isSuccess
-              ? `ON FLOOR // ${list.data.items.length} ${list.data.items.length === 1 ? "ITEM" : "ITEMS"}`
+            {list.isSuccess || items.length > 0
+              ? `ON FLOOR // ${items.length} ${items.length === 1 ? "ITEM" : "ITEMS"}`
               : null}
           </p>
           <button
@@ -114,9 +115,10 @@ export function NftShowcaseSettings() {
             </p>
           )}
 
+          {/* "Nothing on display" is a claim; a failed re-read doesn't support it. */}
           {list.isSuccess && items.length === 0 && <ShowcaseEmpty />}
 
-          {list.isSuccess && items.length > 0 && (
+          {items.length > 0 && (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {items.map((item, index) => (
                 <li key={String(item.id)}>
@@ -161,7 +163,7 @@ function humanizeReorderError(err: unknown): string {
     {
       bcc_unauthorized: "Sign in to reorder your showcase.",
     },
-    "Couldn't save the new order. The tiles are back where they were.",
+    "Couldn't save the new order. The tiles are back where they were. Try again.",
   );
 }
 

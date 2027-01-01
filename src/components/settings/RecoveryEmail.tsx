@@ -27,6 +27,7 @@ import {
 } from "@/hooks/useRecoveryEmail";
 import { humanizeCode, isAccountSuspended, isCode } from "@/lib/api/errors";
 import { BccApiError, type LinkedWallet } from "@/lib/api/types";
+import { codeTriesLimitCopy } from "@/lib/auth/code-copy";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import type { RecoveryAvailability } from "@/lib/onboarding/recovery-availability";
 import { findWalletChain, type WalletChainType } from "@/lib/wallet/chain-catalog";
@@ -41,10 +42,11 @@ import { BUTTON_ROLE } from "@/components/ui/button-roles";
 // @noreply.bcc.local placeholder) can attach a real recovery email,
 // proven by a fresh signature from one of the user's already-verified
 // wallets followed by a 6-digit OTP. Renders only when the server says
-// has_recovery_email === false. Copy hardens when the account has a
-// single verified wallet (that wallet is the only way back in).
+// has_recovery_email === false and there is a verified wallet to sign
+// with. That wallet may not be the only way in: a member who signed up
+// with X, GitHub or Google can have linked it later.
 //
-// No business logic here: urgency + which-wallets-are-eligible derive
+// No business logic here: how many wallets and which are eligible come
 // from server fields (recovery.verified_wallet_count + item.verified).
 //
 // Whether the wallet-signed add path is open is the server's call too
@@ -80,8 +82,6 @@ export function RecoveryEmailPanel({
 }: RecoveryEmailPanelProps) {
   const [formOpen, setFormOpen] = useState(false);
 
-  const urgent = verifiedWalletCount <= 1;
-
   return (
     <div className="flex flex-col gap-3 border border-safety/50 bg-safety/5 p-4">
       <div className="flex flex-col gap-1">
@@ -89,9 +89,7 @@ export function RecoveryEmailPanel({
           ACCOUNT RECOVERY
         </span>
         <p className="font-serif text-sm text-bcc-text">
-          {urgent
-            ? "Your wallet is the only way into this account — add a recovery email so you can't get locked out."
-            : "Add a recovery email so you can get back in if you lose your wallets."}
+          {`Add a recovery email so you can get back in if you lose your ${verifiedWalletCount === 1 ? "wallet" : "wallets"}.`}
         </p>
       </div>
 
@@ -435,8 +433,8 @@ export function humanizeRecoveryVerifyError(err: unknown): string {
       bcc_invalid_otp: RECOVERY_WRONG_CODE,
       bcc_invalid_request: RECOVERY_WRONG_CODE,
       bcc_otp_exhausted: "Too many attempts. Start over to get a new code.",
-      bcc_rate_limited: "Too many attempts. Wait a moment and try again.",
-      bcc_unauthorized: "Sign in required.",
+      bcc_rate_limited: codeTriesLimitCopy(err),
+      bcc_unauthorized: "Sign in first.",
       bcc_recovery_email_exists: ALREADY_HAS_EMAIL,
       bcc_conflict:
         "That email is already in use by another account. Try a different address.",
@@ -472,7 +470,7 @@ export function humanizeRecoveryError(err: unknown): string {
   return humanizeCode(
     err,
     {
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
       bcc_signature_invalid:
         "Wallet signature didn't verify. Try again.",
       bcc_recovery_email_exists: ALREADY_HAS_EMAIL,

@@ -13,6 +13,12 @@
  *   - Delete optimistically removes the matching row from every
  *     cached page; on success the server response confirms; on error
  *     the snapshot is restored.
+ *   - A list that has nothing to show yet has no row to patch. Its loading
+ *     goes on, and once the server has answered it is read once more: what
+ *     it was loading may be from before the change.
+ *
+ * A create that ended without an answer may still have arrived. The list is
+ * asked first (`findSentComment`), so that nobody sends a comment twice.
  *
  * The list isn't auto-invalidated on the parent FeedItem's
  * `comment_count` — that field on the FeedItem is a count badge, not
@@ -30,17 +36,23 @@ import {
   useMutation,
   useQueryClient,
   type InfiniteData,
+  type Query,
   type QueryKey,
   type UseMutationOptions,
 } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 
 import {
   createComment,
   deleteComment,
+  endCommentSend,
   listComments,
   type DeleteCommentParams,
 } from "@/lib/api/comment-endpoints";
+import { undoForThisViewer, type UndoContext } from "@/hooks/undoForThisViewer";
 import { FEED_PAGE_ROOTS, updateFeedItemInLists } from "@/hooks/useFeedCache";
+import { StaleViewerError } from "@/lib/api/client";
+import { isRefusal } from "@/lib/api/send-once";
 import type {
   BccApiError,
   Comment,
@@ -50,6 +62,7 @@ import type {
   CreateCommentResponse,
   DeleteCommentResponse,
 } from "@/lib/api/types";
+import { currentViewerEpoch, isStaleEpoch } from "@/lib/auth/session-boundary";
 
 const PAGE_SIZE = 20;
 
@@ -115,31 +128,114 @@ export type CommentsSnapshot = Array<[QueryKey, InfiniteData<CommentsResponse> |
 
 export function restoreCommentsSnapshot(
   queryClient: QueryClient,
-  snapshot: CommentsSnapshot | undefined,
+  snapshot: CommentsSnapshot,
 ): void {
-  if (snapshot === undefined) return;
   for (const [key, data] of snapshot) {
     queryClient.setQueryData(key, data);
   }
 }
 
-interface CreateMutationContext {
-  /** Snapshot of every cached sort variant, for rollback on error. */
-  prevData: CommentsSnapshot;
+/**
+ * Stops the loading of the lists that will be patched, so that an answer from
+ * before the change can't undo it. Returns the ones with nothing to show yet:
+ * stopped, they would stay empty, because nothing starts them again.
+ */
+async function pauseCommentLists(queryClient: QueryClient, key: QueryKey): Promise<Query[]> {
+  const isEmpty = (query: Query) => query.state.data === undefined;
+  await queryClient.cancelQueries({ queryKey: key, predicate: (query) => !isEmpty(query) });
+  return queryClient.getQueryCache().findAll({ queryKey: key, predicate: isEmpty });
+}
+
+/** Reads those lists again, after what they were still loading. */
+function readAgain(queryClient: QueryClient, lists: Query[] | undefined): void {
+  for (const { promise, queryKey } of lists ?? []) {
+    void Promise.resolve(promise)
+      .catch(() => undefined)
+      .then(() => queryClient.invalidateQueries({ queryKey, exact: true }));
+  }
+}
+
+/** One try to send a comment: when, and which comments were known before it. */
+export interface SendAttempt {
+  at: number;
+  known: string[];
+}
+
+/** The comment may have arrived or not: nobody answered, and it isn't in the list. */
+export class UnclearSendError extends Error {
+  constructor(readonly attempt: SendAttempt, cause: unknown) {
+    super("The comment got no answer.", { cause });
+  }
+}
+
+/** The clocks of the device and the server can differ. */
+const SENT_AROUND_MS = 60 * 60 * 1000;
+/** The server escapes or drops some of these characters. */
+const comparable = (text: string) => text.replace(/&(amp|lt|gt|quot|#0?39);|[&<>"'\s]/g, "");
+
+/** The comment of that try, if the server has it after all. Then that send has ended. */
+export async function findSentComment(
+  viewerId: string | undefined,
+  sent: CreateCommentRequest,
+  attempt: SendAttempt,
+): Promise<Comment | undefined> {
+  const { items } = await listComments({ feedId: sent.feed_id, limit: PAGE_SIZE, sort: "new" });
+  // `attempt` stays the first one; a later try of the same text counts too.
+  const inTime = (postedAt: number) => postedAt > attempt.at - SENT_AROUND_MS && postedAt < Date.now() + SENT_AROUND_MS;
+  const arrived = items.find(
+    (item) =>
+      String(item.author.id) === viewerId &&
+      !attempt.known.includes(item.id) &&
+      inTime(Date.parse(item.posted_at)) &&
+      comparable(item.body) === comparable(sent.body) &&
+      (item.parent_id ?? null) === (sent.parent_id ?? null) &&
+      item.media?.kind === sent.media?.kind,
+  );
+  if (arrived !== undefined) endCommentSend(sent);
+  return arrived;
+}
+
+/** `earlier`: the same comment was tried before, and that got no answer. */
+export type SendCommentRequest = CreateCommentRequest & { earlier?: SendAttempt };
+
+interface CreateMutationContext extends UndoContext {
+  /** Lists that had nothing to show when the comment was sent. */
+  emptyLists: Query[];
   /** Optimistic comment id we inserted; used to replace on success. */
   optimisticId: string;
 }
 
 export function useCreateCommentMutation(
   options: Omit<
-    UseMutationOptions<CreateCommentResponse, BccApiError, CreateCommentRequest, CreateMutationContext>,
+    UseMutationOptions<CreateCommentResponse, Error, SendCommentRequest, CreateMutationContext>,
     "mutationFn"
   > = {}
 ) {
   const queryClient = useQueryClient();
+  const viewerId = useSession().data?.user?.id;
 
-  return useMutation<CreateCommentResponse, BccApiError, CreateCommentRequest, CreateMutationContext>({
-    mutationFn: (req) => createComment(req),
+  return useMutation<CreateCommentResponse, Error, SendCommentRequest, CreateMutationContext>({
+    mutationFn: async ({ earlier, ...req }) => {
+      const epoch = currentViewerEpoch();
+      const lists = queryClient.getQueriesData<InfiniteData<CommentsResponse>>({ queryKey: commentsQueryKey(req.feed_id) });
+      const attempt = earlier ?? {
+        at: Date.now(),
+        known: lists.flatMap(([, data]) => data?.pages.flatMap((page) => page.items.map((item) => item.id)) ?? []),
+      };
+      const find = () => findSentComment(viewerId, req, attempt).catch(() => undefined);
+      const before = earlier === undefined ? undefined : await find();
+      if (before !== undefined) return { comment: before };
+      // A comment is sent only for the member who wrote it.
+      if (isStaleEpoch(epoch)) throw new StaleViewerError(`feed/${req.feed_id}/comments`);
+      try {
+        return await createComment(req);
+      } catch (err) {
+        if (isRefusal(err)) throw err;
+        const arrived = await find();
+        if (arrived !== undefined) return { comment: arrived };
+        throw new UnclearSendError(attempt, err);
+      }
+    },
     // Caller options first, the hook's own callbacks after: each one does
     // its cache work and then forwards to the caller's (house pattern, see
     // useCreatePostMutation). Spreading `options` last let a caller's
@@ -149,7 +245,7 @@ export function useCreateCommentMutation(
     onMutate: async (req, mutationContext) => {
       // Prefix key → patch every cached sort variant at once.
       const key = commentsQueryKey(req.feed_id);
-      await queryClient.cancelQueries({ queryKey: key });
+      const emptyLists = await pauseCommentLists(queryClient, key);
 
       const prevData = queryClient.getQueriesData<InfiniteData<CommentsResponse>>({ queryKey: key });
       const optimisticId = `comment_optimistic_${Date.now()}`;
@@ -212,14 +308,16 @@ export function useCreateCommentMutation(
       });
 
       bumpFeedCommentCount(queryClient, req.feed_id, +1);
+      const undo = undoForThisViewer(() => {
+        restoreCommentsSnapshot(queryClient, prevData);
+        bumpFeedCommentCount(queryClient, req.feed_id, -1);
+      });
       const userContext = (await options.onMutate?.(req, mutationContext)) ?? {};
-      return { prevData, optimisticId, ...userContext };
+      return { emptyLists, undo, optimisticId, ...userContext };
     },
 
     onError: (...args) => {
-      const [, req, context] = args;
-      restoreCommentsSnapshot(queryClient, context?.prevData);
-      bumpFeedCommentCount(queryClient, req.feed_id, -1);
+      args[2]?.undo();
       return options.onError?.(...args);
     },
 
@@ -229,6 +327,22 @@ export function useCreateCommentMutation(
       const optimisticId = context?.optimisticId;
       queryClient.setQueriesData<InfiniteData<CommentsResponse>>({ queryKey: key }, (oldData) => {
         if (oldData === undefined) return oldData;
+        const has = (id: string | undefined) => oldData.pages.some((page) => page.items.some((item) => item.id === id));
+        // An earlier try had arrived, and the list was read since: the comment
+        // and its place in the parent's count are there already.
+        if (has(response.comment.id) && has(optimisticId)) {
+          return {
+            ...oldData,
+            pages: oldData.pages.map((page) => ({
+              ...page,
+              items: page.items
+                .filter((item) => item.id !== optimisticId)
+                .map((item) =>
+                  item.id === req.parent_id ? { ...item, reply_count: Math.max(0, (item.reply_count ?? 0) - 1) } : item,
+                ),
+            })),
+          };
+        }
         return {
           ...oldData,
           pages: oldData.pages.map((page) => ({
@@ -239,13 +353,15 @@ export function useCreateCommentMutation(
           })),
         };
       });
+      readAgain(queryClient, context?.emptyLists);
       return options.onSuccess?.(...args);
     },
   });
 }
 
-interface DeleteMutationContext {
-  prevData: CommentsSnapshot;
+interface DeleteMutationContext extends UndoContext {
+  /** Lists that had nothing to show when the delete was sent. */
+  emptyLists: Query[];
 }
 
 export function useDeleteCommentMutation(
@@ -263,7 +379,7 @@ export function useDeleteCommentMutation(
 
     onMutate: async (params, mutationContext) => {
       const key = commentsQueryKey(params.feedId);
-      await queryClient.cancelQueries({ queryKey: key });
+      const emptyLists = await pauseCommentLists(queryClient, key);
 
       const prevData = queryClient.getQueriesData<InfiniteData<CommentsResponse>>({ queryKey: key });
       queryClient.setQueriesData<InfiniteData<CommentsResponse>>({ queryKey: key }, (oldData) => {
@@ -278,14 +394,21 @@ export function useDeleteCommentMutation(
       });
 
       bumpFeedCommentCount(queryClient, params.feedId, -1);
+      const undo = undoForThisViewer(() => {
+        restoreCommentsSnapshot(queryClient, prevData);
+        bumpFeedCommentCount(queryClient, params.feedId, +1);
+      });
       const userContext = (await options.onMutate?.(params, mutationContext)) ?? {};
-      return { prevData, ...userContext };
+      return { emptyLists, undo, ...userContext };
+    },
+
+    onSuccess: (...args) => {
+      readAgain(queryClient, args[2]?.emptyLists);
+      return options.onSuccess?.(...args);
     },
 
     onError: (...args) => {
-      const [, params, context] = args;
-      restoreCommentsSnapshot(queryClient, context?.prevData);
-      bumpFeedCommentCount(queryClient, params.feedId, +1);
+      args[2]?.undo();
       return options.onError?.(...args);
     },
   });

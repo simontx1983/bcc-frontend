@@ -41,6 +41,7 @@ import {
   isLegacyUnscopedKey,
   type ViewerScope,
 } from "@/lib/auth/viewer-scope";
+import { SIGNUP_RETURN_TO_KEY } from "@/lib/onboarding/return-to";
 
 /**
  * Cleared on sign-out / viewer switch. Anything identifying a person,
@@ -70,6 +71,9 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   "bcc-onboarding-resume-dismissed",
   // Suppresses the NFT-community activation prompt for this viewer.
   "bcc.communities.dismissed",
+  // Which rank-up moments this viewer has been shown
+  // (`lib/celebrations/shown`), so another tab doesn't repeat one.
+  "bcc.celebrations.shown",
   // The body of an unpublished blog post, autosaved every 5s by BodyEditor.
   // The scoped family; the legacy `bcc.blog.draft.<handle>` form is reached
   // by the prefix below.
@@ -78,6 +82,9 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   // written by the status composer and consumed by BlogComposer on mount
   // (`lib/blog/long-form-handoff`).
   "bcc.blog.handoff",
+  // Unsaved Edit About changes: a bio draft and the switches
+  // (`lib/profile/kept-about-edits`), in sessionStorage.
+  "bcc.about.edits",
   // The server-side push-subscription row id for this viewer+device.
   "bcc-push-subscription-id",
   // The pre-auth 2FA challenge token, handed from /login to
@@ -111,6 +118,19 @@ export const VIEWER_SCOPED_STORAGE_KEYS: readonly string[] = [
   // signed up from (F-332, `lib/onboarding/return-to`), in sessionStorage.
   // It is one person's navigation, so a sign-out or viewer switch clears it.
   "bcc:onboarding-return-to",
+  // The same page before the account exists: while the email is confirmed
+  // (also in localStorage, for a day), or while the visitor is at Google, X
+  // or GitHub.
+  SIGNUP_RETURN_TO_KEY,
+  // An operator's unsaved description of their validator
+  // (`lib/validators/kept-description`), in sessionStorage. It is unpublished
+  // text, so a sign-out or viewer switch clears it.
+  "bcc.validator.description",
+  // The same for their links (`lib/validators/kept-links`).
+  "bcc.validator.links",
+  // Feedback that is written but not sent (`lib/feedback/kept-feedback`), in
+  // sessionStorage. It is unsent text, so a sign-out or viewer switch clears it.
+  "bcc.feedback.draft",
 ];
 
 /**
@@ -139,6 +159,13 @@ export const DEVICE_SCOPED_STORAGE_KEYS: readonly string[] = [
   // A choice about this DEVICE, not a person, so sign-out keeps it rather
   // than re-asking after every sign-in.
   "bcc-analytics-consent",
+  // When this tab last loaded a page again after renewing a sign-in
+  // (SessionBoundaryBridge). A time and nothing else, in sessionStorage.
+  "bcc-sign-in-renewal-reload",
+  // When a sign-out last began in this browser (lib/auth/session-lock), so
+  // that no tab puts the session back. A time and nothing else. It has to
+  // outlive the sign-out, or the other tabs could not see it.
+  "bcc-sign-out-started",
 ];
 
 function isViewerScoped(key: string, scope: ViewerScope): boolean {
@@ -150,8 +177,8 @@ function isViewerScoped(key: string, scope: ViewerScope): boolean {
 }
 
 /**
- * Viewer ARRIVAL sweep: remove what an older version left UNSCOPED, and
- * nothing else.
+ * Viewer ARRIVAL sweep: remove what an older version left UNSCOPED, and the
+ * page an unfinished sign-up came from. Nothing else.
  *
  * This used to delete a fixed list of keys outright, because those keys
  * were shared by every viewer and so would be read back and shown to
@@ -171,9 +198,14 @@ function isViewerScoped(key: string, scope: ViewerScope): boolean {
  *     out. Nothing displays them, and nothing in the app reads across
  *     scopes — but they are still there for anyone inspecting this
  *     browser's storage, which scoping never claimed to prevent.
+ *
+ * The sign-up's page has no account to be scoped to yet, and whoever signs in
+ * first may be somebody else. It is not a legacy key: those also go on a
+ * signed-out page load, and the link in the confirmation email and the way
+ * back from Google are both one.
  */
 export function clearCrossViewerStorage(): StoragePurgeOutcome {
-  return sweep(isLegacyUnscopedKey);
+  return sweep((key) => isLegacyUnscopedKey(key) || key === SIGNUP_RETURN_TO_KEY);
 }
 
 /**
@@ -212,11 +244,13 @@ function sweep(matches: (key: string) => boolean): StoragePurgeOutcome {
 
   let complete = true;
 
-  for (const store of [window.localStorage, window.sessionStorage]) {
+  for (const name of ["localStorage", "sessionStorage"] as const) {
     // Enumerate first, then delete: removing while iterating by index
     // re-indexes the store and skips keys.
+    let store: Storage;
     let keys: string[];
     try {
+      store = window[name];
       keys = Object.keys(store);
     } catch {
       // The store itself is unreachable. Nothing here can be removed, and

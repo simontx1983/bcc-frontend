@@ -380,10 +380,11 @@ function GroupFeedBodyData({
   // An empty claim is about the SERVER having no posts; a failed read
   // does not support it, so it is withheld while in error. Nor does a page
   // the per-viewer filter emptied while more exist (handled above).
-  if (items.length === 0 && !query.isError && channel === "ranked") {
+  if (items.length === 0 && !query.isError && channel === "ranked" && canInteract) {
     // §21.3 — ranked channel has its own empty copy: the founder-chair
     // hall framing below assumes the whole Hall is quiet, which is
     // wrong when only the ranked channel is. Plain state, no nudge.
+    // Members only: a visitor's page may be empty because posts were left out.
     return (
       <div className="bcc-panel mx-auto w-full p-6 text-center">
         <h2 className="bcc-stencil text-2xl text-bcc-text">
@@ -402,22 +403,18 @@ function GroupFeedBodyData({
     // "Quiet inside" copy, surface a founder-chair frame when the
     // viewer is a member who can post — turns the empty room from
     // "this place is dead" into "you're early, and the next move is
-    // yours." For anonymous viewers / non-members the original copy
-    // stands because they can't act on the prompt anyway. On a collection's
-    // page a visitor sees only posts shared with everyone, so it says that.
-    const visitor =
-      groupKind === "nft"
-        ? { title: "No public posts yet.", body: "Posts here are for members, unless they’re shared with everyone." }
-        : { title: "Quiet inside", body: "Members will write the first chapter here." };
+    // yours." A visitor, signed in or not, gets only the posts shared
+    // with everyone, in either channel, so an empty page never tells them
+    // that nobody has written.
     return (
       <div className="bcc-panel mx-auto w-full p-6 text-center">
         <h2 className="bcc-stencil text-2xl text-bcc-text">
-          {canInteract ? emptyHeading(groupKind) : visitor.title}
+          {canInteract ? emptyHeading(groupKind) : "No public posts yet."}
         </h2>
         <p className="mt-2 font-serif text-bcc-text-secondary">
           {canInteract
             ? emptyBody(groupKind)
-            : visitor.body}
+            : "Posts here are for members, unless they’re shared with everyone."}
         </p>
       </div>
     );
@@ -501,7 +498,7 @@ function emptyBody(kind: GroupDetailResponse["type"]): string {
     case "hall":
       return "Nobody's posted in this Hall yet. The first post sets the tone — the rest of the chain sees it when they show up.";
     case "nft":
-      return "You hold the gating NFT and you're inside. So is anyone else who qualifies — but the room's quiet. First post sets the tone for the holders.";
+      return "You hold the NFT, like everyone else here. It's quiet so far. The first post sets the tone.";
     case "system":
     case "user":
     default:

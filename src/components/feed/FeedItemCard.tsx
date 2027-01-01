@@ -40,6 +40,7 @@ import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
 import { ReactorStack } from "@/components/feed/ReactorStack";
 import { VerificationBadge } from "@/components/groups/VerificationBadge";
 import { AuthorBadge } from "@/components/identity/AuthorBadge";
+import { announceNavigation } from "@/components/preloader/navigation-start";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
 import type { FeedItem } from "@/lib/api/types";
@@ -105,6 +106,13 @@ function FeedItemCardImpl({
   // replied". The count slot hides either way.
   const commentCount = item.comment_count;
 
+  // A push shows nothing until the server has answered, so the card first
+  // starts the sign between pages that a pressed link starts by itself.
+  const openPost = (href: Route) => {
+    announceNavigation(href);
+    router.push(href);
+  };
+
   // Whole-card click soft-navigates to the post permalink (Reddit/Twitter
   // style — real URL change, native Back restores the feed's scroll from
   // React Query's cache). Any interactive descendant (avatar / author
@@ -122,7 +130,7 @@ function FeedItemCardImpl({
     if (!e.currentTarget.contains(e.target as Node)) return;
     if ((e.target as HTMLElement).closest("a, button")) return;
     if ((window.getSelection()?.toString() ?? "") !== "") return;
-    router.push(selfHref);
+    openPost(selfHref);
   };
 
   // Warm the permalink once the pointer rests on the card, so the click
@@ -281,7 +289,7 @@ function FeedItemCardImpl({
         item={item}
         canInteract={canInteract}
         commentCount={commentCount}
-        onComment={() => router.push(`${selfHref}?intent=comment` as Route)}
+        onComment={() => openPost(`${selfHref}?intent=comment` as Route)}
         commentTitle="Open comments, focus the composer"
         shareTitle={`${item.author.display_name ?? item.author.handle} on Blue Collar Crypto`}
         timestamp={item.posted_at}

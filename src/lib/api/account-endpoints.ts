@@ -2,10 +2,11 @@
  * §V2 Phase 2.5 — typed wrappers for /me/account.
  *
  * Backend: MyAccountEndpoint @ /wp-json/bcc/v1. Standard BCC envelope.
- * Auth required. Every operation re-verifies the user's current password
+ * Auth required. Every change re-verifies the user's current password
  * — there is no session-elevation flag.
  *
  * Operations:
+ *   - getMyAccountEmail        → GET    /me/account/email (the caller's own)
  *   - patchAccountEmail        → PATCH  /me/account/email (stages; sends a code)
  *   - verifyAccountEmailChange → POST   /me/account/email/verify (applies)
  *   - patchAccountPassword     → PATCH  /me/account/password
@@ -16,17 +17,21 @@
  *   - requestRecoveryEmail → POST /me/account/recovery-email
  *   - verifyRecoveryEmail  → POST /me/account/recovery-email/verify
  *
- * After a successful deleteAccount() the server tears down the auth
- * cookie, so the client should redirect to `logout_url` (or `/`) rather
- * than try another authenticated call.
+ * After a successful deleteAccount() every token of the account is dead, but
+ * this browser still holds its own sign-in: end it with `endSession()`.
+ *
+ * `deleteAccount` calls `bccFetch` itself, so it also asks itself for what
+ * the client does for every other change: go out only while the browser is
+ * signed in as the member this tab shows (`onlyAsShownMember`).
  */
 
-import { bccFetchAsClient } from "@/lib/api/client";
+import { bccFetch, bccFetchAsClient, bearerForRequest } from "@/lib/api/client";
 import type {
   AccountActivityResponse,
   AccountEmailChangePending,
   AccountEmailChangeUnchanged,
   LogoutEverywhereResponse,
+  MyAccountEmail,
   RecoveryEmailRequestBody,
   RecoveryEmailRequestResponse,
   VerifyAccountEmailChangeBody,
@@ -100,7 +105,21 @@ export type DeleteAccountBody = AccountCredential & {
 
 export interface DeleteAccountResponse {
   deleted: true;
+  /** Not used: the browser ends its own sign-in (DeleteAccountCard). */
   logout_url: string;
+}
+
+/**
+ * GET /me/account/email — the signed-in member's own address (never cached).
+ * Asked only as the member this tab shows, so a page that is about to be
+ * replaced never gets the next member's address.
+ */
+export function getMyAccountEmail(signal?: AbortSignal): Promise<MyAccountEmail> {
+  return bccFetchAsClient<MyAccountEmail>("me/account/email", {
+    method: "GET",
+    onlyAsShownMember: true,
+    ...(signal !== undefined ? { signal } : {}),
+  });
 }
 
 export function patchAccountEmail(
@@ -139,12 +158,22 @@ export function patchAccountPassword(
   });
 }
 
-export function deleteAccount(
+/**
+ * The server ends the account's sign-ins before it answers, so another
+ * request of this page can be refused meanwhile and start the sign-out.
+ * `bccFetchAsClient` would then drop this answer as a former member's, and
+ * nobody would say that the account is gone. `bccFetch` hands it over
+ * whatever has happened since. The price: a refused sign-in (401) isn't
+ * renewed and sent again here; nothing was deleted then.
+ */
+export async function deleteAccount(
   body: DeleteAccountBody,
 ): Promise<DeleteAccountResponse> {
-  return bccFetchAsClient<DeleteAccountResponse>("me/account", {
+  const { token } = await bearerForRequest({ onlyAsShownMember: true });
+  return bccFetch<DeleteAccountResponse>("me/account", {
     method: "DELETE",
     body,
+    token,
   });
 }
 

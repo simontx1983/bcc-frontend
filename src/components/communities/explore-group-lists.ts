@@ -59,7 +59,7 @@ export const EXPLORE_GROUP_LISTS = {
     description:
       "Halls are open communities, one for each chain from Cosmos Hub to Bitcoin. Ask a question or post your own update.",
     railLabel: "FILE INDEX  //  ALL CHAIN HALLS",
-    lede: "Official communities for a chain or a shared subject.",
+    lede: "Communities run by Blue Collar Crypto, each for a chain or a shared subject.",
     // Setting a primary Hall lives only on the Hall's own page, next to
     // Join; there is no settings surface for it.
     note: "Open a Hall to join it, and set one as your primary from that Hall’s page; you can hold membership in many.",

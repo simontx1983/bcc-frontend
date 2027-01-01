@@ -8,6 +8,7 @@
  */
 
 import { bccFetchAsClient } from "@/lib/api/client";
+import { sendOnce } from "@/lib/api/send-once";
 import type {
   CreateBlogRequest,
   CreateGifPostRequest,
@@ -56,10 +57,7 @@ export function createPost(
       ? request
       : { kind: "status" as const, ...request };
 
-  return bccFetchAsClient<CreatePostResponse>("posts", {
-    method: "POST",
-    body,
-  });
+  return sendOnce<CreatePostResponse>("posts", body);
 }
 
 /**
@@ -210,10 +208,7 @@ export function createPhotoPost(
   if (request.hall_feed === "ranked") {
     fd.append("hall_feed", request.hall_feed);
   }
-  return bccFetchAsClient<CreatePhotoPostResponse>("posts/photo", {
-    method: "POST",
-    body: fd,
-  });
+  return sendOnce<CreatePhotoPostResponse>("posts/photo", fd);
 }
 
 /**
@@ -259,10 +254,7 @@ export function createGifPost(
   if (request.hall_feed === "ranked") {
     body.hall_feed = request.hall_feed;
   }
-  return bccFetchAsClient<CreateGifPostResponse>("posts/gif", {
-    method: "POST",
-    body,
-  });
+  return sendOnce<CreateGifPostResponse>("posts/gif", body);
 }
 
 /**
@@ -274,13 +266,21 @@ export function createGifPost(
  *   - bcc_unauthorized    — no session
  *   - bcc_invalid_request — bad page id
  *   - bcc_unavailable     — vote service rejected the removal
+ *   - bcc_conflict        — reason `review_disputed`: deleting it would end
+ *                           the dispute, and nothing was deleted
+ *
+ * `endDispute` only after the member has read that sentence.
  */
 export function removeReview(
-  pageId: number
+  pageId: number,
+  { endDispute = false }: { endDispute?: boolean } = {}
 ): Promise<{ ok: true; page_id: number }> {
   return bccFetchAsClient<{ ok: true; page_id: number }>(
     `me/reviews/${pageId}`,
-    { method: "DELETE" }
+    {
+      method: "DELETE",
+      ...(endDispute ? { body: { end_dispute: true } } : {}),
+    }
   );
 }
 

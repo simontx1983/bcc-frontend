@@ -133,12 +133,20 @@ describe("S5 security headers", () => {
     );
   });
 
-  it.each(["/reset-password", "/verify-email"])("next.config.ts gives %s that override, after the every-route rule", (route) => {
+  it.each(["/reset-password", "/verify-email", "/explore/validators"])("next.config.ts gives %s that override, after the every-route rule", (route) => {
     const cfg = readFileSync(resolve(process.cwd(), "next.config.ts"), "utf-8");
     const everyRoute = cfg.indexOf('{ source: "/:path*", headers: buildSecurityHeaders(');
     const override = cfg.indexOf(`{ source: "${route}", headers: buildCredentialLinkHeaders(`);
     expect(everyRoute).toBeGreaterThan(-1);
     expect(override).toBeGreaterThan(everyRoute);
+  });
+
+  it.each([
+    "/explore", "/explore/projects", "/explore/validator-communities", "/explore/creators",
+    "/communities", "/members", "/members/mentors", "/search",
+  ])("and gives it to %s, whose search an old link can fill with an address", (route) => {
+    const cfg = readFileSync(resolve(process.cwd(), "next.config.ts"), "utf-8");
+    expect(cfg.split(`{ source: "${route}", headers: buildCredentialLinkHeaders(env) }`)).toHaveLength(2);
   });
 
   it("next.config.ts applies them to every route", () => {

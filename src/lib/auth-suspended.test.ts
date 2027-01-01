@@ -82,12 +82,13 @@ describe("sign-in carries `suspended`", () => {
 
   it("the OAuth first sign-in carries it from /auth/oauth", async () => {
     fetchMock.mockResolvedValue(reply({ ...TOKEN_RESPONSE, suspended: true }));
-    const token = await jwt()({
-      token: {},
+    const back = {
       user: { id: "x", email: null, name: "W" },
       account: { type: "oauth", provider: "google", providerAccountId: "g-1" },
       profile: {},
-    });
+    };
+    await (authOptions.callbacks?.signIn as unknown as Cb)(back);
+    const token = await jwt()({ token: {}, ...back });
     expect(token["suspended"]).toBe(true);
   });
 });

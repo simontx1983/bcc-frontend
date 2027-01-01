@@ -28,6 +28,7 @@ import { useDeletePostMutation } from "@/hooks/useDeletePost";
 import { FEED_ITEM_QUERY_KEY, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
+import { USER_BLOG_QUERY_KEY_ROOT } from "@/hooks/useUserBlog";
 import type { FeedItem, FeedResponse } from "@/lib/api/types";
 
 function makeItem(id: string): FeedItem {
@@ -81,6 +82,8 @@ describe("useDeletePostMutation", () => {
       qc.setQueryData(key, makePages(["f1", "f2"]));
     }
     qc.setQueryData(FEED_ITEM_QUERY_KEY("f1"), makeItem("f1"));
+    const articles = [...USER_BLOG_QUERY_KEY_ROOT, "anvil"];
+    qc.setQueryData(articles, makePages(["f1"]));
 
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={qc}>{children}</QueryClientProvider>
@@ -88,12 +91,14 @@ describe("useDeletePostMutation", () => {
     const { result } = renderHook(() => useDeletePostMutation(), { wrapper });
 
     await act(async () => {
-      await result.current.mutateAsync("f1");
+      await result.current.mutateAsync({ feedId: "f1" });
     });
 
     expect(idsAt(qc, MAIN_KEY)).toEqual(["f2"]);
     expect(idsAt(qc, GROUP_KEY)).toEqual(["f2"]);
     expect(idsAt(qc, WALL_KEY)).toEqual(["f2"]);
     expect(qc.getQueryData(FEED_ITEM_QUERY_KEY("f1"))).toBeUndefined();
+    // The Articles tab reads its list again.
+    expect(qc.getQueryState(articles)?.isInvalidated).toBe(true);
   });
 });

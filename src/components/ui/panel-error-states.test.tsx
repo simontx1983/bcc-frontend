@@ -52,10 +52,12 @@ import type * as ReactQueryModule from "@tanstack/react-query";
 const fetchNextPage = vi.fn();
 const refetch = vi.fn();
 const removeQueries = vi.hoisted(() => vi.fn());
+/** A real cache, new for every test; only the removal is watched. */
+const cache = vi.hoisted(() => ({ client: null as unknown }));
 
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof ReactQueryModule>()),
-  useQueryClient: () => ({ removeQueries }),
+  useQueryClient: () => cache.client,
 }));
 
 const state = vi.hoisted(() => ({
@@ -198,6 +200,7 @@ beforeEach(() => {
   fetchNextPage.mockClear();
   refetch.mockClear();
   removeQueries.mockClear();
+  cache.client = Object.assign(new QueryClient(), { removeQueries });
   state.comments = healthy([commentPage([1, 2])]);
   state.groupFeed = healthy([feedPage([1, 2])]);
   state.groupMembers = healthy([memberPage([1, 2])]);
@@ -538,9 +541,9 @@ describe("DirectoryGrid", () => {
   });
 
   it("does not blame the viewer's filter when the request failed", () => {
-    // "Filter's too tight" told people to loosen a filter that was fine.
+    // "No validators match." would be a claim the failed read can't support.
     directory(inf([{ items: [], pagination: { page: 1, per_page: 20, total: 0, total_pages: 1, has_more: false } }], "refetch", "bcc_unavailable"));
-    expect(screen.queryByText(/too tight/i)).toBeNull();
+    expect(screen.queryByText(/validators match/i)).toBeNull();
   });
 });
 

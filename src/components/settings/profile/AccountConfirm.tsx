@@ -12,7 +12,10 @@
  *     signature from one of the member's verified wallets, made at submit
  *     time over a challenge bound to this change (lib/wallet/confirmFlow).
  *   - `false` with no verified wallet: nothing can confirm here, so point
- *     at forgot-password, which sets a real password (D2).
+ *     at forgot-password, which sets a real password (D2). An address that
+ *     isn't confirmed yet comes first: "Confirm your email", same page. And
+ *     without any address, a wallet: the server takes one that was verified
+ *     two days ago, before the current sign-in.
  */
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,9 +23,11 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useState } from "react";
 
+import { CONFIRM_EMAIL_ID, LINK_WALLET_ID } from "@/components/settings/profile/account-card-parts";
+import { useOwnEmailState } from "@/hooks/useAccount";
 import { MY_WALLETS_QUERY_KEY, useMyWallets } from "@/hooks/useWallets";
 import type { AccountCredential } from "@/lib/api/account-endpoints";
-import { isAccountSuspended } from "@/lib/api/errors";
+import { ACCOUNT_SUSPENDED_COPY, isAccountSuspended } from "@/lib/api/errors";
 import { BccApiError, type LinkedWallet } from "@/lib/api/types";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import {
@@ -35,11 +40,22 @@ import { humanizeWalletProviderError } from "@/lib/wallet/dispatch";
 
 export type ConfirmMode = "password" | "wallet" | "no-wallet";
 
+/**
+ * What a member without a password can do first: get a link by email that sets
+ * one, confirm the address (its card is on the page then), or, without a
+ * wallet and an address, link a wallet. (For a suspended member, who may link
+ * none, the server answers neither read.) Null when it isn't known. With a verified wallet only
+ * "confirm-email" matters: signing in by email works after that.
+ */
+export type NextStep = "email-link" | "confirm-email" | "link-wallet" | null;
+
 export function useAccountConfirm(purpose: ConfirmPurpose) {
   const queryClient = useQueryClient();
   const wallets = useMyWallets();
+  const emailState = useOwnEmailState();
   const verified = (wallets.data?.items ?? []).filter((w) => w.verified && w.wallet_type === "user");
-  const hasPassword = wallets.data?.recovery.has_password;
+  const recovery = wallets.data?.recovery;
+  const hasPassword = recovery?.has_password;
 
   // Unknown — still loading, a failed read, or an older backend — means the
   // password field, exactly as the contract treats `has_password: null`.
@@ -48,6 +64,17 @@ export function useAccountConfirm(purpose: ConfirmPurpose) {
   // wants.
   const mode: ConfirmMode =
     hasPassword === false ? (verified.length > 0 ? "wallet" : "no-wallet") : "password";
+
+  // The server says whether a reset mail reaches the account
+  // (`has_recovery_email`). Nothing is offered that it wouldn't answer.
+  const nextStep: NextStep =
+    recovery?.has_recovery_email === true
+      ? "email-link"
+      : emailState === "unconfirmed"
+        ? "confirm-email"
+        : emailState === "none" && mode === "no-wallet"
+          ? "link-wallet"
+          : null;
 
   const [password, setPassword] = useState("");
   const [walletId, setWalletId] = useState<number | null>(null);
@@ -71,6 +98,8 @@ export function useAccountConfirm(purpose: ConfirmPurpose) {
 
   return {
     mode,
+    nextStep,
+    recovery,
     password,
     setPassword,
     wallets: verified,
@@ -94,10 +123,8 @@ export type AccountConfirm = ReturnType<typeof useAccountConfirm>;
 
 const shortAddress = (a: string) => (a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
 
-/** Moved to lib/api/errors (F-665); re-exported for existing callers. */
-export { isAccountSuspended };
-
-export const ACCOUNT_SUSPENDED_COPY = "Your account is suspended, so you can't make this change.";
+/** They live in lib/api/errors; re-exported for existing callers. */
+export { ACCOUNT_SUSPENDED_COPY, isAccountSuspended };
 
 /** A wallet-path refusal that may mean the account now has a password. */
 export function isWalletRefusal(err: unknown, mode: ConfirmMode): boolean {
@@ -149,7 +176,7 @@ export function humanizeConfirmError(err: unknown, mode: ConfirmMode): string | 
     // that is not linked or not verified, or an unknown chain.
     return "That confirmation didn't go through. Check the wallet is linked and verified on your account, then try again to sign a new one.";
   }
-  if (err.code === "bcc_unavailable") return "Confirming with a wallet isn't available right now. Try again later.";
+  if (err.code === "bcc_unavailable") return "We couldn't confirm this right now. Try again in a moment.";
   return null;
 }
 
@@ -185,11 +212,34 @@ export function AccountConfirmField({
   if (confirm.mode === "no-wallet") {
     return (
       <p role="note" className="bcc-mono text-[11px] text-bcc-text-secondary">
-        Your account has no password and no verified wallet to confirm with.{" "}
-        <Link href={"/forgot-password" as Route} className="text-bcc-text underline">
-          Set a password
-        </Link>{" "}
-        first, then come back.
+        Your account has no password and no verified wallet to confirm with.
+        {confirm.nextStep === "link-wallet" && (
+          <>
+            {" "}
+            <a href={`#${LINK_WALLET_ID}`} className="text-bcc-text underline">
+              Link a wallet
+            </a>{" "}
+            first. You can use it to confirm two days later, after signing in again.
+          </>
+        )}
+        {confirm.nextStep === "confirm-email" && (
+          <>
+            {" "}
+            <a href={`#${CONFIRM_EMAIL_ID}`} className="text-bcc-text underline">
+              Confirm your email
+            </a>{" "}
+            first, then set a password and come back.
+          </>
+        )}
+        {confirm.nextStep === "email-link" && (
+          <>
+            {" "}
+            <Link href={"/forgot-password" as Route} className="text-bcc-text underline">
+              Set a password
+            </Link>{" "}
+            first, then come back.
+          </>
+        )}
       </p>
     );
   }

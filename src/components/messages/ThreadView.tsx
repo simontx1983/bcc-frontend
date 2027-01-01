@@ -49,8 +49,14 @@
  * message from Dana: …", a fresh keyed span per arrival (#328). Messages
  * already there when the thread opens are not announced, and neither are
  * a blocked sender's (they render collapsed) or inline notices.
+ *
+ * The other person's name and picture go to their profile (project owner,
+ * 2026-12-27); the viewer's own don't. One Tab stop for a run of messages
+ * by the same person, on the first one's name: the reply box comes after
+ * the whole thread. A collapsed run stays without links until it's opened.
  */
 
+import Link from "next/link";
 import {
   Fragment,
   memo,
@@ -63,8 +69,8 @@ import {
   type RefObject,
 } from "react";
 
+import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { Avatar } from "@/components/identity/Avatar";
-import { stripHtml } from "@/components/messages/strip-html";
 import { BottomSlot } from "@/components/ui/BottomSlot";
 import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { Spinner } from "@/components/ui/Spinner";
@@ -82,6 +88,7 @@ import {
   readScrollTop,
   setScrollTop,
 } from "@/lib/dom/scroll-ancestor";
+import { personRoute } from "@/lib/messages/person-route";
 
 interface ThreadViewProps {
   conversationId: number;
@@ -165,7 +172,7 @@ export function ThreadView({
     const latest = fromOthers[fromOthers.length - 1];
     if (latest === undefined) return;
     const who = nameOf(latest.author ?? null);
-    const body = stripHtml(latest.body);
+    const body = latest.body;
     const one = who !== "" ? `New message from ${who}: ${body}` : `New message: ${body}`;
     arrivalSeq.current += 1;
     setArrival({
@@ -348,10 +355,14 @@ export function ThreadView({
                   />
                 ) : seg.msg.is_inline_notice ? (
                   <p className="bcc-mono mx-auto text-center text-[10px] tracking-[0.18em] text-bcc-text-secondary">
-                    {stripHtml(seg.msg.body)}
+                    {seg.msg.body}
                   </p>
                 ) : (
-                  <Bubble msg={seg.msg} isMine={isMine(seg.msg, viewerId)} />
+                  <Bubble
+                    msg={seg.msg}
+                    isMine={isMine(seg.msg, viewerId)}
+                    follows={previous?.kind === "message" && sameAuthor(previous.msg, seg.msg)}
+                  />
                 )}
               </div>
             </Fragment>
@@ -425,18 +436,36 @@ function isMine(msg: MessageItem, viewerId: number | null): boolean {
   return viewerId !== null && msg.author?.id === viewerId;
 }
 
+/** Both messages are by one person, with nothing in between that has no name. */
+function sameAuthor(before: MessageItem | undefined, msg: MessageItem): boolean {
+  return before !== undefined && !before.is_inline_notice && before.author !== null && before.author.id === msg.author?.id;
+}
+
 function Bubble({
   msg,
   isMine,
+  follows,
   body = msg.body,
 }: {
   msg: MessageItem;
   isMine: boolean;
+  /** The message above is by the same person: its name is their Tab stop. */
+  follows: boolean;
   /** Overrides `msg.body` — a revealed blocked-sender message. */
   body?: string;
 }) {
   const author = msg.author;
   const authorName = nameOf(author);
+  const profile = isMine ? null : personRoute(author);
+  const avatar = (
+    <Avatar
+      avatarUrl={author?.avatar_url ?? null}
+      handle={author?.handle ?? ""}
+      displayName={author?.display_name}
+      size="sm"
+      variant="rounded"
+    />
+  );
 
   return (
     <div
@@ -444,13 +473,14 @@ function Bubble({
         "flex gap-2 " + (isMine ? "flex-row-reverse" : "flex-row")
       }
     >
-      <Avatar
-        avatarUrl={author?.avatar_url ?? null}
-        handle={author?.handle ?? ""}
-        displayName={author?.display_name}
-        size="sm"
-        variant="rounded"
-      />
+      {profile === null ? (
+        avatar
+      ) : (
+        // The name beside it is the same link, said and reached once.
+        <Link href={profile} prefetch={false} tabIndex={-1} aria-hidden className={`${HIT_AREA_44} flex shrink-0 self-start`}>
+          {avatar}
+        </Link>
+      )}
       <div
         className={
           "flex min-w-0 max-w-[80%] flex-col gap-1 " +
@@ -459,7 +489,20 @@ function Bubble({
       >
         {!isMine && authorName !== "" && (
           <span className="bcc-mono px-1 text-[10px] tracking-[0.16em] text-bcc-text-secondary">
-            {authorName}
+            {profile === null ? (
+              authorName
+            ) : (
+              // Taller to a tap, up into the space between two messages and
+              // no further than the bubble's edge below.
+              <Link
+                href={profile}
+                prefetch={false}
+                tabIndex={follows ? -1 : undefined}
+                className="-mb-1 -mt-3 block pb-1 pt-3 hover:underline"
+              >
+                {authorName}
+              </Link>
+            )}
           </span>
         )}
         <div
@@ -470,7 +513,7 @@ function Bubble({
               : "border border-bcc-border bg-bcc-surface-raised text-bcc-text")
           }
         >
-          {stripHtml(body)}
+          {body}
         </div>
         <MessageTime iso={msg.posted_at} />
       </div>
@@ -587,11 +630,12 @@ const BlockedRun = memo(function BlockedRun({
       className="flex flex-col gap-3 motion-safe:[animation:bcc-fade-in_0.15s_ease_forwards]"
     >
       {expanded &&
-        msgs.map((msg) => (
+        msgs.map((msg, index) => (
           <Bubble
             key={msg.id}
             msg={msg}
             isMine={isMine(msg, viewerId)}
+            follows={sameAuthor(msgs[index - 1], msg)}
             body={reveal.bodies?.get(msg.id) ?? ""}
           />
         ))}

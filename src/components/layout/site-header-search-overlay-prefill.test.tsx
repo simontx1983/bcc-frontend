@@ -90,4 +90,16 @@ describe("SiteHeader phone search overlay (F-260 M12)", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     expect(state.push).toHaveBeenCalledWith("/search?q=a");
   });
+
+  it("keeps a whole address out of the URL, and opens holding it on /search", () => {
+    const address = "cosmosvaloper1madeupmadeupmadeupmadeupmadeupmadeupmade";
+    const { rerender } = render(<SiteHeader />);
+    const input = openOverlay();
+    fireEvent.change(input, { target: { value: ` ${address} ` } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(state.push.mock.calls).toEqual([["/search"]]);
+    at("/search");
+    rerender(<SiteHeader />);
+    expect(openOverlay().value).toBe(address);
+  });
 });

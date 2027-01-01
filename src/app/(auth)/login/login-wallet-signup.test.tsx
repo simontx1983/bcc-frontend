@@ -112,7 +112,7 @@ describe("a wallet signup from the /login modal", () => {
     await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/onboarding"));
     expect(h.replace).toHaveBeenCalledTimes(1);
     // #288 review: the deep link is kept for when onboarding finishes.
-    expect(window.sessionStorage.getItem(RETURN_TO_KEY)).toBe("/v/some-validator");
+    expect(window.sessionStorage.getItem(RETURN_TO_KEY)).toContain('"/v/some-validator"');
     // The signup marker fires once, from the modal — not again here.
     expect(h.note).toHaveBeenCalledTimes(1);
     expect(h.note).toHaveBeenCalledWith("wallet");

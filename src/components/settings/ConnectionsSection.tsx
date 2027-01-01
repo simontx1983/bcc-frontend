@@ -13,7 +13,7 @@
  *                page, which finishes the link and shows the result
  *                (components/oauth/ConnectReturn). This card parses
  *                nothing from the address.
- *   - Disconnect → POST /{x|github}/disconnect (bearer JWT only — the
+ *   - Disconnect → asks first, then POST /{x|github}/disconnect (bearer JWT only — the
  *                  backend's previous wp_rest nonce check was removed
  *                  alongside this surface so headless callers work).
  *   - Refresh    → POST /github/refresh, GitHub card only, and only while
@@ -24,7 +24,8 @@
  * in flight → button shows "Opening…". Disconnect → "Disconnecting…".
  */
 
-import { useRef, useState } from "react";
+import { useSession } from "next-auth/react";
+import { useId, useRef, useState } from "react";
 
 import {
   useDisconnectGitHub,
@@ -35,12 +36,16 @@ import {
   useStartXConnect,
 } from "@/hooks/useOAuthConnections";
 import { useXStatus } from "@/hooks/useOAuthConnections";
-import { humanizeCode } from "@/lib/api/errors";
+import { useFocusRequest } from "@/hooks/useFocusRequest";
+import { ACCOUNT_SUSPENDED_COPY, humanizeCode } from "@/lib/api/errors";
+import { sessionSuspended } from "@/lib/auth/auth-flags";
 import { formatShortDate, pluralize } from "@/lib/format";
-import type {
-  GitHubStatusResponse,
-  XStatusResponse,
+import {
+  BccApiError,
+  type GitHubStatusResponse,
+  type XStatusResponse,
 } from "@/lib/api/types";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 
 export function ConnectionsSection() {
@@ -58,6 +63,7 @@ export function ConnectionsSection() {
 
 function XConnectionCard() {
   const status = useXStatus();
+  const { data: session } = useSession();
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const startConnect = useStartXConnect({
@@ -66,7 +72,7 @@ function XConnectionCard() {
       window.location.href = data.auth_url;
     },
     onError: (err) => {
-      setErrorText(humanizeOAuthError(err, "X"));
+      setErrorText(humanizeConnectError(err, "X", sessionSuspended(session)));
     },
   });
 
@@ -82,6 +88,7 @@ function XConnectionCard() {
   return (
     <ProviderCard
       label="X (Twitter)"
+      name="X"
       blurb="Show your @-handle on your profile and unlock the share-x quest."
       status={status.data}
       isStatusLoading={status.isLoading}
@@ -94,10 +101,11 @@ function XConnectionCard() {
         startConnect.mutate();
       }}
       isConnecting={startConnect.isPending}
-      onDisconnect={() => {
+      onDisconnect={(done) => {
         setErrorText(null);
-        disconnect.mutate();
+        disconnect.mutate(undefined, { onSuccess: done });
       }}
+      onClearError={() => setErrorText(null)}
       isDisconnecting={disconnect.isPending}
       errorText={errorText}
       renderConnectedDetail={(data) =>
@@ -120,6 +128,7 @@ function XConnectionCard() {
 
 function GitHubConnectionCard() {
   const status = useGitHubStatus();
+  const { data: session } = useSession();
   const [errorText, setErrorText] = useState<string | null>(null);
   const [noticeText, setNoticeText] = useState<string | null>(null);
   // `isPending` lags a render; the latch keeps a double press to one request.
@@ -130,7 +139,7 @@ function GitHubConnectionCard() {
       window.location.href = data.auth_url;
     },
     onError: (err) => {
-      setErrorText(humanizeOAuthError(err, "GitHub"));
+      setErrorText(humanizeConnectError(err, "GitHub", sessionSuspended(session)));
     },
   });
 
@@ -159,6 +168,7 @@ function GitHubConnectionCard() {
   return (
     <ProviderCard
       label="GitHub"
+      name="GitHub"
       blurb="Show your repos, followers, and orgs on your profile."
       status={status.data}
       isStatusLoading={status.isLoading}
@@ -171,11 +181,12 @@ function GitHubConnectionCard() {
         startConnect.mutate();
       }}
       isConnecting={startConnect.isPending}
-      onDisconnect={() => {
+      onDisconnect={(done) => {
         setErrorText(null);
         setNoticeText(null);
-        disconnect.mutate();
+        disconnect.mutate(undefined, { onSuccess: done });
       }}
+      onClearError={() => setErrorText(null)}
       isDisconnecting={disconnect.isPending}
       onRefresh={() => {
         if (refreshLatch.current) return;
@@ -212,6 +223,8 @@ function GitHubConnectionCard() {
 
 interface ProviderCardProps<S extends XStatusResponse | GitHubStatusResponse> {
   label: string;
+  /** What a sentence calls it: "Disconnect X?". */
+  name: string;
   blurb: string;
   status: S | undefined;
   isStatusLoading: boolean;
@@ -222,7 +235,9 @@ interface ProviderCardProps<S extends XStatusResponse | GitHubStatusResponse> {
   connectingLabel: string;
   onConnect: () => void;
   isConnecting: boolean;
-  onDisconnect: () => void;
+  /** Sends it, once the member has confirmed. `done` closes the question. */
+  onDisconnect: (done: () => void) => void;
+  onClearError: () => void;
   isDisconnecting: boolean;
   /** Offered only while connected, and only by a provider that has one. */
   onRefresh?: () => void;
@@ -235,6 +250,7 @@ interface ProviderCardProps<S extends XStatusResponse | GitHubStatusResponse> {
 
 function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
   label,
+  name,
   blurb,
   status,
   isStatusLoading,
@@ -245,6 +261,7 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
   onConnect,
   isConnecting,
   onDisconnect,
+  onClearError,
   isDisconnecting,
   onRefresh,
   isRefreshing = false,
@@ -253,12 +270,23 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
   renderConnectedDetail,
 }: ProviderCardProps<S>) {
   const connected = status !== undefined && status.connected;
+  const [askingDisconnect, setAskingDisconnect] = useState(false);
+  // The Disconnect button goes away with the connection, and the keyboard
+  // would be back at the top of the page. The heading stays.
+  const headingId = useId();
+  const focusAfterRender = useFocusRequest();
+  const askDisconnect = (asking: boolean) => {
+    onClearError();
+    setAskingDisconnect(asking);
+  };
 
   return (
     <div className="flex flex-col gap-3 border border-bcc-border bg-bcc-surface-hover p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h3 className="bcc-stencil text-lg text-bcc-text">{label}</h3>
+          <h3 id={headingId} tabIndex={-1} className="bcc-stencil text-lg text-bcc-text">
+            {label}
+          </h3>
           <p className="font-serif text-[13px] text-bcc-text-secondary">{blurb}</p>
         </div>
 
@@ -302,7 +330,7 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
               )}
               <button
                 type="button"
-                onClick={onDisconnect}
+                onClick={() => askDisconnect(true)}
                 disabled={isDisconnecting || isRefreshing}
                 // Quiet, with a safety-orange hover that warns before the
                 // click (the owner's call, 2026-12-03): the text-safe safety
@@ -333,10 +361,30 @@ function ProviderCard<S extends XStatusResponse | GitHubStatusResponse>({
         </p>
       )}
 
-      {errorText !== null && (
+      {/* While the question is open it shows the failure itself. */}
+      {errorText !== null && !askingDisconnect && (
         <p role="alert" className="bcc-mono text-[11px] text-bcc-text-error">
           {errorText}
         </p>
+      )}
+
+      {askingDisconnect && (
+        <ConfirmDialog
+          title={`Disconnect ${name}?`}
+          // The title isn't on the screen, so the question is here too.
+          body={`Disconnect ${name}? It leaves your profile. Your Trust Score stays the same. You may no longer be able to sign in with ${name}. You can usually connect it again later.`}
+          confirmLabel="Disconnect"
+          cancelLabel="Keep it"
+          errorMessage={errorText}
+          pending={isDisconnecting}
+          onConfirm={() =>
+            onDisconnect(() => {
+              setAskingDisconnect(false);
+              focusAfterRender(headingId);
+            })
+          }
+          onCancel={() => askDisconnect(false)}
+        />
       )}
     </div>
   );
@@ -357,24 +405,36 @@ function humanizeGitHubRefreshError(err: unknown): string {
         "We couldn't refresh your GitHub details. Disconnect and connect GitHub again if this keeps happening.",
       rate_limited: "Too many attempts. Wait a moment, then try again.",
       bcc_rate_limited: "Too many attempts. Wait a moment, then try again.",
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
     },
     "We couldn't refresh your GitHub details. Try again.",
   );
 }
 
+/**
+ * Starting a connection is refused by WordPress itself: a bare
+ * `rest_forbidden`, without the reason other refusals carry. With a 403 it
+ * means "suspended" or "the status couldn't be read", so the sign-in's own
+ * flag decides whether to say the first.
+ */
+function humanizeConnectError(err: unknown, providerLabel: string, suspended: boolean): string {
+  const refused = err instanceof BccApiError && err.code === "rest_forbidden" && err.status === 403;
+  return refused && suspended ? ACCOUNT_SUSPENDED_COPY : humanizeOAuthError(err, providerLabel);
+}
+
 function humanizeOAuthError(err: unknown, providerLabel: string): string {
+  const notSetUp = `Connecting ${providerLabel} isn't available right now. Try again later.`;
   return humanizeCode(
     err,
     {
-      x_not_configured: `${providerLabel} OAuth isn't configured on the server. Ask an admin.`,
-      github_not_configured: `${providerLabel} OAuth isn't configured on the server. Ask an admin.`,
+      x_not_configured: notSetUp,
+      github_not_configured: notSetUp,
       rate_limited: "Too many attempts. Wait a moment, then try again.",
       bcc_rate_limited: "Too many attempts. Wait a moment, then try again.",
       invalid_nonce: "Session expired. Refresh the page and retry.",
       share_not_found:
         "We couldn't find a recent tweet linking to this site. Tweet and try again.",
-      bcc_unauthorized: "Sign in required.",
+      bcc_unauthorized: "Sign in first.",
     },
     `${providerLabel} request failed. Try again.`,
   );

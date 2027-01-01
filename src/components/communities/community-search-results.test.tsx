@@ -129,6 +129,25 @@ afterEach(() => {
   cleanup();
 });
 
+describe.each([
+  { name: "groups", hallsListing: false, path: "/communities" },
+  { name: "Halls", hallsListing: true, path: "/explore" },
+] as const)("a search of $name that the URL doesn't hold", ({ hallsListing, path }) => {
+  it("turns its pages without a link", async () => {
+    const onPageChange = vi.fn();
+    const three = groupsPage(["Forge Guild"], 1, 3, 60);
+    api.groups.mockResolvedValue(three);
+    api.halls.mockResolvedValue({ ...hallsPage(["Forge Hall"]), pagination: three.pagination });
+    show({ hallsListing, path, onPageChange });
+    await advance(250);
+    const pager = screen.getByRole("navigation", { name: "Pagination" });
+    expect(pager).toHaveTextContent("PAGE 1 / 3");
+    expect(within(pager).queryByRole("link")).toBeNull();
+    fireEvent.click(within(pager).getByRole("button", { name: /NEXT/ }));
+    expect(onPageChange).toHaveBeenCalledWith(2);
+  });
+});
+
 describe("a group search", () => {
   it("sends the page's filters with the query, from the browser", async () => {
     api.groups.mockResolvedValue(groupsPage(["Forge Guild"]));
@@ -195,11 +214,11 @@ describe("a group search", () => {
 describe("a Hall search", () => {
   it("reads GET /halls from the browser and shows the Hall list with its count", async () => {
     api.halls.mockResolvedValue(hallsPage(["Osmosis Hall"]));
-    show({ hallsListing: true, path: "/explore", kind: "hall", q: "osmo", chain: "osmosis", lede: <p>Official communities.</p> });
+    show({ hallsListing: true, path: "/explore", kind: "hall", q: "osmo", chain: "osmosis", lede: <p>Communities run by us.</p> });
     await advance(250);
     expect(api.groups).not.toHaveBeenCalled();
     expect(api.halls.mock.calls[0]?.[0]).toEqual({ q: "osmo", chain: "osmosis", page: 1, page_size: 24 });
-    expect(screen.getByText("Official communities.")).toBeInTheDocument();
+    expect(screen.getByText("Communities run by us.")).toBeInTheDocument();
     expect(screen.getByText('1 COMMUNITY MATCHING "OSMO"')).toBeInTheDocument();
     // Every Hall carries a card, so HallsList draws the shared community grid.
     expect(within(screen.getByRole("region", { name: "Hall results" })).getByText("Osmosis Hall")).toBeInTheDocument();

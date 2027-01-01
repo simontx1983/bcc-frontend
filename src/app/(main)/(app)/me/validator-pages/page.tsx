@@ -34,6 +34,7 @@ import { LearnMoreAboutClaiming } from "@/components/claim/LearnMoreAboutClaimin
 import { HIT_AREA_44 } from "@/components/feed/hitArea";
 import { MyValidatorTeams } from "@/components/validator-team/MyValidatorTeams";
 import { OperatorDescriptionEditor } from "@/components/operator/OperatorDescriptionEditor";
+import { OperatorLinksEditor } from "@/components/operator/OperatorLinksEditor";
 import { ValidatorFleetStrip } from "@/components/operator/ValidatorFleetStrip";
 import { ScrollToHashOnArrival } from "@/components/profile/about/ScrollToHashOnArrival";
 import { OwnedPagesFailure } from "@/components/operator/OwnedPagesFailure";
@@ -82,7 +83,7 @@ export default async function ValidatorPagesDashboard() {
   return (
     <div className="pb-24">
       <div className="border-b border-dashed border-bcc-border">
-        <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-4 px-7 py-3">
+        <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-7">
           <span className="bcc-mono inline-flex items-center gap-2 text-bcc-text-secondary">
             <span className="bcc-rail-dot" aria-hidden />
             <span>OPERATOR &nbsp;//&nbsp; VALIDATOR PAGES</span>
@@ -116,7 +117,8 @@ export default async function ValidatorPagesDashboard() {
         {rows.length > 0 && (
           <>
             <OperatorDescriptionEditor pageCount={rows.filter((row) => row.page_id !== null).length} />
-            {/* The operator's own page links to the editor by its #anchor. */}
+            <OperatorLinksEditor pageCount={rows.filter((row) => row.page_id !== null).length} />
+            {/* The operator's own page links to both by their #anchor. */}
             <ScrollToHashOnArrival />
           </>
         )}

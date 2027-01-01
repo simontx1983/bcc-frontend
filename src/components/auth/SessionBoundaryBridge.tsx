@@ -23,6 +23,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSession, signOut } from "next-auth/react";
 import { useEffect, useRef } from "react";
 
+import { bearerForRequest, endSignIn } from "@/lib/api/client";
 import {
   isEndingSession,
   registerSessionRecheck,
@@ -36,12 +37,16 @@ import {
   markProvenAnonymous,
   markProvenViewer,
   noteEstablishedViewer,
+  onOtherMember,
 } from "@/lib/auth/session-identity";
 import {
   clearCrossViewerStorage,
   clearViewerStorage,
 } from "@/lib/auth/viewer-storage";
 import { revokeTokenForSessionEnd } from "@/lib/auth/revoke-token";
+import { acquireSessionLock, noteSignOutStarted } from "@/lib/auth/session-lock";
+import { mayLoadAgain, onSignInRenewed } from "@/lib/auth/sign-in-renewal";
+import { forgetTyping, mayHoldUnsentText, watchTyping } from "@/lib/auth/unsent-text";
 import { revokePushForSessionEnd } from "@/lib/push/revoke";
 import {
   resetAnalyticsIdentity,
@@ -51,7 +56,7 @@ import {
 /**
  * next-auth's cross-tab notice: `localStorage["nextauth.message"]` plus the
  * window `storage` event (client/_utils.js `BroadcastChannel`). Every
- * `getSession()`, `signIn` and `signOut` posts one, and other tabs receive
+ * `getSession()`, `update()` and `signOut` posts one, and other tabs receive
  * it.
  *
  * ⚠ Why this tab has to read the event itself. On receiving it, next-auth
@@ -89,6 +94,50 @@ const SESSION_CONFIRM_ATTEMPTS = 3;
 
 /** Gap between attempts. */
 const SESSION_CONFIRM_RETRY_MS = 5_000;
+
+/**
+ * How long a sign-out waits for a renewal (or another write of the session)
+ * to finish. Inside the teardown's own budget for switching the token off.
+ */
+const SIGN_OUT_LOCK_WAIT_MS = 1_200;
+/** How long it keeps the lock after a sign-out that worked; the page goes sooner. */
+const SIGN_OUT_LOCK_HOLD_MS = 10_000;
+
+/** A page younger than this is loaded again after a renewal; see below. */
+const RELOAD_WITHIN_MS = 15_000;
+/** And never twice within this time. */
+const RELOAD_AGAIN_AFTER_MS = 60_000;
+const RELOADED_AT_KEY = "bcc-sign-in-renewal-reload";
+
+/** Whether this tab may reload now. Notes that it did. No storage, no reload. */
+function claimReload(): boolean {
+  try {
+    const last = Number(window.sessionStorage.getItem(RELOADED_AT_KEY) ?? "0");
+    if (Math.abs(Date.now() - last) < RELOAD_AGAIN_AFTER_MS) return false;
+    window.sessionStorage.setItem(RELOADED_AT_KEY, String(Date.now()));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Hide private content, drop this tab's cached copy, and reload.
+ *
+ * Clearing a cache does not touch what the SERVER already rendered.
+ * `/u/[handle]` computes `isOwner` from `getServerSession`, so viewer A's
+ * owner controls are still in this tab's RSC output. Only a
+ * document load re-runs that tree for whoever is here now.
+ *
+ * Deliberately NOT calling signOut: the other tab already did, and a
+ * second call would race it. A reload is both sufficient and honest:
+ * it re-derives everything from whatever cookie now exists.
+ */
+function depart(): void {
+  resetAnalyticsIdentity();
+  purgeViewerState();
+  window.location.reload();
+}
 
 export function SessionBoundaryBridge() {
   const queryClient = useQueryClient();
@@ -135,6 +184,9 @@ export function SessionBoundaryBridge() {
   }, [analyticsId, status]);
 
   useEffect(() => {
+    // Held from before the token is read until the page is gone, so that no
+    // tab can put a session back that is being signed out.
+    let lock: Promise<(() => void) | null> = Promise.resolve(null);
     return registerSessionTeardown({
       purgeQueryCache: () => {
         // Cancel BEFORE clearing. `cancelQueries` aborts the in-flight
@@ -200,18 +252,92 @@ export function SessionBoundaryBridge() {
           // Refetch failures are the queries' own business.
         });
       },
-      revokePush: revokePushForSessionEnd,
-      revokeToken: revokeTokenForSessionEnd,
+      revokePush: () => {
+        noteSignOutStarted();
+        lock = acquireSessionLock(SIGN_OUT_LOCK_WAIT_MS);
+        return revokePushForSessionEnd();
+      },
+      revokeToken: async () => {
+        await lock;
+        return revokeTokenForSessionEnd();
+      },
       // `redirect: true` is load-bearing: the document load re-runs the
-      // RSC tree, so server-computed owner gating (`isOwner` and the
-      // owner's email on /u/[handle]) is recomputed rather than lingering
+      // RSC tree, so server-computed owner gating (`isOwner` and the owner's
+      // controls on /u/[handle]) is recomputed rather than lingering
       // from the authed render.
       signOut: async (callbackUrl: string) => {
         resetAnalyticsIdentity();
-        await signOut({ redirect: true, callbackUrl });
+        const release = await lock;
+        try {
+          await signOut({ redirect: true, callbackUrl });
+          if (release !== null) window.setTimeout(release, SIGN_OUT_LOCK_HOLD_MS);
+        } catch (err) {
+          release?.();
+          throw err;
+        }
       },
     });
   }, [queryClient]);
+
+  // How the sign-in stands. The API client renews and ends sign-ins on its
+  // own; two things only a page can do are here.
+  //
+  // 1. "over": end the session as soon as the page is open, even if nothing
+  //    on it asks the API for anything.
+  // 2. A page our server built while the token had ended was built without
+  //    one, so it is the guest's page. Renew at once, then load it again.
+  //    Not when the member has started to do something (a press may be
+  //    waiting for the new token), not on a page that has been open for a
+  //    while, and not on one that takes something only once. Then only what
+  //    the browser read itself is read again, and nothing is lost.
+  const standing = session?.bccSignIn;
+  const builtAsGuest = useRef(standing === "renew-now");
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!builtAsGuest.current) return;
+    const note = (): void => {
+      touched.current = true;
+    };
+    const signs = ["input", "change", "click"] as const;
+    for (const sign of signs) document.addEventListener(sign, note, true);
+    return () => {
+      for (const sign of signs) document.removeEventListener(sign, note, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (standing === "over") {
+      endSignIn("signed-out");
+      return;
+    }
+    if (standing === undefined) return;
+    const showOwnPage = (): void => {
+      if (!builtAsGuest.current) return;
+      builtAsGuest.current = false;
+      if (
+        !touched.current &&
+        performance.now() < RELOAD_WITHIN_MS &&
+        mayLoadAgain(window.location.pathname) &&
+        claimReload()
+      ) {
+        window.location.reload();
+        return;
+      }
+      void queryClient.invalidateQueries().catch(() => {
+        // Refetch failures are the queries' own business.
+      });
+    };
+    if (standing !== "renew-now") {
+      // Another tab renewed it.
+      showOwnPage();
+      return;
+    }
+    const stop = onSignInRenewed(showOwnPage);
+    void bearerForRequest().catch(() => {
+      // No answer yet: the next request tries again. A refusal has ended
+      // the session already.
+    });
+    return stop;
+  }, [standing, queryClient]);
 
   useEffect(() => {
     if (status === "loading") {
@@ -241,13 +367,17 @@ export function SessionBoundaryBridge() {
       // ⚠ If that prop is ever dropped so SessionProvider fetches its own
       // session, a failed first fetch would record `null` here and the
       // next arrival would take the no-gate-close branch below while the
-      // previous owner's email and controls are still server-rendered on
+      // previous owner's controls are still server-rendered on
       // the page. Confirm before committing if that changes.
       shownViewer.current = viewer;
       if (viewer !== null) purgeScope.current = viewer;
       return;
     }
     if (shownViewer.current === viewer) {
+      // The SAME member, named by the session again: what hid the page is
+      // answered. Nobody else can uncover it here, because our own confirm
+      // stops asking as soon as the session names a member.
+      if (viewer !== null) setSessionUnknown(false);
       return;
     }
 
@@ -255,7 +385,7 @@ export function SessionBoundaryBridge() {
     // here, which meant any session change arriving during the confirm
     // window was compared against `null` and so looked like an ARRIVAL:
     // A -> null -> B took the arrival path, leaving A's server-rendered
-    // email and owner controls on screen for B with no gate close and no
+    // owner controls on screen for B with no gate close and no
     // reload, and A -> null -> A ran the arrival sweep on a viewer who
     // never left, destroying their local-only onboarding progress. The
     // cross-tab broadcast makes both a few-hundred-ms event.
@@ -292,26 +422,10 @@ export function SessionBoundaryBridge() {
       // to nobody we can name — and leave the gate open.
       shownViewer.current = viewer;
       if (viewer !== null) purgeScope.current = viewer;
+      forgetTyping();
       purgeArrivingViewerState();
       return;
     }
-
-    // Hide private content, drop this tab's cached copy, and reload.
-    //
-    // Clearing a cache does not touch what the SERVER already rendered.
-    // `/u/[handle]` computes `isOwner` from `getServerSession` and passes
-    // the owner's email into the change-email form, so viewer A's email
-    // and owner controls are still in this tab's RSC output. Only a
-    // document load re-runs that tree for whoever is here now.
-    //
-    // Deliberately NOT calling signOut: the other tab already did, and a
-    // second call would race it. A reload is both sufficient and honest —
-    // it re-derives everything from whatever cookie now exists.
-    const depart = () => {
-      resetAnalyticsIdentity();
-      purgeViewerState();
-      window.location.reload();
-    };
 
     // A viewer id that READ as a different person is a verdict, so act on
     // it. `null` is not: next-auth's `fetchData` returns null on ANY
@@ -570,6 +684,12 @@ export function SessionBoundaryBridge() {
         }
         confirming.current = false;
 
+        // Not a give-up: the session named the same member again while we
+        // were asking, and the effect above has seen it.
+        if (latestViewer.current === previous) {
+          return;
+        }
+
         // Attempts exhausted without a verdict. Deliberately INERT: we never
         // proved the session is gone, and this module's rule is that an
         // unreadable answer is never a reason to destroy anything.
@@ -627,6 +747,28 @@ export function SessionBoundaryBridge() {
       }),
     [],
   );
+
+  // A request found another member signed in: a verdict, like the one above.
+  // At most one reload a minute, because requests nobody presses a button for
+  // ask by themselves, and a page that came back unchanged would never rest.
+  // Not on a page that takes something only once, nor over text the member
+  // has written: there the refusal stands, and the page follows at the next
+  // read of the session, as it always has.
+  useEffect(() => {
+    const stopWatching = watchTyping();
+    const stopListening = onOtherMember((id) => {
+      const shown = shownViewer.current;
+      if (typeof shown !== "string" || shown === id) return;
+      if (mayHoldUnsentText(shown)) return;
+      if (!mayLoadAgain(window.location.pathname) || !claimReload()) return;
+      shownViewer.current = id;
+      depart();
+    });
+    return () => {
+      stopWatching();
+      stopListening();
+    };
+  }, []);
 
   // Never leave listeners behind on unmount.
   useEffect(

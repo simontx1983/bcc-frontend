@@ -142,7 +142,7 @@ const POINTS: Record<string, UploadPoint> = {
   "page image": {
     file: "components/cards/Crest.tsx", ui: () => <Crest card={PAGE} canEditAvatar size={64} />, input: 0,
     path: "pages/77/avatar", field: "avatar", maxBytes: 8 * MB, busy: /^UPLOADING…$/,
-    unreadable: "UPLOAD FAILED",
+    unreadable: "Picture must be JPEG, PNG, or WebP.",
   },
 };
 
@@ -256,6 +256,7 @@ describe("post photo: a pick that is no longer wanted", () => {
     const pick = await open(POINTS["post photo"]!);
     pick(phonePhoto(8.5 * MB));
     fireEvent.click(await screen.findByRole("button", { name: "Discard draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "DISCARD" }));
     await act(async () => finish());
     expect(screen.queryByRole("button", { name: "Remove photo" })).toBeNull();
     expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();

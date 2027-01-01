@@ -61,7 +61,10 @@ vi.mock("@/lib/api/auth-endpoints", () => ({
   verifyEmail: (...a: unknown[]) => h.verifyEmail(...a),
   resendVerification: (...a: unknown[]) => h.resendVerification(...a),
 }));
-vi.mock("next-auth/react", () => ({ signIn: vi.fn() }));
+vi.mock("next-auth/react", () => ({
+  signIn: vi.fn(),
+  useSession: () => ({ data: null, status: "unauthenticated" }),
+}));
 
 const searchParams = new URLSearchParams();
 vi.mock("next/navigation", () => ({

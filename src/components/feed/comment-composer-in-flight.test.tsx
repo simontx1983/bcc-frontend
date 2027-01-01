@@ -139,7 +139,7 @@ describe("the comment composer allows one submit in flight", () => {
       rejectFirst(new BccApiError("bcc_rate_limited", "RAW", 429, null));
     });
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
-    await waitFor(() => expect(region.textContent).toBe("Commenting too fast — slow down."));
+    await waitFor(() => expect(region.textContent).toBe("Your comment wasn't sent. Try again in a few minutes."));
     // What the member typed meanwhile survives: the failed text is not put
     // back over it.
     expect(box.value).toBe("second");
@@ -192,7 +192,7 @@ describe("a failed comment comes back only into an empty box", () => {
 
     await act(async () => fail());
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
-    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment."));
+    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment. Try again."));
     expect(box.value).toBe("");
     expect(screen.getByRole("button", { name: "Remove attachment" })).toBeInTheDocument();
   });
@@ -212,7 +212,7 @@ describe("a failed comment comes back only into an empty box", () => {
 
     await act(async () => fail());
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
-    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment."));
+    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment. Try again."));
     expect(box.value).toBe("");
   });
 
@@ -227,7 +227,7 @@ describe("a failed comment comes back only into an empty box", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reply to Rivet" }));
     await act(async () => fail());
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
-    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment."));
+    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment. Try again."));
     expect(box.value).toBe("");
     expect(screen.getByText(/replying to/i)).toHaveTextContent("Replying to @rivet");
   });
@@ -259,7 +259,7 @@ describe("a failed comment comes back only into an empty box", () => {
     await act(async () => fail());
 
     const region = document.querySelector('form [aria-live="assertive"]') as HTMLElement;
-    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment."));
+    await waitFor(() => expect(region.textContent).toBe("Couldn't post the comment. Try again."));
     expect(box.value).toBe("a new top-level comment");
     expect(screen.queryByText(/replying to/i)).toBeNull();
   });

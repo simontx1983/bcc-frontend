@@ -23,10 +23,8 @@
  *     Copy link + X / Facebook / LinkedIn intent links. These mirror
  *     PeepSo's provider set.
  *
- * No business logic, no raw fetch, no `as any`. The shareable URL is
- * built from `window.location.origin` + the supplied `path` on the
- * client so it's always the app's real origin without threading an env
- * var into the bundle.
+ * What is shared and where to lives in `lib/share-page`, which a page
+ * header's "more" menu (HeaderMoreMenu) uses too.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -34,6 +32,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ShareIcon } from "@/components/feed/actionIcons";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
+import { canUseNativeShare, pageShareUrl, SHARE_INTENTS, sharePageNatively } from "@/lib/share-page";
 
 interface ShareButtonProps {
   /**
@@ -52,13 +51,6 @@ interface ShareButtonProps {
   ariaLabel?: string;
 }
 
-/** Detect the Web Share API without tripping `any`. */
-function canUseNativeShare(): boolean {
-  return (
-    typeof navigator !== "undefined" && typeof navigator.share === "function"
-  );
-}
-
 export function ShareButton({ path, title, ariaLabel }: ShareButtonProps) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -75,16 +67,6 @@ export function ShareButton({ path, title, ariaLabel }: ShareButtonProps) {
   useEffect(() => {
     setNativeShare(canUseNativeShare());
   }, []);
-
-  const shareUrl = useCallback((): string => {
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : "";
-    // `path` is already an app route (e.g. "/v/<slug>"); only the origin
-    // is resolved client-side. Slug encoding is the caller's job.
-    return `${origin}${path}`;
-  }, [path]);
-
-  const shareTitle = `${title} on the Floor`;
 
   // ── Outside-click + Esc dismiss (mirrors SiteHeader's useModalDismiss).
   useEffect(() => {
@@ -114,17 +96,12 @@ export function ShareButton({ path, title, ariaLabel }: ShareButtonProps) {
   }, [open]);
 
   const onPrimaryClick = useCallback(() => {
-    const url = shareUrl();
-    if (canUseNativeShare()) {
-      // Web Share rejects on user-cancel; swallow — it's not an error.
-      void navigator.share({ title: shareTitle, url }).catch(() => {});
-      return;
-    }
+    if (sharePageNatively(path, title)) return;
     setOpen((v) => !v);
-  }, [shareUrl, shareTitle]);
+  }, [path, title]);
 
   const onCopy = useCallback(() => {
-    const url = shareUrl();
+    const url = pageShareUrl(path);
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       void navigator.clipboard
         .writeText(url)
@@ -134,27 +111,7 @@ export function ShareButton({ path, title, ariaLabel }: ShareButtonProps) {
         })
         .catch(() => {});
     }
-  }, [shareUrl]);
-
-  // Social intent URLs — encoded share URL. Mirrors PeepSo's provider
-  // intents (X / Facebook / LinkedIn). Computed at click time so the
-  // origin is resolved client-side.
-  const intents: Array<{ label: string; build: (u: string) => string }> = [
-    {
-      label: "Share to X",
-      build: (u) => `https://x.com/share?url=${encodeURIComponent(u)}`,
-    },
-    {
-      label: "Facebook",
-      build: (u) =>
-        `https://www.facebook.com/sharer.php?u=${encodeURIComponent(u)}`,
-    },
-    {
-      label: "LinkedIn",
-      build: (u) =>
-        `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(u)}`,
-    },
-  ];
+  }, [path]);
 
   const menuItemStyle: React.CSSProperties = {
     display: "flex",
@@ -233,11 +190,11 @@ export function ShareButton({ path, title, ariaLabel }: ShareButtonProps) {
             {copied ? "Copied!" : "Copy link"}
           </button>
 
-          {intents.map((intent) => (
+          {SHARE_INTENTS.map((intent) => (
             <a
               key={intent.label}
               role="menuitem"
-              href={intent.build(shareUrl())}
+              href={intent.build(pageShareUrl(path))}
               target="_blank"
               rel="noopener noreferrer"
               style={menuItemStyle}

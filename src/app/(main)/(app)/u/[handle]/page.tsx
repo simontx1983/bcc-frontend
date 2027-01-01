@@ -42,9 +42,8 @@
  */
 
 import type { Metadata } from "next";
-import { getServerSession } from "next-auth";
-import Link from "next/link";
 import type { Route } from "next";
+import type { Session } from "next-auth";
 import { notFound, permanentRedirect } from "next/navigation";
 
 import { ProfileUnavailable } from "@/components/errors/ProfileUnavailable";
@@ -56,12 +55,9 @@ import { ProfileTabs } from "@/components/profile/ProfileTabs";
 import { StructuredData } from "@/components/seo/StructuredData";
 import { SeedUserQuery } from "@/components/system/SeedUserQuery";
 import { TourAutoStart } from "@/components/tour/TourAutoStart";
-import { authOptions } from "@/lib/auth";
 import { SEED_DEADLINE_MS, withinDeadline } from "@/lib/api/anon-seed";
-import { tokenFromSession } from "@/lib/api/client";
 import { isProfilePrivate } from "@/lib/api/errors";
 import { getMeReliability } from "@/lib/api/me-reliability-endpoints";
-import { getUser } from "@/lib/api/user-endpoints";
 import {
   getAttestationRosterAnonSeed,
   PROFILE_ROSTER_PARAMS,
@@ -72,6 +68,7 @@ import type { UserActivitySeed } from "@/hooks/useUserActivity";
 import { appOrigin } from "@/lib/app-origin";
 import { canonicalProfilePath, type ProfileSearchParams } from "@/lib/seo/canonical-profile-path";
 import { isIndexableEnvironment, profileIsIndexable } from "@/lib/seo/indexing";
+import { memberPage } from "@/lib/profile/load-member-subpage";
 import { memberDescription, memberTitle } from "@/lib/profile/member-search-text";
 import { buildPersonGraph, serializeJsonLd } from "@/lib/seo/person-jsonld";
 import { buildBreadcrumbList } from "@/lib/seo/site-jsonld";
@@ -92,10 +89,9 @@ interface PageProps {
  * generateMetadata — Open Graph / Twitter-card tags so a pasted
  * /u/[handle] link renders a rich preview on social platforms.
  *
- * Profiles are PUBLIC (anon-viewable), so we fetch with a null token —
- * the §3.1 endpoint returns the public view-model for anonymous reads.
- * Metadata generation runs without a session, so there is no token to
- * forward anyway; the anon path is exactly what a social crawler sees.
+ * The words are the public view-model's, exactly what a social crawler
+ * sees. `memberPage` shares the page's own read, and falls back to a guest
+ * read when a member's answer doesn't prove what guests see.
  *
  * Unknown handle → minimal "Profile not found" metadata rather than a
  * throw (a throw here would surface as a 500 in the <head> render path).
@@ -117,10 +113,7 @@ export async function generateMetadata({
 
   let profile: MemberProfile;
   try {
-    // Always anon here (metadata has no session) → safe to Data-Cache.
-    profile = await getUser(handle, null, {
-      revalidate: ANON_SSR_REVALIDATE_SECONDS,
-    });
+    profile = await memberPage.forTitle(handle);
   } catch (err) {
     // 404 or any transient failure → safe minimal head. Don't throw.
     // A private profile says so rather than claiming it was not found.
@@ -182,21 +175,16 @@ export async function generateMetadata({
 export default async function MemberProfilePage({ params, searchParams }: PageProps) {
   const { handle } = await params;
 
-  const session = await getServerSession(authOptions);
-  const token = tokenFromSession(session);
-
   let profile: MemberProfile;
+  let session: Session | null;
+  let token: string | null;
   // When the read started: the stamp the owner's own copy carries into the
   // browser's cache (SeedUserQuery, below).
-  const readAt = Date.now();
+  let readAt: number;
   try {
     // Anon visitors (token === null) share a 60s Data-Cache entry for the
     // public view-model; authed reads stay uncached (personalized).
-    profile = await getUser(
-      handle,
-      token,
-      token === null ? { revalidate: ANON_SSR_REVALIDATE_SECONDS } : undefined,
-    );
+    ({ value: profile, session, token, readAt } = await memberPage.forPage(handle));
   } catch (err) {
     if (err instanceof BccApiError && err.status === 404) {
       notFound();
@@ -251,10 +239,6 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
     isOwner && session !== null && token !== null
       ? { handle: session.user.handle, profile, readAt }
       : null;
-
-  // The member's About page, from the viewed handle. (The owner's Edit
-  // profile link is built the same way, in MemberDetailHeader.)
-  const aboutHref = `/u/${encodeURIComponent(profile.handle)}/about` as Route;
 
   // Preserve direct Reliability links' server render. Other profile visits
   // do not wait for an inactive tab: it reads through the session client
@@ -402,24 +386,16 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
       <div data-bcc-tour="profile.header">
         <MemberDetailHeader profile={profile} isOwner={isOwner} viewerAuthed={session !== null} />
       </div>
-      <div className={`${DETAIL_CONTAINER} mt-3`}>
-        {titleFallbackUsed && profile.display_name.trim() !== "" && (
+      {titleFallbackUsed && profile.display_name.trim() !== "" && (
+        <div className={`${DETAIL_CONTAINER} mt-3`}>
           <p
             className="bcc-mono text-bcc-text-secondary"
             style={{ fontSize: "10px", letterSpacing: "0.18em" }}
           >
             LISTED AS {profile.display_name}
           </p>
-        )}
-        {/* Note 36 (supersedes note 26): no expand-in-place bio here — the
-            bio lives on the About page. */}
-        <Link
-          href={aboutHref}
-          className="bcc-mono inline-flex min-h-[44px] items-center text-[11px] uppercase tracking-[0.18em] text-bcc-text underline decoration-[var(--bcc-accent-indicator)] underline-offset-4"
-        >
-          More about {title} →
-        </Link>
-      </div>
+        </div>
+      )}
 
       {/* Sections previously sitting above the tab strip have moved
           INSIDE tabs per the 2026-05-14 reorganization:
@@ -434,12 +410,11 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
           reputation chips. */}
 
       <>
-          {/* Tab strip — Backing / Reviews / Activity / Watching /
-              Photos / Disputes / Groups / (Setup for owner) + Blog
-              link. The previously-above-tabs FILE sections (BACKING,
-              GETTING STARTED, LIVE SHIFT) now live inside the
-              corresponding tabs per the 2026-05-14 reorganization. */}
-          <section className="mx-auto mt-16 max-w-[1440px] px-4 sm:px-7">
+          {/* The groups of tabs, About among them (project owner,
+              2026-12-26: a tab instead of a link to a page). The sections
+              that stood above the strip (BACKING, GETTING STARTED, LIVE
+              SHIFT) live inside their tabs since 2026-05-14. */}
+          <section className="mx-auto mt-8 max-w-[1440px] px-4 sm:px-7">
             <ProfileTabs
               handle={profile.handle}
               displayName={profile.display_name}
@@ -462,13 +437,6 @@ export default async function MemberProfilePage({ params, searchParams }: PagePr
               writtenCount={profile.counts.reviews_written}
               {...(rosterSeed !== undefined ? { rosterSeed } : {})}
               {...(activitySeed !== undefined ? { activitySeed } : {})}
-              // Owner-only Account tab needs the signed-in address for the
-              // change-email form. Forwarded only to the owner.
-              viewerEmail={
-                isOwner && typeof session?.user.email === "string"
-                  ? session.user.email
-                  : ""
-              }
             />
           </section>
 

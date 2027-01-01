@@ -101,9 +101,10 @@ const QUESTIONS = [
     question: "How does reputation work?",
     answer: (
       <p>
-        The Trust Score is Blue Collar Crypto&apos;s single reputation measure. It reflects member-backed
-        attestations and supported on-chain and contribution evidence; social reactions are separate
-        from trust. A score is not an uptime rating or a guarantee. For example,{" "}
+        The Trust Score is Blue Collar Crypto&apos;s single reputation measure. It comes from what
+        members say in reviews, vouches and backs, and from claimed pages and the on-chain history
+        of linked wallets. A reaction to a post doesn&rsquo;t raise it by itself. A score is not an
+        uptime rating or a guarantee. For example,{" "}
         <Link className={TEXT_LINK_CLASS} href="/explore/validators">
           validator pages
         </Link>{" "}
@@ -146,9 +147,12 @@ const QUESTIONS = [
     question: "Are wallet addresses public?",
     answer: (
       <p>
-        Yes. Wallet addresses and associated activity are public on their blockchains. When you link
-        a wallet, Blue Collar Crypto may associate that public data with your profile. We do not
-        custody your crypto assets, private keys, or seed phrase. Read our{" "}
+        On their blockchains, yes: anyone can see an address and its activity there. We do not show
+        other members the wallet addresses you link, or their balances or holdings. The exception is
+        claiming a validator page: it publicly ties your account to that validator, and so to the
+        validator&rsquo;s public address and its own stake. Being in a community for NFT holders or
+        delegators shows that you hold or stake at least its minimum. We do not custody
+        your crypto assets, private keys, or seed phrase. Read our{" "}
         <Link className={TEXT_LINK_CLASS} href={LEGAL_ROUTES.privacy}>
           Privacy Policy
         </Link>{" "}

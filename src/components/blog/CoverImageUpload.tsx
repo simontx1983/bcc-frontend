@@ -36,7 +36,7 @@ const COVER_UPLOAD_COPY: Record<string, string> = {
   bcc_unauthorized:   "Sign in to upload a cover image.",
   bcc_invalid_request: "Cover image is missing, oversized, or in an unsupported format.",
   bcc_rate_limited:   "Slow down — too many uploads in a short window.",
-  bcc_unavailable:    "Upload service is temporarily unavailable.",
+  bcc_unavailable:    "Upload service is temporarily unavailable. Try again shortly.",
 };
 
 export interface CoverImageValue {

@@ -6,7 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 
 const { ValidatorIntroduction } = await import("@/components/entity/ValidatorIntroduction");
-const { INTRODUCTION_BYLINE } = await import("@/lib/validators/introductions");
+
+const INTRODUCTION_BYLINE =
+  "Written by Blue Collar Crypto from public records, 16 December 2026. The operator didn't write or check it.";
 
 afterEach(cleanup);
 
@@ -27,7 +29,7 @@ describe("ValidatorIntroduction", () => {
   it("draws the text, the questions as headings, the links and the byline", () => {
     render(<ValidatorIntroduction card={card()} />);
     const section = screen.getByRole("region", { name: "About 0base.vc" });
-    expect(within(section).getByText(/^We found little about who runs 0base\.vc\./)).toBeInTheDocument();
+    expect(within(section).getByText(/^0base\.vc shares free monitoring software/)).toBeInTheDocument();
     expect(within(section).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
       "Does 0base.vc's low rank mean lower staking rewards?",
       "Is 0base.vc on other chains?",
