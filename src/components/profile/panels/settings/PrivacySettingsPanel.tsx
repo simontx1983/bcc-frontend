@@ -8,7 +8,7 @@ import { SettingsSectionHeader } from "@/components/settings/SettingsSectionHead
 import { MentorSettingsSection } from "@/components/settings/profile/MentorSettingsSection";
 import { ProfilePrefsSection } from "@/components/settings/profile/ProfilePrefsSection";
 
-export function PrivacySettingsPanel() {
+export function PrivacySettingsPanel({ profilePostsOn }: { profilePostsOn: boolean }) {
   return (
     <section className="flex flex-col gap-10">
       <section>
@@ -18,7 +18,7 @@ export function PrivacySettingsPanel() {
           blurb="Who can open your profile, who sees the posts on it, and where you show up."
         />
         <div className="mt-4">
-          <ProfilePrefsSection />
+          <ProfilePrefsSection profilePostsOn={profilePostsOn} />
         </div>
       </section>
 

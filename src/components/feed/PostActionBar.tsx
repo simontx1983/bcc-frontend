@@ -13,7 +13,7 @@
 import { ActionRailButton } from "@/components/feed/ActionRailButton";
 import { ClockIcon, ReplyIcon } from "@/components/feed/actionIcons";
 import { PostHelpfulButton } from "@/components/feed/HelpfulButton";
-import { hasEngagementControls } from "@/components/feed/postBody";
+import { hasEngagementControls, isProfilePost } from "@/components/feed/postBody";
 import { ReactionRail } from "@/components/feed/ReactionRail";
 import { QuoteButton, RepostButton } from "@/components/feed/RepostButton";
 import { ShareButton } from "@/components/feed/ShareButton";
@@ -27,6 +27,7 @@ export function PostActionBar({
   commentCount,
   onComment,
   commentTitle = "Comments",
+  commentsOpen,
   shareTitle,
   timestamp,
   absoluteTitle,
@@ -48,6 +49,8 @@ export function PostActionBar({
   commentCount?: number | undefined;
   onComment: () => void;
   commentTitle?: string;
+  /** Where the comments open under the card: whether they are open. */
+  commentsOpen?: boolean | undefined;
   shareTitle?: string;
   /** ISO timestamp — rendered as a small muted clock+relative-time after Share. */
   timestamp?: string;
@@ -71,7 +74,9 @@ export function PostActionBar({
   const showEngagement = hasEngagementControls(item.post_kind);
   // Asked here, so the card, the post page and the photo view agree. The
   // reactions, Repost and Quote go off: Comment opens the post, and Share stays.
-  const canReact = canInteract && mayTakePart(item);
+  const canReact = canInteract && mayTakePart(item) && item.permissions["can_stoke"]?.allowed !== false;
+  // A post on a profile has neither "helpful" nor an address to share.
+  const onProfile = isProfilePost(item.post_kind);
 
   return (
     <footer className={"flex flex-wrap items-center gap-x-3 gap-y-1" + (topBorder ? " border-t border-[var(--bcc-border)] pt-2" : "")}>
@@ -83,18 +88,21 @@ export function PostActionBar({
           to sit behind a divider at the end of the row; it now reads as
           the second action, so the divider is gone with it. */}
       {showEngagement && <ReactionRail item={item} canInteract={canReact} />}
-      {showEngagement && <PostHelpfulButton item={item} canInteract={canReact} />}
+      {showEngagement && !onProfile && <PostHelpfulButton item={item} canInteract={canReact} />}
       <ActionRailButton
         icon={<ReplyIcon />}
         label="Comment"
         count={commentCount}
         onClick={onComment}
         ariaLabel={commentTitle}
+        expanded={commentsOpen}
       />
-      <ShareButton
-        selfHref={item.links.self}
-        {...(shareTitle !== undefined ? { shareTitle } : {})}
-      />
+      {!onProfile && (
+        <ShareButton
+          selfHref={item.links.self}
+          {...(shareTitle !== undefined ? { shareTitle } : {})}
+        />
+      )}
       <RepostButton item={item} canInteract={canReact} />
       <QuoteButton item={item} canInteract={canReact} />
       {timestamp !== undefined && (

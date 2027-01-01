@@ -43,9 +43,12 @@ import {
 } from "@/lib/api/types";
 
 import { backToField } from "@/lib/dom/back-to-field";
+import { focusWhatIsLeft } from "@/lib/dom/focus-after-removal";
 import { prepareImage, UnusableImageError } from "@/lib/images/prepare-image";
 
-import { useInlineComposerSubmit } from "./useComposerSubmit";
+import { PROFILE_POSTS_COPY } from "@/lib/copy/profile-posts";
+
+import { useInlineComposerSubmit, type ProfilePostTarget } from "./useComposerSubmit";
 
 // Rotating suffixes for the collapsed composer prompt. The static
 // prefix "What's the" is rendered separately so only the suffix
@@ -88,6 +91,8 @@ interface UseComposerStateArgs {
    * prompt is pinned and a status submit carries `target_page_id`.
    */
   pageId?: number | undefined;
+  /** See ComposerProps.profile. */
+  profile?: ProfilePostTarget | undefined;
   /** Mount already expanded — used when the composer opens as an explicit action (e.g. inside a modal) rather than sitting idle in a feed. */
   initialExpanded?: boolean | undefined;
   /** See ComposerProps.hosted. */
@@ -103,8 +108,13 @@ interface UseComposerStateArgs {
   onPosted?: ((actId: number | null) => void) | undefined;
 }
 
-export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, hosted, onClose, onPosted }: UseComposerStateArgs) {
-  const [expanded, setExpanded] = useState(initialExpanded ?? false);
+export function useComposerState({ groupId, hallFeed, pageId, profile, initialExpanded, hosted, onClose, onPosted }: UseComposerStateArgs) {
+  // On a profile the field simply stands there: it doesn't open, close or
+  // take the focus by itself. The text is plain, so "@" opens no list.
+  const isFixed = profile !== undefined;
+  const maxLength = profile?.maxLength ?? STATUS_POST_MAX_LENGTH;
+  const [opened, setExpanded] = useState(initialExpanded ?? false);
+  const expanded = opened || isFixed;
   // Sprint 2 — civic prompt rotation in the collapsed composer.
   // 18s cadence; halts on hover/focus (promptPaused). Group composer
   // pins the scope-pinned placeholder so this index is ignored there.
@@ -177,7 +187,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
   // Giphy integration — fetched once per session, cached. Drives the
   // GIF button visibility (admin disabled → button hidden entirely
   // per the §4.16 contract).
-  const giphyConfig = useGiphyIntegration({ enabled: expanded && pageId === undefined });
+  const giphyConfig = useGiphyIntegration({ enabled: expanded && pageId === undefined && !isFixed });
   const giphyEnabled = giphyConfig.data?.enabled === true;
 
   const clearAttachment = () => {
@@ -222,6 +232,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
     visibility,
     hallFeed,
     pageId,
+    profile,
     altText,
     onStatusSuccess: (actId) => {
       finishPost(actId);
@@ -254,7 +265,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
   const wire    = useMemo(() => draftToWire(draft), [draft]);
   const trimmed = wire.trim();
   const length  = wire.length;
-  const overCap = length > STATUS_POST_MAX_LENGTH;
+  const overCap = length > maxLength;
 
   // §3.3.12 — derived mention state.
   //
@@ -281,10 +292,11 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
   }, [activeMentionAnchor]);
   const mentionPickerOpen =
     expanded &&
+    !isFixed &&
     mentionTrigger.active &&
     mentionTrigger.anchor !== dismissedMentionAnchor &&
     !isPending;
-  const overMentionCap    = mentionCount > MENTIONS_PER_POST_MAX;
+  const overMentionCap    = !isFixed && mentionCount > MENTIONS_PER_POST_MAX;
   // v1.5: photo-only / GIF-only posts are valid. `canSubmit` requires
   // SOMETHING — text OR photo OR GIF. Keeps casual posting frictionless
   // ("post this meme" doesn't need a caption).
@@ -301,7 +313,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
   // are empty, so a stray tap can't erase a draft OR a selected
   // photo OR a selected GIF. Same idiom GlobalSearch uses.
   useEffect(() => {
-    if (!expanded) return undefined;
+    if (!expanded || isFixed) return undefined;
     const isEmpty = () =>
       content.trim() === "" && attachedFile === null && !preparingPhoto && selectedGif === null;
     const onPointerDown = (event: globalThis.PointerEvent) => {
@@ -324,7 +336,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [expanded, content, attachedFile, preparingPhoto, selectedGif]);
+  }, [expanded, isFixed, content, attachedFile, preparingPhoto, selectedGif]);
 
   // Autofocus textarea on expand. The state-driven render means the
   // textarea remounts each time, so the ref is fresh when this fires.
@@ -332,9 +344,15 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
   // up over the photo, GIF and POST buttons before a word is written.
   const opensInWindow = hosted === true && initialExpanded === true;
   useEffect(() => {
-    if (!expanded || (opensInWindow && readTouchOnly())) return;
+    if (!expanded || isFixed || (opensInWindow && readTouchOnly())) return;
     textareaRef.current?.focus();
-  }, [expanded, opensInWindow]);
+  }, [expanded, isFixed, opensInWindow]);
+
+  // A post from a field that stays: POST is off again and drops the focus.
+  // To the form, not into the field, which would open a phone's keyboard.
+  useEffect(() => {
+    if (isFixed && posted !== null && !isPending) focusWhatIsLeft([], containerRef.current);
+  }, [isFixed, posted, isPending]);
 
   // Cleanup any pending blob URL on unmount so the browser doesn't
   // leak object URLs for a composer that disappeared mid-flight.
@@ -433,6 +451,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
       applyDraft(edited);
     }
     if (error !== null) setError(null);
+    if (isFixed) clearPosted();
   };
 
   // A draft the browser didn't make itself: put the caret where it belongs.
@@ -493,7 +512,9 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
   // Mirrors the collapsed row's copy so expanding doesn't jump-cut the
   // prompt: groupId pins "Post to this group…", otherwise the rotating
   // suffix carries over frozen at whatever it was showing pre-expand.
-  const placeholder = hasAttachment
+  const placeholder = profile !== undefined
+    ? PROFILE_POSTS_COPY.field(profile.name)
+    : hasAttachment
     ? "Add a caption (optional)…"
     : groupId !== undefined
       ? "Post to this group…"
@@ -517,6 +538,7 @@ export function useComposerState({ groupId, hallFeed, pageId, initialExpanded, h
     error,
     trimmed,
     length,
+    maxLength,
     overCap,
     canSubmit,
     isPending,

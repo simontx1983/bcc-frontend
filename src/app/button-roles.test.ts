@@ -274,9 +274,9 @@ describe("2c. phase 2's surfaces use the roles", () => {
     const src = read("src/components/feed/FeedView.tsx");
     // The feed's own button is the one for pages that were all empty so far.
     expect(src).toContain('className={buttonRoleClass("quiet", isLoadingMore)}');
-    // The end of every list of posts: Home, tags, groups, pages and walls.
+    // The end of every list of posts: Home, tags, groups, pages, walls and posts from others.
     expect(read("src/components/feed/LoadMorePosts.tsx")).toContain('className={buttonRoleClass("quiet", isLoadingMore)}');
-    for (const list of ["feed/FeedView", "groups/GroupFeedSection", "entity/panels/PageStreamPanel", "profile/panels/ActivityPanel"]) {
+    for (const list of ["feed/FeedView", "groups/GroupFeedSection", "entity/panels/PageStreamPanel", "profile/panels/ActivityPanel", "profile/panels/PostsFromOthersPanel"]) {
       expect(read(`src/components/${list}.tsx`).match(/<LoadMorePosts\s/g), list).toHaveLength(1);
     }
     expect(src).not.toMatch(/rounded-lg border border-\[var\(--bcc-border\)\] px-6/);

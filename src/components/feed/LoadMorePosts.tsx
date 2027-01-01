@@ -15,7 +15,8 @@
  *     button, and it never scrolls.
  *   - A screen reader hears how many posts came.
  *
- * Shared by Home, tags, a group's posts, a page's posts and a member's wall.
+ * Shared by Home, tags, a group's posts, a page's posts, a member's wall and
+ * the posts from others on a profile.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";

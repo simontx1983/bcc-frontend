@@ -146,7 +146,8 @@ describe("FeedListsBridge", () => {
     });
     await act(async () => { await result.current.mutateAsync(42); });
     expect(FakeChannel.sent).toBe(1);
-    expect(reset).toHaveBeenCalledTimes(1);
+    // Once for the feeds, once for the posts on profiles (E-342).
+    expect(reset.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([["feed"], ["users", "profile-posts"]]);
     expect(read).toHaveBeenCalledTimes(1);
     stop();
   });

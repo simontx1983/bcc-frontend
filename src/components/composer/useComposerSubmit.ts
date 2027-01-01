@@ -14,6 +14,7 @@ import {
   useCreatePhotoPostMutation,
   useCreatePostMutation,
 } from "@/hooks/useCreatePost";
+import { useCreateProfilePostMutation } from "@/hooks/useProfilePosts";
 import { useSetPhotoAltMutation } from "@/hooks/useSetPhotoAlt";
 import { captureAnalyticsEvent } from "@/lib/analytics/posthog";
 import { ACCOUNT_SUSPENDED_COPY, humanizeCode, retryAfterSeconds } from "@/lib/api/errors";
@@ -28,9 +29,20 @@ import {
   type HallFeedChannel,
   type RankedFeedDenyReason,
 } from "@/lib/api/types";
+import { PROFILE_POSTS_COPY } from "@/lib/copy/profile-posts";
 import { formatWaitDuration } from "@/lib/format";
 
+/** The profile a post is written on (E-342), when it isn't the writer's own. */
+export interface ProfilePostTarget {
+  handle: string;
+  name: string;
+  /** The server's limit for such a post. */
+  maxLength: number;
+}
+
 interface UseInlineComposerSubmitArgs {
+  /** When present, the text goes on that member's profile. Text only. */
+  profile?: ProfilePostTarget | undefined;
   /**
    * §4.7.6 — when present, every submit (status / photo / GIF) carries
    * `group_id` so the post lands inside that group's wall. Membership
@@ -77,6 +89,7 @@ export interface InlineComposerSubmitPayload {
 }
 
 export function useInlineComposerSubmit({
+  profile,
   groupId,
   visibility,
   hallFeed,
@@ -93,6 +106,12 @@ export function useInlineComposerSubmit({
       onStatusSuccess(createdPostActId(response));
     },
     onError: (err) => onError(humanizeError(err)),
+  });
+
+  // No id for the "View post" link: such a post has no page of its own.
+  const profileMutation = useCreateProfilePostMutation({
+    onSuccess: () => onStatusSuccess(null),
+    onError: (err) => onError(humanizeProfilePostError(err, profile?.name ?? "")),
   });
 
   // §3.3.9 / §4.18 alt-text writer. Fired after the photo upload
@@ -129,7 +148,7 @@ export function useInlineComposerSubmit({
   });
 
   const isPending =
-    statusMutation.isPending || photoMutation.isPending || gifMutation.isPending;
+    statusMutation.isPending || photoMutation.isPending || gifMutation.isPending || profileMutation.isPending;
 
   // §4.7.6 — when this composer is mounted on a group page, every
   // submit carries `group_id` so the post lands inside that group's
@@ -155,7 +174,9 @@ export function useInlineComposerSubmit({
     attachedFile,
     selectedGif,
   }: InlineComposerSubmitPayload): void => {
-    if (selectedGif !== null) {
+    if (profile !== undefined) {
+      profileMutation.mutate({ handle: profile.handle, body: trimmed });
+    } else if (selectedGif !== null) {
       gifMutation.mutate({
         url: selectedGif.url,
         caption: trimmed,
@@ -224,6 +245,27 @@ const RANKED_FEED_DENY_COPY: Record<RankedFeedDenyReason, string> = {
 
 function isRankedFeedDenyReason(value: unknown): value is RankedFeedDenyReason {
   return typeof value === "string" && value in RANKED_FEED_DENY_COPY;
+}
+
+/**
+ * Why a post on somebody's profile wasn't taken. The server names the reason
+ * in `data.reason_code`; everything else gets the one sentence, which also
+ * says that the text is safe.
+ */
+function humanizeProfilePostError(err: unknown, name: string): string {
+  switch (err instanceof BccApiError ? err.data?.["reason_code"] : undefined) {
+    case "owner_closed":
+      return PROFILE_POSTS_COPY.ownerClosed(name);
+    case "writer_private":
+      return PROFILE_POSTS_COPY.writerPrivate;
+    case "profile_limit":
+      return PROFILE_POSTS_COPY.profileLimit;
+    case "daily_limit":
+      return PROFILE_POSTS_COPY.dailyLimit;
+    default:
+      // A suspended account has its own sentence, the same on every form.
+      return humanizeCode(err, {}, PROFILE_POSTS_COPY.notSent);
+  }
 }
 
 /**

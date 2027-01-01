@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BccApiError, type MyPrivacyPatch, type MyPrivacySettings } from "@/lib/api/types";
 
 const api = vi.hoisted(() => ({ getMyPrivacy: vi.fn(), updateMyPrivacy: vi.fn() }));
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/lib/api/privacy-endpoints", () => api);
 vi.mock("@/lib/api/profile-prefs-endpoints", () => ({ getProfilePrefs: vi.fn(), patchProfilePrefs: vi.fn() }));
 

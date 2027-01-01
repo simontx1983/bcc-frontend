@@ -2232,7 +2232,10 @@ export type NotificationKind =
   | "bcc_validator_team_ended"
   // To a member whom staff made the owner of a community that had none. Bell
   // only; the link opens the community.
-  | "bcc_community_owner_appointed";
+  | "bcc_community_owner_appointed"
+  // E-342. To a member on whose profile somebody wrote. Bell only; the link
+  // opens that post in the profile's "Posts from others".
+  | "bcc_profile_post";
 
 export interface NotificationActor {
   id: number;
@@ -5251,7 +5254,9 @@ export type ModerationTargetPostKind =
   | "review"
   | "photo"
   | "gif"
-  | "comment";
+  | "comment"
+  // E-342: a post on somebody else's profile.
+  | "profile_post";
 
 export interface ModerationReporterRef {
   user_id: number;
@@ -7028,6 +7033,12 @@ export interface MemberProfile {
    * for anonymous viewers and self-views.
    */
   viewer_blocking: boolean;
+  /**
+   * E-342: does this viewer get the "Posts from others" section here? The
+   * server's answer, and the only thing that makes the section exist.
+   * Absent (an older server, or switched off) is the same as `false`.
+   */
+  shows_profile_posts?: boolean;
   links: MemberLinks;
   // Own-only blocks — present iff `is_self === true`.
   living?: MemberLiving;
@@ -7452,7 +7463,9 @@ export type BellEventType =
   | "bcc_validator_team_invited"
   // To a member whose accepted role on such a team ended. Bell only; the
   // link opens the page.
-  | "bcc_validator_team_ended";
+  | "bcc_validator_team_ended"
+  // E-342. Somebody wrote on the member's profile. Bell only.
+  | "bcc_profile_post";
 
 export interface NotificationPrefs {
   email_digest: boolean;
@@ -8996,4 +9009,66 @@ export interface FloorLedgerResponse {
   items: FloorLedgerItem[];
   /** A coarse label, `"7d"` today. Not a parseable duration — display only. */
   window: string;
+}
+
+// ────────────────────────────────────────────────────────────────────────
+// Posts from others on a member's profile (E-342).
+// `GET` and `POST /users/:handle/profile-posts`, `DELETE /profile-posts/:id`.
+//
+// Such a post lives on that profile only: it has no page of its own, no
+// Share, no "helpful", no repost and no view count. Its comments, stokes and
+// reports use the routes every other post has, under its `feed_id`.
+// ────────────────────────────────────────────────────────────────────────
+
+/** A `{allowed, unlock_hint}` entry that also says why not, for a program. */
+export interface ReasonedPermission extends FeedItemPermission {
+  reason_code: string | null;
+}
+
+/** The server sends the tier's slug in every summary; `MemberSummary` only has its word. */
+export type ProfilePostAuthor = MemberSummary & { reputation_tier: ReputationTier };
+
+export interface ProfilePost {
+  /** The bare number: what a bell's link and a report name. */
+  id: number;
+  /** `feed_<id>`, for the routes that take a feed id. */
+  feed_id: string;
+  /** Plain text. Never markup, and an "@name" in it is not a mention. */
+  body: string;
+  author: ProfilePostAuthor;
+  posted_at: string;
+  /** What this viewer can read, as on the Floor. */
+  comment_count: number;
+  stoke_count: number;
+  viewer_has_stoked: boolean;
+  permissions: {
+    can_delete: ReasonedPermission;
+    can_report: ReasonedPermission;
+    can_comment: ReasonedPermission;
+    can_stoke: ReasonedPermission;
+  };
+}
+
+export interface ProfilePostsResponse {
+  /**
+   * Newest first. A page can hold fewer posts than asked for, even none, and
+   * still have a next one: the list ends when `next_cursor` is null.
+   */
+  items: ProfilePost[];
+  /** The post asked for with `post`. Left out of `items`. Null: not for this viewer, gone, or not asked. */
+  linked_post: ProfilePost | null;
+  pagination: { next_cursor: string | null };
+  /** The site-wide switch. While it is false nobody can write; older posts stay. */
+  posting_enabled: boolean;
+  /**
+   * For the profile's owner only: does their own setting let others write?
+   * Null for every other viewer, and when it could not be read.
+   */
+  owner_allows: boolean | null;
+  max_length: number;
+  permissions: { can_write: ReasonedPermission };
+}
+
+export interface CreateProfilePostResponse {
+  post: ProfilePost;
 }
