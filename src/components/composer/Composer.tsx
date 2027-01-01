@@ -69,7 +69,7 @@ import {
 } from "@/components/composer/useComposerState";
 import { PostedNotice } from "@/components/composer/PostedNotice";
 import { useMoveToArticle } from "@/components/composer/useMoveToArticle";
-import { humanizeError } from "@/components/composer/useComposerSubmit";
+import { humanizeError, type ProfilePostTarget } from "@/components/composer/useComposerSubmit";
 import { RankChip } from "@/components/profile/RankChip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
@@ -78,6 +78,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { buttonRoleClass } from "@/components/ui/button-roles";
 import { cautionChoice, humanizeReviewError } from "@/components/composer/review-error-copy";
 import { createReview } from "@/lib/api/posts-endpoints";
+import { PROFILE_POSTS_COPY } from "@/lib/copy/profile-posts";
 import { imageAccept } from "@/lib/images/prepare-image";
 import {
   MENTIONS_PER_POST_MAX,
@@ -218,6 +219,13 @@ export interface ComposerProps {
    */
   pageId?: number;
   /**
+   * When present, what is written goes on THIS member's profile instead of
+   * the writer's own (E-342). Plain text only, and the field always stands
+   * open, without the writer's picture above it. The server decides who may
+   * write; the caller mounts this only on `permissions.can_write`.
+   */
+  profile?: ProfilePostTarget;
+  /**
    * Optional one-line scope label rendered as a kicker above the
    * collapsed placeholder when `groupId` or `pageId` is set (e.g. "POST
    * IN HOLDERS: JUPPETS"). Server-pinned text per §A2 / §L5; when omitted
@@ -270,6 +278,7 @@ export function Composer({
   viewerRankLabel,
   groupId,
   pageId,
+  profile,
   groupScopeLabel,
   canUsePublicAll,
   hallFeed,
@@ -308,6 +317,7 @@ export function Composer({
         viewerRankLabel={viewerRankLabel ?? ""}
         groupId={scopedGroupId}
         pageId={scopedPageId}
+        profile={profile}
         groupScopeLabel={groupScopeLabel}
         canUsePublicAll={canUsePublicAll}
         hallFeed={hallFeed}
@@ -422,6 +432,8 @@ interface InlineStatusComposerProps {
   groupId: number | undefined;
   /** See ComposerProps.pageId. Present means text only. */
   pageId: number | undefined;
+  /** See ComposerProps.profile. Present means plain text only. */
+  profile: ProfilePostTarget | undefined;
   /** Optional kicker copy rendered above the placeholder when group- or page-scoped. */
   groupScopeLabel: string | undefined;
   /** See ComposerProps.canUsePublicAll (CL-FN06 visibility gate). */
@@ -509,6 +521,7 @@ function InlineStatusComposer({
   viewerRankLabel,
   groupId,
   pageId,
+  profile,
   groupScopeLabel,
   canUsePublicAll,
   hallFeed,
@@ -534,6 +547,7 @@ function InlineStatusComposer({
     contentAsPlainText,
     error,
     length,
+    maxLength,
     canSubmit: canPost,
     isPending: isPosting,
     visibility,
@@ -572,7 +586,7 @@ function InlineStatusComposer({
     hasGif,
     hasAttachment,
     placeholder,
-  } = useComposerState({ groupId, hallFeed, pageId, initialExpanded: startExpanded, hosted, onClose, onPosted });
+  } = useComposerState({ groupId, hallFeed, pageId, profile, initialExpanded: startExpanded, hosted, onClose, onPosted });
 
   // H3: report "is there a draft?" to a host that can dismiss us itself.
   const hasDraft = content.trim() !== "" || hasAttachment;
@@ -588,9 +602,12 @@ function InlineStatusComposer({
   // anything is offered, and neither is the "where does this go" stub:
   // a page composer already says where.
   const isPageScoped = pageId !== undefined;
+  const isFixed = profile !== undefined;
+  const isTextOnly = isPageScoped || isFixed;
+  const whoSeesId = useId();
   // An article lives on its writer's profile, so a composer for a community,
   // a Hall or a validator page doesn't offer one.
-  const canBeArticle = groupId === undefined && !isPageScoped;
+  const canBeArticle = groupId === undefined && !isTextOnly;
   const toArticle = useMoveToArticle({
     getText: contentAsPlainText,
     photo: attachedFile,
@@ -627,8 +644,10 @@ function InlineStatusComposer({
       ref={containerRef}
       // hosted implies a host container (e.g. Dialog) already supplies
       // width/inset — skip the homepage outer margin/gutter.
-      className={"w-full " + (hosted === true ? "" : "mx-auto mt-2 max-w-3xl px-2 sm:mt-4 sm:px-3")}
-      aria-label="Compose a status post"
+      className={"w-full " + (hosted === true || isFixed ? "" : "mx-auto mt-2 max-w-3xl px-2 sm:mt-4 sm:px-3")}
+      aria-label={isFixed ? placeholder : "Compose a status post"}
+      // Takes the focus after a post, when its button is off again.
+      {...(isFixed ? { tabIndex: -1 } : {})}
     >
       {/*
         Composer-as-card: a single persistent bcc-panel that never
@@ -665,155 +684,159 @@ function InlineStatusComposer({
             if (!expanded) setExpanded(true);
           }}
         >
-          <div className={(expanded ? "flex" : "hidden sm:flex") + " items-center justify-between gap-2 pb-2 sm:gap-3"}>
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Avatar
-                avatarUrl={
-                  viewerAvatarUrl !== undefined && viewerAvatarUrl !== ""
-                    ? viewerAvatarUrl
-                    : null
-                }
-                handle={viewerHandle ?? ""}
-                displayName={viewerDisplayName}
-                size="md"
-                variant="rounded"
-                tier={viewerReputationTier ?? undefined}
-                // Accent glow ring, matching the header avatar and the
-                // sidebar's Newest Members / Suggested widgets.
-                ringColor="var(--bcc-accent)"
-              />
-              {(identityLabel !== "" || hasRank || expanded) && (
-                <div className="flex h-9 min-w-0 flex-col justify-between">
-                  {identityLabel !== "" && (
-                    <span
-                      className={
-                        "bcc-mono max-w-full truncate text-[12px] font-semibold tracking-[0.04em] text-[var(--bcc-text)] " +
-                        (expanded ? "" : "hidden sm:inline")
-                      }
-                    >
-                      {identityLabel}
-                    </span>
-                  )}
-                  {!expanded && hasRank && (
-                    <span className="hidden sm:inline-flex">
-                      <RankChip
-                        reputationTier={viewerReputationTier ?? "neutral"}
-                        tierLabel={viewerTierLabel ?? "Neutral"}
-                        rankLabel={viewerRankLabel}
-                        size="micro"
-                        className="self-start"
-                      />
-                    </span>
-                  )}
-                  {expanded && !isPageScoped && groupId === undefined && (
-                    // Where this post goes: the Floor. A plain label, not a
-                    // control (F-258 M7). It was a focusable button with a
-                    // dropdown chevron that did nothing, and it also showed in
-                    // GROUP composers, where a post does not go to the Floor
-                    // (those already say "Post to this group…"). A destination
-                    // switcher waits on a backend "post destinations" contract
-                    // ([[project-homepage-redesign]]).
-                    <span className="bcc-mono inline-flex w-fit items-center self-start rounded-full bg-[var(--bcc-surface-active)] px-2 py-[3px] text-[9px] tracking-[0.18em] text-[var(--bcc-text-secondary)]">
-                      <span className="sr-only">Posting to the </span>
-                      FLOOR
-                    </span>
-                  )}
-                </div>
+          {!isFixed && (
+            <div className={(expanded ? "flex" : "hidden sm:flex") + " items-center justify-between gap-2 pb-2 sm:gap-3"}>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Avatar
+                  avatarUrl={
+                    viewerAvatarUrl !== undefined && viewerAvatarUrl !== ""
+                      ? viewerAvatarUrl
+                      : null
+                  }
+                  handle={viewerHandle ?? ""}
+                  displayName={viewerDisplayName}
+                  size="md"
+                  variant="rounded"
+                  tier={viewerReputationTier ?? undefined}
+                  // Accent glow ring, matching the header avatar and the
+                  // sidebar's Newest Members / Suggested widgets.
+                  ringColor="var(--bcc-accent)"
+                />
+                {(identityLabel !== "" || hasRank || expanded) && (
+                  <div className="flex h-9 min-w-0 flex-col justify-between">
+                    {identityLabel !== "" && (
+                      <span
+                        className={
+                          "bcc-mono max-w-full truncate text-[12px] font-semibold tracking-[0.04em] text-[var(--bcc-text)] " +
+                          (expanded ? "" : "hidden sm:inline")
+                        }
+                      >
+                        {identityLabel}
+                      </span>
+                    )}
+                    {!expanded && hasRank && (
+                      <span className="hidden sm:inline-flex">
+                        <RankChip
+                          reputationTier={viewerReputationTier ?? "neutral"}
+                          tierLabel={viewerTierLabel ?? "Neutral"}
+                          rankLabel={viewerRankLabel}
+                          size="micro"
+                          className="self-start"
+                        />
+                      </span>
+                    )}
+                    {expanded && !isPageScoped && groupId === undefined && (
+                      // Where this post goes: the Floor. A plain label, not a
+                      // control (F-258 M7). It was a focusable button with a
+                      // dropdown chevron that did nothing, and it also showed in
+                      // GROUP composers, where a post does not go to the Floor
+                      // (those already say "Post to this group…"). A destination
+                      // switcher waits on a backend "post destinations" contract
+                      // ([[project-homepage-redesign]]).
+                      <span className="bcc-mono inline-flex w-fit items-center self-start rounded-full bg-[var(--bcc-surface-active)] px-2 py-[3px] text-[9px] tracking-[0.18em] text-[var(--bcc-text-secondary)]">
+                        <span className="sr-only">Posting to the </span>
+                        FLOOR
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              {expanded && canBeArticle && (
+                <span className="ml-auto">
+                  <PostOrArticle move={toArticle} disabled={isPosting || preparingPhoto} />
+                </span>
+              )}
+              {expanded && (
+                <button
+                  type="button"
+                  onClick={() => (hasDraft ? setAskingDiscard(true) : discard())}
+                  aria-label="Discard draft"
+                  title="Discard draft"
+                  className={`${HIT_AREA_44} inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition hover:bg-[var(--bcc-surface-hover)] hover:text-[var(--bcc-text)]`}
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+                    <path
+                      d="M3 3L13 13M13 3L3 13"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </button>
               )}
             </div>
-            {expanded && canBeArticle && (
-              <span className="ml-auto">
-                <PostOrArticle move={toArticle} disabled={isPosting || preparingPhoto} />
-              </span>
-            )}
-            {expanded && (
-              <button
-                type="button"
-                onClick={() => (hasDraft ? setAskingDiscard(true) : discard())}
-                aria-label="Discard draft"
-                title="Discard draft"
-                className={`${HIT_AREA_44} inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--bcc-text-secondary)] transition hover:bg-[var(--bcc-surface-hover)] hover:text-[var(--bcc-text)]`}
-              >
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
-                  <path
-                    d="M3 3L13 13M13 3L3 13"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-            )}
-          </div>
+          )}
 
           {/* Prompt + Post row — single prompt rotates every 18s (group
               composer pins "Post to this group…"), pausing while
               hovered/focused. Collapses to nothing once the form opens. */}
-          <div
-            className={
-              "grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out " +
-              (expanded ? "grid-rows-[0fr]" : "grid-rows-[1fr]")
-            }
-          >
-            <div className="min-h-0 overflow-hidden">
-              <button
-                type="button"
-                ref={triggerRef}
-                onClick={() => setExpanded(true)}
-                onMouseEnter={() => setPromptPaused(true)}
-                onMouseLeave={() => setPromptPaused(false)}
-                onFocus={() => setPromptPaused(true)}
-                onBlur={() => setPromptPaused(false)}
-                inert={expanded}
-                className="flex w-full items-center gap-2.5 rounded-lg pt-0 pl-0 text-left transition focus-visible:outline-offset-[-2px] sm:gap-3 sm:pt-1.5 sm:pl-[46px]"
-              >
-                {/* Mobile-only — at sm+ the header row above already
-                    carries the avatar, so this would duplicate it. */}
-                <span className="shrink-0 sm:hidden">
-                  <Avatar
-                    avatarUrl={
-                      viewerAvatarUrl !== undefined && viewerAvatarUrl !== ""
-                        ? viewerAvatarUrl
-                        : null
-                    }
-                    handle={viewerHandle ?? ""}
-                    displayName={viewerDisplayName}
-                    size="md"
-                    variant="rounded"
-                    tier={viewerReputationTier ?? undefined}
-                    ringColor="var(--bcc-accent)"
-                  />
-                </span>
-                {groupId !== undefined || isPageScoped ? (
-                  <span className="bcc-mono ml-1 min-w-0 flex-1 truncate text-xs tracking-[0.25em] text-[var(--bcc-text-secondary)] sm:ml-0 sm:tracking-[0.3em]">
-                    {isPageScoped ? "Post to this page…" : "Post to this group…"}
-                  </span>
-                ) : (
-                  <span className="bcc-mono ml-1 min-w-0 flex-1 truncate text-xs tracking-[0.25em] text-[var(--bcc-text-secondary)] sm:ml-0 sm:tracking-[0.3em]">
-                    What&apos;s the{" "}
-                    <span
-                      key={promptIndex}
-                      className="motion-safe:animate-[bcc-fade-in_360ms_ease-out]"
-                    >
-                      {COMPOSER_PROMPTS[promptIndex] ?? COMPOSER_PROMPTS[0]}
-                    </span>
-                  </span>
-                )}
-                <span className="bcc-stencil inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--bcc-accent)] text-[11px] tracking-[0.18em] text-bcc-on-accent shadow-[0_0_0_3px_var(--bcc-accent-subtle)] sm:h-auto sm:w-auto sm:px-4 sm:py-1.5 sm:shadow-none">
-                  <span className="sr-only sm:not-sr-only">POST</span>
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
-                    <path
-                      d="M14.5 1.5L7.5 8.5M14.5 1.5L10 14.5L7.5 8.5L1.5 6L14.5 1.5Z"
-                      stroke="currentColor"
-                      strokeWidth="1.4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+          {!isFixed && (
+            <div
+              className={
+                "grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out " +
+                (expanded ? "grid-rows-[0fr]" : "grid-rows-[1fr]")
+              }
+            >
+              <div className="min-h-0 overflow-hidden">
+                <button
+                  type="button"
+                  ref={triggerRef}
+                  onClick={() => setExpanded(true)}
+                  onMouseEnter={() => setPromptPaused(true)}
+                  onMouseLeave={() => setPromptPaused(false)}
+                  onFocus={() => setPromptPaused(true)}
+                  onBlur={() => setPromptPaused(false)}
+                  inert={expanded}
+                  className="flex w-full items-center gap-2.5 rounded-lg pt-0 pl-0 text-left transition focus-visible:outline-offset-[-2px] sm:gap-3 sm:pt-1.5 sm:pl-[46px]"
+                >
+                  {/* Mobile-only — at sm+ the header row above already
+                      carries the avatar, so this would duplicate it. */}
+                  <span className="shrink-0 sm:hidden">
+                    <Avatar
+                      avatarUrl={
+                        viewerAvatarUrl !== undefined && viewerAvatarUrl !== ""
+                          ? viewerAvatarUrl
+                          : null
+                      }
+                      handle={viewerHandle ?? ""}
+                      displayName={viewerDisplayName}
+                      size="md"
+                      variant="rounded"
+                      tier={viewerReputationTier ?? undefined}
+                      ringColor="var(--bcc-accent)"
                     />
-                  </svg>
-                </span>
-              </button>
+                  </span>
+                  {groupId !== undefined || isPageScoped ? (
+                    <span className="bcc-mono ml-1 min-w-0 flex-1 truncate text-xs tracking-[0.25em] text-[var(--bcc-text-secondary)] sm:ml-0 sm:tracking-[0.3em]">
+                      {isPageScoped ? "Post to this page…" : "Post to this group…"}
+                    </span>
+                  ) : (
+                    <span className="bcc-mono ml-1 min-w-0 flex-1 truncate text-xs tracking-[0.25em] text-[var(--bcc-text-secondary)] sm:ml-0 sm:tracking-[0.3em]">
+                      What&apos;s the{" "}
+                      <span
+                        key={promptIndex}
+                        className="motion-safe:animate-[bcc-fade-in_360ms_ease-out]"
+                      >
+                        {COMPOSER_PROMPTS[promptIndex] ?? COMPOSER_PROMPTS[0]}
+                      </span>
+                    </span>
+                  )}
+                  <span className="bcc-stencil inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--bcc-accent)] text-[11px] tracking-[0.18em] text-bcc-on-accent shadow-[0_0_0_3px_var(--bcc-accent-subtle)] sm:h-auto sm:w-auto sm:px-4 sm:py-1.5 sm:shadow-none">
+                    <span className="sr-only sm:not-sr-only">POST</span>
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+                      <path
+                        d="M14.5 1.5L7.5 8.5M14.5 1.5L10 14.5L7.5 8.5L1.5 6L14.5 1.5Z"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Expanded form — grows open from the same 0fr<->1fr grid trick. */}
           <form
@@ -841,8 +864,9 @@ function InlineStatusComposer({
               onSelect={syncCaretFromEvent}
               placeholder={placeholder}
               rows={3}
-              maxLength={STATUS_POST_MAX_LENGTH + 100}
+              maxLength={maxLength + 100}
               disabled={isPending}
+              aria-describedby={isFixed ? whoSeesId : undefined}
               // ARIA combobox role wires the textarea to the popover
               // listbox so screen readers narrate "X of N" as the user
               // arrows through suggestions. The popover only mounts
@@ -850,11 +874,15 @@ function InlineStatusComposer({
               // aria-activedescendant points at the currently-active
               // option's DOM id (reported back from MentionPopover) so
               // SR users hear the focused row as they arrow.
-              role="combobox"
-              aria-autocomplete="list"
-              aria-expanded={mentionPickerOpen}
-              aria-controls={MENTION_LISTBOX_ID}
-              aria-activedescendant={mentionActiveOptionId ?? undefined}
+              {...(isFixed
+                ? {}
+                : {
+                    role: "combobox",
+                    "aria-autocomplete": "list" as const,
+                    "aria-expanded": mentionPickerOpen,
+                    "aria-controls": MENTION_LISTBOX_ID,
+                    "aria-activedescendant": mentionActiveOptionId ?? undefined,
+                  })}
               // mt-2 (not pt-2 on the wrapper above) — padding on the
               // grid-collapsing wrapper itself can't be clipped away by
               // its own overflow-hidden when grid-rows-[0fr] forces it
@@ -958,7 +986,7 @@ function InlineStatusComposer({
               {/* The gap is what a 44px tap area needs beside a 24px (28px)
                   button: see ATTACH_AREA. */}
               <div className="flex min-w-0 flex-1 items-center gap-5 sm:gap-4">
-                {!isPageScoped && (
+                {!isTextOnly && (
                 <>
                 {/* Photo — leftmost in the footer per the "attachment
                     belongs closer to creation than publishing" product
@@ -1010,19 +1038,19 @@ function InlineStatusComposer({
                     "bcc-mono min-w-0 truncate text-[11px] " +
                     counterToneClass(
                       length,
-                      STATUS_POST_MAX_LENGTH,
-                      STATUS_POST_MAX_LENGTH - 50,
+                      maxLength,
+                      maxLength - 50,
                     )
                   }
                 >
-                  {length} / {STATUS_POST_MAX_LENGTH}
+                  {length.toLocaleString("en-US")} / {maxLength.toLocaleString("en-US")}
                   {hasPhoto && (
                     <span className="ml-2 hidden text-[var(--bcc-text-secondary)] sm:inline">· 1 photo</span>
                   )}
                   {hasGif && (
                     <span className="ml-2 hidden text-[var(--bcc-text-secondary)] sm:inline">· 1 GIF</span>
                   )}
-                  {mentionCount > 0 && (
+                  {mentionCount > 0 && !isFixed && (
                     <span
                       className={`ml-2 hidden sm:inline ${overMentionCap ? "text-bcc-text-error" : "text-[var(--bcc-text-secondary)]"}`}
                     >
@@ -1053,17 +1081,23 @@ function InlineStatusComposer({
               </button>
             </footer>
 
-            <LongFormOffer
-              length={length}
-              groupId={groupId}
-              move={toArticle}
-              disabled={isPosting || preparingPhoto}
-            />
+            {isFixed ? (
+              <p id={whoSeesId} className="bcc-mono text-[11px] text-[var(--bcc-text-secondary)]">
+                {PROFILE_POSTS_COPY.whoSees}
+              </p>
+            ) : (
+              <LongFormOffer
+                length={length}
+                groupId={groupId}
+                move={toArticle}
+                disabled={isPosting || preparingPhoto}
+              />
+            )}
 
             {/* Hidden native file input. The visible Photo button forwards
                 clicks via the ref. `accept` is only a hint to the OS
                 picker; `prepareImage` in handleFileSelect decides. */}
-            {!isPageScoped && (
+            {!isTextOnly && (
               <input
                 ref={fileInputRef}
                 type="file"

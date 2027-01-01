@@ -51,6 +51,7 @@ import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import { isPlainRepost } from "@/components/feed/postBody";
 import { FEED_ITEM_QUERY_KEY, FEED_ITEM_QUERY_KEY_ROOT, FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
+import { PROFILE_POSTS_QUERY_KEY_ROOT } from "@/hooks/useProfilePosts";
 import { USER_ACTIVITY_QUERY_KEY_ROOT } from "@/hooks/useUserActivity";
 import { writeFeedListKeepingAge } from "@/hooks/writeFeedListKeepingAge";
 import type {
@@ -63,8 +64,9 @@ import type {
 
 /**
  * Every infinite-query namespace that carries FeedResponse pages: the
- * feeds, the group/Hall streams (`["groups","feed"]`, useGroupFeed) and the
- * profile walls (`["users","activity", handle]`, useUserActivity). The same
+ * feeds, the group/Hall streams (`["groups","feed"]`, useGroupFeed), the
+ * profile walls (`["users","activity", handle]`, useUserActivity) and the
+ * posts from others on a profile (`["users","profile-posts"]`). The same
  * post can be listed in all of them. One left out keeps showing the post as
  * it was: a button that doesn't change, a rollback that doesn't happen, or
  * a deleted post that can still be tapped.
@@ -73,6 +75,7 @@ export const FEED_PAGE_ROOTS = [
   FEED_QUERY_KEY_ROOT,
   GROUP_FEED_QUERY_KEY_ROOT,
   USER_ACTIVITY_QUERY_KEY_ROOT,
+  PROFILE_POSTS_QUERY_KEY_ROOT,
 ] as const;
 
 /**

@@ -121,6 +121,13 @@ describe("who can see and post", () => {
     expect(document.body).not.toHaveTextContent(/nobody else sees them/);
   });
 
+  it("doesn't say so any more once the section is there", async () => {
+    show(<ProfilePrefsSection profilePostsOn />);
+    const post = await screen.findByRole("radiogroup", { name: "WHO CAN POST ON MY PROFILE" });
+    expect(post.parentElement).not.toHaveTextContent(/starts to work/);
+    expect(post).toHaveTextContent("Any signed-in member who can open your profile.");
+  });
+
   it("says what the profile setting covers, and that the default is for new posts only", async () => {
     const { container } = show(<ProfilePrefsSection />);
     const audience = await screen.findByRole("radiogroup", { name: "DEFAULT AUDIENCE FOR MY POSTS" });

@@ -49,7 +49,9 @@ import {
   SettingsDirtyProvider,
   useSettingsDirtyGuard,
 } from "@/components/settings/SettingsDirtyProvider";
+import { PROFILE_POSTS_COPY } from "@/lib/copy/profile-posts";
 import { ATTESTATION_COPY, REVIEW_TAB_COPY, ROSTER_TAB_COPY } from "@/lib/copy/trust-layer";
+import { profilePostFromAddress } from "@/lib/post/profile-post-item";
 import {
   SubTabNav,
   subTabId,
@@ -84,6 +86,13 @@ const BlogPanel = dynamic(
     ssr: false,
     loading: () => <Skeleton className="h-40" />,
   }
+);
+
+// Brings the composer and the comment thread, and only signed-in members get
+// it, so it loads when its tab is opened.
+const PostsFromOthersPanel = dynamic(
+  () => import("./panels/PostsFromOthersPanel").then((m) => m.PostsFromOthersPanel),
+  { ssr: false, loading: () => <Skeleton className="h-40" /> }
 );
 
 // Owner-only editor panels (absorbed from /settings/*). Code-split per
@@ -155,6 +164,9 @@ type TabKey =
   // renumbering of the existing contract.
   | "reliability"
   | "following"
+  // What others wrote on this profile (E-342). Exists only where the server
+  // says so; anywhere else the key falls back like an unknown one.
+  | "posts-from-others"
   // Owner-only editor tabs, absorbed from the retired /settings/* routes.
   | "account"
   | "privacy"
@@ -178,6 +190,7 @@ const TAB_KEYS: ReadonlyArray<TabKey> = [
   "setup",
   "reliability",
   "following",
+  "posts-from-others",
   "profile",
   "blog",
   "account",
@@ -207,10 +220,29 @@ function tabFromUrl(value: string | null | undefined): TabKey {
   return isTabKey(value) ? value : FALLBACK_TAB;
 }
 
-/** Put a tab in the address, without a navigation. The rest of the query stays. */
-function writeTabToAddress(key: TabKey): void {
+/** The query key that names one post from others: a bell's link. */
+const PROFILE_POST_PARAM = "profile_post";
+const POSTS_FROM_OTHERS: TabKey = "posts-from-others";
+
+/**
+ * What the address asks for. A bell's link is `?tab=activity&profile_post=…`,
+ * which means the posts from others and not the activity beside them.
+ */
+function tabValueOf(params: { get(name: string): string | null } | null, hasPosts: boolean): string | null {
+  const tab = params?.get("tab") ?? null;
+  const namesPost = profilePostFromAddress(params?.get(PROFILE_POST_PARAM)) !== null;
+  return hasPosts && namesPost && (tab === null || tab === "activity") ? POSTS_FROM_OTHERS : tab;
+}
+
+/**
+ * Put a tab in the address, without a navigation. The rest of the query
+ * stays, but for the one post of a bell's link: that belongs to its tab.
+ */
+function writeTabToAddress(key: TabKey, post: string | null = null): void {
   const params = new URLSearchParams(window.location.search);
   params.set("tab", key);
+  if (post === null) params.delete(PROFILE_POST_PARAM);
+  else params.set(PROFILE_POST_PARAM, post);
   window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
 }
 
@@ -407,6 +439,8 @@ type ProfileGroupKey =
 interface ProfileLeaf extends SubTabDef<TabKey> {
   /** Hidden from visitors, and unreachable by URL for them. */
   ownerOnly?: boolean;
+  /** There only when the server gives this viewer the posts from others. */
+  needsProfilePosts?: boolean;
 }
 
 interface ProfileGroup {
@@ -421,8 +455,16 @@ interface ProfileGroup {
 const PROFILE_GROUPS: ReadonlyArray<ProfileGroup> = [
   // Order per Figma Handoff v1 dev note 31: Activity / Reputation / Network /
   // Content, with the owner-only My Profile group after them.
-  // One leaf, so no second row: Activity is a destination, not a choice.
-  { key: "activity", label: "Activity", children: [{ key: "activity", label: "Activity" }] },
+  // One leaf without the posts from others, so no second row then: Activity
+  // is a destination, not a choice.
+  {
+    key: "activity",
+    label: "Activity",
+    children: [
+      { key: "activity", label: "Activity" },
+      { key: "posts-from-others", label: PROFILE_POSTS_COPY.tab, needsProfilePosts: true },
+    ],
+  },
   // The member's About page until 2026-12-26 (project owner: a tab).
   { key: "about", label: "About", children: [{ key: "about", label: "About" }] },
   {
@@ -521,8 +563,11 @@ function visibleGroups(isOwner: boolean): ReadonlyArray<ProfileGroup> {
 function visibleLeaves(
   group: ProfileGroup,
   isOwner: boolean,
+  hasPosts: boolean,
 ): ReadonlyArray<ProfileLeaf> {
-  return group.children.filter((c) => c.ownerOnly !== true || isOwner);
+  return group.children.filter(
+    (c) => (c.ownerOnly !== true || isOwner) && (c.needsProfilePosts !== true || hasPosts),
+  );
 }
 
 /**
@@ -541,7 +586,8 @@ function defaultLeafOfProfileGroup(
 ): TabKey {
   const group = PROFILE_GROUPS.find((g) => g.key === groupKey);
   if (group === undefined) return fallback;
-  return visibleLeaves(group, isOwner)[0]?.key ?? fallback;
+  // Never the posts from others: they are not first in their group.
+  return visibleLeaves(group, isOwner, false)[0]?.key ?? fallback;
 }
 
 export interface ProfileTabsProps {
@@ -654,16 +700,24 @@ export function ProfileTabs({
   // land on the right panel, and every click writes the key back so the
   // URL always reflects what's on screen.
   const searchParams = useSearchParams();
-  const urlTab = searchParams?.get("tab") ?? null;
+  // The server's answer for this viewer; absent is no (an older server).
+  const hasPosts = profile.shows_profile_posts === true;
+  const urlTab = tabValueOf(searchParams, hasPosts);
+  const urlPost = searchParams?.get(PROFILE_POST_PARAM) ?? null;
 
   const refreshPage = useKeptPageRefresh(profile, searchParams);
 
   const [active, setActive] = useState<TabKey>(tabFromUrl(urlTab));
 
+  // The post of a bell's link that waits behind the question about a form.
+  const waitingPost = useRef<string | null>(null);
+
   const handleTabChange = useCallback((key: TabKey) => {
     setActive(key);
+    const post = key === POSTS_FROM_OTHERS ? waitingPost.current : null;
+    waitingPost.current = null;
     if (typeof window === "undefined") return;
-    writeTabToAddress(key);
+    writeTabToAddress(key, post);
   }, []);
 
   // Everything that can change tabs goes through requestNavigation instead
@@ -693,8 +747,9 @@ export function ProfileTabs({
     // While the question is open the form is still on the screen, so the
     // address says so too; a reload would otherwise open something else.
     writeTabToAddress(active);
+    waitingPost.current = urlPost;
     requestNavigation(wanted);
-  }, [urlTab, active, anyDirty, anySaving, requestNavigation]);
+  }, [urlTab, urlPost, active, anyDirty, anySaving, requestNavigation]);
 
   // The six (or five) top-level groups this viewer sees.
   const groups = useMemo(() => visibleGroups(isOwner), [isOwner]);
@@ -751,10 +806,10 @@ export function ProfileTabs({
     () =>
       new Set(
         visibleGroups(isOwner).flatMap((g) =>
-          visibleLeaves(g, isOwner).map((c) => c.key),
+          visibleLeaves(g, isOwner, hasPosts).map((c) => c.key),
         ),
       ),
-    [isOwner],
+    [isOwner, hasPosts],
   );
 
   const effectiveActive: TabKey = validLeafKeys.has(active) ? active : FALLBACK_TAB;
@@ -775,9 +830,9 @@ export function ProfileTabs({
    */
   const groupLeaves: ReadonlyArray<SubTabDef<TabKey>> = useMemo(() => {
     if (activeGroup === undefined || isSettingsGroup) return [];
-    const leaves = visibleLeaves(activeGroup, isOwner);
+    const leaves = visibleLeaves(activeGroup, isOwner, hasPosts);
     return leaves.length > 1 ? leaves.map(decorate) : [];
-  }, [activeGroup, isSettingsGroup, isOwner, decorate]);
+  }, [activeGroup, isSettingsGroup, isOwner, hasPosts, decorate]);
 
   // Which settings group the active leaf sits in, and what hangs off it.
   const activeSettingsGroup: TabKey =
@@ -931,7 +986,7 @@ export function ProfileTabs({
           </>
         ) : (
           // LEAF strip for every other group that holds more than one leaf.
-          // Activity has exactly one and renders no strip at all.
+          // Activity has one, and so no strip, without the posts from others.
           groupLeaves.length > 0 && (
             <SubTabNav
               tabs={groupLeaves}
@@ -1030,6 +1085,17 @@ export function ProfileTabs({
                 {...(progression !== undefined ? { progression } : {})}
               />
             )}
+            {effectiveActive === POSTS_FROM_OTHERS && (
+              <PostsFromOthersPanel
+                // Another bell is another list, with another post on top.
+                key={urlPost}
+                handle={handle}
+                displayName={displayName}
+                isOwner={isOwner}
+                viewerHandle={viewerHandle}
+                post={profilePostFromAddress(urlPost)}
+              />
+            )}
             {effectiveActive === "about" && <AboutPanel profile={profile} isOwner={isOwner} />}
             {effectiveActive === "photos"   && <PhotosPanel handle={handle} isOwner={isOwner} />}
             {effectiveActive === "groups"   && <GroupsPanel handle={handle} />}
@@ -1065,7 +1131,7 @@ export function ProfileTabs({
             {/* Owner-only editors absorbed from /settings/*. Reachable
                 only when effectiveActive resolved to them, which the
                 ownerOnly filter above already restricts to the owner. */}
-            {effectiveActive === "privacy"       && <PrivacySettingsPanel />}
+            {effectiveActive === "privacy"       && <PrivacySettingsPanel profilePostsOn={hasPosts} />}
             {effectiveActive === "notifications" && <NotificationsSettingsPanel />}
             {effectiveActive === "messages"      && <MessagesSettingsPanel />}
             {effectiveActive === "communities"   && <CommunitiesSettingsPanel />}

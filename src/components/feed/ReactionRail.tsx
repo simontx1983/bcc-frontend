@@ -43,6 +43,7 @@ import {
   REACTION_COPY,
   useReactionFailure,
 } from "@/components/feed/ReactionFailureNotice";
+import { isProfilePost } from "@/components/feed/postBody";
 import { StokeFlame } from "@/components/feed/StokeFlame";
 import { stokeAccessibleName } from "@/components/feed/stoke-name";
 import { useStokeMutation, useUnstokeMutation } from "@/hooks/useStoke";
@@ -94,7 +95,9 @@ export function ReactionRail({
   // Only a settled "unauthenticated" swaps in the link: while the session
   // loads, a signed-in viewer must not see the pill flash to "Sign in".
   const signedOut = useSession().status === "unauthenticated";
-  const heatStage = item.reactions.heat_stage;
+  // A post on a profile has no heat: always the coldest look, also after a
+  // stoke, whose answer does carry a stage.
+  const heatStage = isProfilePost(item.post_kind) ? 1 : item.reactions.heat_stage;
   const hasStoked = item.reactions.viewer_has_stoked ?? false;
   const count = item.reactions.stoke_count ?? 0;
   const isPending = stokeMut.isPending || unstokeMut.isPending;

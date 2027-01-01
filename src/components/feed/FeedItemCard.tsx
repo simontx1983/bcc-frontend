@@ -18,7 +18,7 @@
  *   - Inline reaction rail (Solid / Vouch / Back buttons)
  */
 
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,8 +34,9 @@ import {
   PhotoBody,
   ReviewBody,
 } from "@/components/feed/FeedPostBody";
+import { CommentDrawer } from "@/components/feed/CommentDrawer";
 import { PageContextLine } from "@/components/feed/PageContextLine";
-import { POST_KIND_LABELS, deriveBodySummary, isPlainRepost } from "@/components/feed/postBody";
+import { POST_KIND_LABELS, deriveBodySummary, isPlainRepost, isProfilePost } from "@/components/feed/postBody";
 import { PostActionBar } from "@/components/feed/PostActionBar";
 import { PostOverflowMenu } from "@/components/feed/PostOverflowMenu";
 import { ReactorStack } from "@/components/feed/ReactorStack";
@@ -45,6 +46,7 @@ import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { announceNavigation } from "@/components/preloader/navigation-start";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
+import { isAllowed } from "@/lib/permissions";
 import type { FeedItem } from "@/lib/api/types";
 
 /**
@@ -57,6 +59,7 @@ function FeedItemCardImpl({
   item,
   canInteract = true,
   repost,
+  marker,
 }: {
   item: FeedItem;
   /**
@@ -65,6 +68,11 @@ function FeedItemCardImpl({
    * card is the original's.
    */
   repost?: FeedItem;
+  /**
+   * For a post on a profile that a bell led to: the line above it. It marks
+   * the card, and its comments start open.
+   */
+  marker?: string | undefined;
   /**
    * Gates the WRITE affordances only. When false (§4.7.6 non-member
    * group teaser): the reaction rail's buttons are disabled and the
@@ -76,6 +84,9 @@ function FeedItemCardImpl({
   canInteract?: boolean;
 }) {
   const router = useRouter();
+  // A post on a profile has no page of its own: its comments open under it.
+  const staysHere = isProfilePost(item.post_kind);
+  const [commentsOpen, setCommentsOpen] = useState(marker !== undefined);
   const kindLabel = POST_KIND_LABELS[item.post_kind] ?? item.post_kind.toUpperCase();
   const isReview  = item.post_kind === "review";
   const isBlog    = item.post_kind === "blog_excerpt";
@@ -209,12 +220,17 @@ function FeedItemCardImpl({
 
   return (
     <article
-      onClick={handleBodyClick}
-      onMouseEnter={schedulePrefetch}
-      onMouseLeave={cancelPrefetch}
+      {...(staysHere
+        ? {}
+        : { onClick: handleBodyClick, onMouseEnter: schedulePrefetch, onMouseLeave: cancelPrefetch })}
       data-bcc-tour="feed.item"
-      className="bcc-panel relative flex cursor-pointer flex-col gap-3 p-3.5 pb-2.5 sm:p-4 sm:pb-3"
+      className={
+        "bcc-panel relative flex flex-col gap-3 p-3.5 pb-2.5 sm:p-4 sm:pb-3" +
+        (staysHere ? "" : " cursor-pointer") +
+        (marker !== undefined ? " border-bcc-accent" : "")
+      }
     >
+      {marker !== undefined && <p className="bcc-mono text-[11px] text-bcc-accent-text">{marker}</p>}
       {repost !== undefined && <RepostedByLine repost={repost} />}
 
       {/*
@@ -304,12 +320,25 @@ function FeedItemCardImpl({
         item={item}
         canInteract={canInteract}
         commentCount={commentCount}
-        onComment={() => openPost(`${selfHref}?intent=comment` as Route)}
-        commentTitle="Open comments, focus the composer"
+        {...(staysHere
+          ? { onComment: () => setCommentsOpen((open) => !open), commentsOpen }
+          : {
+              onComment: () => openPost(`${selfHref}?intent=comment` as Route),
+              commentTitle: "Open comments, focus the composer",
+            })}
         shareTitle={`${item.author.display_name ?? item.author.handle} on Blue Collar Crypto`}
         timestamp={item.posted_at}
         absoluteTitle={formatAbsoluteDateTime(item.posted_at)}
       />
+
+      {staysHere && commentsOpen && (
+        <CommentDrawer
+          feedId={item.id}
+          isOpen
+          canInteract={canInteract && isAllowed(item.permissions, "can_comment")}
+          offersHelpful={false}
+        />
+      )}
     </article>
   );
 }
@@ -322,11 +351,19 @@ function FeedItemCardImpl({
 //
 // A plain repost's card is the original under a "reposted" line, so a Stoke
 // or a comment goes to the original and isn't split over copies.
-function FeedItemCardSwitch({ item, canInteract = true }: { item: FeedItem; canInteract?: boolean }) {
+function FeedItemCardSwitch({
+  item,
+  canInteract = true,
+  marker,
+}: {
+  item: FeedItem;
+  canInteract?: boolean;
+  marker?: string | undefined;
+}) {
   return isPlainRepost(item) ? (
     <FeedItemCardImpl item={item.repost_of} repost={item} canInteract={canInteract} />
   ) : (
-    <FeedItemCardImpl item={item} canInteract={canInteract} />
+    <FeedItemCardImpl item={item} canInteract={canInteract} marker={marker} />
   );
 }
 

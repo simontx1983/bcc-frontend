@@ -45,6 +45,7 @@ import {
   KINDS_WITHOUT_ENGAGEMENT,
   POST_KIND_LABELS,
   hasEngagementControls,
+  isProfilePost,
 } from "@/components/feed/postBody";
 import type { FeedItem } from "@/lib/api/types";
 
@@ -173,7 +174,8 @@ describe("announcement engagement suppression — contract §4.32.15", () => {
   });
 
   it("leaves every other known kind byte-identical", () => {
-    const kinds = Object.keys(POST_KIND_LABELS);
+    // A post on a profile (E-342) has Stoke but no helpful mark; its own tests say so.
+    const kinds = Object.keys(POST_KIND_LABELS).filter((kind) => !isProfilePost(kind));
     expect(kinds.length).toBeGreaterThan(5);
     for (const kind of kinds) {
       expect(hasEngagementControls(kind)).toBe(true);

@@ -127,6 +127,13 @@ describe("after a block", () => {
     expect(rows()).toEqual(["other"]);
   });
 
+  it("no profile keeps a post of theirs either", async () => {
+    const key = ["users", "profile-posts", "dana", null];
+    client.setQueryData(key, { pages: [BEFORE], pageParams: [null] });
+    await block();
+    expect(client.getQueryData(key)).toBeUndefined();
+  });
+
   it("the list on screen at that moment is emptied at once and read again, once", async () => {
     home();
     await settle();
