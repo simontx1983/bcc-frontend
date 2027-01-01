@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next-auth", () => ({ getServerSession: async () => null }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "http://localhost/wp-json/bcc/v1" } }));
-vi.mock("@/lib/api/user-endpoints", () => ({ getUser: vi.fn() }));
+vi.mock("@/lib/api/me-greeting-endpoint", () => ({ getGreeting: vi.fn() }));
 vi.mock("@/components/composer/Composer", () => ({ Composer: () => null }));
 vi.mock("@/components/feed/FeedView", () => ({ FeedView: () => null }));
 vi.mock("@/components/landing/FloorBriefing", () => ({ FloorBriefing: () => null }));

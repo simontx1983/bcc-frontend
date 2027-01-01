@@ -1,10 +1,8 @@
 /**
- * SeedUserQuery: the signed-in feed hands its server read of the viewer's
- * own profile to the client cache, so the header's `useUser(me)` doesn't
- * read it again.
+ * SeedUserQuery: the viewer's own profile page hands its server read of them
+ * to the client cache, so `useUser(me)` doesn't read it again.
  *
- * Per viewer only. The page plants it only after a read made with the
- * viewer's token; the component writes only for the session's own viewer,
+ * Per viewer only. The component writes only for the session's own viewer,
  * never during a teardown, and never over a copy the tab already holds. One
  * test per guard, plus the two reasons it writes in a layout effect: the
  * header renders first and must still read nothing (a passive effect comes
@@ -14,7 +12,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { isValidElement, use, type ReactElement, type ReactNode } from "react";
+import { use } from "react";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToReadableStream } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,9 +25,7 @@ const state = vi.hoisted(() => ({
     handle: "anvil",
   },
   ending: false,
-  serverSession: null as null | { user: { handle: string }; bccToken?: string | null | undefined },
 }));
-const getUser = vi.hoisted(() => vi.fn());
 const getUserAsClient = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example/wp-json/bcc/v1" } }));
@@ -40,19 +36,10 @@ vi.mock("next-auth/react", () => ({
       : { status: state.session.status, data: null },
 }));
 vi.mock("@/lib/auth/session-boundary", () => ({ isEndingSession: () => state.ending }));
-vi.mock("@/lib/api/user-endpoints", () => ({ getUser, getUserAsClient }));
-// The page's server half.
-vi.mock("next-auth", () => ({ getServerSession: async () => state.serverSession }));
-vi.mock("@/lib/auth", () => ({ authOptions: {} }));
-vi.mock("@/components/composer/Composer", () => ({ Composer: () => null }));
-vi.mock("@/components/feed/FeedView", () => ({ FeedView: () => null }));
-vi.mock("@/components/landing/FloorBriefing", () => ({ FloorBriefing: () => null }));
-vi.mock("@/components/onboarding/ResumeOnboardingPrompt", () => ({ ResumeOnboardingPrompt: () => null }));
-vi.mock("@/components/tour/TourAutoStart", () => ({ TourAutoStart: () => null }));
+vi.mock("@/lib/api/user-endpoints", () => ({ getUserAsClient }));
 
 const { SeedUserQuery } = await import("@/components/system/SeedUserQuery");
 const { useUser, userQueryKey } = await import("@/hooks/useUser");
-const { default: HomePage } = await import("@/app/(main)/(app)/page");
 
 const PROFILE = { handle: "anvil", display_name: "Anvil", avatar_url: "https://img.example/a.png" } as unknown as MemberProfile;
 const KEY = userQueryKey("anvil");
@@ -72,8 +59,6 @@ function renderSeed(qc: QueryClient, readAt: number, handle = "anvil") {
 beforeEach(() => {
   state.session = { status: "authenticated", handle: "anvil" };
   state.ending = false;
-  state.serverSession = null;
-  getUser.mockReset();
   getUserAsClient.mockReset();
   getUserAsClient.mockReturnValue(new Promise(() => {}));
 });
@@ -247,52 +232,5 @@ describe("SeedUserQuery: the server's HTML and the browser's first render agree"
 
     act(() => root?.unmount());
     container.remove();
-  });
-});
-
-/** Every element in a server component's returned tree (not rendered). */
-function elements(node: ReactNode): ReactElement[] {
-  if (Array.isArray(node)) return node.flatMap(elements);
-  if (!isValidElement(node)) return [];
-  const children = (node.props as { children?: ReactNode }).children;
-  return [node, ...elements(children)];
-}
-
-function seedsIn(tree: ReactNode) {
-  return elements(tree).filter((el) => el.type === SeedUserQuery);
-}
-
-describe("the feed page plants the seed", () => {
-  it("after a read made with the viewer's token, with the read's start time", async () => {
-    state.serverSession = { user: { handle: "anvil" }, bccToken: "t" };
-    getUser.mockResolvedValue(PROFILE);
-    const before = Date.now();
-    const tree = await HomePage({ searchParams: Promise.resolve({}) });
-    const seeds = seedsIn(tree);
-    expect(seeds).toHaveLength(1);
-    const props = seeds[0]?.props as { handle: string; profile: MemberProfile; readAt: number };
-    expect(props.handle).toBe("anvil");
-    expect(props.profile).toBe(PROFILE);
-    expect(props.readAt).toBeGreaterThanOrEqual(before);
-    expect(props.readAt).toBeLessThanOrEqual(Date.now());
-    expect(getUser).toHaveBeenCalledWith("anvil", "t");
-  });
-
-  it.each([
-    ["no token", undefined],
-    ["a null token", null],
-    ["an empty token", ""],
-  ])("not with %s: the server read the public view", async (_label, bccToken) => {
-    state.serverSession = { user: { handle: "anvil" }, bccToken };
-    getUser.mockResolvedValue(PROFILE);
-    const tree = await HomePage({ searchParams: Promise.resolve({}) });
-    expect(seedsIn(tree)).toHaveLength(0);
-  });
-
-  it("not when the read failed", async () => {
-    state.serverSession = { user: { handle: "anvil" }, bccToken: "t" };
-    getUser.mockRejectedValue(new Error("down"));
-    const tree = await HomePage({ searchParams: Promise.resolve({}) });
-    expect(seedsIn(tree)).toHaveLength(0);
   });
 });

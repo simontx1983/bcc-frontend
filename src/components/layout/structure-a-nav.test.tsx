@@ -35,7 +35,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useViewerCard", () => ({ useViewerCard: () => null }));
 // The entry hook is tested on its own (useValidatorTeamsEntry.test.tsx);
 // here it answers `teamsEntry` and records whether it was asked to look.
 vi.mock("@/hooks/useValidatorTeamsEntry", () => ({

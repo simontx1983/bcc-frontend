@@ -60,7 +60,7 @@ vi.mock("@/hooks/useBadges", () => ({
     unregisterOpenThread: () => {},
   }),
 }));
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ data: state.profile }) }));
+vi.mock("@/hooks/useViewerCard", () => ({ useViewerCard: () => state.profile ?? null }));
 // The entry hook is tested on its own (useValidatorTeamsEntry.test.tsx);
 // here it answers `teamsEntry` and records whether it was asked to look.
 vi.mock("@/hooks/useValidatorTeamsEntry", () => ({

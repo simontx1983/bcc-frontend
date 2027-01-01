@@ -17,33 +17,30 @@
  * viewer's name, immediately under this section, so a second rank
  * readout here was pure duplication.
  *
- * Server component. Data is fetched in page.tsx via getUser() and
+ * Server component. Data is fetched in page.tsx via getGreeting() and
  * passed in as a prop; FloorBriefing renders, never derives.
  *
- * Failure modes — the page wrapper passes `profile: null` when the
- * SSR fetch fails, or `profile.living` is absent when the §3.1
- * own-only block didn't come through. Either way this renders nothing.
+ * Failure modes — the page passes `greeting: null` when its read fails,
+ * or `today` is null when the server could not read it. Either way this
+ * renders nothing.
  */
 
 import { composeTodayLine, LivingHeader } from "@/components/profile/LivingHeader";
-import type { MemberProfile } from "@/lib/api/types";
+import type { MeGreetingResponse } from "@/lib/api/types";
 
 export interface FloorBriefingProps {
-  /**
-   * The viewer's §3.1 User view-model from /bcc/v1/users/:handle,
-   * or null when the SSR fetch failed. Renders only when non-null AND
-   * the own-only `living` block came through.
-   */
-  profile: MemberProfile | null;
+  /** GET /me/greeting, or null when the read failed. */
+  greeting: Pick<MeGreetingResponse, "today" | "comparison"> | null;
 }
 
-export function FloorBriefing({ profile }: FloorBriefingProps) {
-  if (profile?.living === undefined) return null;
+export function FloorBriefing({ greeting }: FloorBriefingProps) {
+  if (greeting === null || greeting.today === null) return null;
+  const { today, comparison } = greeting;
 
   // Nothing left to show without a "today" line, a comparison, or the
   // (now-dropped) progression block — skip the section so it doesn't
   // leave a blank gap above the Composer.
-  if (composeTodayLine(profile.living.today, true) === "" && profile.living.comparison === null) {
+  if (composeTodayLine(today, true) === "" && comparison === null) {
     return null;
   }
 
@@ -52,7 +49,7 @@ export function FloorBriefing({ profile }: FloorBriefingProps) {
       aria-label="Your shift on the floor"
       className="mx-auto max-w-[1560px] px-2 pt-12 sm:px-3"
     >
-      <LivingHeader living={profile.living} hideEmptyShiftFallback />
+      <LivingHeader living={{ today, comparison }} hideEmptyShiftFallback />
     </section>
   );
 }
