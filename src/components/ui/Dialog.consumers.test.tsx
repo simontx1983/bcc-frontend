@@ -394,7 +394,7 @@ describe("migrated content is unchanged", () => {
   it("ShortcutOverlay keeps all seven shortcut rows", () => {
     render(<ModerationQueue />);
     fireEvent.keyDown(window, { key: "?" });
-    expect(screen.getAllByRole("listitem")).toHaveLength(10);
+    expect(screen.getAllByRole("listitem")).toHaveLength(7);
     expect(screen.getByText("Close this sheet")).toBeInTheDocument();
   });
 });
