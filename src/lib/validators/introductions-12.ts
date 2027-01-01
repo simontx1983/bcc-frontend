@@ -761,11 +761,11 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     name: "The Hive",
     shortName: "The Hive",
     written: "29 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "The Hive: Dungeon Chain validator commission and rank",
     description: "The Hive adds DGN rewards to people's stake every evening. See why Dungeon Chain froze its key, and what that means for you if you stake here.",
     paragraphs: [
-      { text: "Every evening, The Hive adds rewards to the stake of people who allowed it in REStake and have 0.1 DGN waiting. It does that together with House of the Holy and CryptoDungeon. It takes 5%, the lowest commission Dungeon Chain allows. The Hive's public address file lists this validator, ending in vfjwpz." },
+      { text: "Every evening, The Hive adds rewards to the stake of people who allowed it in REStake and have 0.1 DGN waiting. It does that together with House of the Holy and Dungeon Games, which was called CryptoDungeon until 31 December 2026. It takes 5%, the lowest commission Dungeon Chain allows. The Hive's public address file lists this validator, ending in vfjwpz." },
       { text: "The commission can't change at the moment. The team behind Dungeon Chain says the key that controls this validator was stolen on 25 October 2026, and the chain froze it a day later. The owner now has another wallet, which can only vote and collect what the validator earns. The validator itself keeps running, because it signs blocks with a different key. If the chain ever lifts the freeze, the commission could go up to 10%." },
     ],
     questions: [
@@ -790,11 +790,11 @@ export const VALIDATOR_INTRODUCTIONS_12: readonly ValidatorIntroductionEntry[] =
     name: "House of the Holy",
     shortName: "House of the Holy",
     written: "29 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "House of the Holy: Dungeon Chain validator commission and rank",
     description: "House of the Holy restakes DGN rewards every evening, together with two other validators. See what connects the three and what happened to their keys.",
     paragraphs: [
-      { text: "House of the Holy, The Hive and CryptoDungeon use one and the same account to add rewards to people's stake. It does that every evening, just after 21:00 UTC, for everyone who allowed it in REStake and has 0.1 DGN waiting. We saw it at work on 27 and 28 December 2026." },
+      { text: "House of the Holy, The Hive and Dungeon Games, called CryptoDungeon until 31 December 2026, use one and the same account to add rewards to people's stake. It does that every evening, just after 21:00 UTC, for everyone who allowed it in REStake and has 0.1 DGN waiting. We saw it at work on 27 and 28 December 2026." },
       { text: "The three have more in common: the team behind Dungeon Chain says all their keys were stolen on 25 October 2026. The chain froze them. Since then, the owner of House of the Holy votes and collects from another wallet, but can't change anything about the validator. So the commission stays at 5% for now. Without the freeze, it could go up to 20%. The address ends in pppugd." },
     ],
     questions: [
