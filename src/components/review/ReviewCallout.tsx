@@ -80,14 +80,14 @@ export type ReviewCalloutTarget =
 
 /**
  * What removing a review asks, in the app's own dialog (it was a
- * `window.confirm`). The body keeps the old sentence's two facts: the trust
- * signal goes and the body is deleted. The dialog stays open on a failed
+ * `window.confirm`). The body says everything that goes: the trust signal, the
+ * text, the comments on it and the reply to it. The dialog stays open on a failed
  * removal, with the mapped error and a retry label (ConfirmDialog).
  */
 export const REMOVE_REVIEW_COPY = {
   title: "Remove your review?",
   body: (name: string, whose: "its" | "their") =>
-    `Your review of ${name} will be deleted, including what you wrote, and will stop counting toward ${whose} trust.`,
+    `Your review of ${name} will be deleted, including what you wrote, and will stop counting toward ${whose} trust. Comments on it and any reply from ${whose === "their" ? name : "the owner"} go too.`,
   confirm: "Remove review",
   cancel: "Keep review",
   retry: "Try again",
