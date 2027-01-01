@@ -5939,7 +5939,12 @@ export interface MyValidatorTeamsResponse {
 //
 // Reason taxonomy is locked here in lockstep with ContentReportService::
 // REASON_CODES. Adding/renaming a reason needs both edges to ship together.
+
+/** Staff look at these first; a post and a member can both be reported for them. */
+export type StaffFirstReportReason = "child_abuse" | "intimate_picture" | "under_18";
+
 export type ContentReportReason =
+  | StaffFirstReportReason
   | "spam"
   | "harassment"
   | "hate"
@@ -5992,6 +5997,7 @@ export type CreateContentReportResponse = {
 // returns only `{ message }`, and the "already filed" case comes back
 // as the `already_reported` error code (409), not a success body.
 export type UserReportReason =
+  | StaffFirstReportReason
   | "spam"
   | "harassment"
   | "fraud"

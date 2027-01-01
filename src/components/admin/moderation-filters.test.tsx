@@ -7,7 +7,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const asked = vi.hoisted(() => ({ last: null as unknown, page: 0, resolved: [] as unknown[], hidden: false, media: null as unknown }));
+const asked = vi.hoisted(() => ({ last: null as unknown, page: 0, resolved: [] as unknown[], hidden: false, media: null as unknown, reason: "spam" }));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/useAdminReports", () => ({
@@ -37,7 +37,7 @@ vi.mock("@/hooks/useAdminReports", () => ({
             id: 1,
             status: 0,
             status_label: "Pending",
-            reason_code: "spam",
+            reason_code: asked.reason,
             comment: "Obvious link farm.",
             created_at: "2026-10-31T00:00:00Z",
             reporter: { user_id: 3, handle: "sample-ines", display_name: "Ines", profile_url: "/u/sample-ines" },
@@ -87,6 +87,7 @@ beforeEach(() => {
   asked.resolved = [];
   asked.hidden = false;
   asked.media = null;
+  asked.reason = "spam";
 });
 
 afterEach(cleanup);
@@ -102,7 +103,10 @@ describe("the drop-downs", () => {
   it("offer every choice the chips had", () => {
     render(<ModerationQueue />);
     expect(labels("STATUS")).toEqual(["Pending", "Resolved", "Dismissed", "All"]);
-    expect(labels("REASON")).toEqual(["Any", "Spam", "Harassment", "Hate", "Violence", "Misinformation", "Other"]);
+    expect(labels("REASON")).toEqual([
+      "Any", "Child abuse material", "Intimate picture", "May be under 18",
+      "Spam", "Harassment", "Hate", "Violence", "Misinformation", "Other",
+    ]);
     expect(labels("POST KIND")).toEqual(["Any", "Status", "Article", "Review", "Photo", "GIF", "Comment"]);
   });
 
@@ -331,4 +335,22 @@ it("a reported comment that is only a picture shows the picture, and no line abo
   render(<ModerationQueue />);
   expect(screen.getByRole("button", { name: "View image" }).querySelector("img")).toHaveAttribute("src", "https://pictures.example/a.jpg");
   expect(screen.queryByText(/No preview available/)).toBeNull();
+});
+
+it.each([
+  ["child_abuse", "CHILD ABUSE MATERIAL"],
+  ["intimate_picture", "INTIMATE PICTURE"],
+  ["under_18", "MAY BE UNDER 18"],
+  ["spam", "SPAM"],
+  ["a_reason_from_later", "A_REASON_FROM_LATER"],
+])("a report for %s is marked %s", (code, words) => {
+  asked.reason = code;
+  render(<ModerationQueue />);
+  expect(screen.getByText(words)).toBeVisible();
+});
+
+it("staff can look at one of the three first reasons alone", () => {
+  render(<ModerationQueue />);
+  pick("REASON", "child_abuse");
+  expect(asked.last).toMatchObject({ reason: "child_abuse" });
 });
