@@ -1,7 +1,10 @@
 "use client";
 
 /**
- * FeedTabs — §N6 scope selector (For You / Watching / Signals).
+ * FeedTabs — §N6 scope selector (For You / Watching / My Groups).
+ *
+ * My Groups (`scope: "groups"`, F-416) stands where Signals stood. Nothing
+ * writes a signal post yet, so that tab waits behind SIGNALS_TAB_ENABLED.
  *
  * v2 (HANDOVER-comment-v2-polish.md Item 1, locked design): a sliding
  * segmented control (icon + label per scope, animated thumb) that
@@ -10,7 +13,7 @@
  * re-expands the control.
  *
  * V1 keeps the state local (no URL-syncing yet). The plan calls for
- * `?feed=signals` deep-linking; lift to URL state when the home page
+ * `?feed=groups` deep-linking; lift to URL state when the home page
  * needs shareable tab routes.
  *
  * Default tab is "for_you" per §N6 — the algorithmic feed that
@@ -25,7 +28,7 @@
 import { type ComponentType, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { BoltIcon, SparklesIcon } from "@/components/feed/actionIcons";
-import { WatchIcon } from "@/components/icons/registry";
+import { GroupsIcon, WatchIcon } from "@/components/icons/registry";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useRovingTabs } from "@/hooks/useRovingTabs";
 import { FOLLOW_COPY } from "@/lib/copy";
@@ -41,10 +44,14 @@ interface FeedTabsProps {
 // both accept the same `size`/`className` call signature.
 type TabIcon = ComponentType<{ size?: number; className?: string }>;
 
+/** Brings the Signals tab back, with its HighlightStrip in FeedView. The scope itself is untouched. */
+const SIGNALS_TAB_ENABLED: boolean = false;
+
 const TABS: ReadonlyArray<{ scope: FeedScope; label: string; Icon: TabIcon }> = [
   { scope: "for_you",   label: "For You",         Icon: SparklesIcon },
   { scope: "following", label: FOLLOW_COPY.state,  Icon: WatchIcon },
-  { scope: "signals",   label: "Signals",          Icon: BoltIcon },
+  { scope: "groups",    label: "My Groups",        Icon: GroupsIcon },
+  ...(SIGNALS_TAB_ENABLED ? [{ scope: "signals" as const, label: "Signals", Icon: BoltIcon }] : []),
 ];
 const TAB_KEYS = TABS.map(({ scope }) => scope);
 

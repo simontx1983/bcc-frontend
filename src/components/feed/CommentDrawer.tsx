@@ -52,7 +52,6 @@ import {
   Minimize2,
   MoreHorizontal,
   Send,
-  X,
 } from "lucide-react";
 import type { Route } from "next";
 import { useSession } from "next-auth/react";
@@ -75,6 +74,8 @@ import {
   type ReactionFeedback,
 } from "@/components/feed/ReactionFailureNotice";
 import { CommentGifPicker } from "@/components/feed/CommentGifPicker";
+import { CommentMediaView } from "@/components/feed/CommentMediaView";
+import { commentReportTargetId, ReportModal } from "@/components/feed/ReportButton";
 import {
   nextUnsentId,
   useUnsentCommentFor,
@@ -87,7 +88,6 @@ import { StokeFlame } from "@/components/feed/StokeFlame";
 import { stokeAccessibleName } from "@/components/feed/stoke-name";
 import type { PostCommunity } from "@/components/feed/takePart";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Dialog } from "@/components/ui/Dialog";
 import { DisabledReason } from "@/components/ui/DisabledReason";
 import { LoadFailure } from "@/components/ui/LoadFailure";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -127,7 +127,7 @@ import type {
   CreateCommentRequest,
   GiphySearchResult,
 } from "@/lib/api/types";
-import { isAllowed } from "@/lib/permissions";
+import { isAllowed, unlockHint } from "@/lib/permissions";
 
 const COMMENT_MAX_LENGTH = 2000;
 /** Grow-with-text cap for the composer (~6 lines) before it scrolls. */
@@ -1480,94 +1480,9 @@ function CommentStokeButton({
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Attached media (§3.5) — one photo XOR gif, rendered above the body.
-// Both open a zoom (the feed Lightbox wants a whole FeedItem + comments
-// panel — wrong shape for a single comment attachment, so this uses the
-// shared Dialog primitive directly rather than the feed Lightbox
-// component), styled to match its theater treatment — same dark backdrop
-// and the same visible circular close button — for visual consistency.
-// ─────────────────────────────────────────────────────────────────────
-
-/** Capped display box for a comment attachment — keeps tall media from dominating the row. */
-const COMMENT_MEDIA_MAX_HEIGHT = 280;
-
-function CommentMediaView({ media }: { media: CommentMedia }) {
-  const [zoomed, setZoomed] = useState(false);
-  const isPhoto = media.kind === "photo";
-
-  const img = isWpMediaUrl(media.url) ? (
-    // WP-hosted comment photo → Vercel image CDN. Server-provided
-    // width/height keep the reserved box honest; fall back to a
-    // landscape hint when the API omits them (pre-slice-4 rows).
-    <Image
-      src={media.url}
-      alt=""
-      width={media.width !== undefined && media.width > 0 ? media.width : 600}
-      height={media.height !== undefined && media.height > 0 ? media.height : 400}
-      sizes="(max-width: 640px) 90vw, 480px"
-      className="h-auto w-auto max-w-full rounded-xl border border-[var(--bcc-border)] object-contain"
-      style={{ maxHeight: COMMENT_MEDIA_MAX_HEIGHT }}
-    />
-  ) : (
-    // eslint-disable-next-line @next/next/no-img-element -- Giphy GIFs (already a CDN) — outside the next/image allowlist; see lib/media.ts
-    <img
-      src={media.url}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      {...(media.width !== undefined && media.width > 0 ? { width: media.width } : {})}
-      {...(media.height !== undefined && media.height > 0 ? { height: media.height } : {})}
-      className="h-auto w-auto max-w-full rounded-xl border border-[var(--bcc-border)] object-contain"
-      style={{ maxHeight: COMMENT_MEDIA_MAX_HEIGHT }}
-    />
-  );
-
-  return (
-    <div className="mt-1.5">
-      <button
-        type="button"
-        onClick={() => setZoomed(true)}
-        aria-label={isPhoto ? "View image" : "View GIF"}
-        className="block max-w-full rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bcc-accent)]"
-      >
-        {img}
-      </button>
-
-      {zoomed && (
-        <Dialog title={isPhoto ? "Image" : "GIF"} bare center backdropClassName="bg-ink/90 backdrop-blur-md" onClose={() => setZoomed(false)}>
-          <div className="relative flex max-h-[92vh] max-w-[92vw] items-center justify-center">
-            <button
-              type="button"
-              onClick={() => setZoomed(false)}
-              aria-label="Close"
-              className="fixed right-3 top-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-ink/60 text-paper backdrop-blur-sm transition-colors hover:bg-ink"
-            >
-              <X size={18} strokeWidth={2} aria-hidden />
-            </button>
-            {isWpMediaUrl(media.url) ? (
-              <Image
-                src={media.url}
-                alt=""
-                width={media.width !== undefined && media.width > 0 ? media.width : 1600}
-                height={media.height !== undefined && media.height > 0 ? media.height : 1200}
-                sizes="92vw"
-                className="h-auto w-auto max-h-[92vh] max-w-[92vw] rounded-xl object-contain"
-              />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element -- non-WP host (GIF zoom lands here) — outside the next/image allowlist; see lib/media.ts
-              <img src={media.url} alt="" className="max-h-[92vh] max-w-[92vw] rounded-xl object-contain" />
-            )}
-          </div>
-        </Dialog>
-      )}
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────
 // Overflow menu (⋯) — glassy popover replacing the old inline DELETE
-// text button. Delete is live (author-only); Report + Copy link are
-// stubbed until their backend / comment-permalink slices land.
+// text button. Report and Delete as the server allows; Copy link waits
+// for a comment to have an address of its own.
 // ─────────────────────────────────────────────────────────────────────
 
 function CommentOverflowMenu({
@@ -1580,13 +1495,23 @@ function CommentOverflowMenu({
   /** Opens the confirmation; the delete itself fires from there. */
   onDelete: (comment: Comment) => void;
 }) {
+  const [reporting, setReporting] = useState(false);
+  const reportTarget = commentReportTargetId(comment);
+  const canReport = isAllowed(comment.permissions, "can_report") && reportTarget !== 0;
+  // Signed out, the server says why. Its writer gets no hint and no item, and
+  // neither does anybody on a server without the field.
+  const reportHint = canReport ? null : unlockHint(comment.permissions, "can_report");
+
   // The shared menu-button keyboard contract (useMenuButton), as the post
-  // menu and ActionMenu use it. Report and Copy link are "coming soon":
-  // aria-disabled and inert, but reachable by the arrow keys (ARIA allows a
-  // focusable disabled item). Reporting them disabled to the hook would
-  // leave a non-author's menu with nothing to open.
-  const menu = useMenuButton({ itemCount: canDelete ? 3 : 2 });
+  // menu and ActionMenu use it. Copy link is "coming soon": aria-disabled and
+  // inert, but reachable by the arrow keys (ARIA allows a focusable disabled
+  // item). Reporting it disabled to the hook would leave some menus with
+  // nothing to open.
+  const copyIndex = canReport || reportHint !== null ? 1 : 0;
+  const deleteIndex = copyIndex + 1;
+  const menu = useMenuButton({ itemCount: canDelete ? deleteIndex + 1 : deleteIndex });
   const unavailableReasonId = useId();
+  const reportHintId = useId();
 
   return (
     <div className="relative shrink-0">
@@ -1617,24 +1542,42 @@ function CommentOverflowMenu({
           onClick={(e) => e.stopPropagation()}
           className="bcc-panel absolute right-0 top-full z-20 mt-1 min-w-[140px] p-1"
         >
+          {canReport && (
+            <button
+              type="button"
+              role="menuitem"
+              ref={menu.itemRef(0)}
+              tabIndex={menu.activeIndex === 0 ? 0 : -1}
+              onMouseEnter={() => menu.hover(0)}
+              onClick={() => menu.closeThen(() => setReporting(true), { returnFocus: true })}
+              className="bcc-mono flex min-h-[44px] w-full items-center rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-secondary)] hover:bg-[var(--bcc-surface-active)] hover:text-[var(--bcc-text)]"
+            >
+              Report
+            </button>
+          )}
+          {reportHint !== null && (
+            <>
+              <span
+                role="menuitem"
+                aria-disabled="true"
+                ref={menu.itemRef(0)}
+                tabIndex={menu.activeIndex === 0 ? 0 : -1}
+                onMouseEnter={() => menu.hover(0)}
+                title={reportHint}
+                aria-describedby={reportHintId}
+                className="bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-muted)] opacity-60"
+              >
+                Report
+              </span>
+              <DisabledReason id={reportHintId}>{reportHint}</DisabledReason>
+            </>
+          )}
           <span
             role="menuitem"
             aria-disabled="true"
-            ref={menu.itemRef(0)}
-            tabIndex={menu.activeIndex === 0 ? 0 : -1}
-            onMouseEnter={() => menu.hover(0)}
-            title="Report — coming soon"
-            aria-describedby={unavailableReasonId}
-            className="bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-muted)] opacity-60"
-          >
-            Report
-          </span>
-          <span
-            role="menuitem"
-            aria-disabled="true"
-            ref={menu.itemRef(1)}
-            tabIndex={menu.activeIndex === 1 ? 0 : -1}
-            onMouseEnter={() => menu.hover(1)}
+            ref={menu.itemRef(copyIndex)}
+            tabIndex={menu.activeIndex === copyIndex ? 0 : -1}
+            onMouseEnter={() => menu.hover(copyIndex)}
             title="Copy link — coming soon"
             aria-describedby={unavailableReasonId}
             className="bcc-mono block w-full cursor-not-allowed rounded-lg px-2 py-1.5 text-left text-[11px] text-[var(--bcc-text-muted)] opacity-60"
@@ -1642,15 +1585,15 @@ function CommentOverflowMenu({
             Copy link
           </span>
           <DisabledReason id={unavailableReasonId}>
-            Comment reports and copied links are not available yet.
+            Copied links are not available yet.
           </DisabledReason>
           {canDelete && (
             <button
               type="button"
               role="menuitem"
-              ref={menu.itemRef(2)}
-              tabIndex={menu.activeIndex === 2 ? 0 : -1}
-              onMouseEnter={() => menu.hover(2)}
+              ref={menu.itemRef(deleteIndex)}
+              tabIndex={menu.activeIndex === deleteIndex ? 0 : -1}
+              onMouseEnter={() => menu.hover(deleteIndex)}
               // The menu item unmounts with the menu: close, put focus on
               // the trigger, then open the confirm, which restores it there.
               onClick={() => menu.closeThen(() => onDelete(comment), { returnFocus: true })}
@@ -1659,6 +1602,17 @@ function CommentOverflowMenu({
               Delete
             </button>
           )}
+        </div>
+      )}
+      {reporting && (
+        // A press in the window is not a press on the comment.
+        <div onClick={(e) => e.stopPropagation()}>
+          <ReportModal
+            targetKind="feed_item"
+            targetId={reportTarget}
+            subjectLabel="comment"
+            onClose={() => setReporting(false)}
+          />
         </div>
       )}
     </div>
