@@ -8,7 +8,7 @@
  * A compact panel in the shared bottom slot (above the mobile nav, stacked
  * with any toast), so it works in every (main) layout without touching the
  * chrome. It is not dismissable: it lasts while the suspension does. One
- * line, plus a "What you can still do" disclosure listing what the contract
+ * line, where to write if it is a mistake, plus a "What you can still do" disclosure listing what the contract
  * allows while suspended. No dates, no nudge.
  *
  * Where the flag comes from: sign-in (every auth response carries it), and
@@ -26,6 +26,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { BottomSlot } from "@/components/ui/BottomSlot";
 import { sessionSuspended } from "@/lib/auth/auth-flags";
 import { withSessionLock } from "@/lib/auth/session-lock";
+import { LEGAL } from "@/lib/legal/config";
 
 /**
  * The panel is fixed and persistent, so the scroll areas reserve its height
@@ -47,6 +48,8 @@ export function resetSuspendedNoticeAsks(): void {
 }
 
 export const SUSPENDED_NOTICE_LINE = "Your account is read-only for now.";
+/** Followed by our address. */
+export const SUSPENDED_NOTICE_MISTAKE = "If you think this is a mistake, write to";
 export const SUSPENDED_NOTICE_DETAILS =
   "Your account is suspended, so it's read-only for now. You can still read and browse, change your password, privacy and notification settings, manage who you've blocked, and appeal a finding against you.";
 
@@ -110,6 +113,13 @@ export function SuspendedNotice() {
             ACCOUNT SUSPENDED
           </span>
           {SUSPENDED_NOTICE_LINE}
+        </p>
+        <p className="mt-1 text-sm text-bcc-text">
+          {SUSPENDED_NOTICE_MISTAKE}{" "}
+          <a href={`mailto:${LEGAL.privacyEmail}`} className="underline underline-offset-2">
+            {LEGAL.privacyEmail}
+          </a>
+          .
         </p>
         <button
           type="button"
