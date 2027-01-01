@@ -19,8 +19,8 @@ export interface SitemapPage {
     path: string;
     /**
      * ISO 8601 UTC, for `<lastmod>` (contract §4.33, v1.NEXT, F-678). Sent on
-     * pages, groups and announcements items whose time is set; never on
-     * members. Optional on every section.
+     * announcements whose time is set, and on nothing else: members, pages
+     * and groups carry no date.
      */
     updated_at?: string;
   }>;
