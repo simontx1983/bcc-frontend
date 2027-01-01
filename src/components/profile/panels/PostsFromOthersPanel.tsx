@@ -18,9 +18,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Composer } from "@/components/composer/Composer";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
+import { LoadMorePosts } from "@/components/feed/LoadMorePosts";
 import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { useNextPageAfterRefresh } from "@/hooks/useNextPageAfterRefresh";
 import { profilePostsQueryKey, useProfilePosts } from "@/hooks/useProfilePosts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
@@ -146,19 +146,15 @@ function PostsFromOthers({
       {items.length === 0 && !query.hasNextPage && !query.isError && <Note>{PROFILE_POSTS_COPY.empty}</Note>}
 
       {query.isRefetchError && failure(() => void query.refetch())}
-      {query.isFetchNextPageError
-        ? failure(loadMore)
-        : query.hasNextPage &&
-          !denied && (
-            <button
-              type="button"
-              onClick={loadMore}
-              disabled={isLoadingMore}
-              className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}
-            >
-              {isLoadingMore ? "Loading…" : "Load more"}
-            </button>
-          )}
+      <LoadMorePosts
+        pages={query.data.pages}
+        listKey={handle}
+        canLoadMore={query.hasNextPage && !denied}
+        isLoadingMore={isLoadingMore}
+        onLoadMore={loadMore}
+        failure={query.isFetchNextPageError ? failure(loadMore) : null}
+        end={!query.hasNextPage && items.length > 0 ? PROFILE_POSTS_PROPOSED_COPY.end : null}
+      />
     </div>
   );
 }

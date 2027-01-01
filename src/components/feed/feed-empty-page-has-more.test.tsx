@@ -133,41 +133,6 @@ describe("FeedBody — an empty page while more exist", () => {
     expect(screen.getByTestId("row")).toHaveTextContent("feed_9");
   });
 
-  it("observes a sentinel that mounts late, when rows first arrive", () => {
-    const observed: Element[] = [];
-    const io: { fire?: () => void } = {};
-    class FakeObserver {
-      constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) {
-        io.fire = () => cb([{ isIntersecting: true }]);
-      }
-      observe(el: Element) { observed.push(el); }
-      disconnect() {}
-      unobserve() {}
-      takeRecords() { return []; }
-    }
-    vi.stubGlobal("IntersectionObserver", FakeObserver);
-    try {
-      // Past the bound and empty: no sentinel yet. Every other input of the
-      // observer effect (hasNextPage, isFetchingNextPage, fetchNextPage)
-      // stays the same across the rerender — only the rows change.
-      const { rerender } = render(<FeedBody {...props({ data: emptyPages(4), hasNextPage: true })} />);
-      expect(observed).toHaveLength(0);
-      rerender(
-        <FeedBody
-          {...props({
-            data: { pages: [...(emptyPages(4)?.pages ?? []), { items: [{ id: "feed_9" } as never] }] },
-            hasNextPage: true,
-          })}
-        />,
-      );
-      expect(observed).toHaveLength(1);
-      io.fire?.();
-      expect(fetchNextPage).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
   it("an ordinary page with rows is unchanged", () => {
     render(
       <FeedBody

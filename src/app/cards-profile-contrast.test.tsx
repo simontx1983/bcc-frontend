@@ -242,7 +242,7 @@ describe("E3 — readable profile prose", () => {
     ["StandingFileBody window explainer", STANDING, "Days at {w.min_tier.toUpperCase()}+"],
     ["StandingFileBody vesting explainer", STANDING, "This grows by itself from the day you signed up"],
     ["FindingsSection on-file date", FINDINGS, "On file {finding.created_at} (UTC)"],
-    ["ActivityPanel end of wall", ACTIVITY, "End of the wall."],
+    ["the end of a list of posts", "src/components/feed/LoadMorePosts.tsx", "{end}"],
   ] as const;
 
   for (const [label, file, anchor] of PROSE) {

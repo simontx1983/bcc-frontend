@@ -39,6 +39,8 @@ export const PROFILE_POSTS_PROPOSED_COPY = {
   loadSignIn: "Sign in to see these posts.",
   loadTooFast: "Loading too fast. Give it a moment and try again.",
   loadDenied: "You can't see these posts.",
+  /** Under the last post, as "End of the wall." on Activity. */
+  end: "End of the posts.",
   switchLabel: "Posts on your profile",
   switchBlurb: "@somebody wrote on your profile.",
   staffKind: "Post on a profile",

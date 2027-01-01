@@ -177,6 +177,20 @@ describe("the posts", () => {
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   });
 
+  it("end with a line, which takes the focus from the button that is gone", async () => {
+    pages = (q) => ({
+      data: q.get("cursor") === null ? answer({ items: [post(12)], pagination: { next_cursor: "90" } }) : answer({ items: [post(80)] }),
+    });
+    show();
+    const more = await screen.findByRole("button", { name: "Load more" });
+    expect(screen.queryByText("End of the posts.")).toBeNull();
+    more.focus();
+    fireEvent.click(more);
+    await withText("Words of 80.");
+    expect(document.activeElement).toBe(screen.getByText("End of the posts."));
+    expect(screen.getByText("1 more post loaded.")).toBeTruthy();
+  });
+
   it("stay when the next page fails, and that page can be asked for again", async () => {
     let fails = true;
     pages = (q) => q.get("cursor") === null ? { data: answer({ items: [post(12)], pagination: { next_cursor: "90" } }) }

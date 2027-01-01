@@ -13,8 +13,11 @@
  * left unfilled is glaringly visible (and easy to grep: `[`).
  */
 
-/** The day the new Terms text about disputes goes live. Set it on the day itself. */
-export const LEGAL_RELEASE_DAY = "3 January 2027";
+/**
+ * The day the new Terms text about disputes and the new Privacy text about
+ * stopping our messages go live. Set it on the day itself.
+ */
+export const LEGAL_RELEASE_DAY = "1 January 2027";
 
 export const LEGAL = {
   /** Trading / product name (public brand). */
@@ -43,13 +46,13 @@ export const LEGAL = {
    * one whose text changed.
    *
    * Terms: the day it said that BCC staff make the final decision on disputes.
-   * Privacy: the day the feedback form went live, with what it saves and what
-   * stays in the browser until it is sent.
+   * Privacy: the day the page for stopping our messages opened, with the note
+   * it keeps.
    * Cookies: the day it said that an operator's unsaved links stay there too.
    */
   effectiveDate: {
     terms: LEGAL_RELEASE_DAY,
-    privacy: "30 December 2026",
+    privacy: LEGAL_RELEASE_DAY,
     cookies: "31 December 2026",
   },
 

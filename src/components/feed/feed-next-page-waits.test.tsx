@@ -51,10 +51,6 @@ function pageFrom(cursor: string | null | undefined): FeedResponse {
   } as unknown as FeedResponse;
 }
 
-/** What the sentinel at the end of the list is watched with. */
-let watching: Set<() => void>;
-const reachTheEnd = () => act(() => [...watching].forEach((seen) => seen()));
-
 let queryClient: QueryClient;
 let Home: () => React.ReactElement;
 let ApiError: typeof BccApiError;
@@ -63,6 +59,7 @@ const rows = () => screen.queryAllByTestId("row").map((row) => row.textContent);
 /** Some milliseconds: a refresh and the page after it are two answers in a row. */
 const settle = (ms = 50) => act(() => vi.advanceTimersByTimeAsync(ms));
 const loadMore = () => screen.queryByRole("button", { name: "Load more" });
+const press = () => fireEvent.click(loadMore()!);
 const furtherReads = () => getFeed.mock.calls.filter(([, params]) => typeof params.cursor === "string").length;
 
 /** As useCreatePost does after the viewer's own post. */
@@ -94,22 +91,6 @@ beforeEach(async () => {
   hidden = new Set();
   refreshAnswer = null;
   refusePages = false;
-  watching = new Set();
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      private readonly seen: () => void;
-      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
-        this.seen = () => callback([{ isIntersecting: true }]);
-      }
-      observe() {
-        watching.add(this.seen);
-      }
-      disconnect() {
-        watching.delete(this.seen);
-      }
-    },
-  );
   getFeed.mockReset();
   getFeed.mockImplementation((_scope: FeedScope, params: { cursor?: string | null }) => {
     const page = pageFrom(params.cursor);
@@ -156,17 +137,12 @@ async function leaveAndComeBack(home: { unmount: () => void }) {
   await settle();
 }
 
-const ways: [string, () => void][] = [
-  ["reaching the end", () => void reachTheEnd()],
-  ["pressing Load more", () => void fireEvent.click(loadMore()!)],
-];
-
 describe("the viewer's own new post, with a further page asked for during the refresh", () => {
-  it.each(ways)("%s: the post is on top at once, the further page follows, and both are there on return", async (_name, ask) => {
+  it("the post is on top at once, the further page follows, and both are there on return", async () => {
     const home = await openHome();
     const refresh = holdTheRefresh();
     await publishOwnPost();
-    ask();
+    press();
     await settle();
     expect(furtherReads()).toBe(0);
 
@@ -181,58 +157,85 @@ describe("the viewer's own new post, with a further page asked for during the re
 });
 
 describe("while the further page waits", () => {
-  it.each(ways)("%s: the reader sees the loading state, and no button", async (_name, ask) => {
+  it("the button stays and says that it is busy", async () => {
     await openHome();
     const refresh = holdTheRefresh();
     await publishOwnPost();
     // The refresh alone changes nothing at the end of the list.
-    expect(loadMore()).not.toBeNull();
+    const button = loadMore()!;
+    expect(button).toHaveAttribute("aria-busy", "false");
     expect(screen.queryByRole("status")).toBeNull();
 
-    ask();
+    press();
     await settle();
-    expect(loadMore()).toBeNull();
+    expect(loadMore()).toBe(button);
+    expect(button).toHaveAttribute("aria-busy", "true");
     expect(screen.getByRole("status")).toBeInTheDocument();
     // The posts stay.
     expect(rows()).toEqual(["a", "b"]);
 
     await refresh.answer();
     await settle();
-    expect(loadMore()).not.toBeNull();
+    expect(loadMore()).toBe(button);
+    expect(button).toHaveAttribute("aria-busy", "false");
     expect(screen.queryByRole("status")).toBeNull();
   });
 });
 
 describe("one request, however often it is asked for", () => {
-  it("the end reached and Load more pressed during a refresh", async () => {
+  it("pressed twice during a refresh", async () => {
     await openHome();
     const refresh = holdTheRefresh();
     await publishOwnPost();
     act(() => {
-      [...watching].forEach((seen) => seen());
-      fireEvent.click(loadMore()!);
+      press();
+      press();
     });
-    reachTheEnd();
-    // A new watcher reports at once when the end is still in view.
-    const watcher = vi.spyOn(watching, "add").mockImplementation((seen) => {
-      seen();
-      return Set.prototype.add.call(watching, seen) as Set<() => void>;
-    });
+    press();
     await refresh.answer();
     await settle();
-    watcher.mockRestore();
     expect(getFeed.mock.calls.filter(([, params]) => params.cursor === "a")).toHaveLength(1);
   });
 
-  it("the end reached and Load more pressed in the same moment, with no refresh", async () => {
+  it("pressed twice in the same moment, with no refresh", async () => {
     await openHome();
     getFeed.mockClear();
     act(() => {
-      [...watching].forEach((seen) => seen());
-      fireEvent.click(loadMore()!);
+      press();
+      press();
     });
     await settle();
     expect(getFeed).toHaveBeenCalledTimes(1);
+    expect(rows()).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("more posts come only from the button", () => {
+  it("nothing loads when the end comes into view or the page is scrolled", async () => {
+    // Whatever watches an element is told at once that it is in view.
+    const watched = vi.fn();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private readonly told: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe(element: Element) {
+          watched(element);
+          this.told([{ isIntersecting: true }]);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    await openHome();
+    fireEvent.scroll(window);
+    fireEvent.scroll(loadMore()!.parentElement!);
+    await settle(MINUTE);
+    expect(furtherReads()).toBe(0);
+    expect(rows()).toEqual(["a", "b"]);
+
+    // Control: the button does load.
+    press();
+    await settle();
     expect(rows()).toEqual(["a", "b", "c", "d"]);
   });
 });
@@ -248,7 +251,7 @@ describe("a refresh that doesn't arrive never blocks the further page", () => {
     const home = await openHome();
     const refresh = holdTheRefresh();
     await publishOwnPost();
-    reachTheEnd();
+    press();
     await settle();
     expect(furtherReads()).toBe(0);
 
@@ -276,7 +279,7 @@ describe("a refresh that doesn't arrive never blocks the further page", () => {
       const query = queryClient.getQueryCache().find({ queryKey: ["feed", "for_you"] })!;
       writeFeedListKeepingAge(queryClient, query, { ...(query.state.data as object) });
     });
-    reachTheEnd();
+    press();
     await settle();
     await act(() => queryClient.cancelQueries({ queryKey: ["feed"] }));
     await settle();
@@ -289,7 +292,7 @@ describe("a refresh that doesn't arrive never blocks the further page", () => {
     await openHome();
     const refresh = holdTheRefresh();
     await publishOwnPost();
-    reachTheEnd();
+    press();
     await settle();
     await refresh.refuse("bcc_permission_denied", 403);
     await settle();
@@ -302,7 +305,7 @@ describe("a refresh that doesn't arrive never blocks the further page", () => {
     await openHome();
     const refresh = holdTheRefresh();
     await publishOwnPost();
-    reachTheEnd();
+    press();
     await settle(8_000);
     expect(furtherReads()).toBe(0);
     await refresh.answer();
