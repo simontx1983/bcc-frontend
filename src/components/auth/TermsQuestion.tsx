@@ -32,6 +32,7 @@ import { confirmTerms } from "@/lib/api/auth-endpoints";
 import { humanizeCode, isCode } from "@/lib/api/errors";
 import { sessionSuspended, sessionTermsPending } from "@/lib/auth/auth-flags";
 import { withSessionLock } from "@/lib/auth/session-lock";
+import { AGREEMENT_ERROR_COPY, SIGNUP_AGREEMENT_FIELDS } from "@/lib/auth/signup-agreement";
 import { TERMS_QUESTION_EVENT } from "@/lib/auth/terms-question";
 
 const LOCK_WAIT_MS = 10_000;
@@ -43,7 +44,7 @@ export const TERMS_QUESTION_COPY = {
   title: "One question",
   why: "We ask every member this once.",
   until:
-    "Until you've answered, you can't post, comment, review or vote. Reading, your settings, blocking, reporting and deleting your account stay open.",
+    "Until you've answered, you can't post, comment, review, vote or link a wallet. Reading, your settings, blocking, reporting and deleting stay open.",
   send: "Confirm",
   sending: "Saving…",
   later: "Not now",
@@ -129,7 +130,7 @@ function QuestionDialog({ onClose, onAnswered }: { onClose: () => void; onAnswer
     setError(null);
     setSending(true);
     try {
-      await confirmTerms();
+      await confirmTerms(SIGNUP_AGREEMENT_FIELDS);
     } catch (err) {
       // Not found: the question was switched off meanwhile.
       if (!isCode(err, "bcc_not_found")) {
@@ -138,7 +139,11 @@ function QuestionDialog({ onClose, onAnswered }: { onClose: () => void; onAnswer
         setError(
           humanizeCode(
             err,
-            { bcc_unauthorized: TERMS_QUESTION_COPY.signedOut, bcc_rate_limited: TERMS_QUESTION_COPY.tooMany },
+            {
+              ...AGREEMENT_ERROR_COPY,
+              bcc_unauthorized: TERMS_QUESTION_COPY.signedOut,
+              bcc_rate_limited: TERMS_QUESTION_COPY.tooMany,
+            },
             TERMS_QUESTION_COPY.failed,
           ),
         );

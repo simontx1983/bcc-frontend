@@ -469,15 +469,16 @@ export function logoutToken(token: string): Promise<{ ok: true }> {
 
 /**
  * POST /me/terms-confirmation: a member who joined before the sign-up box
- * says once that they're 18 or older and agree to the Terms. The server adds
- * the versions and the time. Repeating it is harmless.
+ * says once that they're 18 or older and agree to the Terms, in the versions
+ * shown. The server adds the time. Repeating it is harmless.
  *
  * Errors: bcc_not_found (the question is switched off: nothing to ask),
- * bcc_age_not_confirmed, bcc_unavailable (nothing was saved), bcc_rate_limited.
+ * bcc_age_not_confirmed, bcc_terms_changed (409: a document changed since the
+ * page was opened), bcc_unavailable (nothing was saved), bcc_rate_limited.
  */
-export function confirmTerms(): Promise<{ ok: true }> {
+export function confirmTerms(answer: SignupAgreementFields): Promise<{ ok: true }> {
   return bccFetchAsClient<{ ok: true }>("me/terms-confirmation", {
     method: "POST",
-    body: { age_and_terms_confirmed: true },
+    body: answer,
   });
 }
