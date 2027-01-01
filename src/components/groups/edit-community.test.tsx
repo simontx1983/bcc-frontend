@@ -148,6 +148,15 @@ describe("name and description", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Night Crew");
   });
 
+  it("ends the form when the community went secret while the text was saved", async () => {
+    await open();
+    type("Name", "Night Crew");
+    write = async () => answer({ changed: ["name"], settings: null, now_hidden: true });
+    press("Save");
+    expect(await screen.findByText(/^Saved\. Staff can't open this community any more/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+  });
+
   it("asks before it throws a changed text away", async () => {
     await open();
     type("Name", "Night Crew");
