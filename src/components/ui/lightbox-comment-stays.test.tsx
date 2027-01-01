@@ -156,7 +156,7 @@ describe("Comment in the photo view", () => {
     expectOwnField(viewer);
   });
 
-  it("no field in the viewer: nothing behind the window scrolls or takes the focus", () => {
+  it("no field in the viewer: it goes to the viewer's comments, and nothing behind the window moves", () => {
     auth.signedIn = false;
     const viewer = open(
       <>
@@ -167,10 +167,12 @@ describe("Comment in the photo view", () => {
     );
     expect(within(viewer).queryByRole("textbox")).toBeNull();
     for (const button of commentButtons(viewer)) {
+      const comments = within(viewer).getByRole("region", { name: "Comments" });
+      scrolledTo.length = 0;
       button.focus();
       fireEvent.click(button);
-      expect(document.activeElement).toBe(button);
-      expect(scrolledTo).toEqual([]);
+      expect(document.activeElement).toBe(comments);
+      expect(scrolledTo).toEqual([comments]);
     }
   });
 });

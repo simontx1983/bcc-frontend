@@ -38,6 +38,7 @@ vi.mock("next-auth/react", () => ({
   getSession: async () => null,
 }));
 vi.mock("@/hooks/useUserActivity", () => ({
+  USER_ACTIVITY_QUERY_KEY_ROOT: ["users", "activity"],
   USER_GROUPS_QUERY_KEY_ROOT: ["user-groups"],
   useUserGroups: () => ({ isPending: false, isError: false, error: null, data: { items: h.groups }, refetch: vi.fn() }),
 }));
