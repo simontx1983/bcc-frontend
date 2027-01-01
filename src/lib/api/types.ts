@@ -4573,6 +4573,8 @@ export interface WalletSignupRequest {
   /** Optional. When blank, server mints a deterministic placeholder. */
   email?: string;
   extra?: Record<string, unknown>;
+  /** The sign-up box: 18 or older, and the Terms. Only `true` counts. */
+  age_and_terms_confirmed: true;
 }
 
 export interface ClaimPageRequest {

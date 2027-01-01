@@ -62,7 +62,7 @@ afterEach(cleanup);
 
 describe("WalletAuthButton — a refused sign-up that sent an email", () => {
   it("with an email sent: the line points at the email, never the server's words", async () => {
-    render(<WalletAuthButton mode="signup" handle="jo-welds" email="jo@example.c" onSuccess={() => {}} />);
+    render(<WalletAuthButton mode="signup" confirmAgreement={() => true} handle="jo-welds" email="jo@example.c" onSuccess={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(REFUSED);
     expect(document.body.textContent).not.toContain("RAW SERVER TEXT");
@@ -70,14 +70,14 @@ describe("WalletAuthButton — a refused sign-up that sent an email", () => {
   });
 
   it("control: with no email sent, the same code keeps its general line", async () => {
-    render(<WalletAuthButton mode="signup" handle="jo-welds" onSuccess={() => {}} />);
+    render(<WalletAuthButton mode="signup" confirmAgreement={() => true} handle="jo-welds" onSuccess={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Wallet request was malformed. Try again.");
   });
 
   it("the signature request is refused, before any email is sent: the general line", async () => {
     h.nonce.mockRejectedValue(new BccApiError("bcc_invalid_request", "x", 400, null));
-    render(<WalletAuthButton mode="signup" handle="jo-welds" email="jo@example.com" onSuccess={() => {}} />);
+    render(<WalletAuthButton mode="signup" confirmAgreement={() => true} handle="jo-welds" email="jo@example.com" onSuccess={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Wallet request was malformed. Try again.");
     expect(h.walletSignup).not.toHaveBeenCalled();
@@ -85,21 +85,21 @@ describe("WalletAuthButton — a refused sign-up that sent an email", () => {
 
   it("a taken email or handle: with an email sent, the line names both", async () => {
     h.walletSignup.mockRejectedValue(new BccApiError("bcc_conflict", "x", 409, null));
-    render(<WalletAuthButton mode="signup" handle="jo-welds" email="jo@example.com" onSuccess={() => {}} />);
+    render(<WalletAuthButton mode="signup" confirmAgreement={() => true} handle="jo-welds" email="jo@example.com" onSuccess={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     expect((await screen.findByRole("alert")).textContent).toBe("That handle or email is already taken.");
   });
 
   it("control: with no email sent, a conflict can only be the handle", async () => {
     h.walletSignup.mockRejectedValue(new BccApiError("bcc_conflict", "x", 409, null));
-    render(<WalletAuthButton mode="signup" handle="jo-welds" onSuccess={() => {}} />);
+    render(<WalletAuthButton mode="signup" confirmAgreement={() => true} handle="jo-welds" onSuccess={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     expect((await screen.findByRole("alert")).textContent).toBe("That handle is already taken.");
   });
 
   it("control: another refusal with an email sent keeps its own line", async () => {
     h.walletSignup.mockRejectedValue(new BccApiError("bcc_handle_reserved", "x", 422, null));
-    render(<WalletAuthButton mode="signup" handle="jo-welds" email="jo@example.com" onSuccess={() => {}} />);
+    render(<WalletAuthButton mode="signup" confirmAgreement={() => true} handle="jo-welds" email="jo@example.com" onSuccess={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That handle is reserved.");
   });

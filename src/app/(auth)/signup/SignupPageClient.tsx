@@ -23,6 +23,7 @@ import { type FormEvent, useRef, useState } from "react";
 
 import { AuthCard, AuthDivider, SSOButton } from "@/components/auth/AuthCard";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
+import { SignupAgreement, useSignupAgreement } from "@/components/auth/SignupAgreement";
 import { WalletAuthButton } from "@/components/auth/WalletAuthButton";
 import { useFocusRequest } from "@/hooks/useFocusRequest";
 import { captureAnalyticsEvent, noteSignupCompleted } from "@/lib/analytics/posthog";
@@ -40,6 +41,7 @@ import {
 import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { stashPendingVerificationEmail } from "@/lib/auth/pending-verification-email";
 import { signInHref } from "@/lib/auth/sign-in-link";
+import { AGREEMENT_MISSING_CODE, AGREEMENT_MISSING_COPY } from "@/lib/auth/signup-agreement";
 import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
 import { keepForEmailLink, rememberSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 
@@ -48,6 +50,7 @@ const ERROR_COPY: Record<string, string> = {
   bcc_handle_reserved: "That handle is reserved.",
   bcc_conflict:        "That handle or email is already taken.",
   bcc_internal_error:  "Server error. Try again.",
+  [AGREEMENT_MISSING_CODE]: AGREEMENT_MISSING_COPY,
   bcc_unknown:         "Sign-up failed. Try again, or contact support if the issue persists.",
   // UI audit B-09: the request never reached the server.
   [NETWORK_ERROR_CODE]: NETWORK_ERROR_COPY,
@@ -130,6 +133,7 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
   const [handleAnnouncement, setHandleAnnouncement] = useState("");
   const [submitting, setSubmitting]   = useState(false);
   const focusAfterRender = useFocusRequest();
+  const agreement = useSignupAgreement();
 
   const handleErrorKind = checkHandleLocal(handle);
   const handleValid     = handleErrorKind === null;
@@ -164,6 +168,7 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
       focusAfterRender("handle");
       return;
     }
+    if (!agreement.confirmOrAsk()) return;
     setSubmitting(true);
     captureAnalyticsEvent("signup_started", { method: "password" });
 
@@ -174,6 +179,7 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
         email:   trimmedEmail,
         password,
         handle:  handle.trim().toLowerCase(),
+        age_and_terms_confirmed: true,
         ...(trimmedDisplayName !== "" ? { display_name: trimmedDisplayName } : {}),
       });
     } catch (err) {
@@ -397,6 +403,10 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
           />
         </div>
 
+        {/* For this form and the wallet below. Google, X and GitHub ask on
+            /signup/complete-profile, where their account is created. */}
+        <SignupAgreement {...agreement.box} />
+
         {error !== null && (
           <p id={ERROR_ID} role="alert" tabIndex={-1} className="bcc-auth-error">{error}</p>
         )}
@@ -427,6 +437,7 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
         </p>
         <WalletAuthButton
           mode="signup"
+          confirmAgreement={agreement.confirmOrAsk}
           handle={handle}
           {...(displayName.trim() !== "" ? { displayName } : {})}
           {...(email.trim() !== "" ? { email: email.trim() } : {})}
@@ -454,23 +465,6 @@ export function SignupPageClient({ githubEnabled = false, returnTo = null }: Sig
           }}
         />
       </div>
-
-      {/* Signup disclosure. Completing signup by any method fires
-          bcc_user_signup, which grants consent to the automated device
-          checks the backend uses for multi-account / bot detection
-          (DeviceFingerprinter::hasConsent). Keep this factual + neutral —
-          no cadence-pressure nudge language. */}
-      <p
-        className="bcc-auth-hint"
-        style={{ marginTop: "16px", fontSize: "11px", lineHeight: 1.5 }}
-      >
-        By creating an account, you agree to our{" "}
-        <Link href="/terms">Terms of Service</Link> and{" "}
-        <Link href="/privacy">Privacy Policy</Link>, including automated
-        fraud-prevention device checks (see our{" "}
-        <Link href="/cookies">Cookie Policy</Link>) that help keep the floor
-        free of fake and automated accounts.
-      </p>
     </AuthCard>
   );
 }

@@ -42,6 +42,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Suspense, useEffect, useRef, useState } from "react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
+import { SignupAgreement, useSignupAgreement } from "@/components/auth/SignupAgreement";
 import { noteSignupCompleted, signupMethodForProvider } from "@/lib/analytics/posthog";
 import { oauthComplete } from "@/lib/api/auth-endpoints";
 import { BccApiError } from "@/lib/api/types";
@@ -49,6 +50,7 @@ import { checkHandleLocal, formatHandleHint } from "@/lib/auth/handleValidation"
 import { newAccountScope } from "@/lib/auth/new-account-scope";
 import { signInHref } from "@/lib/auth/sign-in-link";
 import { type ProviderHandoff, takeProviderHandoffCookie } from "@/lib/auth/provider-token-handoff";
+import { AGREEMENT_MISSING_CODE, AGREEMENT_MISSING_COPY } from "@/lib/auth/signup-agreement";
 import { writePendingRecoveryEmail } from "@/lib/onboarding/pending-recovery-email";
 import { readSignupReturnTo, writeOnboardingReturnTo } from "@/lib/onboarding/return-to";
 import { asSignupProvider, writeSignupProvider } from "@/lib/onboarding/signup-provider";
@@ -67,6 +69,7 @@ const ERROR_COPY: Record<string, string> = {
   // the same form is always safe (a retry after success signs in as that
   // account), so the form stays as it is.
   bcc_unavailable:         "We're still finishing your sign-up. Try again in a moment.",
+  [AGREEMENT_MISSING_CODE]: AGREEMENT_MISSING_COPY,
   bcc_unknown:             "Something went wrong. Please try again.",
 };
 
@@ -161,6 +164,8 @@ function CompleteProfileContent() {
   // edited in between.
   const mailedTo = useRef<string | null>(null);
 
+  const agreement = useSignupAgreement();
+
   const handleErrorKind = checkHandleLocal(handle);
   const handleValid     = handleErrorKind === null && handle.length >= 3;
   const handleHint      = formatHandleHint(handle, handleErrorKind);
@@ -170,12 +175,14 @@ function CompleteProfileContent() {
     e.preventDefault();
     if (!handleValid || !emailValid || pt === undefined || pt === "") return;
     setError(null);
+    if (!agreement.confirmOrAsk()) return;
     setSubmitting(true);
 
     try {
       const jwt = await oauthComplete({
         provider_token: pt,
         handle:         handle.trim().toLowerCase(),
+        age_and_terms_confirmed: true,
         ...(displayName.trim() !== "" ? { display_name: displayName.trim() } : {}),
         ...(needsEmail ? { email: email.trim() } : {}),
       });
@@ -342,6 +349,8 @@ function CompleteProfileContent() {
             className="bcc-auth-input"
           />
         </div>
+
+        <SignupAgreement {...agreement.box} />
 
         {error !== null && (
           <p role="alert" className="bcc-auth-error">{error}</p>

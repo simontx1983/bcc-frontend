@@ -135,6 +135,8 @@ export interface OAuthCompleteRequest {
    * address and the welcome email can be sent.
    */
   email?: string;
+  /** The sign-up box: 18 or older, and the Terms. Only `true` counts. */
+  age_and_terms_confirmed: true;
 }
 
 /**
@@ -151,6 +153,7 @@ export interface OAuthCompleteRequest {
  *   bcc_invalid_email       — email missing/invalid (required when the
  *                             OAuth provider didn't supply one)
  *   bcc_conflict            — handle or email already taken
+ *   bcc_age_not_confirmed   — the sign-up box is missing; the token is intact
  *   bcc_rate_limited        — too many attempts from this IP
  */
 export async function oauthComplete(input: OAuthCompleteRequest): Promise<AuthTokenResponse> {
@@ -165,6 +168,8 @@ export interface SignupRequest {
   password: string;
   handle: string;
   display_name?: string;
+  /** The sign-up box: 18 or older, and the Terms. Only `true` counts. */
+  age_and_terms_confirmed: true;
 }
 
 /**
@@ -190,6 +195,7 @@ export interface SignupResponse {
  *   bcc_invalid_handle     — handle violates character rules
  *   bcc_handle_reserved    — handle is on the reserved list
  *   bcc_conflict           — handle or email already taken
+ *   bcc_age_not_confirmed  — the sign-up box is missing; nothing was created
  *   bcc_rate_limited       — too many signups from this IP
  *   bcc_internal_error     — server-side failure
  */
@@ -387,6 +393,7 @@ export function getPublicWalletNonce(
  *   - bcc_conflict              — handle taken (or caller-supplied email taken)
  *   - bcc_signature_invalid     — wallet did not produce a valid signature
  *   - bcc_wallet_already_linked — this wallet is already bound to another account
+ *   - bcc_age_not_confirmed     — the sign-up box is missing; the signature is not used up
  *   - bcc_rate_limited          — IP-keyed throttle tripped
  */
 export function walletSignup(

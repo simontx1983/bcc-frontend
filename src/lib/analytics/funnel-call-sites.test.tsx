@@ -13,6 +13,7 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { tickSignupAgreement } from "@/test-support/tick-signup-agreement";
 
 import { isScript, isTestFile, sourceFiles } from "@/app/source-tree.testing";
 
@@ -147,6 +148,7 @@ describe("signup_started on /signup", () => {
     fireEvent.change(document.getElementById("email") as HTMLElement, { target: { value: "a@b.co" } });
     fireEvent.change(document.getElementById("password") as HTMLElement, { target: { value: "longpassword" } });
     typeHandle("tester");
+    tickSignupAgreement();
     fireEvent.submit(screen.getByRole("button", { name: "Create account" }));
 
     await waitFor(() => expect(h.signup).toHaveBeenCalled());
@@ -168,6 +170,7 @@ describe("signup_started on /signup", () => {
   it("fires { method: 'wallet' } when the wallet signup starts", async () => {
     render(<SignupPageClient />);
     typeHandle("tester");
+    tickSignupAgreement();
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     await waitFor(() => expect(h.connectWallet).toHaveBeenCalled());
     expect(propsOf("signup_started")).toEqual([{ method: "wallet" }]);
@@ -212,6 +215,7 @@ describe("signup_completed marker at each account-creation point", () => {
     searchParams.set("provider", provider);
     render(<CompleteProfilePage />);
     typeHandle("tester");
+    tickSignupAgreement();
     fireEvent.submit(screen.getByRole("button", { name: "Join the floor" }));
     await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/onboarding"));
     expect(h.note).toHaveBeenCalledWith(method);
@@ -224,6 +228,7 @@ describe("signup_completed marker at each account-creation point", () => {
     searchParams.set("provider", "gitlab");
     render(<CompleteProfilePage />);
     typeHandle("tester");
+    tickSignupAgreement();
     fireEvent.submit(screen.getByRole("button", { name: "Join the floor" }));
     await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/onboarding"));
     expect(h.note).not.toHaveBeenCalled();
@@ -232,6 +237,7 @@ describe("signup_completed marker at each account-creation point", () => {
   it("wallet: the /signup wallet signup's onSuccess", async () => {
     render(<SignupPageClient />);
     typeHandle("tester");
+    tickSignupAgreement();
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     await waitFor(() => expect(h.replace).toHaveBeenCalledWith("/onboarding"));
     expect(h.walletSignup).toHaveBeenCalled();
@@ -242,6 +248,7 @@ describe("signup_completed marker at each account-creation point", () => {
     const onSuccess = vi.fn();
     render(<WalletSignupPrompt onSuccess={onSuccess} onDismiss={() => {}} />);
     typeHandle("tester");
+    tickSignupAgreement();
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(h.note).toHaveBeenCalledWith("wallet");
@@ -251,6 +258,7 @@ describe("signup_completed marker at each account-creation point", () => {
     h.walletSignup.mockRejectedValue(new Error("nope"));
     render(<SignupPageClient />);
     typeHandle("tester");
+    tickSignupAgreement();
     fireEvent.click(screen.getByRole("button", { name: "Sign up with wallet" }));
     await waitFor(() => expect(h.walletSignup).toHaveBeenCalled());
     await screen.findByRole("alert");

@@ -27,9 +27,11 @@ describe("the wallet sign-up dialog's tap targets", () => {
   it("every text field and Cancel are at least 44px tall", () => {
     render(<WalletSignupPrompt onSuccess={vi.fn()} onDismiss={vi.fn()} />);
     const dialog = screen.getByRole("dialog");
-    const fields = Array.from(dialog.querySelectorAll("input"));
+    const fields = Array.from(dialog.querySelectorAll('input:not([type="checkbox"])'));
     expect(fields.length).toBe(3);
     for (const field of fields) expect(field.className, field.outerHTML).toContain("min-h-[44px]");
+    // A box is tapped through its whole line.
+    expect(screen.getByRole("checkbox").closest("label")?.className).toContain("min-h-[44px]");
     expect(screen.getByRole("button", { name: "Cancel" }).className).toContain("min-h-[44px]");
   });
 });

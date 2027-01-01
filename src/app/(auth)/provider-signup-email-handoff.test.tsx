@@ -12,6 +12,7 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { tickSignupAgreement } from "@/test-support/tick-signup-agreement";
 
 import { BccApiError } from "@/lib/api/types";
 import {
@@ -79,7 +80,10 @@ async function arriveFrom(provider: string | null, collectEmail: boolean) {
 }
 const typeEmail = (value: string) =>
   fireEvent.change(screen.getByLabelText("Email"), { target: { value } });
-const submit = () => fireEvent.click(screen.getByRole("button", { name: "Join the floor" }));
+const submit = () => {
+  tickSignupAgreement();
+  fireEvent.click(screen.getByRole("button", { name: "Join the floor" }));
+};
 const movedOn = () => waitFor(() => expect(h.replace).toHaveBeenCalledWith("/onboarding"));
 
 /** Not the whole store: the page's theme settings are in there too. */
