@@ -20,6 +20,10 @@
 
 import { bccFetchAsClient } from "@/lib/api/client";
 import type {
+  CommunityCoverRemovedResponse,
+  CommunitySettings,
+  CommunitySettingsUpdate,
+  CommunitySettingsUpdateResponse,
   CreatePlainGroupRequest,
   CreatePlainGroupResponse,
   GroupJoinRequestItem,
@@ -277,4 +281,34 @@ export function revokeGroupInvite(groupId: number, userId: number): Promise<Grou
     `me/groups/${groupId}/invites/${userId}/revoke`,
     { method: "POST" },
   );
+}
+
+/*
+ * Staff edit a member's community: site administrators only. A secret
+ * community answers 404 to staff too. 503 with `data.reason` "unconfirmed"
+ * means that part or all of a change may be saved; without it, nothing is.
+ */
+
+/** GET /me/groups/:id/settings — the form's values, with the whole description. */
+export function getCommunitySettings(groupId: number, signal?: AbortSignal): Promise<CommunitySettings> {
+  return bccFetchAsClient<CommunitySettings>(`me/groups/${groupId}/settings`, {
+    method: "GET",
+    ...(signal !== undefined ? { signal } : {}),
+  });
+}
+
+/** PATCH /me/groups/:id/settings — send only what changed. 409 `data.reason`: the privacy can't change. */
+export function updateCommunitySettings(
+  groupId: number,
+  changes: CommunitySettingsUpdate,
+): Promise<CommunitySettingsUpdateResponse> {
+  return bccFetchAsClient<CommunitySettingsUpdateResponse>(`me/groups/${groupId}/settings`, {
+    method: "PATCH",
+    body: changes,
+  });
+}
+
+/** DELETE /me/groups/:id/cover — the picture is deleted for good; its photo post stays. */
+export function removeCommunityCover(groupId: number): Promise<CommunityCoverRemovedResponse> {
+  return bccFetchAsClient<CommunityCoverRemovedResponse>(`me/groups/${groupId}/cover`, { method: "DELETE" });
 }
