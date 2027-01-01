@@ -1501,7 +1501,7 @@ export interface HelpfulMarkResponse {
  * Per-action permission entry on a FeedItem. Mirrors the backend
  * shape: `{allowed, unlock_hint}` per key. Known keys: `can_report`
  * (read by ReportButton), `can_delete`, and `can_interact` (contract
- * v1.NEXT): only on a community's post and only for a signed-in reader, may
+ * v1.393): only on a community's post and only for a signed-in reader, may
  * they react and comment; its hint is there when joining would help. A
  * missing `can_interact` means unknown, not no. The earlier can_react/can_reply/can_share keys
  * were removed 2026-06-11 — never emitted with real values, never read,

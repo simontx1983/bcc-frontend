@@ -37,6 +37,7 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
   "src/lib/auth.ts askBccOauth": "our server, signing in",
   "src/lib/auth/session-update.ts writeSessionBearer": "next-auth's own session",
   "src/app/api/internal/cron/indexer-tick/route.ts GET": "our server, no member",
+  "src/lib/no-more-messages/save.ts saveCode": "our server, no member",
 };
 
 function functionName(node: ts.Node): string {
