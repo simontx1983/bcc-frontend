@@ -25,6 +25,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
+import { PagesYouRunOffNote } from "@/components/announcements/PagesYouRunOff";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { Spinner } from "@/components/ui/Spinner";
 import { CHECK_TEXT_AND_TIME, announcementWriteFailure } from "@/lib/announcements/write-copy";
@@ -343,6 +344,8 @@ export function AnnouncementComposer({
           className={`${FIELD} resize-y font-serif`}
         />
       </div>
+
+      <PagesYouRunOffNote />
 
       {variant === "create" && (
         <fieldset className="flex flex-col gap-1">

@@ -25,6 +25,9 @@ vi.mock("@/lib/env", () => ({
   clientEnv: { BCC_API_URL: "https://wp.example" },
 }));
 
+// The note about "Pages you run" has its own suite: pages-you-run-off.test.tsx.
+vi.mock("@/components/announcements/PagesYouRunOff", () => ({ PagesYouRunOffNote: () => null }));
+
 const { AnnouncementComposer } = await import(
   "@/components/announcements/AnnouncementComposer"
 );
