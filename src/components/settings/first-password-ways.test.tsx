@@ -35,6 +35,15 @@ vi.mock("@/lib/wallet/linkFlow", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   runLinkFlow: async () => ({ address: "0xabc", signature: "s", walletType: "user", extra: {} }),
 }));
+// Adding an email signs with the linked wallet the member picked.
+vi.mock("@/lib/wallet/confirmFlow", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  signWithLinkedWallet: async (picked: { wallet_address: string; chain_slug: string }) => ({
+    wallet_address: picked.wallet_address,
+    chain_slug: picked.chain_slug,
+    signature: "s",
+  }),
+}));
 vi.mock("@/lib/analytics/posthog", () => ({ captureAnalyticsEvent: vi.fn() }));
 vi.mock("@/components/onchain/CollectionStancePanel", () => ({ CollectionStancePanel: () => null }));
 vi.mock("@/lib/api/wallets-endpoints", async (importOriginal) => ({
@@ -188,7 +197,9 @@ describe("a member who signed up with a wallet", () => {
     fireEvent.change(box.getByLabelText("Recovery email"), { target: { value: OWN } });
     fireEvent.click(box.getByRole("button", { name: "Send code" }));
     fireEvent.change(await box.findByLabelText("Verification code"), { target: { value: "123456" } });
-    expect(requestRecoveryEmail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ email: OWN }));
+    expect(requestRecoveryEmail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ email: OWN, wallet_address: "0xabc", chain_slug: "ethereum" }),
+    );
     fireEvent.click(box.getByRole("button", { name: "Confirm" }));
 
     await passwordFields();

@@ -6,10 +6,11 @@
  *
  * Two-step, mirroring the wallet-link mutation shape in useWallets.ts:
  *
- *   useRequestRecoveryEmail — runs the shared {@link runLinkFlow} (wallet
- *     popup → authed nonce → signature) for a wallet the user has already
- *     linked + verified, then POSTs the signed proof + email. On success
- *     the server has emailed a 6-digit OTP; the UI advances to step 2.
+ *   useRequestRecoveryEmail — signs with the linked, verified wallet the
+ *     member picked ({@link signWithLinkedWallet}: wallet popup → that
+ *     account → authed nonce → signature), then POSTs the signed proof +
+ *     email. On success the server has emailed a 6-digit OTP; the UI
+ *     advances to step 2.
  *
  *   useVerifyRecoveryEmail — confirms the OTP. On success it invalidates
  *     the linked-wallets query (so the recovery banner clears) and the
@@ -41,7 +42,7 @@ import {
 } from "@/lib/api/types";
 import { getMyWallets } from "@/lib/api/wallets-endpoints";
 import type { WalletChainType } from "@/lib/wallet/chain-catalog";
-import { runLinkFlow } from "@/lib/wallet/linkFlow";
+import { signWithLinkedWallet } from "@/lib/wallet/confirmFlow";
 
 /**
  * Rethrow a refusal, saying so when the member's OWN account has an email.
@@ -69,17 +70,18 @@ async function sayIfOwnEmailExists(err: unknown): Promise<never> {
 
 /** Args for {@link useRequestRecoveryEmail}. */
 export interface RequestRecoveryEmailVars {
-  /** Slug of a wallet the user has already linked + verified. */
+  /** The linked + verified wallet the member picked: it has to sign. */
   chainSlug: string;
   chainType: WalletChainType;
+  address: string;
   /** The real recovery email to attach. */
   email: string;
 }
 
 /**
  * Connect → sign → submit the recovery email in one mutation. The wallet
- * proof is produced by the shared {@link runLinkFlow}; we do NOT write new
- * signing code (§11). Errors propagate raw.
+ * proof is produced by the shared {@link signWithLinkedWallet}; we do NOT
+ * write new signing code (§11). Errors propagate raw.
  */
 export function useRequestRecoveryEmail(
   options: Omit<
@@ -96,15 +98,13 @@ export function useRequestRecoveryEmail(
     Error,
     RequestRecoveryEmailVars
   >({
-    mutationFn: async ({ chainSlug, chainType, email }) => {
-      const signed = await runLinkFlow(chainSlug, chainType);
-      return requestRecoveryEmail({
-        wallet_address: signed.address,
+    mutationFn: async ({ chainSlug, chainType, address, email }) => {
+      const proof = await signWithLinkedWallet({
+        wallet_address: address,
         chain_slug:     chainSlug,
-        signature:      signed.signature,
-        email,
-        extra:          signed.extra,
-      }).catch(sayIfOwnEmailExists);
+        chain_type:     chainType,
+      });
+      return requestRecoveryEmail({ ...proof, email }).catch(sayIfOwnEmailExists);
     },
     ...options,
   });
