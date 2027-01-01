@@ -1119,8 +1119,9 @@ export interface OnboardingSuggestions {
  *  - following strict-time-ordered posts from cards the viewer follows
  *              (excludes signals — those have their own tab)
  *  - signals   on-chain events only, time-ordered
+ *  - groups    posts of every group and Hall the viewer is an active member of
  */
-export type FeedScope = "for_you" | "following" | "signals";
+export type FeedScope = "for_you" | "following" | "signals" | "groups";
 
 /**
  * Author block on every feed item. Loose — backend may expand this

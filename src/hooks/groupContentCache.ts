@@ -13,13 +13,15 @@
 
 import { useQueryClient, type QueryClient, type UseMutationOptions } from "@tanstack/react-query";
 
+import { FEED_QUERY_KEY_ROOT } from "@/hooks/useFeed";
 import { GROUP_FEED_QUERY_KEY_ROOT } from "@/hooks/useGroupFeed";
 import { GROUP_MEMBERS_QUERY_KEY_ROOT } from "@/hooks/useGroupMembers";
 
-/** Refetch one group's feed (every channel) and roster. */
+/** Refetch one group's feed (every channel) and roster, and Home's My Groups, which joins all of them. */
 export function invalidateGroupContent(queryClient: QueryClient, groupId: number): void {
   void queryClient.invalidateQueries({ queryKey: [...GROUP_FEED_QUERY_KEY_ROOT, groupId] });
   void queryClient.invalidateQueries({ queryKey: [...GROUP_MEMBERS_QUERY_KEY_ROOT, groupId] });
+  void queryClient.invalidateQueries({ queryKey: [...FEED_QUERY_KEY_ROOT, "groups"] });
 }
 
 /**
