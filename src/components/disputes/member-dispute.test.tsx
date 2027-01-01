@@ -63,6 +63,7 @@ describe("above the reviews of you", () => {
     fireEvent.click(button);
 
     const dialog = await screen.findByRole("dialog", { name: "Open a dispute about a review of you" });
+    expect(dialog).toHaveTextContent("If BCC staff keep the downvote, you can lose 5 points.");
     fireEvent.click(await within(dialog).findByRole("radio"));
     // The number the reviews are kept under, not the card's own.
     expect(api.votes.mock.calls[0]?.slice(0, 2)).toEqual([9042, 1]);

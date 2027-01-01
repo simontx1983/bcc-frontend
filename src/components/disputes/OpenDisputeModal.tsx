@@ -171,6 +171,7 @@ export function OpenDisputeModal({
           Flag a downvote you believe is invalid. Members vote on whether it
           was fair, and BCC staff confirm the result. Disputes are public and
           permanent — file when you have grounds, not just disagreement.
+          If BCC staff keep the downvote, you can lose 5 points.
         </p>
       </header>
 
