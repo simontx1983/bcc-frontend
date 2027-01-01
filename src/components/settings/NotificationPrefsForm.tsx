@@ -66,10 +66,16 @@ interface BellRow {
    * on save, so an earlier row would be a toggle that saves nothing.
    */
   requiresServerKey?: true;
+  /**
+   * Only while the profile has the posts from others, too (E-342): the server
+   * sends this bell's key also while that section is switched off.
+   */
+  needsProfilePosts?: true;
 }
 
 /** Whether a bell row renders against the prefs the server sent. */
-function bellRowShown(row: BellRow, bell: NotificationPrefs["bell"]): boolean {
+function bellRowShown(row: BellRow, bell: NotificationPrefs["bell"], profilePostsOn: boolean): boolean {
+  if (row.needsProfilePosts === true && !profilePostsOn) return false;
   return row.requiresServerKey !== true || Object.prototype.hasOwnProperty.call(bell, row.key);
 }
 
@@ -262,6 +268,7 @@ const BELL_ROWS: ReadonlyArray<BellRow> = [
     label: PROFILE_POSTS_PROPOSED_COPY.switchLabel,
     blurb: PROFILE_POSTS_PROPOSED_COPY.switchBlurb,
     requiresServerKey: true,
+    needsProfilePosts: true,
   },
 ];
 
@@ -316,7 +323,8 @@ const PUSH_ROWS: ReadonlyArray<PushRow> = [
   },
 ];
 
-export function NotificationPrefsForm() {
+/** `profilePostsOn`: the server says members can write on each other's profiles. */
+export function NotificationPrefsForm({ profilePostsOn = false }: { profilePostsOn?: boolean }) {
   const query = useNotificationPrefs();
   const push = usePushSubscription();
   const mutation = useUpdateNotificationPrefs({
@@ -490,7 +498,7 @@ export function NotificationPrefsForm() {
           you mark them read.
         </p>
         <div className="mt-2 flex flex-col gap-3">
-          {BELL_ROWS.filter((row) => bellRowShown(row, draft.bell)).map((row) => (
+          {BELL_ROWS.filter((row) => bellRowShown(row, draft.bell, profilePostsOn)).map((row) => (
             <ToggleRow
               key={row.key}
               label={row.label}

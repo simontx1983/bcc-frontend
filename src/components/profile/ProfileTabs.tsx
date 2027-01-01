@@ -1133,7 +1133,7 @@ export function ProfileTabs({
                 only when effectiveActive resolved to them, which the
                 ownerOnly filter above already restricts to the owner. */}
             {effectiveActive === "privacy"       && <PrivacySettingsPanel profilePostsOn={hasPosts} />}
-            {effectiveActive === "notifications" && <NotificationsSettingsPanel />}
+            {effectiveActive === "notifications" && <NotificationsSettingsPanel profilePostsOn={hasPosts} />}
             {effectiveActive === "messages"      && <MessagesSettingsPanel />}
             {effectiveActive === "communities"   && <CommunitiesSettingsPanel />}
             {effectiveActive === "showcase"      && <ShowcaseSettingsPanel />}
