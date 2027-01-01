@@ -127,12 +127,12 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "Everstake",
     shortName: "Everstake",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Everstake: Solana validator commission and rank",
     description: "A Solana validator can take a share of two kinds of rewards. See what Everstake says about each one, and how to check its address on Solana.",
     paragraphs: [
       { text: "Everstake's own Solana page shows the vote address you stake to, which ends in aM29mF, so you can check that you have the right one. It also gives the commission you see here, 7%." },
-      { text: "That isn't its only commission on Solana. On 30 December 2026, it also kept all of the tips that traders pay to go first, and we didn't find that on its page. Tips are the smaller part. In an epoch we looked at in December 2026, they made up 2% to 3% of all rewards." },
+      { text: "That isn't its only commission on Solana. On 30 December 2026, it also kept all of the tips that traders pay to go first, and we didn't find that on its page. Tips are the smaller part. In an epoch we looked at in December 2026, they made up 2% to 3% of all rewards. On 15 September 2026, its validator was offline for more than an hour in all, in several short pieces." },
     ],
     questions: [
       {
@@ -177,12 +177,12 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "P2P.org",
     shortName: "P2P.org",
     written: "25 December 2026",
-    changed: "2026-12-26",
+    changed: "2027-01-01",
     title: "P2P.org: Solana validator commission and rank",
     description: "P2P.org says it was an early investor in Solana. See what its validator takes from new SOL and from tips, and where its address is published.",
     paragraphs: [
       { text: "P2P.org says it isn't only a validator here: its record on Solana calls it an early investor in the network and a contributor to it. That's P2P.org's own account." },
-      { text: "On 25 December 2026, its validator took 7% of the new SOL and 8% of the tips that traders pay to go first. P2P.org's Solana page mentions tips but gives only the 7%. The same page shows the vote address, which ends in APndvk." },
+      { text: "On 25 December 2026, its validator took 7% of the new SOL and 8% of the tips that traders pay to go first. On 23 July 2026, it was offline for about two hours in all. P2P.org's Solana page mentions tips but gives only the 7%. The same page shows the vote address, which ends in APndvk." },
     ],
     questions: [
       {
@@ -378,12 +378,12 @@ export const VALIDATOR_INTRODUCTIONS_3: readonly ValidatorIntroductionEntry[] = 
     name: "stakefish 🐟",
     shortName: "stakefish",
     written: "25 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "stakefish: Solana validator commission and rank",
     description: "See both of stakefish's commissions on Solana, which address on its page is this validator's, and how long it was offline in December 2026.",
     paragraphs: [
       { text: "stakefish tells you about both commissions on its own Solana page: 5% of the new SOL and 10% of the tips that traders pay to go first. The network showed the same on 25 December 2026. Some other operators only mention the first one." },
-      { text: "It works on 17 networks, by its own count. Its Solana page shows more than one address, because it lists two validators. The vote address of this one ends in t6rxNk. It was offline for almost two days in December 2026, from the 14th to the 16th, according to Stakewiz. Stake earns nothing while a validator is offline." },
+      { text: "It works on 17 networks, by its own count. Its Solana page shows more than one address, because it lists two validators. The vote address of this one ends in t6rxNk. It was offline for almost two days in December 2026, from the 14th to the 16th, according to Stakewiz. Stake earns nothing while a validator is offline. It had already been offline twice for about an hour, on 3 July and on 1 September." },
     ],
     questions: [
       {

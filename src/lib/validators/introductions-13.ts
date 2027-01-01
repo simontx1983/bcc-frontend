@@ -157,12 +157,12 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Syndica",
     shortName: "Syndica",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Syndica: Solana validator commission and rank",
     description: "Syndica writes its own version of the software that Solana runs on. See why that helps, and how long its validator was offline in late 2026.",
     paragraphs: [
       { text: "Syndica is writing its own version of Solana's validator software, called Sig, and anyone can read the code. That helps the whole network: if every validator used the same program, one mistake in it could stop them all." },
-      { text: "Its validator was offline for more than five days in December 2026, from the 19th to the 24th, according to Stakewiz. In October, it was offline for about a day. Stake earns nothing while a validator is offline. On 30 December 2026, it was back and took nothing, neither from the new SOL nor from the tips that traders pay to go first. The vote address on its site ends in xgevLH." },
+      { text: "Its validator was offline for more than five days in December 2026, from the 19th to the 24th, according to Stakewiz. In October, it was offline for about a day. On 8 July, it was about three hours in all. Stake earns nothing while a validator is offline. On 30 December 2026, it was back and took nothing, neither from the new SOL nor from the tips that traders pay to go first. The vote address on its site ends in xgevLH." },
     ],
     questions: [
       {
@@ -206,12 +206,12 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Iggyz",
     shortName: "Iggyz",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Iggyz: Solana validator commission and rank",
     description: "Iggyz is a small Solana validator named after a dog breed. See what its operator helped to build on Solana and what it takes from rewards.",
     paragraphs: [
       { text: "Whoever runs Iggyz has worked on something you use when you stake SOL: Solana's staking program itself. The website also names the program behind stake pools and the newer kind of Solana token as work its operator contributed to." },
-      { text: "The name comes from the Italian greyhound, or iggy, a dog that's small and strong. On 30 December 2026, the validator took 5% of the new SOL and 8% of the tips that traders pay to go first. The vote address on its site ends in HhkaFh." },
+      { text: "The name comes from the Italian greyhound, or iggy, a dog that's small and strong. On 30 December 2026, the validator took 5% of the new SOL and 8% of the tips that traders pay to go first. From July to December 2026, it was offline for more than two and a half hours in all, but never for much more than half an hour at a time. The vote address on its site ends in HhkaFh." },
     ],
     questions: [
       {
@@ -230,12 +230,12 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Hypo Nyms",
     shortName: "Hypo Nyms",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Hypo Nyms: Solana validator commission and rank",
     description: "Hypo Nyms promises a month's notice before it raises its commission. See who runs it, what it does for Solana and what it takes today.",
     paragraphs: [
       { text: "Hypo Nyms makes a promise that few people think to ask for: if its commission ever goes up, it will say so at least a month before. You can subscribe to the page where it would be announced." },
-      { text: "It's a promise and not a rule of the network. The operator does research on Solana's core software and says that most of the profit goes back into that work and into young teams that build on Solana. On 30 December 2026, it took nothing from the new SOL and nothing from the tips that traders pay to go first. The vote address on its page ends in gpmYaQ." },
+      { text: "It's a promise and not a rule of the network. The operator does research on Solana's core software and says that most of the profit goes back into that work and into young teams that build on Solana. On 30 December 2026, it took nothing from the new SOL and nothing from the tips that traders pay to go first. It was offline for more than seven hours in all on 30 August 2026, and for about ten hours on 2 September. Stake earns nothing while a validator is offline. The vote address on its page ends in gpmYaQ." },
     ],
     questions: [
       {
@@ -278,12 +278,12 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Lua Sol Labs",
     shortName: "Lua Sol Labs",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Lua Sol Labs: Solana validator commission and rank",
     description: "Lua Sol Labs gives part of its income to children's charities and lists every transfer. See who has received money and what it takes from you.",
     paragraphs: [
       { text: "Lua Sol Labs sets part of its validator income aside for children's charities, and it lists every transfer on its website. The list shows three so far: for research on childhood cancer, for children with heart disease and for children who go hungry. The latest one is from 14 January 2026." },
-      { text: "It's a small company and not a charity itself, as the website says. It also has a free tool for people who run validators. On 30 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. The vote address on its site ends in orf6tJ." },
+      { text: "It's a small company and not a charity itself, as the website says. It also has a free tool for people who run validators. On 30 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. On 14 July 2026, its validator was offline for a bit more than an hour. The vote address on its site ends in orf6tJ." },
     ],
     questions: [
       {
@@ -326,12 +326,12 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Soldea Kitchen",
     shortName: "Soldea Kitchen",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Soldea Kitchen: Solana validator commission and rank",
     description: "Soldea Kitchen is a Solana validator with a recipe collection. See what it has to do with staking and what it takes from your rewards.",
     paragraphs: [
       { text: "Soldea Kitchen comes with recipes. Its website has breakfasts, salads, dinners and sweets for people who spend long days in front of a screen. It calls itself Solana's first wellness validator." },
-      { text: "Behind the recipes is a normal validator. On 30 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. The website doesn't say much about how it's run. It does show the vote address, which ends in ZUmXmR." },
+      { text: "Behind the recipes is a normal validator. On 30 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. On 18 August 2026, it was offline for an hour and a quarter. The website doesn't say much about how it's run. It does show the vote address, which ends in ZUmXmR." },
     ],
     questions: [
       {
@@ -568,12 +568,12 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Pesky Penguins 🐧⚡ NOOT NOOT",
     shortName: "Pesky Penguins",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Pesky Penguins: Solana validator commission and rank",
     description: "Pesky Penguins is an NFT collection on Solana with a validator of its own. See what the community does and what it takes from your rewards.",
     paragraphs: [
       { text: "Pesky Penguins began in 2021 as a collection of penguin pictures on Solana, and the community is still going. Its website has a library with the story of a penguin city called Nootopia." },
-      { text: "The collection also has a validator, and you don't need a penguin to stake with it. It says its profit goes back into the project. On 30 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. The vote address on its site ends in dSeNHx." },
+      { text: "The collection also has a validator, and you don't need a penguin to stake with it. It says its profit goes back into the project. On 30 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. From July to December 2026, the validator was offline for more than two hours in all. The longest time was about an hour, on 14 July. The vote address on its site ends in dSeNHx." },
     ],
     questions: [
       {
@@ -761,12 +761,12 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Solana Qubits",
     shortName: "Solana Qubits",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Solana Qubits: Solana validator commission and rank",
     description: "Solana Qubits writes free guides that show their sources and the day they were updated. See what they cover and what its validator takes.",
     paragraphs: [
       { text: "Solana Qubits writes free guides about staking, about how Solana makes decisions and about what quantum computers could mean for it. Each one shows its sources and the day it was last updated, which makes it easy to see what may be out of date." },
-      { text: "Its own commission is a good example. The homepage says it takes 10% of the tips that traders pay to go first, checked in October 2026. On 30 December 2026, the network showed nothing for the tips and 5% of the new SOL. The vote address on its site ends in AngqyY." },
+      { text: "Its own commission is a good example. The homepage says it takes 10% of the tips that traders pay to go first, checked in October 2026. On 30 December 2026, the network showed nothing for the tips and 5% of the new SOL. From July to December 2026, the validator was offline for more than two and a half hours in all, mostly for a few minutes at a time. The longest was about an hour, on 6 July. The vote address on its site ends in AngqyY." },
     ],
     questions: [
       {
@@ -857,12 +857,12 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Theta",
     shortName: "Theta",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Theta: Solana validator commission and rank",
     description: "Theta runs its Solana validator in Tokyo and keeps a spare one ready. See how it handles updates and what it takes from your rewards.",
     paragraphs: [
       { text: "Theta runs its validator in Tokyo and keeps a second machine ready in another place. When the software needs an update, it switches to the spare first. If something breaks, though, a person has to make the switch, and the website says so." },
-      { text: "On 30 December 2026, it took nothing from the new SOL and nothing from the tips that traders pay to go first. The vote address on its site ends in JoUae9." },
+      { text: "On 30 December 2026, it took nothing from the new SOL and nothing from the tips that traders pay to go first. On 3 December 2026, it was offline for eight and a half hours. Stake earns nothing while a validator is offline. The vote address on its site ends in JoUae9." },
     ],
     questions: [
       {
@@ -881,12 +881,12 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Meria",
     shortName: "Meria",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Meria: Solana validator commission and rank",
     description: "Meria is a French company with a licence from the financial regulator. See how long its Solana validator was offline in December 2026.",
     paragraphs: [
       { text: "Meria is a French company that has worked with crypto since 2017. It has a licence from France's financial regulator, the AMF, under the European rules for crypto companies. That licence is about the company's services. It doesn't rate its validator." },
-      { text: "The Solana validator was offline for about three days in December 2026, from the 25th to the 28th, according to Stakewiz. Stake earns nothing during that time. On 30 December 2026, it was back and took 3% of the new SOL and 7% of the tips that traders pay to go first. The vote address on its site ends in KEuydk." },
+      { text: "The Solana validator was offline for about three days in December 2026, from the 25th to the 28th, according to Stakewiz. Stake earns nothing during that time. On the 13th, it had already been offline for about three hours. On 30 December 2026, it was back and took 3% of the new SOL and 7% of the tips that traders pay to go first. The vote address on its site ends in KEuydk." },
     ],
     questions: [
       {
@@ -906,12 +906,12 @@ export const VALIDATOR_INTRODUCTIONS_13: readonly ValidatorIntroductionEntry[] =
     name: "Anagram Staking",
     shortName: "Anagram Staking",
     written: "30 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Anagram Staking: Solana validator commission and rank",
     description: "Anagram Staking puts its terms and the company behind it on its website. See what it takes from your rewards and who gets something extra.",
     paragraphs: [
       { text: "Anagram Staking tells you who you're dealing with. Its terms name the company, Reorder the Blocks Ltd., and say that it never holds your SOL." },
-      { text: "Stakers with more than 5,000 SOL get something on top, by its own account, and it arrives by itself. For everyone else it's the normal rewards. On 30 December 2026, it took nothing from the new SOL and nothing from the tips that traders pay to go first. The vote address on its site ends in oUUBBW." },
+      { text: "Stakers with more than 5,000 SOL get something on top, by its own account, and it arrives by itself. For everyone else it's the normal rewards. On 30 December 2026, it took nothing from the new SOL and nothing from the tips that traders pay to go first. On 1 July 2026, its validator was offline for more than two hours in all. Later outages lasted less than half an hour each. The vote address on its site ends in oUUBBW." },
     ],
     questions: [
       {

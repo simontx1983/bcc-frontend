@@ -109,12 +109,12 @@ export const VALIDATOR_INTRODUCTIONS_14: readonly ValidatorIntroductionEntry[] =
     name: "WinStake Labs",
     shortName: "WinStake Labs",
     written: "31 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "WinStake Labs: Solana validator commission and rank",
     description: "WinStake Labs sets aside part of its profit for a wild cat rescue center in Ukraine. See how far the plan is and what the validator takes.",
     paragraphs: [
       { text: "Lynxes, servals and other wild cats that people bought as pets and then gave up: WinStake Labs wants to give them a home. It says that 10% of its profit goes into a fund for a rescue center in the Zaporizhzhia region of Ukraine. The operator lives with a serval called Vatra." },
-      { text: "The center doesn't exist yet. The website says buying the land is the step it's working on. The operator also keeps a list of more than 100 tools for Solana, most of them made by the community. On 31 December 2026, the validator took nothing from the new SOL and nothing from the tips that traders pay to go first. The vote address on its site ends in irZaUr." },
+      { text: "The center doesn't exist yet. The website says buying the land is the step it's working on. The operator also keeps a list of more than 100 tools for Solana, most of them made by the community. On 31 December 2026, the validator took nothing from the new SOL and nothing from the tips that traders pay to go first. On 20 August 2026, it was offline twice, for more than an hour and a half in all. The vote address on its site ends in irZaUr." },
     ],
     questions: [
       {
@@ -301,12 +301,12 @@ export const VALIDATOR_INTRODUCTIONS_14: readonly ValidatorIntroductionEntry[] =
     name: "Salmon Wallet",
     shortName: "Salmon Wallet",
     written: "31 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Salmon Wallet: Solana validator commission and rank",
     description: "Salmon is a Solana wallet with open code, and since June 2026 it also runs a validator. See how the two belong together and what it takes.",
     paragraphs: [
       { text: "Salmon makes a wallet for Solana that starts small. It holds only the basics, and you add more functions if you want them. The code is open, and your keys stay with you." },
-      { text: "In June 2026, the team also started this validator. You couldn't stake with it from inside the Salmon app yet: on 31 December 2026, the website still said \"coming soon\". Other wallets for Solana can do it. That day, the validator took 5% of the new SOL and 10% of the tips that traders pay to go first. The site links to this validator, and its vote address ends in hWJsCz." },
+      { text: "In June 2026, the team also started this validator. You couldn't stake with it from inside the Salmon app yet: on 31 December 2026, the website still said \"coming soon\". Other wallets for Solana can do it. That day, the validator took 5% of the new SOL and 10% of the tips that traders pay to go first. On 2 December 2026, it was offline for almost two and a half hours. The site links to this validator, and its vote address ends in hWJsCz." },
     ],
     questions: [
       {
@@ -373,12 +373,12 @@ export const VALIDATOR_INTRODUCTIONS_14: readonly ValidatorIntroductionEntry[] =
     name: "pico🙄.sol",
     shortName: "pico🙄.sol",
     written: "31 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "pico🙄.sol: Solana validator commission and rank",
     description: "pico🙄.sol is a validator from Tokyo that works on Solana only. See how it explains Solana's votes to stakers and what it takes from rewards.",
     paragraphs: [
       { text: "In August 2026, stakers could vote on Solana's future themselves for the first time, and pico🙄.sol explained how. Its articles, in Japanese and English, say what was on the ballot and how you overrule your validator for your own stake." },
-      { text: "The company behind it, pico LLC, is from Tokyo and says it won't spread its attention to other networks. Its validator has been on Solana's main network since February 2024. On 31 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. Its site shows live figures for the vote address that ends in xGf9xE." },
+      { text: "The company behind it, pico LLC, is from Tokyo and says it won't spread its attention to other networks. Its validator has been on Solana's main network since February 2024. On 31 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. From July to December 2026, it was offline four times for an hour and a half or more. The longest time was five and a half hours, on 14 November. Stake earns nothing while a validator is offline. Its site shows live figures for the vote address that ends in xGf9xE." },
     ],
     questions: [
       {
@@ -615,12 +615,12 @@ export const VALIDATOR_INTRODUCTIONS_14: readonly ValidatorIntroductionEntry[] =
     name: "Dragon Trust Stake",
     shortName: "Dragon Trust",
     written: "31 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Dragon Trust: Solana validator commission and rank",
     description: "Dragon Trust explains staking and its scams in five languages, from Querétaro in Mexico. See what its guides cover and what it takes.",
     paragraphs: [
       { text: "Most people who lose staked SOL lose it to a scam that only looks like staking. Dragon Trust says so in one of about 30 guides, and shows how to tell the difference. Others explain what a validator's numbers mean, in English, Spanish, Portuguese, Russian and Turkish." },
-      { text: "The validator is in Querétaro, Mexico, far from the European cities where many others are. On 31 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. The vote address on its site ends in DMkHH7." },
+      { text: "The validator is in Querétaro, Mexico, far from the European cities where many others are. On 31 December 2026, it took 5% of the new SOL and nothing from the tips that traders pay to go first. On 3 December 2026, it was offline for about three hours in all. The vote address on its site ends in DMkHH7." },
     ],
     questions: [
       {
@@ -639,12 +639,12 @@ export const VALIDATOR_INTRODUCTIONS_14: readonly ValidatorIntroductionEntry[] =
     name: "SolGuardian",
     shortName: "SolGuardian",
     written: "31 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "SolGuardian: Solana validator commission and rank",
     description: "SolGuardian belongs to Retsina Software, which builds fast connections to Solana for other companies. See what that is and what it takes.",
     paragraphs: [
       { text: "SolGuardian comes from Retsina Software Ltd., a company that builds fast routes into Solana for programmers and traders. One brings their transactions to the network quickly, another sends them the newest data as it appears." },
-      { text: "The company names Vancouver, Salt Lake City and Frankfurt as the places of its validators. On 31 December 2026, this one took 5% of the new SOL and 10% of the tips that traders pay to go first. The vote address on its site ends in 6hDmuM." },
+      { text: "The company names Vancouver, Salt Lake City and Frankfurt as the places of its validators. On 31 December 2026, this one took 5% of the new SOL and 10% of the tips that traders pay to go first. It was offline for about two hours on 26 July 2026, and for more than five hours in all on 18 and 19 August. Stake earns nothing while a validator is offline. The vote address on its site ends in 6hDmuM." },
     ],
     questions: [
       {
