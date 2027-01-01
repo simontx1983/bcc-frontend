@@ -24,19 +24,16 @@
  * absence is not framed as a negative signal per §J risk-mitigation §2.9.
  *
  * A signed-out visitor's Received roster can come from the server
- * (`rosterSeed`): a promise the page started without waiting for it, read
- * here with `use()` inside the roster's own Suspense, which shows the
- * roster's usual loading box until the seed arrives (at most the deadline,
- * `SEED_DEADLINE_MS`). A seed that resolves to nothing or rejects leaves the
- * roster reading in the browser, as with no seed.
+ * (`rosterSeed`): a promise the page started without waiting for it.
+ * StreamedAttestationRoster shows the roster's usual loading box until it
+ * arrives (at most the deadline, `SEED_DEADLINE_MS`).
  */
 
-import { Suspense, use, useState } from "react";
+import { useState } from "react";
 
-import { AttestationRoster, AttestationRosterLoading } from "@/components/profile/AttestationRoster";
+import { StreamedAttestationRoster } from "@/components/profile/AttestationRoster";
 import type { RosterSeed } from "@/hooks/useAttestationRoster";
 import { EndorsementsGivenView } from "@/components/profile/EndorsementsGivenView";
-import { SeedFailOpen } from "@/components/ui/SeedFailOpen";
 
 type SubTab = "received" | "given";
 
@@ -75,35 +72,16 @@ export function BackingPanel({
       <SubTabStrip active={sub} onChange={setSub} />
       <div className="mt-3">
         {sub === "received" && (
-          <SeedFailOpen fallback={<ReceivedRoster targetUserId={targetUserId} emptyBody={receivedEmpty} seed={undefined} />}>
-            <Suspense fallback={<AttestationRosterLoading />}>
-              <ReceivedRoster targetUserId={targetUserId} emptyBody={receivedEmpty} seed={rosterSeed} />
-            </Suspense>
-          </SeedFailOpen>
+          <StreamedAttestationRoster
+            targetKind="user_profile"
+            targetId={targetUserId}
+            emptyState={{ body: receivedEmpty }}
+            seed={rosterSeed}
+          />
         )}
         {sub === "given" && <EndorsementsGivenView handle={handle} />}
       </div>
     </div>
-  );
-}
-
-/** The Received roster, once its seed (if any) has arrived. */
-function ReceivedRoster({
-  targetUserId,
-  emptyBody,
-  seed,
-}: {
-  targetUserId: number;
-  emptyBody: string;
-  seed: BackingPanelProps["rosterSeed"];
-}) {
-  return (
-    <AttestationRoster
-      targetKind="user_profile"
-      targetId={targetUserId}
-      emptyState={{ body: emptyBody }}
-      seed={seed !== undefined ? use(seed) : undefined}
-    />
   );
 }
 

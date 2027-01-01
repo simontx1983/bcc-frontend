@@ -6388,6 +6388,13 @@ export interface AttestationRosterResponse {
     total_pages: number;
     has_more: boolean;
   };
+  /**
+   * True only when `items` holds every attestation the request asks for,
+   * with nobody left out. A visitor's answer that says so is what every
+   * member would get. Absent on a backend from before the field: read it
+   * as false.
+   */
+  complete?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────
