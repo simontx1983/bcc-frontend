@@ -1,5 +1,5 @@
 /**
- * Introductions for 519 validator pages, written by Blue Collar Crypto
+ * Introductions for 542 validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
@@ -22,8 +22,9 @@
  * more for Solana in `introductions-17.ts` (facts read 2027-01-01),
  * eighteen more for NEAR in `introductions-18.ts` (facts read 2027-01-01),
  * thirty-one more for Solana in `introductions-19.ts` (facts read
- * 2027-01-01), and nine more for Cronos POS in `introductions-21.ts` (facts
- * read 2027-01-01).
+ * 2027-01-01), nine more for Cronos POS in `introductions-21.ts` (facts
+ * read 2027-01-01), and twenty-three for Solana, Cosmos Hub and Osmosis in
+ * `introductions-22.ts` (facts read 2027-01-01).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -65,6 +66,7 @@ import { VALIDATOR_INTRODUCTIONS_17 } from "@/lib/validators/introductions-17";
 import { VALIDATOR_INTRODUCTIONS_18 } from "@/lib/validators/introductions-18";
 import { VALIDATOR_INTRODUCTIONS_19 } from "@/lib/validators/introductions-19";
 import { VALIDATOR_INTRODUCTIONS_21 } from "@/lib/validators/introductions-21";
+import { VALIDATOR_INTRODUCTIONS_22 } from "@/lib/validators/introductions-22";
 import type { Card } from "@/lib/api/types";
 
 /** Shown with every introduction and with the text that replaces one. */
@@ -668,6 +670,7 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_18,
   ...VALIDATOR_INTRODUCTIONS_19,
   ...VALIDATOR_INTRODUCTIONS_21,
+  ...VALIDATOR_INTRODUCTIONS_22,
 ];
 
 const BY_PATH = new Map(VALIDATOR_INTRODUCTIONS.map((entry) => [entry.path, entry]));
