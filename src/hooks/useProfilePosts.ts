@@ -31,7 +31,7 @@ export const PROFILE_POSTS_QUERY_KEY_ROOT = ["users", "profile-posts"] as const;
 
 export interface ProfilePostsPage extends FeedResponse, Pick<
   ProfilePostsResponse,
-  "posting_enabled" | "max_length" | "permissions"
+  "posting_enabled" | "owner_allows" | "max_length" | "permissions"
 > {
   /** The feed id of the post the bell led to. It is this page's first item. Null: there is none to show. */
   linked_id: string | null;
@@ -51,6 +51,7 @@ function asPage(response: ProfilePostsResponse, handle: string, isFirst: boolean
     pagination: { next_cursor, has_more: next_cursor !== null },
     linked_id: linked?.feed_id ?? null,
     posting_enabled: response.posting_enabled,
+    owner_allows: response.owner_allows,
     max_length: response.max_length,
     permissions: response.permissions,
   };

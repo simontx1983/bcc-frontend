@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ getMyPrivacy: vi.fn(), updateMyPrivacy: vi.fn() }));
 const prefsApi = vi.hoisted(() => ({ getProfilePrefs: vi.fn(), patchProfilePrefs: vi.fn() }));
+vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/lib/api/privacy-endpoints", () => api);
 vi.mock("@/lib/api/profile-prefs-endpoints", () => prefsApi);
 
@@ -126,6 +127,20 @@ describe("who can see and post", () => {
     const post = await screen.findByRole("radiogroup", { name: "WHO CAN POST ON MY PROFILE" });
     expect(post.parentElement).not.toHaveTextContent(/starts to work/);
     expect(post).toHaveTextContent("Any signed-in member who can open your profile.");
+  });
+
+  it("has the posts on profiles read again after a change", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const list = ["users", "profile-posts", "dana", null];
+    client.setQueryData(list, { pages: [], pageParams: [] });
+    render(
+      <QueryClientProvider client={client}>
+        <ProfilePrefsSection />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Save preferences" }));
+    await waitFor(() => expect(client.getQueryState(list)?.isInvalidated).toBe(true));
   });
 
   it("says what the profile setting covers, and that the default is for new posts only", async () => {

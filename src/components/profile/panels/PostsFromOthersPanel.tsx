@@ -22,7 +22,6 @@ import { ProfileReadFailure } from "@/components/profile/ProfilePrivateNotice";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { BUTTON_ROLE } from "@/components/ui/button-roles";
 import { useNextPageAfterRefresh } from "@/hooks/useNextPageAfterRefresh";
-import { useProfilePrefs } from "@/hooks/useProfilePrefs";
 import { profilePostsQueryKey, useProfilePosts } from "@/hooks/useProfilePosts";
 import { humanizeCode, isPermissionDenial } from "@/lib/api/errors";
 import { shouldWithdrawOnDenial, useDenialGate, useReportDenial } from "@/lib/api/resource-denial";
@@ -130,7 +129,7 @@ function PostsFromOthers({
         <FeedItemCard key={linked.id} item={linked} marker={PROFILE_POSTS_COPY.fromBell} />
       )}
 
-      {isOwner && first.posting_enabled && <OwnProfileLine handle={handle} />}
+      {isOwner && first.posting_enabled && first.owner_allows === true && <OwnProfileLine handle={handle} />}
       {showForm && (
         <Composer
           profile={{ handle, name: displayName, maxLength: first.max_length }}
@@ -168,13 +167,8 @@ function Note({ children }: { children: ReactNode }) {
   return <p className="bcc-panel p-4 font-serif text-[15px] leading-snug text-bcc-text">{children}</p>;
 }
 
-/**
- * On one's own profile. Only while others really can write: the member's own
- * setting isn't in the list's answer, so it is read where the setting is kept.
- */
+/** On one's own profile, and only while others really can write. */
 function OwnProfileLine({ handle }: { handle: string }) {
-  const prefs = useProfilePrefs();
-  if (prefs.data?.post_visibility !== "members") return null;
   return (
     <p className="border-l-2 border-bcc-accent pl-3 font-serif text-[15px] leading-snug text-bcc-text">
       {PROFILE_POSTS_COPY.ownBefore}

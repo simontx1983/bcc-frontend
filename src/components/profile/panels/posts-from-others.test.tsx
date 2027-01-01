@@ -55,7 +55,8 @@ function post(id: number, over: Partial<Omit<ProfilePost, "permissions">> & { ma
 
 function answer(over: Partial<ProfilePostsResponse> = {}): ProfilePostsResponse {
   return {
-    items: [], linked_post: null, pagination: { next_cursor: null }, posting_enabled: true, max_length: 1000,
+    items: [], linked_post: null, pagination: { next_cursor: null }, posting_enabled: true,
+    owner_allows: null, max_length: 1000,
     permissions: { can_write: YES }, ...over,
   };
 }
@@ -73,13 +74,11 @@ type Reply = { status?: number; data?: unknown; error?: { code: string; data?: R
 let sent: Sent[];
 let pages: (query: URLSearchParams) => Reply;
 let onWrite: (request: Sent) => Reply;
-let postVisibility: string;
 
 beforeEach(() => {
   sent = [];
   pages = () => ({ data: answer() });
   onWrite = () => ({ data: {} });
-  postVisibility = "members";
   nav.push.mockClear();
   nav.prefetch.mockClear();
   Element.prototype.scrollIntoView = vi.fn();
@@ -96,7 +95,6 @@ beforeEach(() => {
       request.method !== "GET" ? onWrite(request)
       : request.path.endsWith("/profile-posts") ? pages(searchParams)
       : request.path.endsWith("/comments") ? { data: { items: [COMMENT], next_cursor: null } }
-      : request.path === "me/profile-prefs" ? { data: { post_visibility: postVisibility } }
       : { data: {} };
     const status = reply.status ?? (reply.error === undefined ? 200 : 403);
     return new Response(
@@ -437,7 +435,7 @@ describe("when somebody can't write", () => {
 
 describe("on one's own profile", () => {
   const ownAnswer = (over: Partial<ProfilePostsResponse> = {}) =>
-    ({ data: answer({ permissions: { can_write: no("own_profile", "This section is for posts from others.") }, ...over }) });
+    ({ data: answer({ owner_allows: true, permissions: { can_write: no("own_profile", "This section is for posts from others.") }, ...over }) });
   const LINE = /^Other members can write here\./;
 
   it("says what it is, with the way to switch it off, and has no form", async () => {
@@ -448,24 +446,19 @@ describe("on one's own profile", () => {
     expect(within(line).getByRole("link", { name: "switch this off" }).getAttribute("href")).toBe("/u/mara?tab=privacy");
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByText("This section is for posts from others.")).toBeNull();
+    // The list's answer says it all: nothing else is asked for.
+    expect(sent.map((r) => r.path)).toEqual(["users/mara/profile-posts"]);
   });
 
   it.each([
-    ["the member switched it off", "private", true],
-    ["nobody can write on the whole site", "members", false],
-  ])("doesn't say that others can write when %s", async (_why, visibility, posting_enabled) => {
-    postVisibility = visibility;
-    pages = () => ownAnswer({ posting_enabled, items: [post(12)] });
+    ["the member switched it off", { owner_allows: false }],
+    ["the server couldn't read the setting", { owner_allows: null }],
+    ["nobody can write on the whole site", { posting_enabled: false }],
+  ])("doesn't say that others can write when %s", async (_why, over) => {
+    pages = () => ownAnswer({ ...over, items: [post(12)] });
     show({ isOwner: true });
     await withText("Words of 12.");
-    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(screen.queryByText(LINE)).toBeNull();
-  });
-
-  it("doesn't read the member's settings on somebody else's profile", async () => {
-    show();
-    await screen.findByText("Nobody has written here yet.");
-    expect(sent.some((r) => r.path === "me/profile-prefs")).toBe(false);
   });
 });
 

@@ -9060,6 +9060,11 @@ export interface ProfilePostsResponse {
   pagination: { next_cursor: string | null };
   /** The site-wide switch. While it is false nobody can write; older posts stay. */
   posting_enabled: boolean;
+  /**
+   * For the profile's owner only: does their own setting let others write?
+   * Null for every other viewer, and when it could not be read.
+   */
+  owner_allows: boolean | null;
   max_length: number;
   permissions: { can_write: ReasonedPermission };
 }
