@@ -1,5 +1,5 @@
 /**
- * Introductions for 542 validator pages, written by Blue Collar Crypto
+ * Introductions for 660 validator pages, written by Blue Collar Crypto
  * from public records and approved by the project owner. The first nineteen
  * are here (2026-12-16; Cosmos Spaces and polkachu.com on Osmosis corrected
  * 2026-12-25, after Osmosis raised its lowest commission; Smart Stake on
@@ -20,13 +20,13 @@
  * Polkadot in `introductions-15.ts` (facts read 2026-12-31), eighteen more
  * for Solana in `introductions-16.ts` (facts read 2027-01-01), twenty
  * more for Solana in `introductions-17.ts` (facts read 2027-01-01),
- * eighteen more for NEAR in `introductions-18.ts` (facts read 2027-01-01),
- * thirty-one more for Solana in `introductions-19.ts` (facts read
- * 2027-01-01), nine more for Cronos POS in `introductions-21.ts` (facts
- * read 2027-01-01), and twenty-three for Solana, Cosmos Hub and Osmosis in
- * `introductions-23.ts` (facts read 2027-01-01),
- * and twenty more for Solana in `introductions-25.ts` (facts read
- * 2027-01-01).
+ * eighteen more for NEAR in `introductions-18.ts`, thirty-one more for
+ * Solana in `introductions-19.ts`, seventy more for NEAR in
+ * `introductions-20.ts` and `introductions-22.ts`, nine more for Cronos POS
+ * in `introductions-21.ts`, twenty-three for Solana, Cosmos Hub and Osmosis
+ * in `introductions-23.ts`, twenty-eight more for Polkadot in
+ * `introductions-24.ts`, and twenty more for Solana in
+ * `introductions-25.ts` (facts read 2027-01-01).
  *
  * A page gets its introduction when ALL of these hold:
  *   - its path AND its current name are exactly the ones recorded here. The
@@ -67,8 +67,11 @@ import { VALIDATOR_INTRODUCTIONS_16 } from "@/lib/validators/introductions-16";
 import { VALIDATOR_INTRODUCTIONS_17 } from "@/lib/validators/introductions-17";
 import { VALIDATOR_INTRODUCTIONS_18 } from "@/lib/validators/introductions-18";
 import { VALIDATOR_INTRODUCTIONS_19 } from "@/lib/validators/introductions-19";
+import { VALIDATOR_INTRODUCTIONS_20 } from "@/lib/validators/introductions-20";
 import { VALIDATOR_INTRODUCTIONS_21 } from "@/lib/validators/introductions-21";
+import { VALIDATOR_INTRODUCTIONS_22 } from "@/lib/validators/introductions-22";
 import { VALIDATOR_INTRODUCTIONS_23 } from "@/lib/validators/introductions-23";
+import { VALIDATOR_INTRODUCTIONS_24 } from "@/lib/validators/introductions-24";
 import { VALIDATOR_INTRODUCTIONS_25 } from "@/lib/validators/introductions-25";
 import type { Card } from "@/lib/api/types";
 
@@ -523,7 +526,7 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     operatorAddress: "cosmosvaloper15gyzcp2kas2yntv9k3p0zm4k8y6e89ecmkeqee",
     name: "Kiln",
     shortName: "Kiln",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Kiln: Cosmos Hub validator commission and rank",
     paragraphs: [
       { text: "Kiln has had two validators on Cosmos Hub. This is the current one, and its address ends in mkeqee. The old one ends in vwdul2 and is now named \"Kiln (legacy - shutdown 30/04)\". It stopped in 2026, so ATOM staked there earns nothing." },
@@ -534,7 +537,7 @@ const FIRST: readonly (Omit<ValidatorIntroductionEntry, "written" | "changed"> &
     questions: [
       {
         question: "My ATOM is with the old Kiln validator. What can I do?",
-        answer: "It's still yours. You can switch it to this validator or any other, or unstake it. The old one stopped more than 21 days ago, so there's no wait.",
+        answer: "It's still yours. You can switch it to this validator or any other with no wait. You can also unstake it, but that takes the usual 21 days, even though the old one has stopped.",
       },
       {
         question: "Did the 2025 break-in affect this validator?",
@@ -672,8 +675,11 @@ export const VALIDATOR_INTRODUCTIONS: readonly ValidatorIntroductionEntry[] = [
   ...VALIDATOR_INTRODUCTIONS_17,
   ...VALIDATOR_INTRODUCTIONS_18,
   ...VALIDATOR_INTRODUCTIONS_19,
+  ...VALIDATOR_INTRODUCTIONS_20,
   ...VALIDATOR_INTRODUCTIONS_21,
+  ...VALIDATOR_INTRODUCTIONS_22,
   ...VALIDATOR_INTRODUCTIONS_23,
+  ...VALIDATOR_INTRODUCTIONS_24,
   ...VALIDATOR_INTRODUCTIONS_25,
 ];
 

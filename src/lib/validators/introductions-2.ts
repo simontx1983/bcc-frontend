@@ -301,14 +301,14 @@ export const VALIDATOR_INTRODUCTIONS_2: readonly ValidatorIntroductionEntry[] = 
     name: "Informal Systems",
     shortName: "Informal Systems",
     written: "25 December 2026",
-    changed: "2026-12-25",
+    changed: "2027-01-01",
     title: "Informal Systems: Cosmos Hub validator commission and rank",
     description: "This validator still says Informal Systems, but OZ21 runs it now. See what changed for people who stake here, and its commission limits.",
     paragraphs: [
       { text: "The name says Informal Systems, but a company called OZ21 runs this validator now. It bought Informal Systems' staking business, and its website lists this address, which ends in lu9qdv." },
       { text: "OZ21 says it keeps to four networks on purpose: Cosmos Hub, Injective, Monad and Babylon. The commission on Cosmos Hub can go up to 42%, by about 1.2 points a day." },
     ],
-    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 10 November 2019.",
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 10 November 2019. It also shows one stake cut, of 0.01%.",
     questions: [
       {
         question: "Do I have to do anything now that OZ21 runs it?",
