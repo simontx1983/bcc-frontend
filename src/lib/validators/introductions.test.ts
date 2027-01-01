@@ -68,10 +68,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 461 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(461);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(461);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(461);
+  it("has 479 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(479);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(479);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(479);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -98,6 +98,7 @@ describe("the record", () => {
         ...Array<string>(2).fill(on("31 December 2026")), // ANAMIX and COSMOTRON/01 carry their own text while not active
         ...Array<string | undefined>(18).fill(status === "active" ? on("1 January 2027") : undefined),
         ...Array<string | undefined>(20).fill(status === "active" ? on("1 January 2027") : undefined),
+        ...Array<string | undefined>(18).fill(status === "active" ? on("1 January 2027") : undefined),
       ]);
     }
   });
@@ -119,9 +120,9 @@ describe("the record", () => {
   });
 
   it.each(ENTRIES.map((e) => [e.path, e] as const))("%s is the page of its operator address", (path, e) => {
-    // Every NEAR address ends in "1.near", so there the whole address has to match.
+    // Every NEAR address ends in "1.near" or "l.near", so there the whole address has to match.
     if (e.operatorAddress.endsWith(".near")) {
-      expect(path).toBe(`/v/${e.operatorAddress.replace(".poolv1.near", "")}-near-1near`);
+      expect(path).toBe(`/v/${e.operatorAddress.replace(/\.pool(?:v1)?\.near$/u, "")}-near-${e.operatorAddress.endsWith(".pool.near") ? "l" : "1"}near`);
       return;
     }
     expect(path.endsWith(`-${e.operatorAddress.slice(-6).toLowerCase()}`)).toBe(true);

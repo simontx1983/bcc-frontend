@@ -17,12 +17,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "figment",
     shortName: "Figment",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2027-01-01",
     title: "Figment: NEAR validator commission and rank",
     description: "Figment runs two NEAR validators, and they don't charge the same. See how to tell them apart, and what to know before you move between them.",
     paragraphs: [
       { text: "Figment lists two NEAR validators in its documentation, and the one with its own name charged more on 25 December 2026. This one, figment.poolv1.near, took 10% of the rewards. The other carries Ledger's name and took 5%." },
-      { text: "You don't have to be a customer of Figment to use either. Each one is a staking contract on NEAR, and any NEAR wallet that lets you choose a validator can stake with it." },
+      { text: "You don't have to be a customer of Figment to use either. Each one is a staking contract on NEAR, and any NEAR wallet that lets you choose a validator can stake with it. NEAR's record shows two gaps without rewards here from July to December 2026: about 14 hours in all on 12 and 13 November, and about 15 hours in all on 19 and 20 December. In December, the validator hadn't made enough of its chunks, the pieces of NEAR's blocks." },
     ],
     questions: [
       {
@@ -47,12 +47,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "ledgerbyfigment",
     shortName: "Ledger by Figment",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2027-01-01",
     title: "Ledger by Figment: NEAR validator commission and rank",
     description: "Ledger's name is on this NEAR validator, but Figment runs it. See why Ledger's app points to it, and whether you can choose a different one.",
     paragraphs: [
       { text: "Ledger sends its own customers here. Its page on staking NEAR tells you to choose Ledger by Figment in the app. Ledger makes hardware wallets, and Figment is the company that runs the validator." },
-      { text: "Ledger's page says you don't need to spend time on your own research if you pick this one. A minute is still well spent: compare the commission. On 25 December 2026 it was 5%, and on NEAR it can change at any time, without warning. Figment's documentation gives the address, ledgerbyfigment.poolv1.near." },
+      { text: "Ledger's page says you don't need to spend time on your own research if you pick this one. A minute is still well spent: compare the commission. On 25 December 2026 it was 5%, and on NEAR it can change at any time, without warning. Figment's documentation gives the address, ledgerbyfigment.poolv1.near. On 19 and 20 December 2026, this validator brought no rewards for about 14 hours in all. NEAR's record gives the reason: it had missed too many of its chunks, the pieces that make up NEAR's blocks, and was left out for a while." },
     ],
     questions: [
       {
@@ -107,12 +107,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "p2p-org",
     shortName: "P2P.org",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2027-01-01",
     title: "P2P.org: NEAR validator commission and rank",
     description: "P2P.org works on about 40 networks, and NEAR is one of them. See how rewards reach you here, and who its special offer for large stakes is meant for.",
     paragraphs: [
       { text: "Your rewards don't land in your wallet here. NEAR adds them to what you have staked, about three times a day, so there's nothing to claim. If you want to spend them, you unstake that part first." },
-      { text: "P2P.org advertises a special offer for people with more than 200,000 NEAR, but the page doesn't say what they get. The ordinary commission was 7% on 25 December 2026, both on that page and on the network. The page also gives the address, p2p-org.poolv1.near." },
+      { text: "P2P.org advertises a special offer for people with more than 200,000 NEAR, but the page doesn't say what they get. The ordinary commission was 7% on 25 December 2026, both on that page and on the network. The page also gives the address, p2p-org.poolv1.near. NEAR's record shows three gaps here from July to December 2026: no rewards for about 45 hours in all from 2 to 4 July and for about 15 in all on 10 and 11 July, and hardly any for seven hours on 23 October." },
     ],
     questions: [
       {
@@ -161,12 +161,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "everstake",
     shortName: "Everstake",
     written: "25 December 2026",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
     title: "Everstake: NEAR validator commission and rank",
     description: "Everstake's NEAR page covers rewards, risks and unstaking. See where your NEAR goes when you stake, and what to do when the wait is over.",
     paragraphs: [
       { text: "Everstake explains NEAR staking at length. Its page says your NEAR stays in your own account, but that's not quite how it works. Your NEAR moves into the validator's staking contract, everstake.poolv1.near. What is true is that only you can take it out again, and Everstake can't." },
-      { text: "The page also gives two answers to one question. At the top, unstaking takes about 24 to 28 hours. In a table further down, it's 52 to 65. The first is close to what we measured: 21 to 28." },
+      { text: "The page also gives two answers to one question. At the top, unstaking takes about 24 to 28 hours. In a table further down, it's 52 to 65. The first is close to what we measured: 21 to 28. From 4 to 5 November 2026, NEAR's record shows no rewards from this validator for about 14 hours." },
     ],
     questions: [
       {
@@ -218,12 +218,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "npro",
     shortName: "NPRO",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2027-01-01",
     title: "NPRO: NEAR validator commission and rank",
     description: "Stake NEAR here and your rewards come in another token, NPRO. See who makes it, how you collect it and why the commission looks so high.",
     paragraphs: [
       { text: "Stake with this validator and you don't earn NEAR. You earn NPRO, a token made by NEAR Mobile, the wallet app that runs it. That explains the commission: on 25 December 2026 it was 100%, so the validator keeps all the NEAR rewards." },
-      { text: "NEAR Mobile says those rewards go into the pool where NPRO is traded: half buys NPRO, and the other half is added beside it. It sets aside 60% of all NPRO for the people who stake here, over five years. The NEAR you staked stays yours. The address is npro.poolv1.near." },
+      { text: "NEAR Mobile says those rewards go into the pool where NPRO is traded: half buys NPRO, and the other half is added beside it. It sets aside 60% of all NPRO for the people who stake here, over five years. The NEAR you staked stays yours. The address is npro.poolv1.near. From 20 to 22 July 2026, NEAR's record shows no rewards for this validator for more than two days. We can't tell whether that changed anyone's NPRO." },
     ],
     questions: [
       {
@@ -246,12 +246,12 @@ export const VALIDATOR_INTRODUCTIONS_4: readonly ValidatorIntroductionEntry[] = 
     name: "meteor",
     shortName: "Meteor",
     written: "25 December 2026",
-    changed: "2026-12-27",
+    changed: "2027-01-01",
     title: "Meteor: NEAR validator commission and rank",
     description: "Meteor is a NEAR wallet that also has its own validator. See what staking with it adds inside the app, and what stays the same with any other.",
     paragraphs: [
       { text: "This validator belongs to a wallet. Meteor is an app for holding, sending and staking NEAR, and you can use it without staking here: the app lets you choose other validators too." },
-      { text: "What staking here adds is inside the app. Meteor has a rewards programme, Harvest Moon, and staking with its validator counts towards a higher level there. That comes from Meteor, not from NEAR. We found the address, meteor.poolv1.near, in the wallet's own program, not on its website." },
+      { text: "What staking here adds is inside the app. Meteor has a rewards programme, Harvest Moon, and staking with its validator counts towards a higher level there. That comes from Meteor, not from NEAR. We found the address, meteor.poolv1.near, in the wallet's own program, not on its website. By NEAR's record, the validator brought no rewards for about 15 hours in all on 31 July and 1 August 2026." },
     ],
     questions: [
       {
