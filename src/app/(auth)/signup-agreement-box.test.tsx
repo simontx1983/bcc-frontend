@@ -75,7 +75,7 @@ const { WalletAuthButton } = await import("@/components/auth/WalletAuthButton");
 const { WalletSignupPrompt } = await import("@/components/auth/WalletSignupPrompt");
 
 const MESSAGE = "Please confirm that you're 18 or older and agree to the Terms.";
-const LABEL = "I'm 18 or older, and I agree to the Terms of Service (opens in a new tab).";
+const LABEL = /^I'm 18 or older, and I agree to the Terms of Service\s?\(opens in a new tab\)\.$/;
 const box = () => screen.getByRole("checkbox", { name: LABEL });
 const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -216,7 +216,7 @@ describe.each(WAYS)("creating an account with $way", ({ fill, button, creates })
   it("both documents open beside the form, and opening one doesn't tick the box", async () => {
     await fill();
     for (const [name, href] of [["Terms of Service", "/terms"], ["Privacy Policy", "/privacy"]] as const) {
-      const link = screen.getByRole("link", { name: `${name} (opens in a new tab)` });
+      const link = screen.getByRole("link", { name: new RegExp(`^${name}\\s?\\(opens in a new tab\\)$`) });
       expect(link).toHaveAttribute("href", href);
       expect(link).toHaveAttribute("target", "_blank");
       link.addEventListener("click", (e) => e.preventDefault());

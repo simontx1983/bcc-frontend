@@ -96,6 +96,7 @@ describe("WalletAuthButton — the chain across 'no account yet'", () => {
     render(
       <WalletAuthButton
         mode="signup"
+        confirmAgreement={() => true}
         handle="jo-welds"
         onSuccess={() => {}}
         onWalletNotLinked={onWalletNotLinked}
