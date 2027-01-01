@@ -26,8 +26,8 @@ vi.mock("@/lib/api/wallets-endpoints", () => ({
   unlinkWallet: vi.fn(),
 }));
 vi.mock("@/lib/auth/session-update", () => ({ updateSessionBearer: vi.fn() }));
-vi.mock("@/lib/wallet/linkFlow", () => ({
-  runLinkFlow: vi.fn(async () => ({ address: "0xabc", signature: "0xs", walletType: "metamask", extra: {} })),
+vi.mock("@/lib/wallet/confirmFlow", () => ({
+  signWithLinkedWallet: vi.fn(async () => ({ wallet_address: "0xabc", chain_slug: "ethereum", signature: "0xs" })),
 }));
 
 const { BccApiError } = await import("@/lib/api/types");
@@ -55,7 +55,7 @@ async function errorOfRequest(): Promise<unknown> {
   const { result } = renderHook(() => useRequestRecoveryEmail(), { wrapper });
   return act(() =>
     result.current
-      .mutateAsync({ chainSlug: "ethereum", chainType: "evm", email: "me@example.com" })
+      .mutateAsync({ chainSlug: "ethereum", chainType: "evm", address: "0xabc", email: "me@example.com" })
       .then(() => null, (e: unknown) => e),
   );
 }
