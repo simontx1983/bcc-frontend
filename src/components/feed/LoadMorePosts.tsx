@@ -74,15 +74,15 @@ export function LoadMorePosts({
   useEffect(() => () => setCame(null), [listKey]);
 
   // ── The keyboard's place ─────────────────────────────────────────────
-  const hadFocus = useRef(false);
+  // The pressed control, while the focus is on it or on what took its place.
+  const held = useRef<Element | null>(null);
   useEffect(() => {
-    if (!hadFocus.current) return;
-    const at = document.activeElement;
-    if (at === document.body) {
-      (boxRef.current?.querySelector("button") ?? endRef.current)?.focus({ preventScroll: true });
-    } else if (boxRef.current?.contains(at) !== true) {
-      hadFocus.current = false;
-    }
+    if (held.current === null || document.activeElement === held.current) return;
+    // Still there, or the focus is elsewhere: the reader has left it.
+    const gone = !held.current.isConnected && document.activeElement === document.body;
+    const next = gone ? (boxRef.current?.querySelector("button") ?? endRef.current) : null;
+    held.current = next;
+    next?.focus({ preventScroll: true });
   });
 
   return (
@@ -92,7 +92,8 @@ export function LoadMorePosts({
       // Noted at the press, for the button and for Retry: afterwards the
       // pressed one may be gone, and the focus with it.
       onClickCapture={() => {
-        hadFocus.current = boxRef.current?.contains(document.activeElement) === true;
+        const at = document.activeElement;
+        held.current = boxRef.current?.contains(at) === true ? at : null;
       }}
     >
       {failure}

@@ -133,6 +133,26 @@ describe("where the keyboard is when the pressed button is gone", () => {
     expect(button("Elsewhere")).toHaveFocus();
   });
 
+  it("somebody who clicked an empty part of the page is left alone", () => {
+    const list = openList();
+    press();
+    list.loads();
+    list.arrives(3);
+    act(() => button().blur());
+    list.becomes({ pages: [page(2), page(4)] });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("nothing in its place (no more to ask for, and not the end): nothing later takes the focus", () => {
+    const list = openList();
+    press();
+    list.loads();
+    list.becomes({ isLoadingMore: false, canLoadMore: false });
+    expect(document.body).toHaveFocus();
+    list.becomes({ canLoadMore: true });
+    expect(document.body).toHaveFocus();
+  });
+
   it("a finger, which gives the button no focus: nothing takes it", () => {
     const list = openList();
     fireEvent.click(button());
