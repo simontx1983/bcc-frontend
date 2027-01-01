@@ -68,10 +68,10 @@ const questions = (path: string, over: Over = {}) =>
   (validatorIntroduction(card(path, over))?.questions ?? []).map((q) => q.question);
 
 describe("the record", () => {
-  it("has 423 entries, one per page and per operator address", () => {
-    expect(ENTRIES).toHaveLength(423);
-    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(423);
-    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(423);
+  it("has 441 entries, one per page and per operator address", () => {
+    expect(ENTRIES).toHaveLength(441);
+    expect(new Set(ENTRIES.map((e) => e.path)).size).toBe(441);
+    expect(new Set(ENTRIES.map((e) => e.operatorAddress)).size).toBe(441);
   });
 
   it("shows the day each text's facts were read, also on the text that replaces one", () => {
@@ -96,6 +96,7 @@ describe("the record", () => {
         ...Array<string | undefined>(38).fill(status === "active" ? on("31 December 2026") : undefined),
         ...Array<string | undefined>(15).fill(status === "active" ? on("31 December 2026") : undefined),
         ...Array<string>(2).fill(on("31 December 2026")), // ANAMIX and COSMOTRON/01 carry their own text while not active
+        ...Array<string | undefined>(18).fill(status === "active" ? on("1 January 2027") : undefined),
       ]);
     }
   });
