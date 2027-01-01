@@ -3,7 +3,6 @@
  *
  *   - viewed = at least 50% on screen for 1 s without a break, tab visible;
  *     none for a quick scroll past;
- *   - a click on the author's own profile link is a `profile_visit`;
  *   - each post once per visit, one request at a time with a pause between
  *     two, and nothing more after a failure;
  *   - a view goes without a token only when the reader is known to be
@@ -11,7 +10,7 @@
  *     the views wait, and one of a member who has left is never sent.
  */
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -46,7 +45,7 @@ vi.mock("@/lib/auth/session-boundary", async (importActual) => ({
   isStaleEpoch: (epoch: number) => epoch !== boundary.epoch,
 }));
 
-const { usePostProfileVisit, usePostViewBeacon, resetPostViewObserverForTests, VIEW_DWELL_MS } = await import(
+const { usePostViewBeacon, resetPostViewObserverForTests, VIEW_DWELL_MS } = await import(
   "@/hooks/usePostViewBeacon"
 );
 const {
@@ -127,29 +126,12 @@ function setVisibility(v: DocumentVisibilityState) {
   });
 }
 
-/** A mention of someone else, inside the same header. */
-const OTHER_PROFILE = "/u/bob";
-
 /** `source={null}` = a surface that does not count (an explicit undefined would take the default). */
-function Post({ id = "feed_42", source = "feed", handle = "alice" }: { id?: string; source?: PostViewSource | null; handle?: string }) {
+function Post({ id = "feed_42", source = "feed" }: { id?: string; source?: PostViewSource | null }) {
   const ref = useRef<HTMLElement>(null);
   const s = source === null ? undefined : source;
   usePostViewBeacon(ref, id, s);
-  const onHeaderClick = usePostProfileVisit(id, handle, s);
-  const stay = (e: React.MouseEvent) => e.preventDefault(); // jsdom does not navigate
-  return (
-    <article ref={ref} data-testid={id}>
-      <header onClick={onHeaderClick}>
-        <a href={`/u/${handle}`} onClick={stay}>
-          Alice
-        </a>
-        <a href={OTHER_PROFILE} onClick={stay}>
-          @bob
-        </a>
-        <span>plain text</span>
-      </header>
-    </article>
-  );
+  return <article ref={ref} data-testid={id} />;
 }
 
 const io = () => {
@@ -305,25 +287,6 @@ describe("a post counts as viewed after 1 s at 50%, tab visible", () => {
   });
 });
 
-describe("profile visits from a post", () => {
-  it("a click on the author's own profile link sends profile_visit, with the card's source", async () => {
-    render(<Post source="tag" />);
-    fireEvent.click(screen.getByRole("link", { name: "Alice" }));
-    await settle();
-    expect(viewCalls()).toEqual([
-      { path: "posts/42/view", method: "POST", token: "tok", body: { source: "tag", kind: "profile_visit" } },
-    ]);
-  });
-
-  it("a mention or any other click is not a profile visit", async () => {
-    render(<Post />);
-    fireEvent.click(screen.getByRole("link", { name: "@bob" }));
-    fireEvent.click(screen.getByText("plain text"));
-    await settle();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
 describe("sending stays cheap", () => {
   it("the first view goes at once; the next ones one at a time, with the pause after each answer", async () => {
     let answer: () => void = () => {};
@@ -353,6 +316,12 @@ describe("sending stays cheap", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("says which post and which surface, and nothing else", async () => {
+    sendPostView(1, "feed");
+    await settle();
+    expect(viewCalls()).toEqual([{ path: "posts/1/view", method: "POST", token: "tok", body: { source: "feed" } }]);
+  });
+
   it("a reader of 50 posts sends 50 requests, never more than 150 in five minutes", async () => {
     for (let id = 1; id <= 50; id++) {
       sendPostView(id, "feed");
@@ -370,12 +339,6 @@ describe("sending stays cheap", () => {
     sendPostView(1, "feed");
     await drain();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    // The visit to its author is another thing to count, once as well.
-    sendPostView(1, "feed", "profile_visit");
-    sendPostView(1, "feed", "profile_visit");
-    await drain();
-    expect(viewCalls().map((call) => call.body)).toEqual([{ source: "feed" }, { source: "feed", kind: "profile_visit" }]);
   });
 
   it("another reader in the same tab starts a visit of their own", async () => {

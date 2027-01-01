@@ -35,7 +35,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const { PostStatsPanel, POST_STATS_COPY, formatRate, STANDING_HREF } = await import(
+const { PostStatsPanel, POST_STATS_COPY, STANDING_HREF } = await import(
   "@/components/post/PostStatsPanel"
 );
 const { formatCount } = await import("@/lib/format");
@@ -99,6 +99,15 @@ async function openWith(data: PostAnalytics) {
 }
 
 const section = (name: string) => screen.getByRole("region", { name });
+/** The source names on screen, in order; the first term is the VIEWS total's. */
+const sourceNames = () =>
+  within(section(POST_STATS_COPY.reach)).getAllByRole("term").slice(1).map((t) => t.textContent);
+/** What one source's row says, by its spec name. */
+function viewsOf(name: string): HTMLElement {
+  const value = within(section(POST_STATS_COPY.reach)).getByText(name).nextElementSibling;
+  if (!(value instanceof HTMLElement)) throw new Error(`no figure for ${name}`);
+  return value;
+}
 
 // A block body: vitest runs a function RETURNED from a hook as its teardown,
 // and mockReset() returns the mock itself.
@@ -195,9 +204,7 @@ describe("three separate sections", () => {
     const engagement = section(POST_STATS_COPY.engagement);
     const trust = section(POST_STATS_COPY.trust);
     expect(within(reach).getByText("312")).toBeInTheDocument();
-    expect(within(reach).getByText("184")).toBeInTheDocument();
     expect(within(engagement).getByText("23")).toBeInTheDocument();
-    expect(within(engagement).getByText("19.6%")).toBeInTheDocument();
     // No blended figure anywhere: not views + engagement, not the four
     // engagement counts added up, and no "score".
     const text = document.body.textContent ?? "";
@@ -211,7 +218,7 @@ describe("three separate sections", () => {
 
   it("by source: the server's order, the spec's names, only the sources sent", async () => {
     await openWith(analytics());
-    const rows = within(section(POST_STATS_COPY.reach)).getAllByRole("rowheader").map((r) => r.textContent);
+    const rows = sourceNames();
     expect(rows).toEqual(["Feeds", "Tags", "Direct links", "Your profile"]);
     expect(screen.queryByText("Hot")).toBeNull();
   });
@@ -234,51 +241,26 @@ describe("three separate sections", () => {
         },
       }),
     );
-    const rows = within(section(POST_STATS_COPY.reach)).getAllByRole("rowheader").map((r) => r.textContent);
+    const rows = sourceNames();
     expect(rows).toEqual(["Tags", "Feeds"]);
   });
 
-  it("the rate is per DAILY unique viewer and says it is a minimum", async () => {
+  it("shows no figure that needs a code of who each reader is, though the server still sends them", async () => {
     await openWith(analytics());
-    const engagement = section(POST_STATS_COPY.engagement);
-    expect(within(engagement).getByText(POST_STATS_COPY.rateUnit)).toBeInTheDocument();
-    expect(within(engagement).getByText(POST_STATS_COPY.rateFootnote)).toBeInTheDocument();
+    const text = document.body.textContent ?? "";
+    for (const figure of ["184", "150", "29", "19.6", "%"]) expect(text).not.toContain(figure);
+    expect(text).not.toMatch(/unique|profile visits/i);
   });
 });
 
 describe("the author's per-source floor (contract §4, v1.NEXT)", () => {
-  /** The three figure cells of one source's table row, by its spec name. */
-  const cellsOf = (name: string): [HTMLElement, HTMLElement, HTMLElement] => {
-    const row = within(section(POST_STATS_COPY.reach)).getByRole("rowheader", { name }).closest("tr");
-    if (row === null) throw new Error(`no row for ${name}`);
-    const [views, daily, visits, ...rest] = within(row).getAllByRole("cell");
-    if (views === undefined || daily === undefined || visits === undefined || rest.length > 0) {
-      throw new Error(`expected three figure cells for ${name}`);
-    }
-    return [views, daily, visits];
-  };
-
-  it("a figure named in below_floor reads <5, and 'fewer than 5' to a screen reader", async () => {
+  it("views under 5 read <5, and 'fewer than 5' to a screen reader; the others are shown", async () => {
     await openWith(analytics());
-    const [views, daily, visits] = cellsOf("Tags");
-    // Each figure on its own: the row's other figures are shown.
-    expect(views).toHaveTextContent(/^65$/);
-    expect(daily).toHaveTextContent(/^29$/);
-    expect(within(visits).getByText(POST_STATS_COPY.belowFloor)).toHaveAttribute("aria-hidden");
-    expect(within(visits).getByText(POST_STATS_COPY.belowFloorSpoken)).toHaveClass("sr-only");
+    expect(viewsOf("Tags")).toHaveTextContent(/^65$/);
+    const direct = viewsOf("Direct links");
+    expect(within(direct).getByText(POST_STATS_COPY.belowFloor)).toHaveAttribute("aria-hidden");
+    expect(within(direct).getByText(POST_STATS_COPY.belowFloorSpoken)).toHaveClass("sr-only");
     expect(POST_STATS_COPY.belowFloor).toBe("<5");
-  });
-
-  it("a fully floored row reads <5 three times, in the table and on the narrow line", async () => {
-    await openWith(analytics());
-    for (const cell of cellsOf("Direct links")) {
-      expect(cell).toHaveTextContent(`${POST_STATS_COPY.belowFloor}${POST_STATS_COPY.belowFloorSpoken}`);
-    }
-    const narrow = screen.getAllByText("Direct links").find((el) => el.tagName === "DT");
-    const line = narrow?.nextElementSibling;
-    expect(line?.textContent).toBe(
-      `<5fewer than 5 views · <5fewer than 5 daily · <5fewer than 5 profile visits`,
-    );
   });
 
   it("a null NOT named in below_floor could not be read: —, never <5 and never 0", async () => {
@@ -290,23 +272,22 @@ describe("the author's per-source floor (contract §4, v1.NEXT)", () => {
           daily_unique_viewers: 184,
           profile_visits: 9,
           by_source: {
-            feed: { views: 240, daily_unique_viewers: null, profile_visits: 7, below_floor: [] },
+            feed: { views: null, daily_unique_viewers: 150, profile_visits: 7, below_floor: [] },
           },
         },
       }),
     );
-    const [, daily] = cellsOf("Feeds");
-    expect(within(daily).getByText("—")).toHaveAttribute("aria-hidden");
-    expect(within(daily).getByText(POST_STATS_COPY.figureUnreadSpoken)).toHaveClass("sr-only");
-    expect(daily).not.toHaveTextContent(POST_STATS_COPY.belowFloor);
-    expect(daily).not.toHaveTextContent(/0/);
+    const views = viewsOf("Feeds");
+    expect(within(views).getByText("—")).toHaveAttribute("aria-hidden");
+    expect(within(views).getByText(POST_STATS_COPY.figureUnreadSpoken)).toHaveClass("sr-only");
+    expect(views).not.toHaveTextContent(POST_STATS_COPY.belowFloor);
+    expect(views).not.toHaveTextContent(/0/);
   });
 
   it("the totals stay exact beside floored rows", async () => {
     await openWith(analytics());
     const reach = section(POST_STATS_COPY.reach);
     expect(within(reach).getByText("312")).toBeInTheDocument();
-    expect(within(reach).getByText("9")).toBeInTheDocument();
   });
 });
 
@@ -326,7 +307,7 @@ describe("unknown is never zero", () => {
     expect(engagement.textContent).not.toMatch(/\d/);
   });
 
-  it("an unreadable count is — with COULDN'T READ, and the rate says it leaves it out", async () => {
+  it("an unreadable count is — with COULDN'T READ", async () => {
     await openWith(
       analytics({
         engagement: { available: true, unreadable: ["saves"], reactions: 23, comments: 7, reposts: 2, saves: null, engagement_rate: 0.17 },
@@ -335,26 +316,12 @@ describe("unknown is never zero", () => {
     const engagement = section(POST_STATS_COPY.engagement);
     expect(within(engagement).getByText(POST_STATS_COPY.couldntRead)).toBeInTheDocument();
     expect(within(engagement).getByText("—")).toBeInTheDocument();
-    expect(within(engagement).getByText(POST_STATS_COPY.rateLeavesOut)).toBeInTheDocument();
   });
 
-  it("a null rate is — and never 0%; with reach unread it waits for reach", async () => {
-    await openWith(
-      analytics({
-        reach: { available: false },
-        engagement: { available: true, unreadable: [], reactions: 3, comments: 0, reposts: 0, saves: 0, engagement_rate: null },
-      }),
-    );
-    const engagement = section(POST_STATS_COPY.engagement);
-    expect(within(engagement).getByText("—")).toBeInTheDocument();
-    expect(engagement.textContent).not.toContain("0%");
-    expect(within(engagement).getByText(POST_STATS_COPY.rateAwaitsReach)).toBeInTheDocument();
-    expect(within(engagement).queryByText(POST_STATS_COPY.rateFootnote)).toBeNull();
-  });
 });
 
 describe("a new post (no views yet)", () => {
-  it("is calm: 'No views yet.', no table, no zero grid, and nothing to measure the rate against", async () => {
+  it("is calm: 'No views yet.', no sources, no zero grid", async () => {
     await openWith(
       analytics({
         reach: { available: true, views: 0, daily_unique_viewers: 0, profile_visits: 0, by_source: {} },
@@ -363,11 +330,10 @@ describe("a new post (no views yet)", () => {
     );
     const reach = section(POST_STATS_COPY.reach);
     expect(within(reach).getByText(POST_STATS_COPY.noViews)).toBeInTheDocument();
-    expect(within(reach).queryByRole("table")).toBeNull();
+    expect(within(reach).queryByText(POST_STATS_COPY.bySource)).toBeNull();
     expect(reach.textContent).not.toMatch(/\d/);
     const engagement = section(POST_STATS_COPY.engagement);
     expect(within(engagement).getByText(POST_STATS_COPY.noEngagement)).toBeInTheDocument();
-    expect(within(engagement).getByText(POST_STATS_COPY.nothingToMeasure)).toBeInTheDocument();
   });
 
   it("with no views but a reaction, shows only the non-zero count", async () => {
@@ -413,7 +379,6 @@ describe("numbers", () => {
     expect(formatCount(12_499)).toBe("12.4k");
     expect(formatCount(999_999)).toBe("999.9k");
     expect(formatCount(1_200_000)).toBe("1.2M");
-    expect(formatRate(0.1957)).toBe("19.6%");
   });
 
   it("no forbidden words, currency or comparison in any of the panel's copy", () => {

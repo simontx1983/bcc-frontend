@@ -1496,9 +1496,6 @@ export interface FeedItemPermission {
  */
 export type PostViewSource = "feed" | "hot" | "tag" | "profile" | "group" | "direct";
 
-/** `POST /posts/:id/view` `kind`. `profile_visit` = a click from the post to its author's profile. */
-export type PostViewKind = "view" | "profile_visit";
-
 /** The reach totals, always exact. `daily_unique_viewers` is a SUM of daily uniques, never lifetime. */
 export interface PostReachFigures {
   views: number;

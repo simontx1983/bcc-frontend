@@ -15,6 +15,10 @@
  * summed, blended, scored or ranked across them. TRUST never shows a
  * number. An unknown value is shown as unknown ("—", "Couldn't read this
  * right now."), never as a zero.
+ *
+ * Views are the only reach figure. The server also answers with daily unique
+ * viewers, profile visits and a rate per unique viewer; those need a code
+ * made from who each reader is, so the panel leaves them out.
  */
 
 import Link from "next/link";
@@ -30,7 +34,6 @@ import type {
   PostAnalyticsEngagement,
   PostAnalyticsReach,
   PostEngagementCount,
-  PostReachFigureName,
   PostReachSourceRow,
   PostViewSource,
 } from "@/lib/api/types";
@@ -40,27 +43,18 @@ export const POST_STATS_COPY = {
   note: "Totals, and where views came from. Nobody is ever shown who viewed a post.",
   reach: "REACH",
   views: "VIEWS",
-  dailyUniques: "DAILY UNIQUE VIEWERS",
-  profileVisits: "PROFILE VISITS FROM THIS POST",
   bySource: "WHERE VIEWS CAME FROM",
-  colViews: "VIEWS",
-  colDaily: "DAILY UNIQUE",
-  colVisits: "PROFILE VISITS",
   /** A source figure under 5 (contract §4): shown as this, never as the number. */
   belowFloor: "<5",
   belowFloorSpoken: "fewer than 5",
   figureUnreadSpoken: "couldn't read",
   reachFootnote:
-    "Daily unique viewers counts each reader once a day, so someone who comes back another day counts again. Treat these as a sense of reach, not an exact count.",
+    "Someone who comes back to a post can be counted again. Treat these as a sense of reach, not an exact count.",
   engagement: "ENGAGEMENT",
   reactions: "REACTIONS",
   comments: "COMMENTS",
   reposts: "REPOSTS",
   saves: "SAVES",
-  rateUnit: "PER DAILY UNIQUE VIEWER",
-  rateFootnote:
-    "At least this. Readers who return on another day are counted again, so the true rate is a little higher.",
-  rateLeavesOut: "Leaves out counts we couldn't read.",
   couldntRead: "COULDN'T READ",
   trust: "TRUST",
   trustLine: "Trust is earned on your profile, not per post.",
@@ -68,8 +62,6 @@ export const POST_STATS_COPY = {
   sectionUnavailable: "Couldn't read this right now.",
   noViews: "No views yet.",
   noEngagement: "No reactions, comments, reposts or saves yet.",
-  nothingToMeasure: "There's nothing to measure against until someone views it.",
-  rateAwaitsReach: "Shown once reach can be read.",
   requestFailed: "Couldn't load the stats for this post.",
   notAvailable: "Stats aren't available for this post.",
 } as const;
@@ -86,11 +78,6 @@ export const POST_VIEW_SOURCE_LABELS: Record<PostViewSource, string> = {
 
 /** Where SEE YOUR STANDING goes: the member's own Standing page. */
 export const STANDING_HREF = "/me/progression";
-
-/** `rate × 100`, one decimal. Only ever called with a non-null rate. */
-export function formatRate(rate: number): string {
-  return `${(rate * 100).toFixed(1)}%`;
-}
 
 const LABEL = "bcc-mono text-[10px] uppercase tracking-[0.18em] text-bcc-text-secondary";
 const NUMBER = "bcc-stencil text-[22px] leading-none text-bcc-text";
@@ -147,7 +134,7 @@ function PanelBody({ query }: { query: ReturnType<typeof usePostAnalytics> }) {
   return (
     <>
       <ReachSection reach={reach} />
-      <EngagementSection engagement={engagement} reach={reach} />
+      <EngagementSection engagement={engagement} noViews={reach.available && reach.views === 0} />
       <TrustSection />
     </>
   );
@@ -165,9 +152,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Stat({ label, value, sub, className = "" }: { label: string; value: string; sub?: string; className?: string }) {
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className={`flex flex-col gap-1.5 bg-bcc-surface p-3 ${className}`}>
+    <div className="flex flex-col gap-1.5 bg-bcc-surface p-3">
       <dt className={`order-2 ${LABEL}`}>{label}</dt>
       <dd className={`order-1 ${NUMBER}`}>{value}</dd>
       {sub !== undefined && <dd className={`order-3 ${LABEL}`}>{sub}</dd>}
@@ -198,67 +185,24 @@ function ReachSection({ reach }: { reach: PostAnalyticsReach }) {
   );
   return (
     <Section title={POST_STATS_COPY.reach}>
-      <dl className="grid grid-cols-2 gap-px border border-bcc-border bg-bcc-border sm:grid-cols-3">
+      <dl className="border border-bcc-border">
         <Stat label={POST_STATS_COPY.views} value={formatCount(reach.views)} />
-        <Stat label={POST_STATS_COPY.dailyUniques} value={formatCount(reach.daily_unique_viewers)} />
-        {/* Two across below sm: the odd third cell spans the row. */}
-        <Stat
-          label={POST_STATS_COPY.profileVisits}
-          value={formatCount(reach.profile_visits)}
-          className="col-span-2 sm:col-span-1"
-        />
       </dl>
 
       {sources.length > 0 && (
-        <>
-          <table className="hidden w-full border-collapse sm:table">
-            <caption className={`pb-2 text-left ${LABEL}`}>{POST_STATS_COPY.bySource}</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="sr-only">
-                  Source
-                </th>
-                <th scope="col" className={`text-right ${LABEL}`}>{POST_STATS_COPY.colViews}</th>
-                <th scope="col" className={`text-right ${LABEL}`}>{POST_STATS_COPY.colDaily}</th>
-                <th scope="col" className={`text-right ${LABEL}`}>{POST_STATS_COPY.colVisits}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sources.map(([source, f]) => (
-                <tr key={source} className="border-t border-bcc-border">
-                  <th scope="row" className="py-1.5 text-left font-serif text-[14px] font-normal text-bcc-text">
-                    {POST_VIEW_SOURCE_LABELS[source]}
-                  </th>
-                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">
-                    <SourceFigure row={f} figure="views" />
-                  </td>
-                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">
-                    <SourceFigure row={f} figure="daily_unique_viewers" />
-                  </td>
-                  <td className="bcc-mono py-1.5 text-right text-[12px] tabular-nums text-bcc-text">
-                    <SourceFigure row={f} figure="profile_visits" />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {/* Below sm a table does not fit: one line per source. */}
-          <div className="sm:hidden">
-            <p className={`pb-2 ${LABEL}`}>{POST_STATS_COPY.bySource}</p>
-            <dl className="flex flex-col gap-1">
-              {sources.map(([source, f]) => (
-                <div key={source} className="flex flex-wrap items-baseline gap-x-2">
-                  <dt className="font-serif text-[14px] text-bcc-text">{POST_VIEW_SOURCE_LABELS[source]}</dt>
-                  <dd className="bcc-mono text-[12px] tabular-nums text-bcc-text">
-                    <SourceFigure row={f} figure="views" /> views · <SourceFigure row={f} figure="daily_unique_viewers" />{" "}
-                    daily · <SourceFigure row={f} figure="profile_visits" /> profile visits
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </>
+        <div>
+          <p className={`pb-2 ${LABEL}`}>{POST_STATS_COPY.bySource}</p>
+          <dl>
+            {sources.map(([source, row]) => (
+              <div key={source} className="flex items-baseline justify-between gap-3 border-t border-bcc-border py-1.5">
+                <dt className="font-serif text-[14px] text-bcc-text">{POST_VIEW_SOURCE_LABELS[source]}</dt>
+                <dd className="bcc-mono text-[12px] tabular-nums text-bcc-text">
+                  <SourceViews row={row} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       )}
 
       <p className={EXPLAIN}>{POST_STATS_COPY.reachFootnote}</p>
@@ -267,14 +211,13 @@ function ReachSection({ reach }: { reach: PostAnalyticsReach }) {
 }
 
 /**
- * One figure of a source row. A figure the server floored (null and named
- * in `below_floor`) reads "<5"; a null it did not name could not be read,
- * so it reads "—", never "<5" and never 0.
+ * One source's views. A figure the server floored (null and named in
+ * `below_floor`) reads "<5"; a null it did not name could not be read, so it
+ * reads "—", never "<5" and never 0.
  */
-function SourceFigure({ row, figure }: { row: PostReachSourceRow; figure: PostReachFigureName }) {
-  const value = row[figure];
-  if (value !== null) return <>{formatCount(value)}</>;
-  const floored = row.below_floor.includes(figure);
+function SourceViews({ row }: { row: PostReachSourceRow }) {
+  if (row.views !== null) return <>{formatCount(row.views)}</>;
+  const floored = row.below_floor.includes("views");
   return (
     <>
       <span aria-hidden>{floored ? POST_STATS_COPY.belowFloor : "—"}</span>
@@ -285,7 +228,7 @@ function SourceFigure({ row, figure }: { row: PostReachSourceRow; figure: PostRe
 
 const ENGAGEMENT_ORDER: PostEngagementCount[] = ["reactions", "comments", "reposts", "saves"];
 
-function EngagementSection({ engagement, reach }: { engagement: PostAnalyticsEngagement; reach: PostAnalyticsReach }) {
+function EngagementSection({ engagement, noViews }: { engagement: PostAnalyticsEngagement; noViews: boolean }) {
   if (!engagement.available) {
     return (
       <Section title={POST_STATS_COPY.engagement}>
@@ -294,18 +237,8 @@ function EngagementSection({ engagement, reach }: { engagement: PostAnalyticsEng
     );
   }
 
-  const noViews = reach.available && reach.views === 0;
   // With no views yet, only the counts that are not zero are worth a cell.
   const shown = ENGAGEMENT_ORDER.filter((key) => !noViews || engagement[key] !== 0);
-  const rate = engagement.engagement_rate;
-  const rateNote =
-    rate !== null
-      ? null
-      : !reach.available
-        ? POST_STATS_COPY.rateAwaitsReach
-        : noViews
-          ? POST_STATS_COPY.nothingToMeasure
-          : null;
 
   return (
     <Section title={POST_STATS_COPY.engagement}>
@@ -324,17 +257,6 @@ function EngagementSection({ engagement, reach }: { engagement: PostAnalyticsEng
         </dl>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <p className="flex items-baseline gap-3">
-          <span className={NUMBER}>{rate === null ? "—" : formatRate(rate)}</span>
-          <span className={LABEL}>{POST_STATS_COPY.rateUnit}</span>
-        </p>
-        {rate !== null && <p className={EXPLAIN}>{POST_STATS_COPY.rateFootnote}</p>}
-        {rate !== null && engagement.unreadable.length > 0 && (
-          <p className={EXPLAIN}>{POST_STATS_COPY.rateLeavesOut}</p>
-        )}
-        {rateNote !== null && <p className={EXPLAIN}>{rateNote}</p>}
-      </div>
     </Section>
   );
 }
@@ -357,10 +279,10 @@ function PanelSkeleton() {
   // Shaped like the three sections, so nothing shifts when the data lands.
   return (
     <>
-      {[3, 4, 1].map((cells, i) => (
+      {[1, 4, 1].map((cells, i) => (
         <div key={i} className="flex flex-col gap-3 border-t border-bcc-border px-4 py-4 first-of-type:mt-3">
           <div className={`h-3 w-24 ${SKELETON_CLASS}`} />
-          <div className={`grid gap-2 ${cells === 4 ? "grid-cols-2 sm:grid-cols-4" : cells === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1"}`}>
+          <div className={`grid gap-2 ${cells === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1"}`}>
             {Array.from({ length: cells }, (_, j) => (
               <div key={j} className={`h-14 ${SKELETON_CLASS}`} />
             ))}

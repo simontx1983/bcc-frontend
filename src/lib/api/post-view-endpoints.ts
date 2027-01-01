@@ -1,6 +1,8 @@
 /**
  * The post view beacon, `POST /posts/:id/view` (contract §4): a post was
- * read, or its author's profile was opened from it.
+ * read. It says which post and on which surface, nothing about the reader.
+ * The route's other kind, a visit to the author's profile, is not sent: it
+ * is capped per reader, which takes a code of who the reader is.
  *
  * ## It has to stay cheap
  *
@@ -46,7 +48,7 @@
 import { getSession } from "next-auth/react";
 
 import { bccFetch, tokenFromSession } from "@/lib/api/client";
-import type { PostViewKind, PostViewSource } from "@/lib/api/types";
+import type { PostViewSource } from "@/lib/api/types";
 import {
   currentViewerEpoch,
   isEndingSession,
@@ -68,7 +70,6 @@ export const POST_VIEW_TOKEN_REUSE_MS = 60_000;
 interface PendingView {
   actId: number;
   source: PostViewSource;
-  kind: PostViewKind;
   epoch: number;
 }
 
@@ -84,7 +85,7 @@ interface ReusedToken {
 /** One reader's visit in this tab. */
 interface Visit {
   epoch: number;
-  counted: Set<string>;
+  counted: Set<number>;
   over: boolean;
 }
 
@@ -107,13 +108,12 @@ function currentVisit(): Visit {
  * Count this post. `actId` is the post's activity number (`postActId`).
  * Calling it again in the same visit does nothing.
  */
-export function sendPostView(actId: number, source: PostViewSource, kind: PostViewKind = "view"): void {
+export function sendPostView(actId: number, source: PostViewSource): void {
   if (typeof window === "undefined") return;
   const { counted, over, epoch } = currentVisit();
-  const key = `${kind}:${actId}`;
-  if (over || counted.has(key) || queue.length >= POST_VIEW_QUEUE_MAX) return;
-  counted.add(key);
-  queue.push({ actId, source, kind, epoch });
+  if (over || counted.has(actId) || queue.length >= POST_VIEW_QUEUE_MAX) return;
+  counted.add(actId);
+  queue.push({ actId, source, epoch });
   schedule();
 }
 
@@ -142,7 +142,6 @@ async function sendNext(): Promise<boolean> {
   if (isStaleEpoch(view.epoch)) return true;
   const fields = new FormData();
   fields.set("source", view.source);
-  if (view.kind !== "view") fields.set("kind", view.kind);
   try {
     await bccFetch<void>(`posts/${view.actId}/view`, { method: "POST", token, body: fields });
   } catch {

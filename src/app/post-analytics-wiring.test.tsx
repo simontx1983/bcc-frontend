@@ -148,22 +148,13 @@ describe("2. the post page's stats disclosure is the server's call", () => {
     expect(getMyPostAnalytics.mock.calls[0]?.[0]).toBe(1);
   });
 
-  it("a click on the author's own profile link in the byline is one profile visit; any other link is not", () => {
+  it("opening the author's profile from the post sends nothing: that count would need a code per reader", () => {
     postView.sendPostView.mockClear();
     show({});
     const authorLink = document.querySelector('header a[href="/u/anvil"]') as HTMLAnchorElement;
     expect(authorLink).not.toBeNull();
     authorLink.addEventListener("click", (e) => e.preventDefault()); // jsdom does not navigate
     fireEvent.click(authorLink);
-    expect(postView.sendPostView).toHaveBeenCalledTimes(1);
-    expect(postView.sendPostView).toHaveBeenCalledWith(1, "direct", "profile_visit");
-    // Not a profile link: nothing is sent.
-    postView.sendPostView.mockClear();
-    const other = document.createElement("a");
-    other.setAttribute("href", "/u/someone-else");
-    other.addEventListener("click", (e) => e.preventDefault());
-    (document.querySelector("header") as HTMLElement).appendChild(other);
-    fireEvent.click(other);
     expect(postView.sendPostView).not.toHaveBeenCalled();
   });
 });

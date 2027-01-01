@@ -1,8 +1,7 @@
 "use client";
 
 /**
- * When a post counts as VIEWED, and when a click on it counts as a
- * visit to its author's profile.
+ * When a post counts as VIEWED.
  *
  * Viewed = on screen for VIEW_DWELL_MS without a break, with the tab
  * visible, where "on screen" is at least VIEW_VISIBLE_RATIO of the post OR
@@ -18,7 +17,7 @@
  * guessing). Nothing here can throw into a render.
  */
 
-import { useCallback, useEffect, type MouseEvent, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 
 import { postActId } from "@/lib/api/feed-ids";
 import { sendPostView } from "@/lib/api/post-view-endpoints";
@@ -138,30 +137,6 @@ export function usePostViewBeacon(
     io.observe(el);
     return detach;
   }, [ref, feedId, source]);
-}
-
-/**
- * A click handler for a post's header: a click on a link to the author's
- * own profile (`/u/{handle}`: the avatar or the name) sends one
- * `profile_visit` beacon. Links to anything else (mentions, groups, pages) are not profile visits.
- */
-export function usePostProfileVisit(
-  feedId: string,
-  authorHandle: string,
-  source: PostViewSource | undefined,
-): (e: MouseEvent<HTMLElement>) => void {
-  return useCallback(
-    (e: MouseEvent<HTMLElement>) => {
-      if (source === undefined) return;
-      const link = (e.target as Element | null)?.closest?.("a");
-      if (link === null || link === undefined || !e.currentTarget.contains(link)) return;
-      if (link.getAttribute("href") !== `/u/${authorHandle}`) return;
-      const actId = postActId(feedId);
-      if (actId === null) return;
-      sendPostView(actId, source, "profile_visit");
-    },
-    [feedId, authorHandle, source],
-  );
 }
 
 /** Tests only: forget the shared observer and every watcher. */

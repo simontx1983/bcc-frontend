@@ -44,7 +44,7 @@ import { AuthorBadge } from "@/components/identity/AuthorBadge";
 import { announceNavigation } from "@/components/preloader/navigation-start";
 import { formatAbsoluteDateTime } from "@/lib/format";
 import { readMentions, renderTextWithMentions } from "@/lib/format/mentions";
-import { usePostProfileVisit, usePostViewBeacon } from "@/hooks/usePostViewBeacon";
+import { usePostViewBeacon } from "@/hooks/usePostViewBeacon";
 import type { FeedItem, PostViewSource } from "@/lib/api/types";
 
 /**
@@ -81,7 +81,6 @@ function FeedItemCardImpl({
   const router = useRouter();
   const articleRef = useRef<HTMLElement>(null);
   usePostViewBeacon(articleRef, item.id, viewSource);
-  const countProfileVisit = usePostProfileVisit(item.id, item.author.handle, viewSource);
   const kindLabel = POST_KIND_LABELS[item.post_kind] ?? item.post_kind.toUpperCase();
   const isReview  = item.post_kind === "review";
   const isBlog    = item.post_kind === "blog_excerpt";
@@ -235,7 +234,7 @@ function FeedItemCardImpl({
         header so a viewer's own posting avatar and every author's feed
         avatar render at the same scale/treatment.
       */}
-      <header onClick={countProfileVisit}>
+      <header>
         <AuthorBadge
           author={item.author}
           size="md"
