@@ -32,6 +32,13 @@ vi.mock("@/components/claim/ClaimCallout", () => ({
     return <div data-testid="claim" />;
   },
 }));
+const proveProps = vi.hoisted(() => [] as Record<string, unknown>[]);
+vi.mock("@/components/claim/ProveWalletCallout", () => ({
+  ProveWalletCallout: (p: Record<string, unknown>) => {
+    proveProps.push(p);
+    return <div data-testid="prove" />;
+  },
+}));
 vi.mock("@/hooks/useOperatesPage", () => ({ useOperatesPage: () => false }));
 vi.mock("@/components/disputes/DisputeCallout", () => ({ DisputeCallout: stub("dispute") }));
 vi.mock("@/components/entity/panels/DelegatorGroupPanel", () => ({
@@ -144,6 +151,45 @@ describe("EntityProfile claim callout (F-552)", () => {
     }));
     expect(screen.getByTestId("claim")).toBeInTheDocument();
     expect(claimProps[claimProps.length - 1]?.["canClaim"]).toEqual(canClaim);
+  });
+});
+
+describe("EntityProfile: an owner can add the wallet proof", () => {
+  const target = { entity_type: "validator", entity_id: 9, chain_slug: "cosmos" };
+  const yes = { allowed: true, unlock_hint: null };
+  const owned = (kind: string | null, overrides: Record<string, unknown> = {}) =>
+    card({
+      claim_target: target,
+      owner_verification: kind === null ? null : { kind, label: "L", description: "D" },
+      permissions: { can_vouch: yes, can_stand_behind: yes, can_report: yes, can_claim: yes },
+      ...overrides,
+    });
+
+  it.each(["staff", "node_key"])("%s: the box, and no claim box", (kind) => {
+    proveProps.length = 0;
+    renderProfile(owned(kind));
+    expect(screen.getByTestId("prove")).toBeInTheDocument();
+    expect(screen.queryByTestId("claim")).toBeNull();
+    expect(proveProps[0]).toMatchObject({ pageId: 77, pageName: "Anvil Validator", target, kind });
+  });
+
+  it.each<[string, never]>([
+    ["everybody else, who gets no target", owned("staff", { claim_target: null })],
+    ["a page already proven with a wallet", owned("wallet")],
+    ["a page without an answer about its proof", owned(null)],
+    ["an unclaimed page", owned("staff", { is_claimed: false })],
+    [
+      "a suspended owner",
+      owned("staff", {
+        permissions: {
+          can_vouch: yes, can_stand_behind: yes, can_report: yes,
+          can_claim: { allowed: false, unlock_hint: "Your account is suspended.", reason_code: "suspended" },
+        },
+      }),
+    ],
+  ])("not for %s", (_name, c) => {
+    renderProfile(c);
+    expect(screen.queryByTestId("prove")).toBeNull();
   });
 });
 
