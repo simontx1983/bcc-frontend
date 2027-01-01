@@ -54,6 +54,7 @@ import {
   ServiceWorkerError,
 } from "@/lib/push/register";
 import { buttonRoleClass } from "@/components/ui/button-roles";
+import { PROFILE_POSTS_PROPOSED_COPY } from "@/lib/copy/profile-posts";
 
 interface BellRow {
   key: BellEventType;
@@ -253,6 +254,13 @@ const BELL_ROWS: ReadonlyArray<BellRow> = [
     key: "bcc_validator_team_ended",
     label: "Removed from a validator team",
     blurb: "You were removed from a validator page's team, or the team ended. The notice links to the page.",
+    requiresServerKey: true,
+  },
+  {
+    // E-342. Bell-only: no push, not in the email digest.
+    key: "bcc_profile_post",
+    label: PROFILE_POSTS_PROPOSED_COPY.switchLabel,
+    blurb: PROFILE_POSTS_PROPOSED_COPY.switchBlurb,
     requiresServerKey: true,
   },
 ];

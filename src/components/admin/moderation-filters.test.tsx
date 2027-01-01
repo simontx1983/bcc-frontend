@@ -7,7 +7,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const asked = vi.hoisted(() => ({ last: null as unknown, page: 0, resolved: [] as unknown[], hidden: false, media: null as unknown }));
+const asked = vi.hoisted(() => ({ last: null as unknown, page: 0, resolved: [] as unknown[], hidden: false, media: null as unknown, kind: "status" }));
 
 vi.mock("@/lib/env", () => ({ clientEnv: { BCC_API_URL: "https://wp.example" } }));
 vi.mock("@/hooks/useAdminReports", () => ({
@@ -46,7 +46,7 @@ vi.mock("@/hooks/useAdminReports", () => ({
               target_id: 501,
               preview: asked.media === null ? "Buy cheap followers here" : "",
               media: asked.media,
-              post_kind: "status",
+              post_kind: asked.kind,
               post_url: "",
               author_id: 9,
               posted_at: "2026-10-31T00:00:00Z",
@@ -87,6 +87,7 @@ beforeEach(() => {
   asked.resolved = [];
   asked.hidden = false;
   asked.media = null;
+  asked.kind = "status";
 });
 
 afterEach(cleanup);
@@ -104,6 +105,17 @@ describe("the drop-downs", () => {
     expect(labels("STATUS")).toEqual(["Pending", "Resolved", "Dismissed", "All"]);
     expect(labels("REASON")).toEqual(["Any", "Spam", "Harassment", "Hate", "Violence", "Misinformation", "Other"]);
     expect(labels("POST KIND")).toEqual(["Any", "Status", "Article", "Review", "Photo", "GIF", "Comment"]);
+  });
+
+  it("offer posts on a profile once such a report is there, and keep the choice", () => {
+    asked.kind = "profile_post";
+    const { rerender } = render(<ModerationQueue />);
+    expect(labels("POST KIND").at(-1)).toBe("Post on a profile");
+    pick("POST KIND", "profile_post");
+    expect(asked.last).toMatchObject({ postKind: "profile_post" });
+    asked.kind = "status";
+    rerender(<ModerationQueue />);
+    expect(screen.getByLabelText("POST KIND")).toHaveDisplayValue("Post on a profile");
   });
 
   it("send the choice to the server, and Any sends none", () => {

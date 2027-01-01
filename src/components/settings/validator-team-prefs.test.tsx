@@ -1,9 +1,10 @@
 /**
- * The two validator team bell kinds: invited to a team, and no longer on it.
+ * The bells a server may not send yet: the two of a validator team (invited,
+ * no longer on it), and a post on the member's profile.
  *
- * Both are bell-only member kinds: one bell toggle each, shown ONLY once the
+ * All are bell-only member kinds: one bell toggle each, shown ONLY once the
  * server's prefs carry its key. Against a server that does not send that
- * bell, a row would be a toggle the server drops on save. Neither gets a push
+ * bell, a row would be a toggle the server drops on save. None gets a push
  * toggle. Fixtures only.
  */
 
@@ -62,6 +63,11 @@ describe.each([
     KEY: "bcc_validator_team_ended",
     LABEL: "Removed from a validator team",
     BLURB: "You were removed from a validator page's team, or the team ended. The notice links to the page.",
+  },
+  {
+    KEY: "bcc_profile_post",
+    LABEL: "Posts on your profile",
+    BLURB: "@somebody wrote on your profile.",
   },
 ])("the switch $LABEL", ({ KEY, LABEL, BLURB }) => {
   beforeEach(() => {

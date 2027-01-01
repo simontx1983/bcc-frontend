@@ -12,6 +12,7 @@
  */
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const reg = vi.hoisted(() => ({
@@ -42,9 +43,12 @@ vi.mock("next/navigation", async () => {
 });
 vi.mock("next/dynamic", () => ({
   default: () => {
-    const P = () => {
+    const P = ({ post }: { post?: number | null }) => {
       reg.use?.({ id: "lazy-form", label: "Lazy form", isDirty: reg.dirty, isSaving: reg.saving });
-      return <div data-testid="lazy-panel" />;
+      // Of the lazy panels only "Posts from others" is given a post. The one
+      // it was opened with: another post has to be another panel.
+      const [openedWith] = useState(post);
+      return <div data-testid="lazy-panel">{openedWith !== undefined && <p data-testid="panel-posts">{String(openedWith)}</p>}</div>;
     };
     P.displayName = "LazyPanel";
     return P;
@@ -101,10 +105,10 @@ const moved = () => { if (!address.late) announce(); };
 /** Follow a link inside the site: the address changes, the page stays. */
 const follow = (href: string) => act(() => { window.history.pushState(null, "", href); });
 
-function open(href: string, isOwner = true) {
+function open(href: string, isOwner = true, profile = PROFILE) {
   realReplace(null, "", href);
   announce();
-  return render(page(isOwner));
+  return render(page(isOwner, profile));
 }
 
 const groupTab = (label: string) =>
@@ -263,6 +267,69 @@ describe("a link to the page that is already open", () => {
     expect(screen.queryByTestId("lazy-panel")).toBeNull();
     follow("/u/dana?tab=watching");
     expect(screen.getByTestId("panel-watching")).toBeInTheDocument();
+  });
+});
+
+describe("posts from others", () => {
+  const WITH_POSTS = { ...(PROFILE as object), shows_profile_posts: true } as never;
+  const BELL = "/u/dana?tab=activity&profile_post=4812";
+  const leaf = (name: string) => screen.queryAllByRole("tab").find((t) => t.id === `profile-leaf-tab-${name}`);
+  const shownPost = () => screen.queryByTestId("panel-posts")?.textContent ?? null;
+
+  it.each([["says nothing about it", PROFILE], ["says no", { ...(PROFILE as object), shows_profile_posts: false } as never]])(
+    "aren't there while the server %s, not even by their address",
+    (_what, profile) => {
+      open("/u/dana?tab=posts-from-others", false, profile);
+      expect(leaf("posts-from-others")).toBeUndefined();
+      expect(shownPost()).toBeNull();
+      expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+      follow(BELL);
+      expect(shownPost()).toBeNull();
+      expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+    },
+  );
+
+  it.each([true, false])("have their own tab beside Activity (owner: %s)", (isOwner) => {
+    open("/u/dana", isOwner, WITH_POSTS);
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+    expect(leaf("posts-from-others")).toHaveTextContent(/^posts from others$/i);
+    fireEvent.click(leaf("posts-from-others")!);
+    expect(shownPost()).toBe("null");
+    expect(window.location.search).toBe("?tab=posts-from-others");
+  });
+
+  it("open from a bell with its post, and another bell opens another one", () => {
+    open(BELL, true, WITH_POSTS);
+    expect(shownPost()).toBe("4812");
+    follow("/u/dana?tab=activity&profile_post=77");
+    expect(shownPost()).toBe("77");
+    expect(leaf("posts-from-others")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("let go of the bell's post with the first click on a tab", () => {
+    open(BELL, true, WITH_POSTS);
+    fireEvent.click(leaf("activity")!);
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+    expect(window.location.search).toBe("?tab=activity");
+    fireEvent.click(leaf("posts-from-others")!);
+    expect(shownPost()).toBe("null");
+  });
+
+  it.each(["0", "-4", "12x", "1e3", ""])("read %j as no post", (value) => {
+    open(`/u/dana?tab=activity&profile_post=${value}`, true, WITH_POSTS);
+    expect(screen.getByTestId("panel-activity")).toBeInTheDocument();
+    expect(shownPost()).toBeNull();
+  });
+
+  it("wait behind a form that isn't saved, and then still show the bell's post", () => {
+    reg.dirty = true;
+    open("/u/dana?tab=profile", true, WITH_POSTS);
+    follow(BELL);
+    expect(dialog()).not.toBeNull();
+    expect(window.location.search).toBe("?tab=profile");
+    press(/discard|leave|don.t save/i);
+    expect(shownPost()).toBe("4812");
+    expect(new URLSearchParams(window.location.search).get("profile_post")).toBe("4812");
   });
 });
 

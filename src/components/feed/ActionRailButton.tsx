@@ -30,6 +30,7 @@ export function ActionRailButton({
   disabled = false,
   busy = false,
   pressed,
+  expanded,
   soon = false,
 }: {
   icon: ReactNode;
@@ -54,6 +55,8 @@ export function ActionRailButton({
   busy?: boolean;
   /** For a toggle only: what it is now. Omit on a plain action. */
   pressed?: boolean | undefined;
+  /** For a button that opens something under it: whether that is open. */
+  expanded?: boolean | undefined;
   /** "Coming soon" stub — same look/hover, but non-interactive. */
   soon?: boolean;
 }) {
@@ -87,6 +90,7 @@ export function ActionRailButton({
       disabled={disabled}
       aria-disabled={busy || undefined}
       aria-pressed={pressed}
+      aria-expanded={expanded}
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedBy}
       title={title ?? ariaLabel}

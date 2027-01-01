@@ -4,8 +4,7 @@
  * FeedView — composes the three pieces of the Floor feed:
  *   - <FeedTabs>      scope switcher (logged-in only)
  *   - <FeedItemCard>  per-row renderer
- *   - "Load more"     cursor-paginated trigger via useInfiniteQuery
- *                     + IntersectionObserver auto-load
+ *   - <LoadMorePosts> "Load more", cursor-paginated via useInfiniteQuery
  *
  * Two paths driven by `isAuthenticated`:
  *
@@ -30,12 +29,10 @@
  * only the affected row, not the whole visible feed. Pattern matches
  * GroupFeedSection's `GroupFeedItem` wrapper.
  *
- * Pagination: a sentinel <div> just above the "Load more" button is
- * observed with rootMargin 400px so the next page begins fetching
- * before the user reaches the bottom. The button stays as a
- * keyboard-accessible fallback (observers don't fire from tab+Enter
- * navigation alone). A page asked for while the list is being refreshed
- * waits for the refresh (useNextPageAfterRefresh).
+ * Pagination: more posts come only when somebody presses "Load more"
+ * (LoadMorePosts). Nothing loads by itself when the end comes into view. A
+ * page asked for while the list is being refreshed waits for the refresh
+ * (useNextPageAfterRefresh).
  */
 
 import { useQueryClient, type QueryState } from "@tanstack/react-query";
@@ -43,6 +40,7 @@ import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { DiscoverPanel } from "@/components/feed/DiscoverPanel";
+import { LoadMorePosts } from "@/components/feed/LoadMorePosts";
 import { BUTTON_ROLE, buttonRoleClass } from "@/components/ui/button-roles";
 import { FeedItemCard } from "@/components/feed/FeedItemCard";
 import { FeedTabs } from "@/components/feed/FeedTabs";
@@ -307,19 +305,10 @@ export function FeedBody(props: FeedBodyProps) {
   const isRefetchError = props.isRefetchError ?? false;
   const isFetchNextPageError = props.isFetchNextPageError ?? false;
 
-  // Sentinel for IntersectionObserver auto-load. Sits just above the
-  // "Load more" button so it scrolls into view (with the 400px root
-  // margin) before the button visually crests the viewport.
-  //
-  // A callback ref into state, not a useRef: the sentinel mounts only once
-  // rows exist, which can happen with no change to the observer effect's
-  // other deps. A plain ref would leave that late-mounted node unobserved.
-  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
-
   const denied = isPermissionDenial(error);
 
-  // Every way to a further page goes through this one: the sentinel, the
-  // button, the Retry after a failed page and the empty-page run.
+  // Every way to a further page goes through this one: the button, the
+  // Retry after a failed page and the empty-page run.
   const { loadMore: handleLoadMore, isLoadingMore } = useNextPageAfterRefresh({
     listKey: props.listKey ?? "",
     isRefreshing: props.isRefetching ?? false,
@@ -327,34 +316,6 @@ export function FeedBody(props: FeedBodyProps) {
     canLoadMore: hasNextPage && !denied,
     fetchNextPage,
   });
-
-  // Auto-load: when the sentinel intersects (rootMargin 400px), kick
-  // the next page request. handleLoadMore ignores repeats, which
-  // prevents duplicate fetches even if the sentinel stays in view
-  // (e.g. very short feeds where the sentinel is permanently visible).
-  // Defensive: skip the observer entirely on platforms without
-  // IntersectionObserver — the "Load more" button below remains the
-  // fallback path.
-  useEffect(() => {
-    if (typeof IntersectionObserver === "undefined") return undefined;
-    const node = sentinel;
-    if (node === null) return undefined;
-    if (!hasNextPage) return undefined;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry !== undefined && entry.isIntersecting) {
-          handleLoadMore();
-        }
-      },
-      { rootMargin: "400px 0px" }
-    );
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-    };
-  }, [sentinel, handleLoadMore, hasNextPage]);
 
   // Flatten paginated pages into one list — memoized so it isn't rebuilt into a
   // new array (and new downstream identities) on every render (perf-audit F5).
@@ -404,9 +365,8 @@ export function FeedBody(props: FeedBodyProps) {
 
   // ONLY a first-load failure may replace the feed. A blanket `isError` was
   // true for all three failures and returned here BEFORE reading
-  // `data.pages`, so one failed auto-load — which the IntersectionObserver
-  // fires without any user action — replaced a scrolled feed with an error
-  // panel. The other two are handled at the foot of the list.
+  // `data.pages`, so one failed further page replaced a scrolled feed with
+  // an error panel. The other two are handled at the foot of the list.
   if (isLoadingError) {
     return (
       <div className="bcc-panel mt-2">
@@ -417,7 +377,7 @@ export function FeedBody(props: FeedBodyProps) {
 
   // The auto-fetch bound was reached and every page was still filtered
   // empty. The server says more exist, so this is not the empty state:
-  // the viewer pages on by hand (no sentinel, so nothing spins).
+  // the viewer pages on by hand.
   //
   // The block stays mounted while that manual fetch runs and is swapped
   // out only when rows arrive, so keyboard focus stays on the button.
@@ -482,46 +442,17 @@ export function FeedBody(props: FeedBodyProps) {
         </div>
       )}
 
-      {/* Cursor safety: while the NEXT page is failed, both the sentinel
-          and the button are withdrawn. The sentinel matters most — leaving
-          it mounted would let the IntersectionObserver re-fire the same
-          failing page on every scroll, with no user action at all. */}
-      {isFetchNextPageError && (
-        <div className="mt-4">
-          <LoadFailure message={failureCopy} {...nextPageProps} />
-        </div>
-      )}
-
-      {hasNextPage && !isFetchNextPageError && !denied && (
-        <>
-          {/* Sentinel for the IntersectionObserver. h-px keeps it
-              effectively invisible but still observable. Only with rows
-              above it: on an empty list it would sit in view and page
-              forever past the empty-run bound. */}
-          {items.length > 0 && <div ref={setSentinel} aria-hidden className="h-px" />}
-          {isLoadingMore ? (
-            <div className="mt-4 flex justify-center py-2.5 text-[var(--bcc-accent-text)]">
-              <Spinner size={22} />
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleLoadMore}
-              className={`${BUTTON_ROLE.quiet} mx-auto mt-4`}
-            >
-              Load more
-            </button>
-          )}
-        </>
-      )}
-
       {/* "End of the floor" is a claim about the SERVER having no more
           posts. A failed next page means we do not know that. */}
-      {!hasNextPage && !isFetchNextPageError && items.length > 0 && (
-        <p className="bcc-mono mt-4 text-center text-bcc-text-secondary">
-          End of the floor.
-        </p>
-      )}
+      <LoadMorePosts
+        pages={data?.pages ?? []}
+        listKey={props.listKey ?? ""}
+        canLoadMore={hasNextPage && !denied}
+        isLoadingMore={isLoadingMore}
+        onLoadMore={handleLoadMore}
+        failure={isFetchNextPageError ? <LoadFailure message={failureCopy} {...nextPageProps} /> : null}
+        end={!hasNextPage && items.length > 0 ? "End of the floor." : null}
+      />
     </div>
   );
 }

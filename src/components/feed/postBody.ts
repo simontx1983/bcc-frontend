@@ -27,7 +27,20 @@ export const POST_KIND_LABELS: Record<string, string> = {
   release:        "RELEASED",
   signal:         "SIGNAL",
   blog_excerpt:   "PUBLISHED",
+  profile_post:   "POSTED",
 };
+
+/** A post on somebody else's profile (E-342). */
+export const PROFILE_POST_KIND = "profile_post";
+
+/**
+ * A post on a profile is read there and nowhere else. It has no page to open,
+ * share or copy a link to, and no "helpful" and no heat. Keyed on the kind
+ * alone, like `hasEngagementControls`.
+ */
+export function isProfilePost(postKind: unknown): boolean {
+  return postKind === PROFILE_POST_KIND;
+}
 
 /**
  * Kinds that carry NO engagement affordances: no Stoke, no Mark helpful.

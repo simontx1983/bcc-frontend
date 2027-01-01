@@ -41,8 +41,9 @@ const FILES: ReadonlyArray<{ path: string; buttons: number }> = [
   // CONNECT ANOTHER WALLET, ACCEPT INVITATION, DECLINE.
   { path: "src/components/groups/GroupMembershipStrip.tsx", buttons: 3 },
   { path: "src/components/groups/GroupPostPolicyToggle.tsx", buttons: 1 },
-  // The channel chip and the two load-more buttons.
-  { path: "src/components/groups/GroupFeedSection.tsx", buttons: 3 },
+  // The channel chip and the load-more button for pages that were all empty.
+  { path: "src/components/groups/GroupFeedSection.tsx", buttons: 2 },
+  { path: "src/components/feed/LoadMorePosts.tsx", buttons: 1 },
   // PrimaryButton and SecondaryButton.
   { path: "src/components/halls/HallMembershipControls.tsx", buttons: 2 },
 ];

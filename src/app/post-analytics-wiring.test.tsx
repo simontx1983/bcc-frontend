@@ -81,6 +81,12 @@ describe("1. every post surface names its view source", () => {
     }
   });
 
+  it("the posts from others on a profile have no view count, so they name none", () => {
+    const tags = code("src/components/profile/panels/PostsFromOthersPanel.tsx").match(/<FeedItemCard\b[^>]*>/g) ?? [];
+    expect(tags).toHaveLength(2);
+    for (const tag of tags) expect(tag).not.toContain("viewSource");
+  });
+
   it("there is no cold-start source", () => {
     expect(read("src/lib/api/types.ts")).toContain(
       'export type PostViewSource = "feed" | "hot" | "tag" | "profile" | "group" | "direct";',

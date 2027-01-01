@@ -5,7 +5,8 @@
  *
  * Four controls:
  *   - profile_visibility     — who can see your profile at all
- *   - post_visibility        — who can post on it (has no effect yet)
+ *   - post_visibility        — who can post on it (no effect before the
+ *                              server has the posts from others, E-342)
  *   - default_post_audience  — default audience for your own posts
  *   - hide_from_search       — search, the directory and Google
  *
@@ -144,7 +145,8 @@ const DEFAULT_POST_AUDIENCE_OPTIONS: ReadonlyArray<{
   },
 ];
 
-export function ProfilePrefsSection() {
+/** `profilePostsOn`: the server says members can write on each other's profiles. */
+export function ProfilePrefsSection({ profilePostsOn = false }: { profilePostsOn?: boolean }) {
   const query = useProfilePrefs();
 
   if (query.isLoading) {
@@ -186,12 +188,12 @@ export function ProfilePrefsSection() {
     <div className="flex flex-col gap-6">
       {/* A failed REFRESH keeps the form, and any draft in it; the recovery sits on top. */}
       {query.isRefetchError && failure}
-      <ProfilePrefsForm initial={query.data} />
+      <ProfilePrefsForm initial={query.data} profilePostsOn={profilePostsOn} />
     </div>
   );
 }
 
-function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
+function ProfilePrefsForm({ initial, profilePostsOn }: { initial: ProfilePrefs; profilePostsOn: boolean }) {
   const [draft, setDraft] = useState<ProfilePrefs>(initial);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -287,9 +289,11 @@ function ProfilePrefsForm({ initial }: { initial: ProfilePrefs }) {
         <h3 id="prefs-post-visibility-label" className="bcc-mono text-[11px] tracking-[0.18em] text-bcc-text">
           WHO CAN POST ON MY PROFILE
         </h3>
-        <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
-          This starts to work when members can post on each other&apos;s profiles.
-        </p>
+        {!profilePostsOn && (
+          <p className="bcc-mono mt-1 text-[10px] text-bcc-text-secondary">
+            This starts to work when members can post on each other&apos;s profiles.
+          </p>
+        )}
         <RadioGroup
           name="post_visibility"
           labelledBy="prefs-post-visibility-label"
