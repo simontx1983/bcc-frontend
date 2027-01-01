@@ -122,6 +122,12 @@ describe("the answer", () => {
     expect(confirmTerms).toHaveBeenCalledTimes(1);
     expect(confirmTerms).toHaveBeenCalledWith(SIGNUP_AGREEMENT_FIELDS);
     expect(screen.getByRole("status")).toHaveTextContent(TERMS_QUESTION_COPY.done);
+    // Everybody sees it, until they close it.
+    const close = await screen.findByRole("button", { name: "Dismiss" });
+    expect(screen.getAllByText(TERMS_QUESTION_COPY.done)).toHaveLength(2);
+    fireEvent.click(close);
+    expect(screen.getAllByText(TERMS_QUESTION_COPY.done)).toEqual([screen.getByRole("status")]);
+    expect(panel()).toBeNull();
     // The page only asks; it never says that the question was answered.
     await waitFor(() => expect(auth.update).toHaveBeenCalledWith({ refreshStanding: true }));
   });
@@ -174,5 +180,18 @@ describe("the answer", () => {
     await waitFor(() => expect(panel()).toBeNull());
     act(() => void noteTermsQuestion(refusal("terms_pending")));
     expect(panel()).not.toBeNull();
+    expect(screen.queryByText(TERMS_QUESTION_COPY.done)).toBeNull();
+  });
+
+  it("another member on this page sees no thanks", async () => {
+    signedIn({ termsPending: true });
+    const view = render(<TermsQuestion />);
+    const w = openWindow();
+    tick(w);
+    confirm(w);
+    await waitFor(() => expect(panel()).toBeNull());
+    signedIn({ id: "8" });
+    view.rerender(<TermsQuestion />);
+    expect(screen.queryByText(TERMS_QUESTION_COPY.done)).toBeNull();
   });
 });

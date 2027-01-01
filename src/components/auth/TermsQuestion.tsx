@@ -13,7 +13,9 @@
  * The panel stands in the shared bottom slot, in every (main) layout, like
  * the suspension notice, and doesn't cover the page: reading stays open. A
  * suspended member sees only that notice; the question follows when the
- * suspension ends. The window holds the same box as the sign-up.
+ * suspension ends. The window holds the same box as the sign-up. Afterwards a
+ * notice with × says that posting works again: a form that was refused before
+ * the answer keeps its own line until its next try.
  *
  * After the answer the session is re-read by the server side of NextAuth
  * (`refreshStanding`); the page never says itself that it was answered. If
@@ -25,6 +27,7 @@ import { useSession } from "next-auth/react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { SignupAgreement, useSignupAgreement } from "@/components/auth/SignupAgreement";
+import { NoticePanel } from "@/components/composer/PostedNotice";
 import { BottomSlot } from "@/components/ui/BottomSlot";
 import { buttonRoleClass } from "@/components/ui/button-roles";
 import { Dialog } from "@/components/ui/Dialog";
@@ -51,7 +54,7 @@ export const TERMS_QUESTION_COPY = {
   failed: "We couldn't save your answer. Try again.",
   signedOut: "Sign in again, then answer.",
   tooMany: "Too many tries. Wait a moment, then try again.",
-  done: "Saved. You can post again.",
+  done: "Thanks. You can post again.",
 } as const;
 
 export function TermsQuestion() {
@@ -60,6 +63,7 @@ export function TermsQuestion() {
   /** The member a refused write was about; another member starts clean. */
   const [refusedFor, setRefusedFor] = useState<string | null>(null);
   const [answeredFor, setAnsweredFor] = useState<string | null>(null);
+  const [thanks, setThanks] = useState(false);
   const [open, setOpen] = useState(false);
   const labelId = useId();
 
@@ -84,6 +88,7 @@ export function TermsQuestion() {
     setOpen(false);
     setRefusedFor(null);
     setAnsweredFor(userId);
+    setThanks(true);
     void withSessionLock(LOCK_WAIT_MS, async (held) => {
       if (held) await update({ refreshStanding: true });
     }).catch(() => undefined);
@@ -114,6 +119,9 @@ export function TermsQuestion() {
             </button>
           </section>
         </BottomSlot>
+      )}
+      {answered && thanks && (
+        <NoticePanel onDismiss={() => setThanks(false)}>{TERMS_QUESTION_COPY.done}</NoticePanel>
       )}
       {pending && open && <QuestionDialog onClose={() => setOpen(false)} onAnswered={handleAnswered} />}
     </>
