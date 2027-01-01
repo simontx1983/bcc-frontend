@@ -597,14 +597,14 @@ export const VALIDATOR_INTRODUCTIONS_8: readonly ValidatorIntroductionEntry[] = 
     name: "Onbloc Node",
     shortName: "Onbloc Node",
     written: "28 December 2026",
-    changed: "2026-12-28",
+    changed: "2027-01-01",
     title: "Onbloc Node: Cosmos Hub validator commission and rank",
     description: "Onbloc makes a wallet and other tools for Gno.land, a project of one of the founders of Cosmos. See who pays for that and what this validator does.",
     paragraphs: [
       { text: "Onbloc spends most of its time on another network: Gno.land, a project led by one of the founders of Cosmos. For Gno.land it makes a wallet called Adena, an explorer called GnoScan and a place to swap coins called GnoSwap." },
       { text: "The company is from South Korea. That same founder invested in it in 2022, and later NewTendermint, a company in the US, did too. On Cosmos Hub, Onbloc can charge 30% at most, and it can only add one point a day. Its homepage links to this validator, ending in 9jkk7m." },
     ],
-    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 21 February 2026. It also shows two stake cuts, each of 0.01%.",
+    recordSentence: "The chain's record shows that this validator was locked out and couldn't return before 31 December 2026. It also shows three stake cuts, each of 0.01%.",
     questions: [
       {
         question: "Can I use the Adena wallet to stake ATOM?",
