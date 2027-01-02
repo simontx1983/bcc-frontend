@@ -4604,6 +4604,15 @@ export interface WalletNonceResponse {
   expires_at: string;
 }
 
+/**
+ * A text for a wallet sign-in or sign-up. `nonce` is its code, which goes
+ * back with the signature; null when there is none to send back.
+ */
+export interface WalletSignInText {
+  message: string;
+  nonce: string | null;
+}
+
 export interface LinkWalletRequest {
   wallet_address: string;
   /** base64 signature returned by Keplr's signArbitrary. */
@@ -4638,6 +4647,8 @@ export interface WalletLoginRequest {
   wallet_address: string;
   /** base64 signature from the wallet's signArbitrary. */
   signature: string;
+  /** The code of the signed text (WalletSignInText). Left out when there is none. */
+  nonce?: string;
   /** Wallet-specific verification data (Keplr pub_key, etc.). */
   extra?: Record<string, unknown>;
 }
@@ -4645,6 +4656,8 @@ export interface WalletLoginRequest {
 export interface WalletSignupRequest {
   wallet_address: string;
   signature: string;
+  /** As in WalletLoginRequest. */
+  nonce?: string;
   /** §B6 handle rules — server is authoritative. */
   handle: string;
   display_name?: string;
@@ -5563,7 +5576,10 @@ export type ValidatorRelationshipAction =
   | "account_deleted"
   | "promoted_by_wallet"
   | "step_up_failed"
-  | "step_up_expired";
+  | "step_up_expired"
+  | "claim_hold_set"
+  | "claim_hold_ended"
+  | "claim_hold_try";
 
 /** Which step-up the acting admin passed; null when none applied. */
 export type ValidatorRelationshipStepUp = "password" | "password+code";
@@ -5669,18 +5685,21 @@ export interface AdminValidatorPageRelationships {
   revoke_reasons: AdminValidatorRevokeReason[];
 }
 
-/** The write a step-up is bound to. */
+/** The owner change a step-up is bound to. */
 export type ValidatorStepUpAction = "link_owner" | "revoke_owner" | "cancel_link";
 
+/** What a step-up confirms, before the password is added. */
+export type ValidatorStepUpSubject =
+  | { action: ValidatorStepUpAction; target_user_id: number }
+  | ({ action: "hold_claiming" } & AdminClaimHoldFields)
+  | ({ action: "end_claim_hold" } & AdminClaimHoldEndFields);
+
 /**
- * POST /admin/validator-pages/:pageId/step-up. V1's credential is the
- * password only; the wallet-signature fields come later.
+ * POST /admin/validator-pages/:pageId/step-up, or …/claim-hold/step-up for
+ * the two hold actions. V1's credential is the password only; the
+ * wallet-signature fields come later.
  */
-export interface ValidatorStepUpStartRequest {
-  action: ValidatorStepUpAction;
-  target_user_id: number;
-  current_password: string;
-}
+export type ValidatorStepUpStartRequest = ValidatorStepUpSubject & { current_password: string };
 
 /** Times are seconds from now. The address the code went to is never sent. */
 export interface ValidatorStepUpStartResponse {
@@ -5709,6 +5728,8 @@ export interface LinkValidatorOwnerRequest extends ValidatorStepUpProof {
   verification_method: ValidatorEvidenceType;
   evidence_note: string;
   evidence_ref: string;
+  /** Asked for when `link_needs_yes`: when and where the platform owner agreed. */
+  owner_yes?: string;
 }
 
 /** 201. */
@@ -5716,6 +5737,8 @@ export interface LinkValidatorOwnerResponse {
   /** Canonical claim ID, not an audit history event ID. */
   link_id: number;
   owner: AdminValidatorPageOwner;
+  /** Only while a claiming hold matters here: did an email to the administrators go out? */
+  mail_sent?: boolean;
 }
 
 /** POST /admin/validator-pages/:pageId/relationships/:linkId/revoke. */
@@ -5738,6 +5761,86 @@ export interface CancelValidatorOwnerLinkResponse {
   cancelled: true;
   /** Compatibility field; the current service only removes the staff link and returns null. */
   restored_owner: AdminUserRef | null;
+}
+
+// Claiming on hold: staff stop wallet claims that use one validator key.
+
+/** What staff enter to put claiming on hold. The confirmation is bound to it. */
+export interface AdminClaimHoldFields {
+  /** https, on the network project's own channel. Never opened by the server. */
+  source: string;
+  /** The address the announcement names; empty when it names none. */
+  named_address: string;
+  /** Required when `named_address` is empty. */
+  note: string;
+  /** Asked for when `hold_needs_yes`: when and where the platform owner agreed. */
+  owner_yes: string;
+}
+
+export interface AdminClaimHoldEndFields {
+  hold_id: number;
+  reason: string;
+}
+
+/** A hold that has not ended. Text fields are PLAIN TEXT ONLY. */
+export interface AdminClaimHold {
+  id: number;
+  /** The page it was set on. It covers every page with the same key. */
+  page: { page_id: number; title: string; chain: AdminValidatorChainRef };
+  set_by: AdminUserRef | null;
+  /** ISO 8601 UTC. */
+  set_at: string;
+  source: string;
+  source_host: string;
+  named_address: string;
+  note: string;
+  /** The platform owner's recorded yes; empty when none was needed. */
+  owner_yes: string;
+  /** The last member refused while a wallet with the held key was connected. */
+  last_try: { at: string; user: AdminUserRef | null } | null;
+}
+
+/** Another page of ours with the same key. */
+export interface AdminClaimHoldPage {
+  page_id: number;
+  title: string;
+  chain: AdminValidatorChainRef;
+  operator_address: string;
+  owner: "none" | "wallet" | "staff";
+}
+
+/** GET /admin/validator-pages/:pageId/claim-hold. Every flag is server-decided. */
+export interface AdminClaimHoldState {
+  page_id: number;
+  chain: AdminValidatorChainRef;
+  operator_address: string;
+  /** False: nobody can claim this page with a wallet anyway. */
+  can_hold: boolean;
+  /** The chain proves a validator by its owner key (Solana). */
+  owner_key_chain: boolean;
+  /** The page's owner proved it with a wallet. */
+  claimed_with_wallet: boolean;
+  hold: AdminClaimHold | null;
+  same_key: AdminClaimHoldPage[];
+  hold_needs_yes: boolean;
+  /** The same for a hold that names an owner key (Solana). */
+  owner_key_needs_yes: boolean;
+  link_needs_yes: boolean;
+  /** Solana: another page's owner key is on hold. */
+  owner_key_hold_elsewhere: boolean;
+}
+
+export interface AdminClaimHoldRequest extends ValidatorStepUpProof, AdminClaimHoldFields {}
+export interface AdminClaimHoldEndRequest extends ValidatorStepUpProof, AdminClaimHoldEndFields {}
+
+export interface AdminClaimHoldWriteResponse {
+  /** At least one administrator's email went out. */
+  mail_sent: boolean;
+}
+
+/** GET /admin/claim-holds: every hold that has not ended, newest first. */
+export interface AdminClaimHoldListResponse {
+  items: AdminClaimHold[];
 }
 
 /**
@@ -6090,12 +6193,19 @@ export const USER_REPORT_DETAIL_MAX_LENGTH = 1000;
  */
 export const USER_REPORT_DETAIL_MIN_LENGTH = 10;
 
-export interface CreateUserReportRequest {
-  reported_user_id: number;
+/**
+ * Exactly one of the two: a member, or the operator of a validator page by
+ * the page's id. The website never knows who that member is.
+ */
+export type UserReportTarget =
+  | { reported_user_id: number; page_id?: never }
+  | { page_id: number; reported_user_id?: never };
+
+export type CreateUserReportRequest = UserReportTarget & {
   reason_key: UserReportReason;
   /** Required (server-enforced) when reason_key === "other". */
   reason_detail?: string;
-}
+};
 
 export type CreateUserReportResponse = {
   message: string;

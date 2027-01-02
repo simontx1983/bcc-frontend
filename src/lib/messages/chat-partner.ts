@@ -9,6 +9,8 @@
  *
  * ⛔ Nothing here may tell the reader that they were blocked. `blocked` is
  * about the reader's own block alone, which the server marks on the message.
+ * When it couldn't read the blocks it marks everybody's, and says so in
+ * `can_reply`; then nothing here reads as a block.
  */
 
 import type { ConversationDetail, MessageItem, MessageUserMini } from "@/lib/api/types";
@@ -25,13 +27,14 @@ export interface ChatPartner {
  * longer sent as a group, and may not be offered as a chat with one person.
  */
 export function chatPartner(
-  chat: Pick<ConversationDetail, "is_group" | "peer">,
+  chat: Pick<ConversationDetail, "is_group" | "peer" | "can_reply">,
   items: ReadonlyArray<Pick<MessageItem, "author" | "sender_blocked_by_viewer">>,
   viewerId: number | null,
 ): ChatPartner | "several" | null {
   if (viewerId === null) return null;
   if (chat.is_group) return "several";
 
+  const blocksKnown = chat.can_reply?.reason_code !== "unavailable";
   const others = new Map<number, ChatPartner>();
   if (chat.peer !== null && chat.peer.id !== viewerId) {
     others.set(chat.peer.id, { person: chat.peer, blocked: false });
@@ -39,9 +42,11 @@ export function chatPartner(
   for (const { author, sender_blocked_by_viewer } of items) {
     if (author === null || author.id === viewerId) continue;
     // Oldest first, so the newest message decides: pages the reader loaded
-    // earlier keep the mark from before. With a `peer` there is no block. The
-    // server marks everybody's messages when it can't read the blocks.
-    others.set(author.id, { person: author, blocked: chat.peer === null && sender_blocked_by_viewer });
+    // earlier keep the mark from before. With a `peer` there is no block.
+    others.set(author.id, {
+      person: author,
+      blocked: chat.peer === null && blocksKnown && sender_blocked_by_viewer,
+    });
   }
   if (others.size > 1) return "several";
   const [only] = others.values();

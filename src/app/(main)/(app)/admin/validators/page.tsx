@@ -14,6 +14,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { AdminNav } from "@/components/admin/AdminNav";
+import { ClaimHoldList } from "@/components/admin/validators/ClaimHoldList";
 import { ValidatorDirectory } from "@/components/admin/validators/ValidatorDirectory";
 import { SKELETON_CLASS } from "@/components/ui/Skeleton";
 import { authOptions } from "@/lib/auth";
@@ -43,7 +44,8 @@ export default async function AdminValidatorsPage() {
         <AdminNav />
       </section>
 
-      <section className="mx-auto mt-6 max-w-4xl px-6 sm:px-8">
+      <section className="mx-auto mt-6 flex max-w-4xl flex-col gap-4 px-6 sm:px-8">
+        <ClaimHoldList />
         <Suspense fallback={<div aria-hidden className={SKELETON_CLASS + " h-52"} />}>
           <ValidatorDirectory />
         </Suspense>

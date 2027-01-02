@@ -37,7 +37,7 @@ vi.mock("@/components/messages/MessageComposer", () => ({ MessageComposer: () =>
 
 import ConversationPage from "@/app/(main)/(app)/messages/[id]/page";
 import { createQueryClient } from "@/app/providers";
-import { BLOCKED_SENDER_PLACEHOLDER, type MessageItem, type MessageUserMini } from "@/lib/api/types";
+import { BccApiError, BLOCKED_SENDER_PLACEHOLDER, type MessageItem, type MessageUserMini } from "@/lib/api/types";
 
 const person = (id: number, handle: string, name: string): MessageUserMini => ({ id, handle, display_name: name, avatar_url: "" });
 const ME = person(1, "ada", "Ada");
@@ -50,19 +50,21 @@ let server: {
   messages: { id: number; from: MessageUserMini | null }[];
   blockedByMe: Set<number>;
   blockedMe: Set<number>;
-  /** The table of blocks can't be read: every message is covered. */
+  /** The table of blocks can't be read: every message is covered, and no reply goes out. */
   blocksUnreadable: boolean;
   messagesOff: boolean;
 };
 let reports: unknown[];
 let client: QueryClient;
 
-function conversation() {
+function conversation(page: number, perPage: number) {
   const left = server.people.filter((p) => !server.blockedByMe.has(p.id) && !server.blockedMe.has(p.id));
   const participants = [ME, ...left];
   const isGroup = participants.length > 2;
   const peer = isGroup ? null : (left[0] ?? null);
-  const items: MessageItem[] = server.messages.map(({ id, from }) => {
+  const end = Math.max(0, server.messages.length - (page - 1) * perPage);
+  const start = Math.max(0, end - perPage);
+  const items: MessageItem[] = server.messages.slice(start, end).map(({ id, from }) => {
     const covered = from !== null && from.id !== ME.id && (server.blocksUnreadable || server.blockedByMe.has(from.id));
     return {
       id,
@@ -73,18 +75,23 @@ function conversation() {
       sender_blocked_by_viewer: covered,
     };
   });
-  const canReply = peer === null || server.messagesOff
+  const canReply = server.blocksUnreadable
+    ? { allowed: false, unlock_hint: null, reason_code: "unavailable" }
+    : peer === null || server.messagesOff
     ? { allowed: false, unlock_hint: null, reason_code: "messaging_unavailable" }
     : { allowed: true, unlock_hint: null, reason_code: null };
   return {
     conversation: { id: 41, is_group: isGroup, participants, peer, can_reply: canReply },
     items,
-    pagination: { page: 1, per_page: 30, total: null, has_more: false },
+    pagination: { page, per_page: perPage, total: null, has_more: start > 0 },
   };
 }
 
 async function answer(path: string, init: { method: string; body?: Record<string, unknown> }) {
-  if (path.startsWith("me/conversations/41/messages")) return conversation();
+  if (path.startsWith("me/conversations/41/messages")) {
+    const asked = new URLSearchParams(path.split("?")[1]);
+    return conversation(Number(asked.get("page") ?? 1), Number(asked.get("per_page") ?? 30));
+  }
   if (path === "me/blocks" && init.method === "POST") {
     server.blockedByMe.add(init.body?.["user_id"] as number);
     return { ok: true };
@@ -209,6 +216,15 @@ describe("what the menu holds", () => {
     await open();
     expect(menu()).toEqual(REPORT_AND_BLOCK);
   });
+
+  it("nor when the server names nobody then", async () => {
+    server.blocksUnreadable = true;
+    server.blockedMe.add(MAX.id);
+    await open();
+    expect(heading()).toBe("Conversation");
+    expect(menu()).toEqual(REPORT_AND_BLOCK);
+    expect(screen.queryByText("Blocked @maxm.")).toBeNull();
+  });
 });
 
 describe("never in a group chat", () => {
@@ -263,6 +279,102 @@ describe("Block, and Unblock right after it", () => {
     expect(screen.getByText("Blocked @maxm.")).toBeInTheDocument();
     await choose(/^Unblock @maxm/);
     await waitFor(() => expect(heading()).toBe("Max Miller"));
+  });
+});
+
+describe("older messages that were loaded, from somebody who wrote none of the newest", () => {
+  const older = () => screen.queryByText("message 5");
+  const loadEarlier = () => fireEvent.click(screen.getByRole("button", { name: "Load earlier messages" }));
+  const refresh = () => act(() => client.invalidateQueries({ queryKey: ["conversation"] }));
+  const conversationReads = () =>
+    api.request.mock.calls.filter(([path]) => (path as string).startsWith("me/conversations/")).length;
+  /** Every read of the conversation from now on does this; the rest is answered. */
+  const readsWill = (read: (path: string, init: { method: string }) => Promise<unknown>) =>
+    api.request.mockImplementation((path: string, init: { method: string }) =>
+      path.startsWith("me/conversations/") ? read(path, init) : answer(path, init),
+    );
+
+  beforeEach(() => {
+    server.messages = Array.from({ length: 45 }, (_, i) => ({ id: i + 1, from: i < 10 ? MAX : ME }));
+  });
+  async function openWithOlder() {
+    await open();
+    loadEarlier();
+    await waitFor(() => expect(older()).toBeInTheDocument());
+  }
+
+  it("go with the block, before the conversation has been read again", async () => {
+    await openWithOlder();
+    readsWill(() => new Promise(() => {}));
+    await block();
+    expect(older()).toBeNull();
+    expect(screen.getByText("message 45")).toBeInTheDocument();
+  });
+
+  it("so do the newest ones, also when that read fails", async () => {
+    server.messages.push({ id: 46, from: MAX });
+    await openWithOlder();
+    readsWill(() => Promise.reject(new BccApiError("bcc_unavailable", "x", 503, null)));
+    await block();
+    expect([older(), screen.queryByText("message 46")]).toEqual([null, null]);
+    expect(screen.getByText(BLOCKED_SENDER_PLACEHOLDER)).toBeInTheDocument();
+    expect(heading()).toBe("Conversation");
+  });
+
+  it("come back covered when loaded again, and readable after unblocking", async () => {
+    await openWithOlder();
+    await block();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Load earlier messages" })).toBeEnabled());
+    loadEarlier();
+    expect(await screen.findByRole("button", { name: "Show 10 messages" })).toBeInTheDocument();
+    expect(older()).toBeNull();
+    await choose(/^Unblock @maxm/);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Show 10 messages" })).toBeNull());
+    loadEarlier();
+    await waitFor(() => expect(older()).toBeInTheDocument());
+  });
+
+  it("go after a block in another tab, with the next read", async () => {
+    await openWithOlder();
+    server.blockedByMe.add(MAX.id);
+    await refresh();
+    await waitFor(() => expect(older()).toBeNull());
+  });
+
+  it("after a block in another tab, loading older ones brings the newest up to date first", async () => {
+    server.messages.push({ id: 46, from: MAX });
+    await open();
+    server.blockedByMe.add(MAX.id);
+    loadEarlier();
+    await waitFor(() => expect(screen.queryByText("message 46")).toBeNull());
+    expect(heading()).toBe("Conversation");
+    loadEarlier();
+    expect(await screen.findByRole("button", { name: "Show 10 messages" })).toBeInTheDocument();
+    expect(older()).toBeNull();
+  });
+
+  it("aren't put back by a page that was on its way when the block came", async () => {
+    await open();
+    let arrive = () => {};
+    readsWill((path, init) => {
+      if (!path.includes("page=2")) return answer(path, init);
+      const before = answer(path, init);
+      return new Promise((resolve) => (arrive = () => resolve(before)));
+    });
+    loadEarlier();
+    await block();
+    await act(async () => arrive());
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(older()).toBeNull();
+    api.request.mockImplementation(answer);
+  });
+
+  it("stay when nobody was blocked, and nothing more is asked", async () => {
+    await openWithOlder();
+    const asked = conversationReads();
+    await refresh();
+    expect(older()).toBeInTheDocument();
+    expect(conversationReads()).toBe(asked + 1);
   });
 });
 

@@ -67,6 +67,9 @@ export const ACTION_LABEL: Readonly<Record<ValidatorRelationshipAction, string>>
   promoted_by_wallet: "Promoted by wallet proof",
   step_up_failed: "Step-up failed",
   step_up_expired: "Step-up expired",
+  claim_hold_set: "Claiming put on hold",
+  claim_hold_ended: "Claiming hold ended",
+  claim_hold_try: "Claim refused, on hold",
 };
 
 export const STEP_UP_LABEL: Readonly<Record<ValidatorRelationshipStepUp, string>> = {

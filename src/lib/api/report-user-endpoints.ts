@@ -1,7 +1,9 @@
 /**
  * Typed wrapper for POST /bcc/v1/report-user (api-contract §4.27).
  *
- * Reports a MEMBER (not a feed_item — that's `me/reports`). Auth +
+ * Reports a MEMBER (not a feed_item — that's `me/reports`), or what the
+ * operator of a validator page put on it (`page_id`; the server finds the
+ * member and never says who it is). Auth +
  * Neutral-standing gated server-side; the report lands in the wp-admin
  * "User Reports" moderation queue where an admin can penalize the
  * reported member's trust score. Sibling of `createContentReport` in

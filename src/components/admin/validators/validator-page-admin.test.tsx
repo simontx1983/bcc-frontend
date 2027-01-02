@@ -62,6 +62,8 @@ vi.mock("@/lib/api/admin-validator-endpoints", () => ({
   linkValidatorOwner: (...a: unknown[]) => api.link(...a),
   revokeValidatorOwner: (...a: unknown[]) => api.revoke(...a),
   cancelValidatorOwnerLink: (...a: unknown[]) => api.cancel(...a),
+  // A server without holds: the page shows nothing about them (claim-hold.test.tsx).
+  getAdminClaimHold: async () => { throw apiError("rest_no_route", 404); },
 }));
 
 import { ADMIN_ID_NOT_FOUND_COPY } from "@/components/admin/validators/AdminReadFailure";

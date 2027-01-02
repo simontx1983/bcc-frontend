@@ -33,7 +33,7 @@ vi.mock("@/components/auth/WalletSignupPrompt", () => ({ WalletSignupPrompt: () 
 vi.mock("@/lib/api/auth-endpoints", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   loginWithIdentifier: h.login,
-  getPublicWalletNonce: async () => ({ message: "sign this" }),
+  getPublicWalletNonce: async () => ({ message: "sign this", nonce: null }),
 }));
 vi.mock("@/lib/wallet/dispatch", async (importOriginal) => ({
   ...(await importOriginal<typeof Dispatch>()),

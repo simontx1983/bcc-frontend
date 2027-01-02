@@ -11,6 +11,11 @@
 
 import { bccFetchAsClient } from "@/lib/api/client";
 import type {
+  AdminClaimHoldEndRequest,
+  AdminClaimHoldListResponse,
+  AdminClaimHoldRequest,
+  AdminClaimHoldState,
+  AdminClaimHoldWriteResponse,
   AdminUserSearchResponse,
   AdminValidatorDirectoryResponse,
   AdminValidatorPageRelationships,
@@ -157,10 +162,11 @@ export function startValidatorStepUp(
   pageId: number,
   body: ValidatorStepUpStartRequest,
 ): Promise<ValidatorStepUpStartResponse> {
-  return bccFetchAsClient<ValidatorStepUpStartResponse>(`${pagePath(pageId)}/step-up`, {
-    method: "POST",
-    body,
-  });
+  const hold = body.action === "hold_claiming" || body.action === "end_claim_hold";
+  return bccFetchAsClient<ValidatorStepUpStartResponse>(
+    `${pagePath(pageId)}/${hold ? "claim-hold/step-up" : "step-up"}`,
+    { method: "POST", body },
+  );
 }
 
 /** Route 3: email a fresh code for the same step-up. */
@@ -204,4 +210,37 @@ export function cancelValidatorOwnerLink(
     `${pagePath(pageId)}/relationships/${linkId}/cancel`,
     { method: "POST", body },
   );
+}
+
+/** Whether claiming with this page's key is on hold, and what a hold would cover. */
+export function getAdminClaimHold(pageId: number, signal?: AbortSignal): Promise<AdminClaimHoldState> {
+  return bccFetchAsClient<AdminClaimHoldState>(`${pagePath(pageId)}/claim-hold`, {
+    method: "GET",
+    signal,
+  });
+}
+
+/** Every hold that has not ended. */
+export function getAdminClaimHolds(signal?: AbortSignal): Promise<AdminClaimHoldListResponse> {
+  return bccFetchAsClient<AdminClaimHoldListResponse>("admin/claim-holds", { method: "GET", signal });
+}
+
+export function holdClaiming(
+  pageId: number,
+  body: AdminClaimHoldRequest,
+): Promise<AdminClaimHoldWriteResponse> {
+  return bccFetchAsClient<AdminClaimHoldWriteResponse>(`${pagePath(pageId)}/claim-hold`, {
+    method: "POST",
+    body,
+  });
+}
+
+export function endClaimHold(
+  pageId: number,
+  body: AdminClaimHoldEndRequest,
+): Promise<AdminClaimHoldWriteResponse> {
+  return bccFetchAsClient<AdminClaimHoldWriteResponse>(`${pagePath(pageId)}/claim-hold/end`, {
+    method: "POST",
+    body,
+  });
 }

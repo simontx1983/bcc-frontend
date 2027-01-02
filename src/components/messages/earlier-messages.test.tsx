@@ -330,7 +330,8 @@ describe("Load earlier messages", () => {
   });
 
   it("what was revealed of a blocked member stays revealed when older ones join it", async () => {
-    messages = messages.map((m) => (m.id <= 70 ? { ...m, sender_blocked_by_viewer: true } : m));
+    const leo = { id: 3, handle: "leo", display_name: "Leo", avatar_url: null } as never;
+    messages = messages.map((m) => (m.id <= 70 ? { ...m, author: leo, sender_blocked_by_viewer: true } : m));
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Show 5 messages" }));
     expect(await screen.findByText("message 70")).toBeInTheDocument();

@@ -377,6 +377,7 @@ export function EntityProfile({
         main={
           <PageTabs
             pageId={card.id}
+            pageName={card.name}
             about={about}
             viewerAuthed={viewerAuthed}
             backingPanel={
